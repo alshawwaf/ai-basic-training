@@ -51,10 +51,11 @@ Every call ships the *entire* history because the API itself is stateless. The l
 
 ## Concept: Context Window Limits
 
-Every model has a maximum context window (measured in tokens):
-- Claude 3.5 Sonnet: 200,000 tokens
-- GPT-4o: 128,000 tokens
-- Gemini 1.5 Pro: 1,000,000 tokens
+Every model has a maximum context window (measured in tokens). These are the models that `llm_client.py` uses:
+- Claude Sonnet 4.6: 1,000,000 tokens
+- GPT-6 Luna: 1,050,000 tokens
+- Gemini 3.5 Flash-Lite: 1,048,576 tokens
+- Local models with Ollama: often only 4,000 to 32,000 tokens
 
 A conversation that grows beyond the context window will fail or get truncated. For long conversations, you need a **summarisation strategy**:
 - Summarise earlier turns into a compact paragraph

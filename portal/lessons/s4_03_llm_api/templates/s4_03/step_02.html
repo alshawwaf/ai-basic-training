@@ -64,8 +64,12 @@ def parse_classification(response_text):
     if data["severity"] not in valid_severities:
         data["severity"] = "Unknown"
 
-    # Validate confidence range
-    if not (0.0 <= data.get("confidence", 0) <= 1.0):
+    # Validate confidence: a number from 0 to 1 (models sometimes send text)
+    try:
+        data["confidence"] = float(data["confidence"])
+    except (TypeError, ValueError):
+        data["confidence"] = 0.0
+    if not (0.0 &lt;= data["confidence"] &lt;= 1.0):
         data["confidence"] = 0.0
 
     return data
@@ -82,6 +86,7 @@ print(json.dumps(result, indent=2))</code></pre>
         <tbody>
             <tr><td>Markdown wrapping</td><td>Model returns <code>```json ... ```</code> instead of raw JSON</td><td>Strip markdown fences before parsing; add "no markdown" to system prompt</td></tr>
             <tr><td>Extra prose</td><td>Model adds "Here is the JSON:" before the output</td><td>"No prose, no explanation" in system prompt; extract JSON with regex fallback</td></tr>
+            <tr><td>Missing field</td><td>Valid JSON, but without <code>severity</code>; your code stops with a <code>KeyError</code></td><td>Check the required fields right after parsing</td></tr>
             <tr><td>Hallucinated fields</td><td>Model invents fields not in your schema</td><td>Only extract the fields you expect; ignore extras</td></tr>
             <tr><td>Invalid values</td><td>Severity = "Very High" instead of "High"</td><td>Validate against allowed values; map to nearest valid value</td></tr>
         </tbody>

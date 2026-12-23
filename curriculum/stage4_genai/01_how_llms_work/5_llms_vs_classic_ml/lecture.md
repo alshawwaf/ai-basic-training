@@ -63,7 +63,7 @@ That is more text than any human could read in a thousand lifetimes. *That* is w
 | Logistic regression (digits) | n/a &mdash; single shot | ~0.00001&nbsp;s |
 | Local 7B model on a good GPU | 30&ndash;80 | 3&ndash;7&nbsp;s |
 | Local 70B model on a good GPU | 5&ndash;15 | 13&ndash;40&nbsp;s |
-| GPT-4o / Claude Sonnet via API | 50&ndash;100 | 2&ndash;4&nbsp;s |
+| Cloud model (Claude, GPT, Gemini) via API | 50&ndash;100 | 2&ndash;4&nbsp;s |
 
 <div class="md-callout md-callout-red">
   <strong>Why this matters in practice.</strong> A ~10<sup>6</sup>&times; slowdown vs. classic ML changes how systems are architected around LLMs:

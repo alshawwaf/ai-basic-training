@@ -108,26 +108,30 @@ Ollama lets you run open-source LLMs entirely on your own machine — no API key
 
 **Setup:**
 
-1. Download and install Ollama from [ollama.com](https://ollama.com)
-2. Pull the model (one-time download, ~2 GB):
-   ```bash
-   ollama pull huihui_ai/qwen3.5-abliterated:2B
-   ```
-3. Set the environment variable — no API key needed:
-   ```powershell
-   # Windows, PowerShell
-   $env:OLLAMA_MODEL="huihui_ai/qwen3.5-abliterated:2B"
-   ```
+**Step 1.** Download and install Ollama from [ollama.com](https://ollama.com)
 
-   ```bat
-   rem Windows, Command Prompt
-   set OLLAMA_MODEL=huihui_ai/qwen3.5-abliterated:2B
-   ```
+**Step 2.** Pull the model (one-time download, ~2 GB):
 
-   ```bash
-   # Mac/Linux
-   export OLLAMA_MODEL="huihui_ai/qwen3.5-abliterated:2B"
-   ```
+```bash
+ollama pull huihui_ai/qwen3.5-abliterated:2B
+```
+
+**Step 3.** Set the environment variable — no API key needed:
+
+```powershell
+# Windows, PowerShell
+$env:OLLAMA_MODEL="huihui_ai/qwen3.5-abliterated:2B"
+```
+
+```bat
+rem Windows, Command Prompt
+set OLLAMA_MODEL=huihui_ai/qwen3.5-abliterated:2B
+```
+
+```bash
+# Mac/Linux
+export OLLAMA_MODEL="huihui_ai/qwen3.5-abliterated:2B"
+```
 
 All Stage 4 scripts will automatically use your local model. No code changes required.
 
@@ -137,11 +141,15 @@ All Stage 4 scripts will automatically use your local model. No code changes req
 
 ## API Cost Awareness (Cloud Providers)
 
-Claude pricing (as of 2025):
-- Input tokens: $3 / million tokens (Sonnet)
-- Output tokens: $15 / million tokens (Sonnet)
+Prices per million tokens of the models that `llm_client.py` uses (December 2026):
 
-A 1,000-word security report analysis costs ~$0.001 — effectively free for development. Gemini offers a free tier. Ollama is free indefinitely.
+| Model | Input | Output | Current prices |
+|---|---|---|---|
+| Claude Sonnet 4.6 | $3 | $15 | [Anthropic](https://platform.claude.com/docs/en/about-claude/pricing) |
+| GPT-6 Luna | $0.10 | $0.50 | [OpenAI](https://developers.openai.com/api/docs/models/gpt-6-luna) |
+| Gemini 3.5 Flash-Lite | $0.30 (free tier: $0) | $2.50 (free tier: $0) | [Google](https://aistudio.google.com/docs/pricing) |
+
+Analysing a 1,000-word security report (about 1,300 tokens in, 400 tokens out) costs about $0.01 with Claude Sonnet 4.6 and less than $0.002 with the other two — next to nothing for development. Ollama runs on your own machine and costs nothing per call.
 
 ---
 

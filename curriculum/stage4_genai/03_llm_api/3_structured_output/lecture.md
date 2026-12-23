@@ -107,6 +107,14 @@ if text.startswith("```"):
 data = json.loads(text.strip())
 ```
 
+Valid JSON can still lack a field, and then `data["severity"]` stops your program with a `KeyError`. So check the fields right after parsing:
+```python
+required = ["threat_type", "technique_id", "severity", "confidence", "summary"]
+missing = [field for field in required if field not in data]
+if missing:
+    raise ValueError(f"missing field(s): {', '.join(missing)}")
+```
+
 ---
 
 ## What Each Task Asks You to Do
@@ -121,4 +129,4 @@ Loop over 4 log entries. For each, get JSON output, parse it, and build a summar
 Print all results as an aligned table: `severity | technique_id | confidence | summary`.
 
 ### Task 4 — Error handling (Bonus)
-Wrap the JSON parsing in a try/except. If parsing fails, print the raw response and a warning. Test with a deliberately malformed request.
+Wrap the JSON parsing in a try/except. If parsing fails or a field is missing, print the raw response and a warning. Test with a deliberately malformed request.

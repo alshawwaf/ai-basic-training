@@ -57,7 +57,7 @@ You already know **what** a token is from Lesson 4.1.1 — text gets split into 
 Two things you only see on the API side:
 
 1. **Pricing is per token**, in both directions. You pay one rate for the tokens you send (input) and a different, usually higher, rate for the tokens the model writes back (output). A request that sends 2,000 tokens of context to get 200 tokens of answer back is billed as `2000 × input_price + 200 × output_price`.
-2. **Context limits are measured in tokens**, not words or characters. GPT-4o, Claude 4.5, and Gemini 2.5 all advertise context windows of 128k to 1M+ tokens — the model literally cannot read more than that in one call. Anything beyond the limit must be summarised, retrieved, or dropped.
+2. **Context limits are measured in tokens**, not words or characters. Claude Sonnet 4.6, GPT-6 Luna and Gemini 3.5 Flash-Lite, the models that `llm_client.py` uses, all have context windows of about 1 million tokens — the model literally cannot read more than that in one call. Anything beyond the limit must be summarised, retrieved, or dropped.
 
 The `max_tokens` parameter you will set in the next section is the cap on the **output** side only — it has no effect on how many input tokens you send. If you forget about input tokens and stuff a 50,000-token document into every call, you can run a hundred-dollar bill in an afternoon. Watching token counts is the API equivalent of watching memory usage in a long-running process.
 

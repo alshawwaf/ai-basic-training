@@ -187,7 +187,7 @@ print(f"  Domain knowledge: 4 traffic types (benign, scan, exfil, DoS)")
 
 ## Step 7: TASK 4 (BONUS) — Silhouette Diagram
 
-Create a silhouette diagram for K=4 showing per-cluster silhouette values. (Each cluster is a horizontal band; wider = more samples; further right = higher score.)
+Create a silhouette diagram for K=4 showing per-cluster silhouette values. (Each cluster is a horizontal band; a thicker band = more samples; further right = higher score.)
 
 Add this to your file:
 
@@ -195,15 +195,32 @@ Add this to your file:
 print("\n" + "=" * 60)
 print("TASK 4 (BONUS) — Silhouette diagram for K=4")
 print("=" * 60)
-print("\n--- Exercise 3 complete. Move to 04_anomaly_scoring.py ---")
 from sklearn.metrics import silhouette_samples
 sample_idx = np.random.choice(len(X_scaled), 500, replace=False)
 X_samp = X_scaled[sample_idx]
 km4 = KMeans(n_clusters=4, random_state=42, n_init=10)
 labels4 = km4.fit_predict(X_scaled)[sample_idx]
 sil_vals = silhouette_samples(X_samp, labels4)
-# plot horizontal sorted bars per cluster...
+
+# One horizontal bar per sample, sorted within each cluster
+fig, ax = plt.subplots(figsize=(8, 6))
+y_lower = 0
+for c in range(4):
+    cluster_sil = np.sort(sil_vals[labels4 == c])
+    y_upper = y_lower + len(cluster_sil)
+    ax.barh(range(y_lower, y_upper), cluster_sil, height=1.0, alpha=0.7)
+    ax.text(-0.05, (y_lower + y_upper) / 2, f'C{c}', fontsize=9, va='center')
+    y_lower = y_upper
+ax.axvline(np.mean(sil_vals), color='black', linestyle='--', label='Mean')
+ax.set_xlabel('Silhouette Coefficient')
+ax.set_ylabel('Samples (grouped by cluster)')
+ax.set_title('Silhouette Diagram (K=4, 500-sample subset)')
+ax.legend()
+plt.tight_layout()
+plt.show()
 print("Silhouette diagram created (sample of 500 points).")
+
+print("\n--- Exercise 3 complete. Move to 04_anomaly_scoring.py ---")
 ```
 
 ---

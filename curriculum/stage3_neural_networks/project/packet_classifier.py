@@ -201,9 +201,10 @@ ConfusionMatrixDisplay(cm, display_labels=['Normal', 'Attack']).plot(
     ax=axes[1, 0], cmap='Blues', colorbar=False)
 axes[1, 0].set_title('Neural Network Confusion Matrix')
 
-# Probability distribution
-axes[1, 1].hist(nn_proba[y_test == 0], bins=50, alpha=0.6, label='Normal', color='steelblue')
-axes[1, 1].hist(nn_proba[y_test == 1], bins=50, alpha=0.8, label='Attack', color='crimson')
+# Probability distribution, with the same bins for both classes
+bins = np.linspace(0, 1, 51)
+axes[1, 1].hist(nn_proba[y_test == 0], bins=bins, alpha=0.6, label='Normal', color='steelblue')
+axes[1, 1].hist(nn_proba[y_test == 1], bins=bins, alpha=0.8, label='Attack', color='crimson')
 axes[1, 1].axvline(0.5, color='black', linestyle='--', label='Threshold (0.5)')
 axes[1, 1].set_xlabel('P(Attack)')
 axes[1, 1].set_title('Prediction Confidence Distribution')

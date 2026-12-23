@@ -119,10 +119,13 @@ Once your text is tokens, the model can only "see" a fixed number of them at onc
 
 | Model | Context window | Roughly equals |
 |---|---|---|
-| GPT-3.5 | 16,000 tokens | ~12,000 words / ~25 pages |
-| GPT-4 Turbo | 128,000 tokens | ~96,000 words / ~200 pages |
-| **Claude Opus / Sonnet** | **200,000 tokens** | ~150,000 words / ~500 pages |
-| Gemini 1.5 Pro | 128,000 tokens | ~96,000 words / ~200 pages |
+| GPT-3.5 Turbo (2023) | 16,000 tokens | ~12,000 words / ~25 pages |
+| GPT-4 Turbo (2023) | 128,000 tokens | ~96,000 words / ~200 pages |
+| **Claude Sonnet 4.6** | **1,000,000 tokens** | ~750,000 words / ~1,500 pages |
+| GPT-6 Luna | 1,050,000 tokens | ~790,000 words / ~1,600 pages |
+| Gemini 3.5 Flash-Lite | 1,048,576 tokens | ~790,000 words / ~1,600 pages |
+
+The last three are the models that the scripts of Lesson 4.3 use. Sizes as of December 2026.
 
 Every token in the request *and* the model's reply counts against the budget:
 

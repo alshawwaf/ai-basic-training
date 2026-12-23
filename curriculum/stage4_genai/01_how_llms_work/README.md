@@ -108,10 +108,13 @@ Once your text is tokens, the model can only "see" a fixed number of them at onc
 
 | Model | Context window | Roughly equals | Source |
 |---|---|---|---|
-| GPT-3.5 | 16,000 tokens | ~12,000 words / ~25 pages | [OpenAI docs](https://platform.openai.com/docs/models) |
-| GPT-4 Turbo | 128,000 tokens | ~96,000 words / ~200 pages | [OpenAI docs](https://platform.openai.com/docs/models) |
-| **Claude Opus / Sonnet** | **200,000 tokens** | ~150,000 words / ~500 pages | [Anthropic docs](https://docs.anthropic.com/en/docs/about-claude/models) |
-| Gemini 1.5 Pro | 128,000 tokens | ~96,000 words / ~200 pages | [Google AI docs](https://ai.google.dev/gemini-api/docs/models) |
+| GPT-3.5 Turbo (2023) | 16,000 tokens | ~12,000 words / ~25 pages | [OpenAI docs](https://developers.openai.com/api/docs/models) |
+| GPT-4 Turbo (2023) | 128,000 tokens | ~96,000 words / ~200 pages | [OpenAI docs](https://developers.openai.com/api/docs/models) |
+| **Claude Sonnet 4.6** | **1,000,000 tokens** | ~750,000 words / ~1,500 pages | [Anthropic docs](https://platform.claude.com/docs/en/models/overview) |
+| GPT-6 Luna | 1,050,000 tokens | ~790,000 words / ~1,600 pages | [OpenAI docs](https://developers.openai.com/api/docs/models) |
+| Gemini 3.5 Flash-Lite | 1,048,576 tokens | ~790,000 words / ~1,600 pages | [Google AI docs](https://aistudio.google.com/docs/models) |
+
+The last three are the models that the scripts of Lesson 4.3 use. Sizes as of December 2026.
 
 **What fits in the context window?**
 
@@ -366,7 +369,7 @@ The reason "just pretrain your own LLM" is not advice anyone gives you:
 | Electricity | ~50 GWh — small town for a month |
 | **Estimated cost** | **~$50M–$200M** |
 
-In practice, you consume pretrained models via API (Claude, GPT-4, Gemini) or by downloading **open-weight checkpoints** (LLaMA, Mistral, Qwen, DeepSeek). **You do not pretrain — you start from someone else's pretrained checkpoint**, optionally fine-tune on your own data (orders of magnitude cheaper), and use it.
+In practice, you consume pretrained models via API (Claude, GPT, Gemini) or by downloading **open-weight checkpoints** (LLaMA, Mistral, Qwen, DeepSeek). **You do not pretrain — you start from someone else's pretrained checkpoint**, optionally fine-tune on your own data (orders of magnitude cheaper), and use it.
 
 ### Pretraining vs fine-tuning vs inference
 
@@ -441,7 +444,7 @@ So `~1 trillion` in the table is a conservative round number — modern frontier
 | Logistic regression (digits) | n/a — single shot | ~0.00001 s |
 | Local 7B model on a good GPU | 30–80 | 3–7 s |
 | Local 70B model on a good GPU | 5–15 | 13–40 s |
-| GPT-4o / Claude Sonnet via API | 50–100 | 2–4 s |
+| Cloud model (Claude, GPT, Gemini) via API | 50–100 | 2–4 s |
 
 <div class="md-callout md-callout-red">
   <strong>Why this matters in practice.</strong> A ~10⁶× slowdown vs. classic ML changes how systems are architected around LLMs:

@@ -159,7 +159,7 @@ Always cite which document your answer comes from."""
         else:
             answer = client.chat(
                 system=self.SYSTEM,
-                messages=self.history[-6:],
+                messages=self.history[-7:],  # the last 3 exchanges and the new question
                 max_tokens=600,
             )
         self.history.append({"role": "assistant", "content": answer})

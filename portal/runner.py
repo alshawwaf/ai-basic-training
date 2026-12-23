@@ -20,7 +20,7 @@ REPO_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 
 # Wrapper injected before every script to capture matplotlib figures
 _WRAPPER = r'''
-import sys, os, warnings
+import sys, os, errno, warnings
 warnings.filterwarnings("ignore")
 os.environ["MPLBACKEND"] = "Agg"
 
@@ -47,6 +47,25 @@ try:
             _plt.close("all")
 
     _plt.show = _patched_show
+
+    # The lesson folder may be read-only (it is in the container). A script that
+    # calls savefig() there must not stop: show() still sends its pictures.
+    from matplotlib.figure import Figure as _Figure
+    _original_savefig = _Figure.savefig
+    _savefig_note_shown = False
+
+    def _patched_savefig(self, *args, **kwargs):
+        global _savefig_note_shown
+        try:
+            return _original_savefig(self, *args, **kwargs)
+        except OSError as err:
+            if err.errno not in (errno.EACCES, errno.EPERM, errno.EROFS):
+                raise
+            if not _savefig_note_shown:
+                print("(Picture files cannot be saved here. The pictures are shown on this page.)")
+                _savefig_note_shown = True
+
+    _Figure.savefig = _patched_savefig
 except ImportError:
     pass
 

@@ -7,8 +7,6 @@
 import time
 import numpy as np
 import pandas as pd
-import matplotlib
-matplotlib.use('Agg')
 import matplotlib.pyplot as plt
 from sklearn.ensemble import RandomForestClassifier
 from sklearn.model_selection import train_test_split
@@ -119,7 +117,7 @@ if elbow_idx is not None:
     print(f"Recommended minimum n_estimators: {tree_counts[elbow_idx]}")
     print(f"  Accuracy at {tree_counts[elbow_idx]} trees: {accs[elbow_idx]:.3f}")
     print(f"  Accuracy at {tree_counts[-1]} trees:  {accs[-1]:.3f}")
-    print(f"  Beyond {tree_counts[elbow_idx]}, accuracy improvement < 0.1%")
+    print(f"  From {tree_counts[elbow_idx]} to {tree_counts[elbow_idx + 1]} trees the improvement is below 0.1%")
 else:
     print("No clear elbow found — all steps showed > 0.1% improvement")
     print(f"Using largest tested: {tree_counts[-1]} trees with acc {accs[-1]:.3f}")
@@ -184,9 +182,9 @@ axes[1].set_ylabel('Test Accuracy')
 axes[1].set_title('Accuracy vs Training Time (sweet spot = top-left)')
 
 plt.tight_layout()
-plt.savefig('stage2_intermediate/lesson2_tune_forest.png')
-plt.close()
-print("Plot saved to stage2_intermediate/lesson2_tune_forest.png")
+plt.savefig('lesson2_tune_forest.png')
+plt.show()
+print("Plot saved to lesson2_tune_forest.png")
 
 print(f"\nSweet spot: n_estimators={tree_counts[elbow_idx] if elbow_idx else tree_counts[-1]} "
       f"gives {accs[elbow_idx] if elbow_idx else accs[-1]:.3f} accuracy "

@@ -80,6 +80,12 @@ print("TASK 1 — K-Means clustering (k=4)")
 print("=" * 60)
 scaler  = StandardScaler()
 X_scaled = scaler.fit_transform(X)
+
+# Add Gaussian noise so that the four traffic types overlap, as they do in real traffic.
+# Without it every cluster is 100 % pure and there is nothing to learn from it.
+rng = np.random.default_rng(13)
+X_scaled = X_scaled + rng.normal(0, 0.8, X_scaled.shape)
+
 kmeans  = KMeans(n_clusters=4, random_state=42, n_init=10)
 cluster_labels = kmeans.fit_predict(X_scaled)
 unique, counts = np.unique(cluster_labels, return_counts=True)
@@ -90,7 +96,11 @@ for c, n in zip(unique, counts):
 
 Run your file. You should see:
 ```
-Cluster sizes: roughly equal (750 each)
+Cluster sizes:
+  Cluster 0: 781 samples
+  Cluster 1: 723 samples
+  Cluster 2: 720 samples
+  Cluster 3: 776 samples
 ```
 
 ---
@@ -109,7 +119,8 @@ print("Cluster scatter plot created.")
 pca = PCA(n_components=2, random_state=42)
 X_2d = pca.fit_transform(X_scaled)
 print(f"PCA explained variance: {pca.explained_variance_ratio_}")
-colours = ['steelblue','red','green','orange']
+# same colours as in Task 3: cluster 0 is mostly benign, 1 exfil, 2 port_scan, 3 DoS
+colours = ['steelblue','green','orange','red']
 plt.figure(figsize=(9,7))
 for c in range(4):
     mask = cluster_labels == c
@@ -171,11 +182,12 @@ for c in range(4):
 
 Run your file. You should see:
 ```
-Cluster | Dominant class | Purity |  Size
-Cluster 0 → benign    ~91%
-Cluster 1 → DoS       ~95%
-Cluster 2 → exfil     ~89%
-Cluster 3 → port_scan ~87%
+Cluster | Dominant class |  Purity |  Size
+---------------------------------------------
+      0 |         benign |   91.4% |   781
+      1 |          exfil |   96.4% |   723
+      2 |      port_scan |   98.2% |   720
+      3 |            DoS |   92.7% |   776
 ```
 
 ---

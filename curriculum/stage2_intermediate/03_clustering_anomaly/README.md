@@ -135,7 +135,7 @@ You have covered the concepts. Now build it yourself.
 ## Network Anomaly Detection with K-Means Clustering
 
 > Read first: [README.md](README.md)
-> Reference: Each exercise has a matching solution file (e.g. `1_unsupervised_framing/solution_clustering_anomaly.py`)
+> Reference: Each exercise has a matching solution file (e.g. `1_unsupervised_framing/solution_unsupervised_framing.py`)
 
 ## What This Workshop Covers
 
@@ -152,7 +152,8 @@ You will apply K-Means clustering to unlabelled network traffic to discover beha
 
 ## Running an Exercise
 
+Start it in the main folder of the project, the one that holds `curriculum`:
+
 ```bash
-cd "C:/Users/admin/Desktop/AI Basic Training"
-python stage2_intermediate/03_clustering_anomaly/1_unsupervised_framing/solution_clustering_anomaly.py
+python curriculum/stage2_intermediate/03_clustering_anomaly/1_unsupervised_framing/solution_unsupervised_framing.py
 ```

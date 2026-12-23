@@ -34,7 +34,7 @@ train_scores, val_scores = validation_curve(
 The result shapes are both `(n_param_values, n_cv_folds)`. Take `.mean(axis=1)` and `.std(axis=1)` for summary statistics.
 
 <div class="lecture-visual">
-  <img src="/static/lecture_assets/cv_validation_curve.png" alt="Line chart of accuracy versus max_depth from 1 to 20 produced by validation_curve with 5-fold CV. Cyan train line with shaded ±1 std band rises from about 0.73 to 1.0 by depth 12. Red validation line with shaded ±1 std band rises to a peak of 0.83 around depth 8 and stays flat. A green dashed vertical line marks the best depth at 8.">
+  <img src="/static/lecture_assets/cv_validation_curve.png" alt="Line chart of accuracy versus max_depth from 1 to 20 produced by validation_curve with 5-fold CV. Cyan train line with shaded ±1 std band rises from about 0.74 to 1.0 by depth 12. Red validation line with shaded ±1 std band rises to a peak of 0.83 around depth 8 and stays flat. A green dashed vertical line marks the best depth at 8.">
   <div class="vis-caption">Real lab <code>validation_curve()</code> output. Train converges to 1.000; validation peaks at depth 8 and never recovers. The shaded bands are the ±1σ across the 5 CV folds — narrow band = trustworthy estimate.</div>
 </div>
 
@@ -49,8 +49,8 @@ As `max_depth` increases, train and validation scores tell different stories:
 | `max_depth` | Train score | Val score | Diagnosis |
 |-------------|------------|-----------|-----------|
 | 1–2 (shallow) | Low | Low | High bias — model too simple (underfitting) |
-| 3–5 (moderate) | High | **Peaks here** | Best complexity — choose this depth |
-| 10–20 (deep) | 1.000 | Drops | High variance — model memorises training data (overfitting) |
+| 3–9 (moderate) | High | **Peaks here** (at 8) | Best complexity — choose the depth at the peak |
+| 10–20 (deep) | ≈ 1.000 | Drops slightly | High variance — model memorises training data (overfitting) |
 
 | Region | Train score | Val score | Diagnosis |
 |--------|------------|-----------|-----------|
@@ -80,7 +80,7 @@ When choosing between two depths with similar mean val scores, prefer the one wi
 
 ## Concept: RandomForest vs Decision Tree on Validation Curves
 
-A single decision tree overfits dramatically as depth increases — the validation curve drops sharply on the right.
+A single decision tree overfits as depth increases — the training curve goes on to 1.000, while the validation curve drops slightly after its peak (here from 0.831 to about 0.82) and never catches up.
 
 RandomForests are resistant to this because averaging many trees cancels out individual tree noise. The RandomForest validation curve for `n_estimators` typically shows:
 - Score improving at small n_estimators values

@@ -87,8 +87,8 @@ bytes_per_second    float64
 packet_rate         float64
 bytes_ratio         float64
 port_risk_score       int64
-proto_TCP              bool  (or int64)
-proto_UDP              bool  (or int64)
+proto_TCP             int64
+proto_UDP             int64
 
 Missing values: 0
 ```
@@ -159,9 +159,10 @@ Run your file. You should see:
 
 ```
 StandardScaler:
-  mean=0.000, std=1.000, min~=-0.4, max~=4.2  (outlier = 4.2σ)
+  mean=-0.000, std=1.000, min=-0.249, max=8.707  (outlier = 8.7σ)
+
 MinMaxScaler:
-  mean=0.006, std=0.020, min=0.000, max=1.000  (normal values all near 0!)
+  mean=0.028, std=0.112, min=0.000, max=1.000  (normal values all near 0!)
 
 MinMaxScaler compresses all normal values toward 0 because of the outlier.
 ```
@@ -195,7 +196,7 @@ Run your file. You should see:
 ```
 TASK 4 (BONUS) — sklearn Pipeline
 ============================================================
-Pipeline test accuracy: ~0.875
+Pipeline test accuracy: 0.875
 The pipeline automatically fits scaler on X_train only.
 ```
 

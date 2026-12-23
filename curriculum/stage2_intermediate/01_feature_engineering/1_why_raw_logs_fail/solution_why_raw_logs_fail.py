@@ -133,4 +133,4 @@ print(f"Public source IPs:  {(~raw_df['src_is_private']).sum()} / {len(raw_df)}"
 print("\nSample with new column:")
 print(raw_df[['src_ip', 'src_is_private']].head(10).to_string())
 
-print("\n--- Exercise 1 complete. Move to ../2_numeric_feature_extraction/solution.py ---")
+print("\n--- Exercise 1 complete. Move to ../2_numeric_feature_extraction/solution_numeric_feature_extraction.py ---")

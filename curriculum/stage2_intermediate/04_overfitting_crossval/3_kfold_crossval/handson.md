@@ -20,6 +20,7 @@ import pandas as pd
 import matplotlib.pyplot as plt
 from sklearn.tree import DecisionTreeClassifier
 from sklearn.model_selection import (train_test_split, cross_val_score,
+                                     StratifiedKFold)
 ```
 
 ---
@@ -46,7 +47,14 @@ attack = pd.DataFrame({'connection_rate': np.random.normal(80,25,n_per).clip(10,
 df = pd.concat([benign, attack], ignore_index=True).sample(frac=1, random_state=42)
 FEATURES = ['connection_rate','bytes_sent','bytes_received',
             'unique_dest_ports','duration_seconds','failed_connections']
-X = df[FEATURES]; y = df['label']
+X = df[FEATURES].astype(float).values
+y = df['label'].values
+
+# Add per-feature Gaussian noise so that the two classes overlap, as they do in real traffic.
+# Without it even a tree of depth 1 scores 99 % and there is no overfitting to see.
+rng = np.random.default_rng(13)
+X = X + rng.normal(0, X.std(axis=0) * 1.5, X.shape)
+
 X_train_all, X_test, y_train_all, y_test = train_test_split(
     X, y, test_size=0.2, random_state=42, stratify=y)
 ```
@@ -76,8 +84,9 @@ print(f"Individual fold scores:  {cv5_scores.round(3)}")
 
 Run your file. You should see:
 ```
-Single test split score: ~0.969
-5-fold CV mean:          ~0.968 ± 0.008
+Single test split score: 0.812
+5-fold CV mean:          0.828 ± 0.023
+Individual fold scores:  [0.816 0.8   0.822 0.869 0.834]
 ```
 
 ---
@@ -100,9 +109,11 @@ for cv_k in [5, 10]:
 
 Run your file. You should see:
 ```
-5-fold  CV: mean=~0.968, std=~0.0080
-10-fold CV: mean=~0.969, std=~0.0062
+5-fold CV: mean=0.828, std=0.0231
+10-fold CV: mean=0.825, std=0.0255
 ```
+
+The means are almost the same. The 10 scores spread a little more, because each of the 10 folds is smaller.
 
 ---
 
@@ -157,17 +168,21 @@ print(f"Overall attack rate: {y_train_all.mean():.3f}")
 print(f"\nFold | Attack rate")
 print("-" * 22)
 for i, (train_idx, val_idx) in enumerate(skf.split(X_train_all, y_train_all)):
-    fold_rate = y_train_all.iloc[val_idx].mean()
+    fold_rate = y_train_all[val_idx].mean()
     print(f"   {i+1} | {fold_rate:.3f}")
 ```
 
 Run your file. You should see:
 ```
 Overall attack rate: 0.500
+
 Fold | Attack rate
-1 | ~0.500
-2 | ~0.500
-...  (all ≈ 0.500 — stratified)
+----------------------
+   1 | 0.500
+   2 | 0.500
+   3 | 0.500
+   4 | 0.500
+   5 | 0.500
 ```
 
 ---

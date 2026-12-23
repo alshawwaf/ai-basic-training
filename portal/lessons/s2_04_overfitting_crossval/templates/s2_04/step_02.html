@@ -28,7 +28,7 @@ scores = cross_val_score(model, X, y, cv=5, scoring='accuracy')
 print(f"Fold scores: {scores}")
 print(f"Mean:  {scores.mean():.4f}")
 print(f"Std:   {scores.std():.4f}")
-# Example output: 0.9680 +/- 0.0080</code></pre>
+# With the data of this lesson: Mean 0.8225, Std 0.0178</code></pre>
     <p>A low standard deviation means the model performs consistently across different data splits &mdash; it is <strong>stable and trustworthy</strong>.</p>
 </div>
 

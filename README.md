@@ -172,7 +172,7 @@ All configuration is via environment variables — none are required to run loca
 | `MPLBACKEND` | `Agg` | Matplotlib backend — headless figure rendering. |
 | `AI_GUIDES_DIR` | Windows lab path | Directory of Stage-5 lab-guide PDFs served via `/api/pdf-guide`. Override per host. |
 
-**Stage-4 Gen AI scripts** read a provider key at runtime (any one): `ANTHROPIC_API_KEY` (Claude), `OPENAI_API_KEY`, `GOOGLE_API_KEY` (Gemini), or `OLLAMA_MODEL` (local Ollama, no key). Without one, Stage 4's API/RAG exercises fall back to instructions on which key to set; the rest of the curriculum needs no keys.
+**Stage-4 Gen AI scripts** read a provider key at runtime (any one): `ANTHROPIC_API_KEY` (Claude), `OPENAI_API_KEY`, `GOOGLE_API_KEY` (Gemini), or `OLLAMA_MODEL` (local Ollama, no key). Set it in your own terminal and start the script there: the portal's Run button never passes a key on. Without one, Stage 4's API/RAG exercises fall back to instructions on which key to set; the rest of the curriculum needs no keys.
 
 ## Tech stack
 

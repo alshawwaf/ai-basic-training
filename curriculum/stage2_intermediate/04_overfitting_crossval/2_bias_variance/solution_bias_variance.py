@@ -6,8 +6,6 @@
 
 import numpy as np
 import pandas as pd
-import matplotlib
-matplotlib.use('Agg')
 import matplotlib.pyplot as plt
 from sklearn.tree import DecisionTreeClassifier
 from sklearn.model_selection import train_test_split, learning_curve
@@ -80,8 +78,9 @@ for depth, label in configs:
 # TASK 2 — Classification reports
 # ============================================================
 # Detailed precision/recall/f1 for each regime on the validation set.
-# Watch how attack recall changes: underfit misses attacks, good fit
-# catches them, overfit starts to lose some due to noise memorisation.
+# Watch how attack recall changes: the underfit tree misses many attacks
+# (0.62), the good fit catches more (0.78). The overfit tree catches as
+# many (0.79), but with a few more false alarms: its gap shows in TASK 1.
 print("\n" + "=" * 60)
 print("TASK 2 — Classification reports")
 print("=" * 60)
@@ -119,17 +118,22 @@ for ax, (depth, label) in zip(axes, configs):
                     X_train_2d[:, 1].max() + 0.5, 200))
     Z = m2.predict(np.c_[xx.ravel(), yy.ravel()]).reshape(xx.shape)
 
-    ax.contourf(xx, yy, Z, alpha=0.3, cmap='RdBu')
+    ax.contourf(xx, yy, Z, alpha=0.3, cmap='RdBu_r')
     ax.scatter(X_val_2d[:, 0], X_val_2d[:, 1], c=y_val, alpha=0.3,
-               s=5, cmap='RdBu')
+               s=5, cmap='RdBu_r')
     acc = m2.score(X_val_2d, y_val)
     ax.set_title(f'depth={depth} ({label})\nVal acc={acc:.3f}')
+    ax.locator_params(axis='x', nbins=5)
+    ax.set_xlabel('PC1')
 
-plt.suptitle('Decision Boundaries: Underfit / Good / Overfit')
+axes[0].set_ylabel('PC2')
+plt.suptitle('Decision Boundaries: Underfit / Good / Overfit  (blue = benign, red = attack)')
 plt.tight_layout()
-plt.savefig('stage2_intermediate/lesson4_ex2_boundaries.png')
-plt.close()
+plt.savefig('lesson4_ex2_boundaries.png')
+plt.show()
 print("Decision boundary plot saved.")
+print("The trees in this picture are new ones that see only the two PCA values,")
+print("not all six features. That is why their accuracy is lower than in TASK 1.")
 
 # ============================================================
 # TASK 4 (BONUS) — Learning curves
@@ -145,7 +149,7 @@ fig, axes = plt.subplots(1, 3, figsize=(15, 5), sharey=True)
 for ax, (depth, label) in zip(axes, configs):
     m = DecisionTreeClassifier(max_depth=depth, random_state=42)
     sizes, tr_scores, val_scores = learning_curve(
-        m, X_train, y_train, cv=5, n_jobs=-1,
+        m, X_train, y_train, cv=5,
         train_sizes=np.linspace(0.1, 1.0, 10), scoring='accuracy')
     ax.plot(sizes, tr_scores.mean(1), 'b-', label='Train')
     ax.plot(sizes, val_scores.mean(1), 'r--', label='Val')
@@ -160,8 +164,8 @@ for ax, (depth, label) in zip(axes, configs):
 axes[0].set_ylabel('Accuracy')
 plt.suptitle('Learning Curves')
 plt.tight_layout()
-plt.savefig('stage2_intermediate/lesson4_ex2_learning_curves.png')
-plt.close()
+plt.savefig('lesson4_ex2_learning_curves.png')
+plt.show()
 print("Learning curves plot saved.")
 
-print("\n--- Exercise 2 complete. Move to ../3_kfold_crossval/solution.py ---")
+print("\n--- Exercise 2 complete. Move to ../3_kfold_crossval/solution_kfold_crossval.py ---")

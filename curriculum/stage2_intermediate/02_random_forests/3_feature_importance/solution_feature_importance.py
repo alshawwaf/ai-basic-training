@@ -5,8 +5,6 @@
 
 import numpy as np
 import pandas as pd
-import matplotlib
-matplotlib.use('Agg')
 import matplotlib.pyplot as plt
 from sklearn.tree import DecisionTreeClassifier
 from sklearn.ensemble import RandomForestClassifier
@@ -93,8 +91,12 @@ print(f"\nSum: {imp.sum():.3f}  (should be 1.000)")
 # ============================================================
 # TASK 2 — Stability: single tree vs forest
 # ============================================================
-# Train 20 models with different seeds. For each feature, compute the
-# std of its importance across runs. Forest std should be much smaller.
+# Train 20 single trees, each on its own bootstrap sample (rows drawn with
+# replacement), as the trees inside a forest are trained. Then train 20
+# forests with different seeds. For each feature, compute the std of its
+# importance across the runs. Forest std should be much smaller.
+# The forests all see the same data here. If each forest gets its own
+# sample too, they are still the more stable ones, but by about 3x, not 6x.
 print("\n" + "=" * 60)
 print("TASK 2 — Stability: single tree vs forest (20 runs)")
 print("=" * 60)
@@ -106,9 +108,10 @@ tree_importances   = np.zeros((n_runs, len(feature_cols)))
 forest_importances = np.zeros((n_runs, len(feature_cols)))
 
 for i in range(n_runs):
-    # Single tree with different seed
+    # Single tree on its own bootstrap sample
+    idx = np.random.default_rng(i).integers(0, len(X_train), len(X_train))
     t = DecisionTreeClassifier(max_depth=None, random_state=i)
-    t.fit(X_train, y_train)
+    t.fit(X_train.iloc[idx], y_train.iloc[idx])
     tree_importances[i] = t.feature_importances_
 
     # Random forest with different seed
@@ -153,16 +156,16 @@ ax.set_xlabel('Mean Gini Importance')
 ax.set_title('Feature Importances (20 forest runs, error bars = std)')
 ax.invert_yaxis()
 plt.tight_layout()
-plt.savefig('stage2_intermediate/lesson2_feature_importance.png')
-plt.close()
-print("Plot saved to stage2_intermediate/lesson2_feature_importance.png")
+plt.savefig('lesson2_feature_importance.png')
+plt.show()
+print("Plot saved to lesson2_feature_importance.png")
 
 # ============================================================
 # TASK 4 (BONUS) — Feature selection
 # ============================================================
 # Keep only the top 4 features. Retrain the forest. Compare accuracy
-# to the full-feature model. A small accuracy drop means the remaining
-# features contributed little — simpler model, nearly same performance.
+# to the full-feature model. A small accuracy drop would mean that the
+# other features contribute little. Here the drop is about 6 points.
 print("\n" + "=" * 60)
 print("TASK 4 (BONUS) — Feature selection (top 4 features)")
 print("=" * 60)
@@ -181,7 +184,7 @@ top4_acc = accuracy_score(y_test, rf_top4.predict(X_test[top4]))
 print(f"\nFull model accuracy ({len(feature_cols)} features): {full_acc:.3f}")
 print(f"Top-4 model accuracy:                     {top4_acc:.3f}")
 print(f"Drop: {full_acc - top4_acc:+.3f}")
-print("\nA small drop means the top 4 features carry most of the signal.")
-print("Simpler models are faster, easier to explain, and less prone to noise.")
+print(f"\nThe top 4 alone lose {100 * (full_acc - top4_acc):.0f} points: part of the signal sits in the weaker features.")
+print("Simpler models are faster and easier to explain. Weigh that against the lost accuracy.")
 
-print("\n--- Exercise 3 complete. Move to ../4_tune_the_forest/solution.py ---")
+print("\n--- Exercise 3 complete. Move to ../4_tune_the_forest/solution_tune_the_forest.py ---")

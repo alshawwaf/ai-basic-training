@@ -114,4 +114,4 @@ print("  - The simplest model that reaches near-best accuracy is often preferred
 print("  - In security applications, smaller models also mean faster inference")
 print("    (important for real-time threat detection)")
 
-print("\n--- Exercise 4 complete. Workshop finished! Open reference_solution.py to compare. ---")
+print("\n--- Exercise 4 complete. Workshop finished! ---")

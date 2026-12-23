@@ -156,4 +156,4 @@ print(f"Difference:               {abs(dense_acc - shuffled_acc):.4f}")
 print("Nearly identical — Dense truly has no spatial awareness.")
 print("Pixel positions are arbitrary to it.")
 
-print("\n--- Exercise 1 complete. Move to ../2_conv_and_pooling/solution.py ---")
+print("\n--- Exercise 1 complete. Move to ../2_conv_and_pooling/solution_conv_and_pooling.py ---")

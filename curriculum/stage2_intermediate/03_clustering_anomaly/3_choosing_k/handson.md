@@ -65,6 +65,11 @@ X = df_full[FEATURES]
 true_labels = df_full['true_label'].values
 scaler = StandardScaler()
 X_scaled = scaler.fit_transform(X)
+
+# Add Gaussian noise so that the four traffic types overlap, as they do in real traffic.
+# Without it every cluster is 100 % pure and there is nothing to learn from it.
+rng = np.random.default_rng(13)
+X_scaled = X_scaled + rng.normal(0, 0.8, X_scaled.shape)
 ```
 
 ---
@@ -96,8 +101,20 @@ plt.grid(True, alpha=0.3), plt.show()
 
 Run your file. You should see:
 ```
-K=4 should show an elbow (rate of decrease slows noticeably)
+   K    Inertia
+------------------
+   2    22464.9
+   3    17685.0
+   4    13483.5
+   5    12830.9
+   6    12220.7
+   7    11714.7
+   8    11290.8
+   9    10957.9
+  10    10658.5
 ```
+
+The elbow is at K=4: up to there each further cluster lowers the inertia by more than 4000, after it by about 650 or less.
 
 ---
 
@@ -131,7 +148,19 @@ plt.grid(True, alpha=0.3), plt.show()
 
 Run your file. You should see:
 ```
-K=4 should have the highest silhouette score (~0.62)
+   K   Silhouette
+--------------------
+   2       0.2320
+   3       0.2643
+   4       0.3087
+   5       0.2285
+   6       0.2082
+   7       0.1628
+   8       0.1388
+   9       0.1358
+  10       0.1303
+
+Highest silhouette score at K=4: 0.3087
 ```
 
 ---

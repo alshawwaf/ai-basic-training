@@ -6,8 +6,6 @@
 
 import numpy as np
 import pandas as pd
-import matplotlib
-matplotlib.use('Agg')
 import matplotlib.pyplot as plt
 from sklearn.cluster import KMeans
 from sklearn.preprocessing import StandardScaler
@@ -150,8 +148,8 @@ ax.set_ylabel('Count')
 ax.set_title('Anomaly Score Distribution')
 ax.legend()
 plt.tight_layout()
-plt.savefig('stage2_intermediate/lesson3_ex4_anomaly_hist.png')
-plt.close()
+plt.savefig('lesson3_ex4_anomaly_hist.png')
+plt.show()
 print("Anomaly score histogram saved.")
 
 print("\n--- Exercise 4 complete. Lesson 2.3 workshop done! ---")

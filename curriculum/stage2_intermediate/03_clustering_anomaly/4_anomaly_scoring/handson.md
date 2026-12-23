@@ -64,6 +64,12 @@ X = df_full[FEATURES]
 true_labels = df_full['true_label'].values
 scaler  = StandardScaler()
 X_scaled = scaler.fit_transform(X)
+
+# Add Gaussian noise so that the four traffic types overlap, as they do in real traffic.
+# Without it every cluster is 100 % pure and there is nothing to learn from it.
+rng = np.random.default_rng(13)
+X_scaled = X_scaled + rng.normal(0, 0.8, X_scaled.shape)
+
 kmeans = KMeans(n_clusters=4, random_state=42, n_init=10)
 cluster_labels = kmeans.fit_predict(X_scaled)
 ```
@@ -91,7 +97,11 @@ print(f"95th pct:   {np.percentile(anomaly_scores, 95):.3f}")
 
 Run your file. You should see:
 ```
-Mean: ~1.82, Std: ~0.94, Max: ~8.21
+Mean:       2.031
+Std:        0.608
+Min:        0.437
+Max:        5.123
+95th pct:   3.091
 ```
 
 ---
@@ -114,8 +124,8 @@ print(f"Flagged anomalies:    {flagged.sum()} / {len(anomaly_scores)} ({flagged.
 
 Run your file. You should see:
 ```
-Threshold: ~3.87
-Flagged anomalies: ~150 / 3000 (5.0%)
+Threshold (95th pct): 3.091
+Flagged anomalies:    150 / 3000 (5.0%)
 ```
 
 ---
@@ -145,8 +155,14 @@ print(f"K-Means detects isolated outliers, not attack clusters.")
 
 Run your file. You should see:
 ```
-Precision: ~0.79 (most flagged items are truly anomalous)
-Recall:    ~0.05 (most attacks form their own dense cluster, are not flagged)
+Total attacks in dataset: 2250
+Flagged anomalies:        150
+True attacks in flagged:  123
+Precision: 0.820  (of flagged, fraction are real attacks)
+Recall:    0.055  (of all attacks, fraction were flagged)
+
+Note: recall is low because attacks form their own clusters.
+K-Means detects isolated outliers, not attack clusters.
 ```
 
 ---

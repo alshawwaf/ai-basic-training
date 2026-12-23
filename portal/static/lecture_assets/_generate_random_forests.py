@@ -265,17 +265,18 @@ def viz_feature_subsampling():
         (['virtual_size_ratio', 'num_imports', 'num_sections'],      'virtual_size_ratio'),
         (['file_entropy', 'suspicious_strings', 'num_imports'],      'file_entropy'),
     ]
-    fig, ax = plt.subplots(figsize=(11.0, 5.6))
-    ax.set_xlim(0, 14); ax.set_ylim(0, 8); ax.axis("off")
-    ax.text(7, 7.4, "Full feature pool (7 features)", ha="center",
+    two_lines = lambda name: name.replace("_", "_\n", 1)   # so that long names fit into the cards
+    fig, ax = plt.subplots(figsize=(13.6, 5.6))
+    ax.set_xlim(0, 17.4); ax.set_ylim(0, 8); ax.axis("off")
+    ax.text(8, 7.4, "Feature pool (7 of the 13 features)", ha="center",
             fontsize=11, color="#475569", fontweight="bold")
     pool_w = 1.7
     for i, f in enumerate(pool):
-        x0 = 0.7 + i*1.85
+        x0 = 1.6 + i*1.85
         ax.add_patch(FancyBboxPatch((x0, 6.2), pool_w, 0.85,
                                     boxstyle="round,pad=0.02,rounding_size=0.06",
                                     facecolor="#f8fafc", edgecolor=GREY, linewidth=1.2))
-        ax.text(x0+pool_w/2, 6.62, f, ha="center", va="center", fontsize=8.6,
+        ax.text(x0+pool_w/2, 6.62, two_lines(f), ha="center", va="center", fontsize=9.2,
                 family="monospace")
 
     # three trees, each with their subset
@@ -294,14 +295,15 @@ def viz_feature_subsampling():
                                         linewidth=2 if in_subset else 1))
             text_color = "#0f172a" if in_subset else "#cbd5e1"
             weight = "bold" if f == chosen else "normal"
-            ax.text(x0+pool_w/2, y+0.42, f, ha="center", va="center", fontsize=8.4,
+            ax.text(x0+pool_w/2, y+0.42, two_lines(f), ha="center", va="center", fontsize=9.2,
                     family="monospace", color=text_color, fontweight=weight)
         # arrow + chosen split
-        ax.add_patch(FancyArrowPatch((13.6, y+0.42), (14.2, y+0.42), arrowstyle="-|>",
+        ax.add_patch(FancyArrowPatch((14.5, y+0.42), (15.2, y+0.42), arrowstyle="-|>",
                                      mutation_scale=12, color=c, linewidth=1.8))
-        ax.text(13.9, y+0.95, "splits on", ha="center", fontsize=8, color=c)
-    ax.text(7, 0.2,
-            "max_features='sqrt' → each tree sees only √7 ≈ 3 features at every split. "
+        ax.text(15.3, y+0.42, f"splits on\n{chosen}", ha="left", va="center", fontsize=9.2,
+                color=c, fontweight="bold")
+    ax.text(8, 0.2,
+            "max_features='sqrt' → each tree sees only 3 features at every split (√13 ≈ 3.6). "
             "Different trees pick different splits even when one feature is genuinely strong.",
             ha="center", fontsize=10, color="#475569", style="italic")
     plt.savefig(OUT / "rf_feature_subsampling.png", **SAVE); plt.close(fig)
@@ -376,7 +378,9 @@ def viz_importance_stability():
     tree_imps   = np.zeros((n_runs, len(feature_cols)))
     forest_imps = np.zeros((n_runs, len(feature_cols)))
     for i in range(n_runs):
-        t = DecisionTreeClassifier(max_depth=None, random_state=i).fit(X_train, y_train)
+        # each single tree gets its own bootstrap sample, as in solution_feature_importance.py
+        idx = np.random.default_rng(i).integers(0, len(X_train), len(X_train))
+        t = DecisionTreeClassifier(max_depth=None, random_state=i).fit(X_train.iloc[idx], y_train.iloc[idx])
         tree_imps[i] = t.feature_importances_
         rf = RandomForestClassifier(n_estimators=100, random_state=i, n_jobs=-1).fit(X_train, y_train)
         forest_imps[i] = rf.feature_importances_
@@ -392,12 +396,12 @@ def viz_importance_stability():
     ax.barh(y_pos + w/2, forest_std[order], w, color=ACCENT, label="Random forest", edgecolor="white")
     ax.set_yticks(y_pos); ax.set_yticklabels(feats, fontsize=9.5)
     ax.invert_yaxis()
-    ax.set_xlabel("std of feature importance across 20 seeds  (lower = more stable)")
+    ax.set_xlabel("std of feature importance across 20 runs  (lower = more stable)")
     ax.set_title("Forest importances are dramatically more stable per feature")
     ax.legend(loc="lower right")
     ax.spines["top"].set_visible(False); ax.spines["right"].set_visible(False)
     ratio = tree_std.mean() / forest_std.mean()
-    ax.text(0.98, 0.02, f"mean σ ratio: {ratio:.1f}× more stable in the forest",
+    ax.text(0.98, 0.16, f"mean σ ratio: {ratio:.1f}× more stable in the forest",
             transform=ax.transAxes, ha="right", va="bottom",
             color=ACCENT, fontsize=10.5, fontweight="bold")
     plt.tight_layout()

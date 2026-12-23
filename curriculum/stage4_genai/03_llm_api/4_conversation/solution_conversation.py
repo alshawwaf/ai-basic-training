@@ -4,17 +4,20 @@
 # building a progressive incident investigation with context retention.
 # Works with Claude, OpenAI, Gemini, or Ollama -- whichever you have configured.
 #
-# Set ONE of:
-#   set ANTHROPIC_API_KEY=...
-#   set OPENAI_API_KEY=...
-#   set GOOGLE_API_KEY=...
-#   set OLLAMA_MODEL=huihui_ai/qwen3.5-abliterated:2B
+# Set ONE of these in the terminal in which you start this script:
+#   ANTHROPIC_API_KEY, OPENAI_API_KEY, GOOGLE_API_KEY,
+#   or OLLAMA_MODEL (a local model, e.g. huihui_ai/qwen3.5-abliterated:2B)
+#   PowerShell:      $env:ANTHROPIC_API_KEY="your-key-here"
+#   Command Prompt:  set ANTHROPIC_API_KEY=your-key-here
+#   Mac/Linux:       export ANTHROPIC_API_KEY="your-key-here"
 
 import sys
 import os
 
-# Import the shared LLM client (one directory up from )
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
+# The shared LLM client, llm_client.py, is two folders up from this script.
+sys.path.append(os.path.join(os.path.dirname(__file__), "..", ".."))
+# The training site runs a temporary copy, started in this folder, so look from here too.
+sys.path.append(os.path.join("..", ".."))
 from llm_client import get_client
 
 provider, client = get_client()

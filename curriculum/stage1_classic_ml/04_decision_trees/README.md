@@ -108,7 +108,7 @@ You have covered the concepts. Now build it yourself.
 ## Network Traffic Classifier with Decision Trees
 
 > Read first: [README.md](README.md)
-> Reference: Each exercise has a matching solution file (e.g. `1_how_trees_make_decisions/solution_decision_trees.py`)
+> Reference: Each exercise has a matching solution file (e.g. `1_how_trees_make_decisions/solution_how_trees_make_decisions.py`)
 
 ## What This Workshop Covers
 
@@ -125,7 +125,8 @@ In this workshop you will build a decision tree classifier that identifies four 
 
 ## Running a Solution
 
+Start it in the main folder of the project, the one that holds `curriculum`:
+
 ```bash
-cd "C:/Users/admin/Desktop/AI Basic Training"
-python stage1_classic_ml/04_decision_trees/1_how_trees_make_decisions/solution_decision_trees.py
+python curriculum/stage1_classic_ml/04_decision_trees/1_how_trees_make_decisions/solution_how_trees_make_decisions.py
 ```

@@ -116,7 +116,7 @@ You have covered the concepts. Now build it yourself.
 ## Feature Engineering: From Raw Logs to ML Features
 
 > Read first: [README.md](README.md)
-> Reference: Each exercise has a matching solution file (e.g. `1_why_raw_logs_fail/solution_feature_engineering.py`)
+> Reference: Each exercise has a matching solution file (e.g. `1_why_raw_logs_fail/solution_why_raw_logs_fail.py`)
 
 ## What This Workshop Covers
 
@@ -133,7 +133,8 @@ Raw firewall and NetFlow logs contain strings, IP addresses, timestamps, and pro
 
 ## Running an Exercise
 
+Start it in the main folder of the project, the one that holds `curriculum`:
+
 ```bash
-cd "C:/Users/admin/Desktop/AI Basic Training"
-python stage2_intermediate/01_feature_engineering/1_why_raw_logs_fail/solution_feature_engineering.py
+python curriculum/stage2_intermediate/01_feature_engineering/1_why_raw_logs_fail/solution_why_raw_logs_fail.py
 ```

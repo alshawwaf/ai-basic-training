@@ -4,13 +4,13 @@
     <h3>n_estimators: More Trees, Diminishing Returns</h3>
     <p>Adding trees always reduces variance, but the improvement shrinks quickly. The "elbow" where accuracy plateaus is typically around 100&ndash;200 trees.</p>
     <table class="info-table">
-        <thead><tr><th>n_estimators</th><th>Typical accuracy gain</th><th>Training time</th></tr></thead>
+        <thead><tr><th>n_estimators</th><th>Accuracy gain in this lesson</th><th>Training time</th></tr></thead>
         <tbody>
-            <tr><td>1 &rarr; 10</td><td>+3&ndash;5%</td><td>Low</td></tr>
-            <tr><td>10 &rarr; 50</td><td>+1&ndash;2%</td><td>Moderate</td></tr>
-            <tr><td>50 &rarr; 100</td><td>+0.3&ndash;0.5%</td><td>Moderate</td></tr>
-            <tr><td>100 &rarr; 500</td><td>+0.1%</td><td>High</td></tr>
-            <tr><td>500 &rarr; 1000</td><td>&lt; 0.05%</td><td>Very high</td></tr>
+            <tr><td>1 &rarr; 10</td><td>+9.5 points</td><td>Low</td></tr>
+            <tr><td>10 &rarr; 50</td><td>+1.5 points</td><td>Moderate</td></tr>
+            <tr><td>50 &rarr; 100</td><td>+0.7 points</td><td>Moderate</td></tr>
+            <tr><td>100 &rarr; 500</td><td>+0.2 points</td><td>High</td></tr>
+            <tr><td>500 &rarr; 1000</td><td>none</td><td>Very high</td></tr>
         </tbody>
     </table>
     <p>Beyond the elbow, you are paying CPU time for negligible accuracy gains.</p>
@@ -40,12 +40,12 @@ for n in n_trees:
         <thead><tr><th>max_features</th><th>Trees use</th><th>Effect</th></tr></thead>
         <tbody>
             <tr><td><code>None</code> (all)</td><td>All features at every split</td><td>Trees are similar &rarr; worse ensemble</td></tr>
-            <tr><td><code>'sqrt'</code> (default)</td><td>&radic;n_features &asymp; 2&ndash;3</td><td>Good diversity; most common choice</td></tr>
-            <tr><td><code>'log2'</code></td><td>log&#8322;(n_features)</td><td>More aggressive diversity</td></tr>
+            <tr><td><code>'sqrt'</code> (default)</td><td>&radic;13 &asymp; 3.6 &rarr; 3 features</td><td>Good diversity; most common choice</td></tr>
+            <tr><td><code>'log2'</code></td><td>log&#8322;(13) &asymp; 3.7 &rarr; 3 features</td><td>The same as <code>'sqrt'</code> here; more aggressive diversity when there are many features</td></tr>
             <tr><td><code>0.5</code></td><td>50% of features</td><td>Good for high-dimensional data</td></tr>
         </tbody>
     </table>
-    <p>For PE file features (7 features), <code>max_features='sqrt'</code> means 2&ndash;3 features per split.</p>
+    <p>For the PE file data (13 features), <code>max_features='sqrt'</code> means 3 features per split.</p>
 </div>
 
 <div class="card">

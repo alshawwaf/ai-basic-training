@@ -6,14 +6,23 @@
 
 HuggingFace models are task-specific (summarise this, classify that). A conversational LLM API gives you a general-purpose AI that you direct entirely through natural language instructions — the **system prompt**.
 
-This lesson works with **Claude, OpenAI, Gemini, or Ollama** — set whichever you have:
+This lesson works with **Claude, OpenAI, Gemini, or Ollama** — set whichever you have. In PowerShell:
 
-```bash
-set ANTHROPIC_API_KEY=...   # Claude  (recommended)
-set OPENAI_API_KEY=...      # OpenAI
-set GOOGLE_API_KEY=...      # Gemini  (free tier available)
-set OLLAMA_MODEL=huihui_ai/qwen3.5-abliterated:2B     # Ollama  (local, no key needed)
+```powershell
+# Claude (recommended)
+$env:ANTHROPIC_API_KEY="..."
+
+# OpenAI
+$env:OPENAI_API_KEY="..."
+
+# Gemini (free tier available)
+$env:GOOGLE_API_KEY="..."
+
+# Ollama (local, no key needed)
+$env:OLLAMA_MODEL="huihui_ai/qwen3.5-abliterated:2B"
 ```
+
+In the Command Prompt the first one is `set ANTHROPIC_API_KEY=...`, on Mac/Linux `export ANTHROPIC_API_KEY="..."`.
 
 The `llm_client.py` helper auto-detects which key is available and wraps it in a common interface, so the rest of the code is identical regardless of provider:
 
@@ -82,7 +91,7 @@ This is how you integrate Claude into automated security pipelines.
 ```bash
 pip install anthropic          # if using Claude
 pip install openai             # if using OpenAI
-pip install google-generativeai  # if using Gemini
+pip install google-genai       # if using Gemini
 pip install ollama             # if using Ollama (local)
 ```
 
@@ -105,9 +114,19 @@ Ollama lets you run open-source LLMs entirely on your own machine — no API key
    ollama pull huihui_ai/qwen3.5-abliterated:2B
    ```
 3. Set the environment variable — no API key needed:
+   ```powershell
+   # Windows, PowerShell
+   $env:OLLAMA_MODEL="huihui_ai/qwen3.5-abliterated:2B"
+   ```
+
+   ```bat
+   rem Windows, Command Prompt
+   set OLLAMA_MODEL=huihui_ai/qwen3.5-abliterated:2B
+   ```
+
    ```bash
-   set OLLAMA_MODEL=huihui_ai/qwen3.5-abliterated:2B   # Windows
-   export OLLAMA_MODEL=huihui_ai/qwen3.5-abliterated:2B  # Mac/Linux
+   # Mac/Linux
+   export OLLAMA_MODEL="huihui_ai/qwen3.5-abliterated:2B"
    ```
 
 All Stage 4 scripts will automatically use your local model. No code changes required.
@@ -172,18 +191,33 @@ Work through them in order.
 
 ## Setup
 
-Set at least one API key:
-```bash
-set ANTHROPIC_API_KEY=your-key-here   # Claude (recommended)
-set OPENAI_API_KEY=your-key-here      # OpenAI
-set GOOGLE_API_KEY=your-key-here      # Gemini
+Set at least one API key, in the terminal in which you start the exercise. For Claude (recommended):
+
+```powershell
+# Windows, PowerShell
+$env:ANTHROPIC_API_KEY="your-key-here"
 ```
+
+```bat
+rem Windows, Command Prompt
+set ANTHROPIC_API_KEY=your-key-here
+```
+
+```bash
+# Mac/Linux
+export ANTHROPIC_API_KEY="your-key-here"
+```
+
+For OpenAI the name is `OPENAI_API_KEY`, for Gemini `GOOGLE_API_KEY`.
+
+The **Run** button of the training site never passes a key on, so start these scripts in your own terminal.
 
 ## Running an Exercise
 
+Start it in the main folder of the project, the one that holds `curriculum`:
+
 ```bash
-cd "C:/Users/admin/Desktop/AI Basic Training"
-python stage4_genai/03_llm_api/1_first_api_call/solution_llm_api.py
+python curriculum/stage4_genai/03_llm_api/1_first_api_call/solution_first_api_call.py
 ```
 
 ## Tips

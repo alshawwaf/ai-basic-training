@@ -154,4 +154,4 @@ for query in ["attack", "network", "detected"]:
         bar = "#" * int(max(0, sim) * 20)
         print(f"  {rank}. {word:<12} {sim:+.4f}  {bar}")
 
-print("\n--- Exercise 2 complete. Move to ../3_attention/solution.py ---")
+print("\n--- Exercise 2 complete. Move to ../3_attention/solution_attention.py ---")

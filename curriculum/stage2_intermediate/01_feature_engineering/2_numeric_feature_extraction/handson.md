@@ -87,10 +87,12 @@ Run your file. You should see:
 TASK 1 — Parse duration, compute bytes_per_second
 ============================================================
 duration_str  bytes_sent  duration_parsed  bytes_per_second
-       2.34s        8700             2.34            3718.0
+       1.65s        1082             1.65        655.757576
 ...
 bytes_per_second stats:
-mean: ~3500
+mean       9346.1
+...
+max      217244.4
 ```
 
 ---
@@ -124,12 +126,14 @@ Run your file. You should see:
 TASK 2 — packet_rate and bytes_ratio
 ============================================================
 packet_rate stats:
-mean    ~8.2
-max    ~180.0
+mean      33.13
 ...
+max      750.00
+
 bytes_ratio stats (sent/received):
-mean    ~0.85
-max     ~32.1
+mean       2.66
+...
+max       48.92
 ```
 
 ---
@@ -156,10 +160,10 @@ Run your file. You should see:
 TASK 3 — Port risk score
 ============================================================
 port_risk_score distribution:
-  Risk=1: ~120 connections  (HTTP/HTTPS — normal)
-  Risk=2:  ~50 connections  (DNS/8080/unknown)
-  Risk=3:  ~20 connections  (SSH)
-  Risk=5:  ~16 connections  (RDP — risky!)
+  Risk=1: 118 connections  (HTTP/HTTPS — normal)
+  Risk=2:  46 connections  (DNS/8080/unknown)
+  Risk=3:  27 connections  (SSH)
+  Risk=5:   9 connections  (RDP — risky!)
 ```
 
 ---

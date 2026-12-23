@@ -154,4 +154,4 @@ print(f"3-layer accuracy gap: {acc_gap:.4f}")
 print(f"5-layer accuracy gap: {deep_gap:.4f}")
 print("Deeper without regularisation = worse generalisation gap.")
 
-print("\n--- Exercise 1 complete. Move to ../2_add_dropout/solution.py ---")
+print("\n--- Exercise 1 complete. Move to ../2_add_dropout/solution_add_dropout.py ---")

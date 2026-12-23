@@ -7,7 +7,7 @@ This is a packaged version of the Stage 4 Security Analyst Assistant designed fo
 | File | Purpose |
 |------|---------|
 | `demo_assistant.py` | The RAG assistant application (Stage 4 capstone) |
-| `data/` | Detection engineering guides used as the retrieval corpus |
+| [`curriculum/stage4_genai/data/`](../../curriculum/stage4_genai/data/) | Detection engineering guides used as the retrieval corpus (shared with Stage 4) |
 | `demo_script.md` | A 5-minute customer-facing presentation script |
 | `architecture.md` | One-page RAG architecture explainer for technical buyers |
 | `demo_queries.md` | 10 pre-built demo queries with expected behaviour notes |
@@ -26,19 +26,34 @@ This is a packaged version of the Stage 4 Security Analyst Assistant designed fo
 
 ## Quick Start
 
-```bash
-# 1. Set your API key
-export ANTHROPIC_API_KEY="sk-ant-..."
+1. Set your API key, in the terminal in which you start the assistant:
 
-# 2. Run the assistant
-python demo_assistant.py
-```
+   ```powershell
+   # Windows, PowerShell
+   $env:ANTHROPIC_API_KEY="your-key-here"
+   ```
 
-The assistant will automatically load and embed every `.md` file in the `data/` folder, then present an interactive prompt where you can ask security questions.
+   ```bat
+   rem Windows, Command Prompt
+   set ANTHROPIC_API_KEY=your-key-here
+   ```
+
+   ```bash
+   # Mac/Linux
+   export ANTHROPIC_API_KEY="your-key-here"
+   ```
+
+2. Run the assistant:
+
+   ```bash
+   python demo_assistant.py
+   ```
+
+The assistant will automatically load and embed every `.md` file in the `curriculum/stage4_genai/data/` folder, then present an interactive prompt where you can ask security questions.
 
 ## How to Customise
 
-**Add your own documents:** Drop any `.md` file into the `data/` folder. The assistant chunks and embeds documents at startup, so new files are picked up automatically on the next run. Good candidates include:
+**Add your own documents:** Drop any `.md` file into the `curriculum/stage4_genai/data/` folder. The assistant chunks and embeds documents at startup, so new files are picked up automatically on the next run. Good candidates include:
 
 - Internal runbooks and playbooks
 - Threat intelligence reports

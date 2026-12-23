@@ -67,7 +67,7 @@ Participants are encouraged to **add their own documents** to this folder for th
 
 ### In the Demo Kit
 
-The `demo_kit/demo_assistant.py` loads all `.md` files from this folder at startup.
+The `ops/demo_kit/demo_assistant.py` loads all `.md` files from this folder at startup.
 
 ---
 

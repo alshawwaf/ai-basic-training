@@ -6,8 +6,6 @@
 
 import numpy as np
 import pandas as pd
-import matplotlib
-matplotlib.use('Agg')
 import matplotlib.pyplot as plt
 from sklearn.tree import DecisionTreeClassifier
 from sklearn.model_selection import train_test_split
@@ -116,8 +114,8 @@ plt.title('Overfitting Demo: Train vs Validation Accuracy')
 plt.legend()
 plt.grid(True, alpha=0.3)
 plt.tight_layout()
-plt.savefig('stage2_intermediate/lesson4_ex1_overfitting.png')
-plt.close()
+plt.savefig('lesson4_ex1_overfitting.png')
+plt.show()
 print("Overfitting plot saved.")
 
 # ============================================================
@@ -137,4 +135,4 @@ for d in key_depths:
     va = val_accs[d - 1]
     print(f"{d:>5} | {tr:>7.3f} | {va:>7.3f} | {tr - va:>8.3f}")
 
-print("\n--- Exercise 1 complete. Move to ../2_bias_variance/solution.py ---")
+print("\n--- Exercise 1 complete. Move to ../2_bias_variance/solution_bias_variance.py ---")

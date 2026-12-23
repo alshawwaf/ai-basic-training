@@ -167,4 +167,4 @@ print(f"5 repeated predictions on same input: all identical = {all_same}")
 if all_same:
     print("Confirmed: Dropout is disabled during inference (model.predict).")
 
-print("\n--- Exercise 2 complete. Move to ../3_batch_normalisation/solution.py ---")
+print("\n--- Exercise 2 complete. Move to ../3_batch_normalisation/solution_batch_normalisation.py ---")

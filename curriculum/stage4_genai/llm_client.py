@@ -3,11 +3,16 @@
 # Auto-detects whichever API key / local model you have configured and wraps
 # it in a common interface so all Stage 4 scripts work regardless of provider.
 #
-# Supported providers (in priority order):
-#   Claude  → set ANTHROPIC_API_KEY   (https://console.anthropic.com)
-#   OpenAI  → set OPENAI_API_KEY      (https://platform.openai.com)
-#   Gemini  → set GOOGLE_API_KEY      (https://aistudio.google.com)
-#   Ollama  → set OLLAMA_MODEL=huihui_ai/qwen3.5-abliterated:2B  (local, no key needed — https://ollama.com)
+# Supported providers (in priority order), and the variable that switches each one on:
+#   Claude  → ANTHROPIC_API_KEY   (https://console.anthropic.com)
+#   OpenAI  → OPENAI_API_KEY      (https://platform.openai.com)
+#   Gemini  → GOOGLE_API_KEY      (https://aistudio.google.com)
+#   Ollama  → OLLAMA_MODEL        (local, no key needed — https://ollama.com)
+#
+# Set it in your own terminal and start the script there:
+#   PowerShell:      $env:ANTHROPIC_API_KEY="your-key-here"
+#   Command Prompt:  set ANTHROPIC_API_KEY=your-key-here
+#   Mac/Linux:       export ANTHROPIC_API_KEY="your-key-here"
 #
 # Usage:
 #   from llm_client import get_client
@@ -38,11 +43,18 @@ def get_client():
         return "ollama", _OllamaClient(model)
     else:
         print(
-            "\nNo provider configured. Choose one:\n"
-            "  set ANTHROPIC_API_KEY=...    (Claude — cloud)\n"
-            "  set OPENAI_API_KEY=...       (OpenAI — cloud)\n"
-            "  set GOOGLE_API_KEY=...       (Gemini — cloud, free tier)\n"
-            "  set OLLAMA_MODEL=huihui_ai/qwen3.5-abliterated:2B   (Ollama — local, no key needed)\n"
+            "\nNo provider configured. Set ONE of these in your own terminal and start the script there:\n"
+            "  ANTHROPIC_API_KEY   (Claude — cloud)\n"
+            "  OPENAI_API_KEY      (OpenAI — cloud)\n"
+            "  GOOGLE_API_KEY      (Gemini — cloud, free tier)\n"
+            "  OLLAMA_MODEL        (Ollama — local, no key needed, e.g. huihui_ai/qwen3.5-abliterated:2B)\n"
+            "\n"
+            "How to set it, here for Claude:\n"
+            "  PowerShell:      $env:ANTHROPIC_API_KEY=\"your-key-here\"\n"
+            "  Command Prompt:  set ANTHROPIC_API_KEY=your-key-here\n"
+            "  Mac/Linux:       export ANTHROPIC_API_KEY=\"your-key-here\"\n"
+            "\n"
+            "The Run button of the training site never passes a key on, so there you always see this message.\n"
         )
         return "none", None
 
@@ -82,7 +94,11 @@ class _ClaudeClient:
 
 
 class _OpenAIClient:
-    """OpenAI — gpt-4o-mini (fast and cheap; swap model for gpt-4o if needed)"""
+    """OpenAI — gpt-6-luna (fast and cheap; others: https://developers.openai.com/api/docs/models)
+
+    max_completion_tokens counts the thinking that this model does before it answers. With the small
+    limits of these lessons that could leave no answer, so reasoning_effort="none" switches it off.
+    """
 
     def __init__(self):
         try:
@@ -90,24 +106,26 @@ class _OpenAIClient:
         except ImportError:
             raise ImportError("Run: pip install openai")
         self._client = OpenAI()
-        self.model = "gpt-4o-mini"
+        self.model = "gpt-6-luna"
 
     def chat(self, system: str, messages: list, max_tokens: int = 600) -> str:
-        full = [{"role": "system", "content": system}] + messages
+        full = [{"role": "developer", "content": system}] + messages
         response = self._client.chat.completions.create(
             model=self.model,
             messages=full,
-            max_tokens=max_tokens,
+            max_completion_tokens=max_tokens,
+            reasoning_effort="none",
         )
         return response.choices[0].message.content
 
     def stream(self, system: str, messages: list, max_tokens: int = 600):
         """Yield text chunks as they arrive."""
-        full = [{"role": "system", "content": system}] + messages
+        full = [{"role": "developer", "content": system}] + messages
         stream = self._client.chat.completions.create(
             model=self.model,
             messages=full,
-            max_tokens=max_tokens,
+            max_completion_tokens=max_tokens,
+            reasoning_effort="none",
             stream=True,
         )
         for chunk in stream:
@@ -117,19 +135,22 @@ class _OpenAIClient:
 
 
 class _GeminiClient:
-    """Google Gemini — gemini-1.5-flash"""
+    """Google Gemini — gemini-3.5-flash-lite (has a free tier; others: https://aistudio.google.com/docs/models)
+
+    max_output_tokens counts the thinking too. This model hardly thinks before it answers; a bigger
+    one does, and then the small limits of these lessons could leave no answer.
+    """
 
     def __init__(self):
         try:
-            import google.generativeai as genai
+            from google import genai
         except ImportError:
-            raise ImportError("Run: pip install google-generativeai")
-        genai.configure(api_key=os.environ["GOOGLE_API_KEY"])
-        self._genai = genai
-        self.model = "gemini-1.5-flash"
+            raise ImportError("Run: pip install google-genai")
+        self._client = genai.Client(api_key=os.environ["GOOGLE_API_KEY"])
+        self.model = "gemini-3.5-flash-lite"
 
     def _build_prompt(self, system: str, messages: list) -> str:
-        """Gemini uses a single prompt string rather than a message list."""
+        """Put the system prompt and the messages into one prompt string for Gemini."""
         parts = [system, ""]
         for msg in messages:
             role = "User" if msg["role"] == "user" else "Assistant"
@@ -138,20 +159,19 @@ class _GeminiClient:
         return "\n".join(parts)
 
     def chat(self, system: str, messages: list, max_tokens: int = 600) -> str:
-        model = self._genai.GenerativeModel(self.model)
-        response = model.generate_content(
-            self._build_prompt(system, messages),
-            generation_config={"max_output_tokens": max_tokens},
+        response = self._client.models.generate_content(
+            model=self.model,
+            contents=self._build_prompt(system, messages),
+            config={"max_output_tokens": max_tokens},
         )
-        return response.text
+        return response.text or ""  # text is None when the limit left no room for an answer
 
     def stream(self, system: str, messages: list, max_tokens: int = 600):
         """Yield text chunks as they arrive."""
-        model = self._genai.GenerativeModel(self.model)
-        response = model.generate_content(
-            self._build_prompt(system, messages),
-            generation_config={"max_output_tokens": max_tokens},
-            stream=True,
+        response = self._client.models.generate_content_stream(
+            model=self.model,
+            contents=self._build_prompt(system, messages),
+            config={"max_output_tokens": max_tokens},
         )
         for chunk in response:
             if chunk.text:
@@ -163,7 +183,7 @@ class _OllamaClient:
 
     Install Ollama: https://ollama.com
     Pull a model:   ollama pull huihui_ai/qwen3.5-abliterated:2B
-    Set env var:    set OLLAMA_MODEL=huihui_ai/qwen3.5-abliterated:2B
+    Set env var:    OLLAMA_MODEL to huihui_ai/qwen3.5-abliterated:2B
     """
 
     def __init__(self, model: str):

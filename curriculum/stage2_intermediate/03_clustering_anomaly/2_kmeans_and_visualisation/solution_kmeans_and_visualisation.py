@@ -6,8 +6,6 @@
 
 import numpy as np
 import pandas as pd
-import matplotlib
-matplotlib.use('Agg')
 import matplotlib.pyplot as plt
 from sklearn.cluster import KMeans
 from sklearn.decomposition import PCA
@@ -101,7 +99,9 @@ pca = PCA(n_components=2, random_state=42)
 X_2d = pca.fit_transform(X_scaled)
 print(f"PCA explained variance: {pca.explained_variance_ratio_}")
 
-colours = ['steelblue', 'red', 'green', 'orange']
+# The same colours as in TASK 3, so that the two pictures can be compared:
+# cluster 0 is mostly benign, 1 exfil, 2 port_scan, 3 DoS.
+colours = ['steelblue', 'green', 'orange', 'red']
 plt.figure(figsize=(9, 7))
 for c in range(4):
     mask = cluster_labels == c
@@ -117,8 +117,8 @@ plt.ylabel('PC2')
 plt.title('K-Means Clusters in PCA Space')
 plt.legend()
 plt.tight_layout()
-plt.savefig('stage2_intermediate/lesson3_ex2_clusters.png')
-plt.close()
+plt.savefig('lesson3_ex2_clusters.png')
+plt.show()
 print("Cluster scatter plot saved.")
 
 # ============================================================
@@ -142,8 +142,8 @@ plt.ylabel('PC2')
 plt.title('True Class Labels in PCA Space')
 plt.legend()
 plt.tight_layout()
-plt.savefig('stage2_intermediate/lesson3_ex2_true_labels.png')
-plt.close()
+plt.savefig('lesson3_ex2_true_labels.png')
+plt.show()
 print("True label scatter plot saved.")
 
 # ============================================================
@@ -167,4 +167,4 @@ for c in range(4):
     purity   = count / total
     print(f"{c:>7} | {dominant:>14} | {purity:>7.1%} | {total:>5}")
 
-print("\n--- Exercise 2 complete. Move to ../3_choosing_k/solution.py ---")
+print("\n--- Exercise 2 complete. Move to ../3_choosing_k/solution_choosing_k.py ---")

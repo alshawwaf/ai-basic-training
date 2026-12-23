@@ -38,7 +38,7 @@ The diagnostic plot shows:
 
 <div class="lecture-visual">
   <img src="/static/lecture_assets/cv_overfit_curve.png" alt="Line chart of accuracy versus max_depth from 1 to 20. The cyan training-accuracy line rises from 0.73 at depth 1 to 1.0 by depth 12 and stays flat. The red validation-accuracy line rises to a peak around 0.84 at depth 6 and stays roughly flat afterwards. A green dashed vertical line marks the sweet spot at depth 6. An orange double-headed arrow at depth 20 labels the train-val gap as 0.18.">
-  <div class="vis-caption">Real lab numbers from <code>solution_overfitting_demo.py</code>. Train climbs to 1.000 by depth 12, validation peaks at depth 6 and never recovers. The widening gap on the right is overfitting in plain sight.</div>
+  <div class="vis-caption">Real lab numbers from <code>solution_overfitting_demo.py</code>. Train climbs to 1.000 by depth 15, validation peaks at depth 6 and never recovers. The widening gap on the right is overfitting in plain sight.</div>
 </div>
 
 The **overfitting point** is where the gap between training and validation becomes "too large" — typically where validation accuracy starts to decline or plateau while training continues to rise.
@@ -57,7 +57,7 @@ Sweep max_depth 1–20. Record train accuracy and validation accuracy for each. 
 Plot the two curves. Identify the depth where validation accuracy is highest. Mark it on the plot.
 
 ### Task 4 (BONUS) — Report the Gap at Key Depths
-Print the train-val gap at depths 1, 5 (sweet spot), 10, and 20. Show how the gap grows.
+Print the train-val gap at depths 1, 5 (just before the sweet spot), 10, and 20. Show how the gap grows.
 
 ---
 
@@ -73,7 +73,7 @@ TASK 2 — Depth sweep:
 Depth | Train Acc | Val Acc | Gap
     1 |   0.728   |  0.743  | -0.015
     5 |   0.897   |  0.825  |  0.072
-    6 |   0.917   |  0.845  |  0.072  ← best val
+    6 |   0.930   |  0.845  |  0.085  ← best val
    10 |   0.991   |  0.820  |  0.171
    20 |   1.000   |  0.818  |  0.182
 

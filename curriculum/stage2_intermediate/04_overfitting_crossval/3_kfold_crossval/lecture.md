@@ -31,7 +31,7 @@ Final estimate: **mean ± std** of the five scores (e.g. `0.828 ± 0.023`). Ever
 
 <div class="lecture-visual">
   <img src="/static/lecture_assets/cv_single_vs_kfold.png" alt="Bar chart comparing three measurement methods at depth=5. Grey bar: single 80/20 split, single number 0.812. Cyan bar: 5-fold CV mean 0.828 with orange error bars and 5 individual fold dots. Violet bar: 10-fold CV mean 0.825 with orange error bars and 10 individual fold dots.">
-  <div class="vis-caption">Real lab numbers. The single split happened to land at 0.812; CV reveals the true distribution is 0.828 ± 0.023. The single number was misleading by more than one standard deviation.</div>
+  <div class="vis-caption">Real lab numbers. The single split happened to land at 0.812; CV reveals the true distribution is 0.828 ± 0.023. The single number is about two thirds of a standard deviation too low, and on its own it does not tell you that.</div>
 </div>
 
 Every sample is used as both training and test exactly once. The K scores give you a distribution — mean and std — that is far more reliable than a single split.
@@ -50,7 +50,7 @@ Every sample is used as both training and test exactly once. The K scores give y
 For datasets with 2000+ samples, 5-fold is usually sufficient. 10-fold is used when data is scarce.
 
 <div class="lecture-visual">
-  <img src="/static/lecture_assets/cv_depth_sweep.png" alt="Line chart of 5-fold cross-validation accuracy versus max_depth from 1 to 15. Cyan line with markers; light cyan ±1 std band wrapping it. The mean climbs from 0.74 at depth 1 to a peak around 0.83 at depth 8, then plateaus. A green dashed vertical line marks the best depth at 8.">
+  <img src="/static/lecture_assets/cv_depth_sweep.png" alt="Line chart of 5-fold cross-validation accuracy versus max_depth from 1 to 15. Cyan line with markers; light cyan ±1 std band wrapping it. The mean climbs from 0.72 at depth 1 to a peak around 0.83 at depth 8, then plateaus. A green dashed vertical line marks the best depth at 8.">
   <div class="vis-caption">CV-based depth sweep on the same lab data. The shaded ±1σ band shows you not just the best depth but how confident the answer is — a depth where the band is narrow is a more trustworthy choice.</div>
 </div>
 
@@ -62,7 +62,7 @@ For datasets with 2000+ samples, 5-fold is usually sufficient. 10-fold is used w
 Compare a single 80/20 split score to 5-fold CV mean±std. Show the confidence you gain from CV.
 
 ### Task 2 — 5-Fold vs 10-Fold Comparison
-Run both. Compare mean and std of scores. Show that 10-fold has slightly lower variance.
+Run both. Compare mean and std of scores. Show that the means are almost the same, and that the 10 scores spread a little more because each fold is smaller.
 
 ### Task 3 — CV for Multiple Depths
 Run 5-fold CV for depths 1-10. Plot mean CV accuracy ± std. Compare to the single-split validation curve from Exercise 1.
@@ -78,18 +78,18 @@ Verify that `cross_val_score` preserves class balance in each fold. Print the cl
 TASK 1:
 Single split score:    0.812
 5-fold CV: 0.828 ± 0.023
-Single split is below the CV mean by ~1 std — exactly the kind of misleading
+Single split is below the CV mean by ~0.7 std — exactly the kind of misleading
 single number CV is meant to expose.
 
 TASK 2:
-5-fold  CV: 0.828 ± 0.023
-10-fold CV: 0.825 ± 0.025  (very similar; both are reliable)
+5-fold  CV: mean=0.828, std=0.0231
+10-fold CV: mean=0.825, std=0.0255  (very similar; both are reliable)
 
 TASK 3:
 Depth | CV Mean | CV Std
-    1 |  0.738  | 0.018
+    1 |  0.719  | 0.037
     5 |  0.828  | 0.023
-    8 |  0.831  | 0.022  ← best
+    8 |  0.831  | 0.019  ← best
    15 |  0.825  | 0.020
 ```
 

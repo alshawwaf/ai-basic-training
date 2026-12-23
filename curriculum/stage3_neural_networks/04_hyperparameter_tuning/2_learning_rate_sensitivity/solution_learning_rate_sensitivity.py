@@ -120,4 +120,4 @@ print(f"  lr=0.001  : {val_acc1:.4f}  (good)")
 print(f"  lr=0.1    : {val_acc2:.4f}  (too high — overshooting)")
 print(f"  lr=0.00001: {val_acc3:.4f}  (too low — barely learning)")
 
-print("\n--- Exercise 2 complete. Move to ../3_batch_size_effects/solution.py ---")
+print("\n--- Exercise 2 complete. Move to ../3_batch_size_effects/solution_batch_size_effects.py ---")

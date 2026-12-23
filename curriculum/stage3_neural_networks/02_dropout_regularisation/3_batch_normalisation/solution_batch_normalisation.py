@@ -191,4 +191,4 @@ print(f"Asymm train loss std (first 20 epochs):    {asymm_std:.4f}")
 if asymm_std > full_bn_std:
     print("Asymmetric placement shows noisier training — consistent BN is better.")
 
-print("\n--- Exercise 3 complete. Move to ../4_early_stopping/solution.py ---")
+print("\n--- Exercise 3 complete. Move to ../4_early_stopping/solution_early_stopping.py ---")

@@ -322,7 +322,7 @@ ax.axvline(best_cv_depth, color=GREEN, linestyle='--', lw=2,
            label=f'Best depth = {best_cv_depth}')
 ax.set_xlabel('max_depth')
 ax.set_ylabel('Accuracy (5-fold CV)')
-ax.set_title('Cross-validated accuracy vs depth — picks the same sweet spot, with confidence')
+ax.set_title('Cross-validated accuracy vs depth — a mean and a spread for every depth')
 ax.set_xticks(ds)
 ax.legend(loc='lower right')
 ax.grid(True, alpha=0.3)

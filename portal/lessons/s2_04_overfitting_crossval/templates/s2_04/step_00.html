@@ -56,11 +56,11 @@ plt.show()</code></pre>
     <table class="info-table">
         <thead><tr><th>Depth</th><th>Train Acc</th><th>Val Acc</th><th>Gap</th><th>Diagnosis</th></tr></thead>
         <tbody>
-            <tr><td>1</td><td>~0.65</td><td>~0.65</td><td>~0%</td><td>Underfitting &mdash; too simple</td></tr>
-            <tr><td>3</td><td>~0.93</td><td>~0.92</td><td>~1%</td><td>Learning real patterns</td></tr>
-            <tr><td>5</td><td>~0.99</td><td>~0.97</td><td>~2%</td><td>Sweet spot &mdash; best validation</td></tr>
-            <tr><td>10</td><td>1.00</td><td>~0.95</td><td>~5%</td><td>Starting to overfit</td></tr>
-            <tr><td>20</td><td>1.00</td><td>~0.94</td><td>~6%</td><td>Overfitting &mdash; memorising noise</td></tr>
+            <tr><td>1</td><td>0.728</td><td>0.743</td><td>&minus;0.015</td><td>Underfitting &mdash; too simple</td></tr>
+            <tr><td>3</td><td>0.843</td><td>0.762</td><td>0.080</td><td>Learning real patterns</td></tr>
+            <tr><td>6</td><td>0.930</td><td>0.845</td><td>0.085</td><td>Sweet spot &mdash; best validation</td></tr>
+            <tr><td>10</td><td>0.991</td><td>0.820</td><td>0.171</td><td>Overfitting &mdash; validation falls while training climbs</td></tr>
+            <tr><td>20</td><td>1.000</td><td>0.818</td><td>0.182</td><td>Overfitting &mdash; memorising noise</td></tr>
         </tbody>
     </table>
     <p>The <strong>overfitting point</strong> is where the gap between training and validation grows while validation accuracy stops improving or drops. Pick the depth just before this happens.</p>

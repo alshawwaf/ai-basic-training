@@ -17,7 +17,7 @@ Create a new file called `03_structured_output.py` in this folder.
 ```python
 import json
 import sys, os
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..'))
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', '..'))
 from llm_client import get_client
 
 provider, client = get_client()

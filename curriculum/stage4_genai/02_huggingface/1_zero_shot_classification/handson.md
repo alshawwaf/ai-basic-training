@@ -9,7 +9,7 @@
 If you haven't already, activate your virtual environment and install the libraries used throughout Stage 4:
 
 ```bash
-pip install transformers sentence-transformers anthropic openai google-generativeai ollama
+pip install transformers sentence-transformers anthropic openai google-genai ollama
 ```
 
 > You only need to do this once. If you have already installed these packages, skip to Step 1.

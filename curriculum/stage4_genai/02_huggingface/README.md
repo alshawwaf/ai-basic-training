@@ -118,9 +118,10 @@ pip install transformers sentence-transformers torch
 
 ## Running an Exercise
 
+Start it in the main folder of the project, the one that holds `curriculum`:
+
 ```bash
-cd "C:/Users/admin/Desktop/AI Basic Training"
-python stage4_genai/02_huggingface/1_zero_shot_classification/solution_huggingface.py
+python curriculum/stage4_genai/02_huggingface/1_zero_shot_classification/solution_zero_shot_classification.py
 ```
 
 ## Tips

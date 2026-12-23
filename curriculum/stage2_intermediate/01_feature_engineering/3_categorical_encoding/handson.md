@@ -76,7 +76,7 @@ LabelEncoder mapping:
   TCP  → 1
   UDP  → 2
 
-First 10 encoded values: [1 2 1 ...]
+First 10 encoded values: [1 0 2 1 1 1 1 2 2 2]
 ```
 
 ---
@@ -110,10 +110,11 @@ Feature names: ['protocol_TCP', 'protocol_UDP']
 (First category dropped is the reference = ICMP)
 
 First 5 rows:
-  protocol_TCP  protocol_UDP  original
-       1.0           0.0          TCP
-       0.0           1.0          UDP
-       ...
+ protocol_TCP  protocol_UDP original
+          1.0           0.0      TCP
+          0.0           0.0     ICMP
+          0.0           1.0      UDP
+          ...
 ```
 
 ---
@@ -145,10 +146,12 @@ Run your file. You should see:
 TASK 3 — pd.get_dummies comparison
 ============================================================
 get_dummies result (first 5 rows):
-  proto_TCP  proto_UDP
-      1          0
-      0          1
-      ...
+ proto_TCP  proto_UDP
+      True      False
+     False      False
+     False       True
+       ...
+
 get_dummies matches OneHotEncoder: True
 ```
 
@@ -186,8 +189,8 @@ Run your file. You should see:
 ```
 TASK 4 (BONUS) — LabelEncoded vs OneHotEncoded model accuracy
 ============================================================
-LabelEncoded       accuracy: ~0.847
-OneHotEncoded      accuracy: ~0.863
+LabelEncoded       accuracy: 0.875
+OneHotEncoded      accuracy: 0.875
 ```
 
 ---

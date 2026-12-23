@@ -42,7 +42,7 @@ X_2d = pca.fit_transform(X_scaled)
 ```
 
 <div class="lecture-visual">
-  <img src="/static/lecture_assets/cluster_kmeans_pca.png" alt="2D PCA scatter plot of 3000 connections coloured by K-Means cluster. Four overlapping but distinct clusters in cyan, orange, green, and red. Four black X markers mark the centroids in PCA space.">
+  <img src="/static/lecture_assets/cluster_kmeans_pca.png" alt="2D PCA scatter plot of 3000 connections coloured by K-Means cluster. Four overlapping but distinct clusters in cyan, green, orange, and red, each in the colour of the traffic type it mostly holds. Four black X markers mark the centroids in PCA space.">
   <div class="vis-caption">Real lab K-Means run with K=4 on the 6-D scaled features, projected to 2-D with PCA. Four clusters, four centroids — and they roughly correspond to the four traffic types.</div>
 </div>
 

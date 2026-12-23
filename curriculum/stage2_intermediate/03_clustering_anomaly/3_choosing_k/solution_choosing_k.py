@@ -3,10 +3,14 @@
 # Goal: Use the Elbow method (inertia) and Silhouette scores to
 #       determine the optimal number of clusters for network traffic.
 
+import os
+
+# One thread is enough for this small dataset. With many threads K-Means mostly waits when the
+# computer is busy, and the training site stops a script after two minutes.
+os.environ.setdefault("OMP_NUM_THREADS", "1")
+
 import numpy as np
 import pandas as pd
-import matplotlib
-matplotlib.use('Agg')
 import matplotlib.pyplot as plt
 from sklearn.cluster import KMeans
 from sklearn.metrics import silhouette_score, silhouette_samples
@@ -94,8 +98,8 @@ plt.ylabel('Inertia')
 plt.title('Elbow Method')
 plt.grid(True, alpha=0.3)
 plt.tight_layout()
-plt.savefig('stage2_intermediate/lesson3_ex3_elbow.png')
-plt.close()
+plt.savefig('lesson3_ex3_elbow.png')
+plt.show()
 print("Elbow plot saved.")
 
 # ============================================================
@@ -127,8 +131,8 @@ plt.ylabel('Silhouette Score')
 plt.title('Silhouette Score vs K')
 plt.grid(True, alpha=0.3)
 plt.tight_layout()
-plt.savefig('stage2_intermediate/lesson3_ex3_silhouette.png')
-plt.close()
+plt.savefig('lesson3_ex3_silhouette.png')
+plt.show()
 print("Silhouette plot saved.")
 
 # ============================================================
@@ -184,8 +188,8 @@ ax.set_ylabel('Samples (grouped by cluster)')
 ax.set_title('Silhouette Diagram (K=4, 500-sample subset)')
 ax.legend()
 plt.tight_layout()
-plt.savefig('stage2_intermediate/lesson3_ex3_silhouette_diagram.png')
-plt.close()
+plt.savefig('lesson3_ex3_silhouette_diagram.png')
+plt.show()
 print("Silhouette diagram created (sample of 500 points).")
 
-print("\n--- Exercise 3 complete. Move to ../4_anomaly_scoring/solution.py ---")
+print("\n--- Exercise 3 complete. Move to ../4_anomaly_scoring/solution_anomaly_scoring.py ---")

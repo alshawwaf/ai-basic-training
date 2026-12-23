@@ -13,16 +13,16 @@
 
 ## Concept: Stability of Feature Importances
 
-A single decision tree's feature importance depends heavily on which training sample it saw. Two trees trained with different random seeds can produce very different importance rankings.
+A single decision tree's feature importance depends heavily on which training sample it saw. Two trees trained on different samples of the same data can produce very different importance rankings.
 
 A random forest averages importances over 100 trees, each trained on a different bootstrap sample. This produces a stable ranking — retrain with a different seed and the top features remain roughly the same.
 
 **Measuring stability:**
-Train the model 20 times with different seeds. For each feature, compute the std of its importance across runs. A small std means the feature's importance is consistent and trustworthy.
+Train 20 single trees, each on its own bootstrap sample, and 20 forests with different seeds. For each feature, compute the std of its importance across the runs. A small std means the feature's importance is consistent and trustworthy. (The 20 forests all see the same data here. If each forest gets its own sample too, they are still the more stable ones, but by about 3x instead of 6x.)
 
 <div class="lecture-visual">
-  <img src="/static/lecture_assets/rf_importance_stability.png" alt="Grouped horizontal bar chart. Each row is one PE feature; the red bar (single tree) is the std of that feature's importance across 20 seeds and the cyan bar (random forest) is the same std for the forest. Every feature shows a much shorter cyan bar than red bar. Bottom-right annotation: mean σ ratio approximately 7x more stable in the forest.">
-  <div class="vis-caption">Per-feature standard deviation across 20 seeds. The cyan forest bars are dramatically shorter — that is what "stable importance" looks like in numbers.</div>
+  <img src="/static/lecture_assets/rf_importance_stability.png" alt="Grouped horizontal bar chart. Each row is one PE feature; the red bar (single tree) is the std of that feature's importance across 20 trees, each trained on its own bootstrap sample, and the cyan bar (random forest) is the same std across 20 forests. Every feature shows a much shorter cyan bar than red bar. Bottom-right annotation: mean σ ratio 6.2x more stable in the forest.">
+  <div class="vis-caption">Per-feature standard deviation across 20 runs, each single tree on its own bootstrap sample. The cyan forest bars are dramatically shorter — that is what "stable importance" looks like in numbers.</div>
 </div>
 
 <div class="lecture-visual">
@@ -39,10 +39,9 @@ Train the model 20 times with different seeds. For each feature, compute the std
 | Feature | High value in malware | Security reason |
 |---------|----------------------|-----------------|
 | `file_entropy` | ~7.2 (near maximum) | Packed/encrypted malware has high entropy |
-| `has_packer_sig` | 68% vs 5% for benign | Packers are used to evade AV detection |
-| `virtual_size_ratio` | ~2.8 (large unpacked sections) | Malware unpacks itself in memory |
-| `import_entropy` | Lower — fewer, specific imports | Malware uses targeted API calls (e.g., CreateRemoteThread) |
-| `num_imports` | Lower — fewer imports | Malware minimises its import table to evade static analysis |
+| `packer_detected` | 65% vs 5% for benign | Packers are used to evade AV detection |
+| `virtual_size_ratio` | ~3.5 vs ~1.2 (large unpacked sections) | Malware unpacks itself in memory |
+| `num_imports` | Lower — ~15 vs ~80 for benign | Malware minimises its import table to evade static analysis, and uses targeted API calls (e.g., CreateRemoteThread) |
 
 ---
 
@@ -73,23 +72,23 @@ suspicious_strings   0.1144
 file_entropy         0.0862
 has_valid_signature  0.0805
 packer_detected      0.0532
-file_size_kb         0.0381
-code_section_size    0.0353
-num_sections         0.0282
-uses_network_dlls    0.0247
-uses_crypto_dlls     0.0258
-has_debug_info       0.0257
+has_debug_info       0.0486
+uses_network_dlls    0.0295
+num_sections         0.0263
+code_section_size    0.0263
+file_size_kb         0.0238
+uses_crypto_dlls     0.0233
 Sum: 1.000
 
-TASK 2 — Stability comparison (mean std across 20 seeds):
-Single trees: ~0.014
-Forests:      ~0.002
-Forest importances are roughly 7x more stable
+TASK 2 — Stability comparison (mean std across 20 runs):
+Single trees: 0.0223
+Forests:      0.0036
+Forest importances are 6.2x more stable
 
 TASK 4 (BONUS):
 Full model accuracy (13 features): 0.938
 Top-4 model accuracy:              0.877
-Drop: -0.061  (top-4 is leaner but loses 6 pts because the signal is spread across many weak features)
+Drop: +0.062  (top-4 is leaner but loses 6 pts because the signal is spread across many weak features)
 ```
 
 ---
@@ -99,5 +98,5 @@ Drop: -0.061  (top-4 is leaner but loses 6 pts because the signal is spread acro
 | Mistake | Consequence | Fix |
 |---------|-------------|-----|
 | Using single-tree importances for feature selection | Unstable; may discard important features | Use random forest importances |
-| Forgetting to re-fit with new seed in stability test | All 20 runs produce the same result | Use `random_state=i` in the loop |
+| Changing only the seed of the single trees in the stability test | All 20 trees see the same data and come out nearly the same | Give each tree its own bootstrap sample; a forest needs only `random_state=i` |
 | Reporting importances without error bars | False confidence | Always show std or confidence interval |

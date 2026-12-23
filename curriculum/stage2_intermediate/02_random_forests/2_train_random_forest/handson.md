@@ -31,32 +31,57 @@ Add this data-generation block. Do not modify it.
 
 ```python
 np.random.seed(42)
-n = 2000
-benign = pd.DataFrame({
-    'file_entropy':       np.random.normal(5.5, 0.8, n//2).clip(3, 7.9),
-    'num_sections':       np.random.poisson(4, n//2).clip(2, 10),
-    'num_imports':        np.random.normal(80, 25, n//2).clip(5, 200).astype(int),
-    'has_packer_sig':     (np.random.rand(n//2) < 0.05).astype(int),
-    'virtual_size_ratio': np.random.normal(1.2, 0.3, n//2).clip(0.8, 3),
-    'code_section_size':  np.random.normal(50000, 20000, n//2).clip(1000, 200000).astype(int),
-    'import_entropy':     np.random.normal(4.2, 0.6, n//2).clip(1, 6),
-    'label': 0
-})
-malware = pd.DataFrame({
-    'file_entropy':       np.random.normal(7.2, 0.4, n//2).clip(5, 8),
-    'num_sections':       np.random.poisson(6, n//2).clip(2, 15),
-    'num_imports':        np.random.normal(35, 20, n//2).clip(0, 150).astype(int),
-    'has_packer_sig':     (np.random.rand(n//2) < 0.68).astype(int),
-    'virtual_size_ratio': np.random.normal(2.8, 0.8, n//2).clip(0.5, 8),
-    'code_section_size':  np.random.normal(15000, 10000, n//2).clip(500, 100000).astype(int),
-    'import_entropy':     np.random.normal(3.1, 0.9, n//2).clip(0.5, 5.5),
-    'label': 1
-})
-df = pd.concat([benign, malware], ignore_index=True).sample(frac=1, random_state=42)
-FEATURES = ['file_entropy', 'num_sections', 'num_imports', 'has_packer_sig',
-            'virtual_size_ratio', 'code_section_size', 'import_entropy']
-X = df[FEATURES]
+n = 3000
+
+def make_pe_features(n_samples, malware=False):
+    if malware:
+        return {
+            'file_entropy':       np.random.normal(7.2, 0.5, n_samples).clip(4, 8),
+            'num_sections':       np.random.poisson(6, n_samples).clip(2, 20),
+            'num_imports':        np.random.poisson(15, n_samples).clip(0, 60),
+            'num_exports':        np.random.poisson(2, n_samples).clip(0, 20),
+            'has_debug_info':     np.random.binomial(1, 0.05, n_samples),
+            'virtual_size_ratio': np.random.normal(3.5, 1, n_samples).clip(1, 10),
+            'uses_network_dlls':  np.random.binomial(1, 0.75, n_samples),
+            'uses_crypto_dlls':   np.random.binomial(1, 0.60, n_samples),
+            'file_size_kb':       np.random.lognormal(7, 1.5, n_samples).clip(10, 20000),
+            'code_section_size':  np.random.lognormal(9, 1, n_samples).clip(100, 500000),
+            'suspicious_strings': np.random.poisson(8, n_samples).clip(0, 40),
+            'has_valid_signature':np.random.binomial(1, 0.08, n_samples),
+            'packer_detected':    np.random.binomial(1, 0.65, n_samples),
+        }
+    else:
+        return {
+            'file_entropy':       np.random.normal(5.5, 0.8, n_samples).clip(2, 7.5),
+            'num_sections':       np.random.poisson(4, n_samples).clip(1, 8),
+            'num_imports':        np.random.poisson(80, n_samples).clip(10, 250),
+            'num_exports':        np.random.poisson(30, n_samples).clip(0, 150),
+            'has_debug_info':     np.random.binomial(1, 0.60, n_samples),
+            'virtual_size_ratio': np.random.normal(1.2, 0.3, n_samples).clip(0.8, 3),
+            'uses_network_dlls':  np.random.binomial(1, 0.30, n_samples),
+            'uses_crypto_dlls':   np.random.binomial(1, 0.20, n_samples),
+            'file_size_kb':       np.random.lognormal(9, 1.2, n_samples).clip(50, 200000),
+            'code_section_size':  np.random.lognormal(11, 1, n_samples).clip(1000, 10000000),
+            'suspicious_strings': np.random.poisson(1, n_samples).clip(0, 5),
+            'has_valid_signature':np.random.binomial(1, 0.80, n_samples),
+            'packer_detected':    np.random.binomial(1, 0.05, n_samples),
+        }
+
+malware_df = pd.DataFrame(make_pe_features(n // 2, malware=True))
+malware_df['label'] = 1
+benign_df  = pd.DataFrame(make_pe_features(n // 2, malware=False))
+benign_df['label']  = 0
+
+df = pd.concat([malware_df, benign_df], ignore_index=True).sample(frac=1, random_state=42)
+
+FEATURES = [c for c in df.columns if c != 'label']
+X = df[FEATURES].astype(float)
 y = df['label']
+
+# Add per-feature Gaussian noise so classes overlap (otherwise everything scores 1.000).
+rng = np.random.default_rng(13)
+X = X + rng.normal(0, X.std(axis=0).values * 1.4, X.shape)
+
 X_train, X_test, y_train, y_test = train_test_split(
     X, y, test_size=0.2, random_state=42, stratify=y
 )
@@ -89,9 +114,9 @@ Run your file. You should see:
 ```
 TASK 1 — Train RandomForestClassifier
 ============================================================
-Training accuracy: ~0.999
-Test accuracy:     ~0.943
-OOB score:         ~0.941
+Training accuracy: 1.000
+Test accuracy:     0.940
+OOB score:         0.930
 ```
 
 ---
@@ -120,9 +145,10 @@ Run your file. You should see:
 ```
 TASK 2 — Single tree vs random forest comparison
 ============================================================
-Model                          Train    Test     OOB
-Single Tree (unlimited)        1.000   0.891     N/A
-Random Forest (100 trees)      0.999   0.943   0.941
+Model                            Train    Test     OOB
+-------------------------------------------------------
+Single Tree (unlimited)          1.000   0.867     N/A
+Random Forest (100 trees)        1.000   0.940   0.930
 ```
 
 ---
@@ -138,7 +164,7 @@ print("=" * 60)
 
 y_pred = rf.predict(X_test)
 print(classification_report(y_test, y_pred, target_names=['benign', 'malware']))
-# Malware recall ~0.945 — high recall is critical for security tools
+# Malware recall 0.94 — high recall is critical for security tools
 # (missing malware is more costly than a false alarm)
 ```
 
@@ -149,10 +175,12 @@ TASK 3 — Classification report
 ============================================================
               precision    recall  f1-score   support
 
-      benign      ~0.948    ~0.941     ~0.944       200
-     malware      ~0.939    ~0.945     ~0.942       200
+      benign       0.94      0.94      0.94       300
+     malware       0.94      0.94      0.94       300
 
-    accuracy                           ~0.943       400
+    accuracy                           0.94       600
+   macro avg       0.94      0.94      0.94       600
+weighted avg       0.94      0.94      0.94       600
 ```
 
 ---
@@ -173,14 +201,16 @@ results['P_malware'] = probs
 
 fp = results[results['actual'] == 0].nlargest(5, 'P_malware')
 print("Top 5 false positive candidates (benign, high P_malware):")
-print(fp[['file_entropy', 'has_packer_sig', 'P_malware']].to_string(index=False))
+print(fp[['file_entropy', 'packer_detected', 'P_malware']].to_string(index=False))
 
 fn = results[results['actual'] == 1].nsmallest(5, 'P_malware')
 print("\nTop 5 hard-to-detect malware (low P_malware):")
-print(fn[['file_entropy', 'has_packer_sig', 'P_malware']].to_string(index=False))
+print(fn[['file_entropy', 'packer_detected', 'P_malware']].to_string(index=False))
 
 print("\n--- Exercise 2 complete. Move to 03_feature_importance.py ---")
 ```
+
+Do not be surprised by values such as `-0.25` for `packer_detected`: the noise from Step 3 also moves the features that were 0 or 1.
 
 ---
 

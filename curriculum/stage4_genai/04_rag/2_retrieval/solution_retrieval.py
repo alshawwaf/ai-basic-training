@@ -181,4 +181,4 @@ for query, correct in CORRECT_DOCS.items():
 mrr = sum(reciprocal_ranks) / len(reciprocal_ranks)
 print(f"\nMean Reciprocal Rank (MRR): {mrr:.4f}  (target >= 0.80)")
 
-print("\n--- Exercise 2 complete. Move to ../3_rag_pipeline/solution.py ---")
+print("\n--- Exercise 2 complete. Move to ../3_rag_pipeline/solution_rag_pipeline.py ---")

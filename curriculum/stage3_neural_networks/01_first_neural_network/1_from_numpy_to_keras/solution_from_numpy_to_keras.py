@@ -106,4 +106,4 @@ for name, units_list in architectures.items():
     m = keras.Sequential(layers)
     print(f"  {name:45s} → {m.count_params():>7,} params")
 
-print("\n--- Exercise 1 complete. Move to ../2_build_the_network/solution.py ---")
+print("\n--- Exercise 1 complete. Move to ../2_build_the_network/solution_build_the_network.py ---")

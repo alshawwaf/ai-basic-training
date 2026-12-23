@@ -47,7 +47,14 @@ attack = pd.DataFrame({'connection_rate': np.random.normal(80,25,n_per).clip(10,
 df = pd.concat([benign, attack], ignore_index=True).sample(frac=1, random_state=42)
 FEATURES = ['connection_rate','bytes_sent','bytes_received',
             'unique_dest_ports','duration_seconds','failed_connections']
-X = df[FEATURES]; y = df['label']
+X = df[FEATURES].astype(float).values
+y = df['label'].values
+
+# Add per-feature Gaussian noise so that the two classes overlap, as they do in real traffic.
+# Without it even a tree of depth 1 scores 99 % and there is no overfitting to see.
+rng = np.random.default_rng(13)
+X = X + rng.normal(0, X.std(axis=0) * 1.5, X.shape)
+
 X_train, X_test, y_train, y_test = train_test_split(
     X, y, test_size=0.2, random_state=42, stratify=y)
 ```
@@ -79,14 +86,15 @@ for d, tr, va in zip(param_range, train_mean, val_mean):
     print(f"{d:>6} | {tr:>10.3f} | {va:>10.3f}")
 ```
 
-Run your file. You should see:
+Run your file. You should see 20 rows. Five of them:
 ```
-Depth | Train mean |   Val mean
+ Depth | Train mean |   Val mean
 ----------------------------------
-1 |      0.648 |      0.643
-5 |      0.989 |      0.967
-10 |      1.000 |      0.962
-20 |      1.000 |      0.962
+     1 |      0.736 |      0.719
+     5 |      0.898 |      0.828
+     8 |      0.964 |      0.831
+    10 |      0.988 |      0.824
+    20 |      1.000 |      0.825
 ```
 
 ---
@@ -149,15 +157,15 @@ print(f"  Overfit gap:    {train_mean[-1] - val_mean[-1]:.3f}")
 
 Run your file. You should see:
 ```
-Best depth: 5  (or nearby — may vary slightly)
-Train accuracy: ~0.989
-Val accuracy:   ~0.967
-Overfit gap:    ~0.022
+Best depth: 8
+  Train accuracy: 0.964
+  Val accuracy:   0.831
+  Overfit gap:    0.132
 
 At depth=20:
-Train accuracy: 1.000
-Val accuracy:   ~0.962
-Overfit gap:    ~0.038
+  Train accuracy: 1.000
+  Val accuracy:   0.825
+  Overfit gap:    0.175
 ```
 
 ---

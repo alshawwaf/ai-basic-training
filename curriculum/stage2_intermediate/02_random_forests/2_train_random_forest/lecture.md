@@ -45,20 +45,20 @@ Default: `max_features='sqrt'` → √(n_features) features considered per split
 
 **Feature subsampling at one node, three different trees**
 
-The full feature pool: `[entropy, packer, vsize, imports, imp_ent, code_sz, sections]`. At each split, every tree is shown only a random subset of `√7 ≈ 3` of those features.
+The PE data has 13 features. The example shows seven of them: `[entropy, packer, vsize, imports, strings, code_sz, sections]`. At each split, every tree is shown only a random subset of 3 features (`√13 ≈ 3.6`, rounded down).
 
 | Tree | Random feature subset offered at this node | Best split chosen |
 |---|---|---|
 | 1 | `[entropy, packer, code_sz]` | splits on `entropy` |
 | 2 | `[vsize, imports, sections]` | splits on `vsize` |
-| 3 | `[entropy, imp_ent, imports]` | splits on `entropy` |
+| 3 | `[entropy, strings, imports]` | splits on `entropy` |
 
 The trees end up splitting on **different** features even when one feature (here, `entropy`) is genuinely strong — that diversity is what stops the trees from agreeing too closely with each other and is the real source of the forest's lower variance.
 
-For 7 features: √7 ≈ 2.6 → 2 or 3 features considered at each node. This is small enough to create diversity but large enough to use the good features most of the time.
+For 13 features: √13 ≈ 3.6 → 3 features considered at each node. This is small enough to create diversity but large enough to use the good features most of the time.
 
 <div class="lecture-visual">
-  <img src="/static/lecture_assets/rf_feature_subsampling.png" alt="Diagram showing the full pool of 7 PE features in a row of grey cards across the top. Beneath, three rows labelled Tree 1, Tree 2, Tree 3 each show the same seven cards but only three are highlighted (cyan/violet/orange respectively), the rest greyed out. Tree 1 highlights file_entropy, packer_detected, code_section_size; Tree 2 highlights virtual_size_ratio, num_imports, num_sections; Tree 3 highlights file_entropy, suspicious_strings, num_imports. To the right of each row a coloured arrow points to the chosen split feature.">
+  <img src="/static/lecture_assets/rf_feature_subsampling.png" alt="Diagram showing 7 of the 13 PE features in a row of grey cards across the top. Beneath, three rows labelled Tree 1, Tree 2, Tree 3 each show the same seven cards but only three are highlighted (cyan/violet/orange respectively), the rest greyed out. Tree 1 highlights file_entropy, packer_detected, code_section_size; Tree 2 highlights virtual_size_ratio, num_imports, num_sections; Tree 3 highlights file_entropy, suspicious_strings, num_imports. To the right of each row a coloured arrow points to the chosen split feature.">
   <div class="vis-caption">Three trees, three random feature subsets at the same node. Even when one feature is genuinely strong, different trees pick different splits — that diversity is the forest's variance reducer.</div>
 </div>
 
@@ -117,11 +117,11 @@ malware          0.94      0.94     0.94      300
 accuracy                            0.94      600
 
 TASK 4 (BONUS):
-Top 5 false positives (benign files most like malware):
-  file_entropy=7.1, has_packer_sig=1, P(malware)=0.91
+Top 5 false positives (benign files the model thinks are malware):
+  1. entropy=6.4, packer=0, signature=0, P(malware)=0.860
   ...
-Top 5 hard-to-detect malware (lowest P(malware)):
-  file_entropy=5.6, has_packer_sig=0, P(malware)=0.34
+Top 5 hardest-to-detect malware (lowest P(malware) among actual malware):
+  1. entropy=5.6, packer=0, signature=0, P(malware)=0.060
   ...
 ```
 

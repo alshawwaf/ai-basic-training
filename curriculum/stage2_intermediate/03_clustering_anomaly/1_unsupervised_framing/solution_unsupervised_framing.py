@@ -6,8 +6,6 @@
 
 import numpy as np
 import pandas as pd
-import matplotlib
-matplotlib.use('Agg')
 import matplotlib.pyplot as plt
 
 np.random.seed(42)
@@ -130,8 +128,8 @@ ax.set_xscale('log')
 ax.set_title('Diagnostic: Traffic types by bytes vs connection rate')
 ax.legend()
 plt.tight_layout()
-plt.savefig('stage2_intermediate/lesson3_unsupervised_framing.png')
-plt.close()
+plt.savefig('lesson3_unsupervised_framing.png')
+plt.show()
 print("Diagnostic plot saved.")
 print("Each traffic type occupies a different region of feature space —")
 print("that natural separation is exactly what K-Means will exploit.")
@@ -146,7 +144,7 @@ print("=" * 60)
 
 print("1. Benign:")
 print("   - Moderate connection_rate, moderate bytes, few failed connections")
-print("   - The largest, densest cluster")
+print("   - The densest cluster (all four have the same size here)")
 
 print("\n2. Port scan:")
 print("   - Moderate connection_rate, very low bytes, MANY unique dest_ports")
@@ -160,4 +158,4 @@ print("\n4. DoS:")
 print("   - Very high connection_rate, low bytes per connection, sub-second")
 print("   - Stands out on connection_rate alone")
 
-print("\n--- Exercise 1 complete. Move to ../2_kmeans_and_visualisation/solution.py ---")
+print("\n--- Exercise 1 complete. Move to ../2_kmeans_and_visualisation/solution_kmeans_and_visualisation.py ---")

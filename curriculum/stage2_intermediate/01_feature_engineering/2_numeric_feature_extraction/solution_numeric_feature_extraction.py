@@ -155,4 +155,4 @@ print(f"  Off-hours:      {off.mean():.1f}")
 print(f"\nSample of timestamp features:")
 print(raw_df[['timestamp', 'hour_of_day', 'day_of_week', 'is_business_hours']].head(5).to_string())
 
-print("\n--- Exercise 2 complete. Move to ../3_categorical_encoding/solution.py ---")
+print("\n--- Exercise 2 complete. Move to ../3_categorical_encoding/solution_categorical_encoding.py ---")

@@ -129,7 +129,7 @@ print("suggesting multiple natural groups exist — even without labels.")
 
 ## Step 6: Diagnostic Scatter (Reveal Labels)
 
-Plot connection_rate (x) vs bytes_sent (y). Colour each point by true_classes (benign/port_scan/exfil/DoS). Add a legend. Use alpha=0.3 for overlapping point clarity.
+Plot bytes_sent (x, log scale) against connection_rate (y). Colour each point by true_classes (benign/port_scan/exfil/DoS). Add a legend. Use alpha=0.3 for overlapping point clarity.
 
 Add this to your file:
 
@@ -142,14 +142,14 @@ colours = {'benign':'steelblue', 'port_scan':'orange', 'exfil':'green', 'DoS':'r
 plt.figure(figsize=(9, 6))
 for cls in ['benign', 'port_scan', 'exfil', 'DoS']:
     mask = true_classes == cls
-    plt.scatter(X.loc[mask, 'connection_rate'],
-                X.loc[mask, 'bytes_sent'],
+    plt.scatter(X.loc[mask, 'bytes_sent'],
+                X.loc[mask, 'connection_rate'],
                 alpha=0.2, s=10, label=cls, color=colours[cls])
-plt.xlabel('connection_rate')
-plt.ylabel('bytes_sent')
+plt.xlabel('bytes_sent')
+plt.ylabel('connection_rate')
 plt.title('Diagnostic: True Class Labels Revealed')
 plt.legend()
-plt.yscale('log')
+plt.xscale('log')
 plt.show()
 ```
 
@@ -165,6 +165,11 @@ Add this to your file:
 print("\n" + "=" * 60)
 print("TASK 4 (BONUS) — Expected cluster descriptions")
 print("=" * 60)
+# Where to find them in the scatter from Task 3 (bytes_sent to the right, connection_rate upwards):
+# a) DoS cluster: top-left (high connection_rate ~200, low bytes_sent ~200)
+# b) Exfil cluster: bottom-right (low rate ~8, very high bytes_sent ~80000)
+# c) Port scan: bottom-left (moderate rate ~25, very low bytes ~500)
+# d) Benign: bottom centre (low rate ~10, moderate bytes ~5000)
 expected = {
     'DoS cluster':        'high connection_rate (>100), low bytes_sent (<600)',
     'Exfil cluster':      'low connection_rate (<20), very high bytes_sent (>20000)',
@@ -174,10 +179,6 @@ expected = {
 for name, desc in expected.items():
     print(f"  {name:22s}: {desc}")
 print("\n--- Exercise 1 complete. Move to 02_kmeans_and_visualisation.py ---")
-a) DoS cluster: top-left (high connection_rate ~200, low bytes_sent ~200)
-b) Exfil cluster: bottom-right (low rate ~8, very high bytes_sent ~80000)
-c) Port scan: middle-left (moderate rate ~25, very low bytes ~500)
-d) Benign: centre (moderate rate ~10, moderate bytes ~5000)
 ```
 
 ---

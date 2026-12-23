@@ -178,4 +178,4 @@ print(f"Test score:   {test_score:.4f}")
 print(f"Difference:   {abs(oob_score - test_score):.4f}")
 print(f"\nOOB is a reliable proxy for test performance — no extra data needed.")
 
-print("\n--- Exercise 1 complete. Move to ../2_train_random_forest/solution.py ---")
+print("\n--- Exercise 1 complete. Move to ../2_train_random_forest/solution_train_random_forest.py ---")

@@ -209,11 +209,13 @@ save(fig, "cluster_kmeans_iterations.png")
 
 
 # 5. cluster_kmeans_pca.png — real lab clusters in PCA space with centroids
+#    each cluster in the colour of the class it mostly holds, as in cluster_truth_revealed.png
 fig, ax = plt.subplots(figsize=(8.5, 6))
 for c in range(4):
     mask = cluster_labels == c
+    dominant = pd.Series(true_classes[mask]).mode()[0]
     ax.scatter(X_2d[mask, 0], X_2d[mask, 1], s=12, alpha=0.55,
-               color=palette[c], label=f'Cluster {c}', edgecolor='none')
+               color=CLASS_COLOURS[dominant], label=f'Cluster {c}', edgecolor='none')
 ax.scatter(centroids_2d[:, 0], centroids_2d[:, 1],
            marker='X', s=240, c='black', edgecolor='white',
            linewidth=1.6, zorder=10, label='Centroid')

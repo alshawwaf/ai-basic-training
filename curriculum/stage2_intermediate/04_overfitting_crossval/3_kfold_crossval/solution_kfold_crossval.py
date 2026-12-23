@@ -6,8 +6,6 @@
 
 import numpy as np
 import pandas as pd
-import matplotlib
-matplotlib.use('Agg')
 import matplotlib.pyplot as plt
 from sklearn.tree import DecisionTreeClassifier
 from sklearn.model_selection import (train_test_split, cross_val_score,
@@ -75,8 +73,8 @@ print(f"Individual fold scores:  {cv5_scores.round(3)}")
 # ============================================================
 # TASK 2 — 5-fold vs 10-fold CV
 # ============================================================
-# More folds = each fold's validation set is smaller but you average
-# over more estimates. 10-fold usually has lower std than 5-fold.
+# More folds = each model trains on more data, but each validation set is
+# smaller, so the single scores spread a little more (std 0.0255 vs 0.0231).
 print("\n" + "=" * 60)
 print("TASK 2 — 5-fold vs 10-fold CV")
 print("=" * 60)
@@ -126,8 +124,8 @@ plt.title('5-Fold CV Accuracy vs Tree Depth')
 plt.legend()
 plt.grid(True, alpha=0.3)
 plt.tight_layout()
-plt.savefig('stage2_intermediate/lesson4_ex3_cv_depth.png')
-plt.close()
+plt.savefig('lesson4_ex3_cv_depth.png')
+plt.show()
 print("CV depth plot saved.")
 
 # ============================================================
@@ -150,4 +148,4 @@ for i, (train_idx, val_idx) in enumerate(skf.split(X_train_all, y_train_all)):
     fold_rate = y_train_all[val_idx].mean()
     print(f"   {i + 1} | {fold_rate:.3f}")
 
-print("\n--- Exercise 3 complete. Move to ../4_validation_curve/solution.py ---")
+print("\n--- Exercise 3 complete. Move to ../4_validation_curve/solution_validation_curve.py ---")

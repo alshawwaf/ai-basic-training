@@ -110,7 +110,7 @@ You have covered the concepts. Now build it yourself.
 ## Predicting Server Response Time and Detecting DoS Anomalies
 
 > Read first: [README.md](README.md)
-> Reference: Each exercise has a matching solution file (e.g. `1_understanding_regression/solution_linear_regression.py`)
+> Reference: Each exercise has a matching solution file (e.g. `1_understanding_regression/solution_understanding_regression.py`)
 
 ## What This Workshop Covers
 
@@ -127,7 +127,8 @@ In this workshop you will build a linear regression model that predicts a server
 
 ## Running a Solution
 
+Start it in the main folder of the project, the one that holds `curriculum`:
+
 ```bash
-cd "C:/Users/admin/Desktop/AI Basic Training"
-python stage1_classic_ml/02_linear_regression/1_understanding_regression/solution_linear_regression.py
+python curriculum/stage1_classic_ml/02_linear_regression/1_understanding_regression/solution_understanding_regression.py
 ```

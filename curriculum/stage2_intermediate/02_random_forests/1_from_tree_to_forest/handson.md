@@ -26,36 +26,61 @@ from sklearn.model_selection import train_test_split
 
 ## Step 3: Generate the PE file malware dataset
 
-Add this data-generation block. It creates 2000 samples — 1000 benign and 1000 malware PE files with realistic feature distributions.
+Add this data-generation block. It creates 3000 samples — 1500 benign and 1500 malware PE files with 13 features — and adds noise, so that the two classes overlap as they do in real files.
 
 ```python
 np.random.seed(42)
-n = 2000
-benign = pd.DataFrame({
-    'file_entropy':       np.random.normal(5.5, 0.8, n//2).clip(3, 7.9),
-    'num_sections':       np.random.poisson(4, n//2).clip(2, 10),
-    'num_imports':        np.random.normal(80, 25, n//2).clip(5, 200).astype(int),
-    'has_packer_sig':     (np.random.rand(n//2) < 0.05).astype(int),
-    'virtual_size_ratio': np.random.normal(1.2, 0.3, n//2).clip(0.8, 3),
-    'code_section_size':  np.random.normal(50000, 20000, n//2).clip(1000, 200000).astype(int),
-    'import_entropy':     np.random.normal(4.2, 0.6, n//2).clip(1, 6),
-    'label': 0
-})
-malware = pd.DataFrame({
-    'file_entropy':       np.random.normal(7.2, 0.4, n//2).clip(5, 8),
-    'num_sections':       np.random.poisson(6, n//2).clip(2, 15),
-    'num_imports':        np.random.normal(35, 20, n//2).clip(0, 150).astype(int),
-    'has_packer_sig':     (np.random.rand(n//2) < 0.68).astype(int),
-    'virtual_size_ratio': np.random.normal(2.8, 0.8, n//2).clip(0.5, 8),
-    'code_section_size':  np.random.normal(15000, 10000, n//2).clip(500, 100000).astype(int),
-    'import_entropy':     np.random.normal(3.1, 0.9, n//2).clip(0.5, 5.5),
-    'label': 1
-})
-df = pd.concat([benign, malware], ignore_index=True).sample(frac=1, random_state=42)
-FEATURES = ['file_entropy', 'num_sections', 'num_imports', 'has_packer_sig',
-            'virtual_size_ratio', 'code_section_size', 'import_entropy']
-X = df[FEATURES]
+n = 3000
+
+def make_pe_features(n_samples, malware=False):
+    if malware:
+        return {
+            'file_entropy':       np.random.normal(7.2, 0.5, n_samples).clip(4, 8),
+            'num_sections':       np.random.poisson(6, n_samples).clip(2, 20),
+            'num_imports':        np.random.poisson(15, n_samples).clip(0, 60),
+            'num_exports':        np.random.poisson(2, n_samples).clip(0, 20),
+            'has_debug_info':     np.random.binomial(1, 0.05, n_samples),
+            'virtual_size_ratio': np.random.normal(3.5, 1, n_samples).clip(1, 10),
+            'uses_network_dlls':  np.random.binomial(1, 0.75, n_samples),
+            'uses_crypto_dlls':   np.random.binomial(1, 0.60, n_samples),
+            'file_size_kb':       np.random.lognormal(7, 1.5, n_samples).clip(10, 20000),
+            'code_section_size':  np.random.lognormal(9, 1, n_samples).clip(100, 500000),
+            'suspicious_strings': np.random.poisson(8, n_samples).clip(0, 40),
+            'has_valid_signature':np.random.binomial(1, 0.08, n_samples),
+            'packer_detected':    np.random.binomial(1, 0.65, n_samples),
+        }
+    else:
+        return {
+            'file_entropy':       np.random.normal(5.5, 0.8, n_samples).clip(2, 7.5),
+            'num_sections':       np.random.poisson(4, n_samples).clip(1, 8),
+            'num_imports':        np.random.poisson(80, n_samples).clip(10, 250),
+            'num_exports':        np.random.poisson(30, n_samples).clip(0, 150),
+            'has_debug_info':     np.random.binomial(1, 0.60, n_samples),
+            'virtual_size_ratio': np.random.normal(1.2, 0.3, n_samples).clip(0.8, 3),
+            'uses_network_dlls':  np.random.binomial(1, 0.30, n_samples),
+            'uses_crypto_dlls':   np.random.binomial(1, 0.20, n_samples),
+            'file_size_kb':       np.random.lognormal(9, 1.2, n_samples).clip(50, 200000),
+            'code_section_size':  np.random.lognormal(11, 1, n_samples).clip(1000, 10000000),
+            'suspicious_strings': np.random.poisson(1, n_samples).clip(0, 5),
+            'has_valid_signature':np.random.binomial(1, 0.80, n_samples),
+            'packer_detected':    np.random.binomial(1, 0.05, n_samples),
+        }
+
+malware_df = pd.DataFrame(make_pe_features(n // 2, malware=True))
+malware_df['label'] = 1
+benign_df  = pd.DataFrame(make_pe_features(n // 2, malware=False))
+benign_df['label']  = 0
+
+df = pd.concat([malware_df, benign_df], ignore_index=True).sample(frac=1, random_state=42)
+
+FEATURES = [c for c in df.columns if c != 'label']
+X = df[FEATURES].astype(float)
 y = df['label']
+
+# Add per-feature Gaussian noise so classes overlap (otherwise everything scores 1.000).
+rng = np.random.default_rng(13)
+X = X + rng.normal(0, X.std(axis=0).values * 1.4, X.shape)
+
 X_train, X_test, y_train, y_test = train_test_split(
     X, y, test_size=0.2, random_state=42, stratify=y
 )
@@ -87,8 +112,8 @@ Run your file. You should see:
 TASK 1 — Single unlimited decision tree
 ============================================================
 Training accuracy: 1.000
-Test accuracy:     ~0.891
-Overfit gap:       ~0.109
+Test accuracy:     0.867
+Overfit gap:       0.133
 ```
 
 ---
@@ -112,10 +137,9 @@ for i in range(n_trees):
     t = DecisionTreeClassifier(max_depth=None, random_state=i)
     t.fit(X_boot, y_boot)
     all_preds.append(t.predict(X_test))
-# Majority vote
+# Majority vote: malware if at least half of the trees say so
 stacked = np.array(all_preds)   # shape (10, n_test)
-y_pred_ensemble = np.array([np.bincount(stacked[:, j]).argmax()
-                             for j in range(stacked.shape[1])])
+y_pred_ensemble = (stacked.mean(axis=0) >= 0.5).astype(int)
 ensemble_acc = np.mean(y_pred_ensemble == y_test.values)
 print(f"Single tree test accuracy:  {test_acc:.3f}")
 print(f"Manual ensemble (10 trees): {ensemble_acc:.3f}")
@@ -126,8 +150,8 @@ Run your file. You should see:
 ```
 TASK 2 — Manual bagging (10 trees, bootstrap sampling)
 ============================================================
-Single tree test accuracy:  ~0.891
-Manual ensemble (10 trees): ~0.931
+Single tree test accuracy:  0.867
+Manual ensemble (10 trees): 0.905
 ```
 
 ---
@@ -158,9 +182,11 @@ Run your file. You should see:
 ```
 TASK 3 — Single tree vs forest: variance comparison
 ============================================================
-20 single trees:   mean=~0.888, std=~0.031  (high variance)
-20 random forests: mean=~0.943, std=~0.005  (much more stable)
+20 single trees:   mean=0.865, std=0.007
+20 random forests: mean=0.940, std=0.003
 ```
+
+The forests are more accurate, and their results vary only about half as much from seed to seed.
 
 ---
 
@@ -190,9 +216,9 @@ Run your file. You should see:
 ```
 TASK 4 (BONUS) — OOB score as free validation estimate
 ============================================================
-OOB score:   ~0.941
-Test score:  ~0.943
-Difference:  ~0.002
+OOB score:   0.931
+Test score:  0.938
+Difference:  0.008  <- small = OOB is reliable
 ```
 
 ---

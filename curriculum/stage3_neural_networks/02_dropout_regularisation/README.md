@@ -118,7 +118,7 @@ You have covered the concepts. Now build it yourself.
 ## Dropout and Regularisation
 
 > **Read first:** [README.md](README.md)
-> **Reference solutions:** Each exercise has a matching solution file (e.g. `1_demonstrate_overfitting/solution_dropout_regularisation.py`) — open only after finishing the exercise
+> **Reference solutions:** Each exercise has a matching solution file (e.g. `1_demonstrate_overfitting/solution_demonstrate_overfitting.py`) — open only after finishing the exercise
 
 ## What This Workshop Covers
 
@@ -137,9 +137,10 @@ This workshop reuses the same synthetic binary classification dataset from Lesso
 
 ## Running an Exercise
 
+Start it in the main folder of the project, the one that holds `curriculum`:
+
 ```bash
-cd "C:/Users/admin/Desktop/AI Basic Training"
-python stage3_neural_networks/02_dropout_regularisation/1_demonstrate_overfitting/solution_dropout_regularisation.py
+python curriculum/stage3_neural_networks/02_dropout_regularisation/1_demonstrate_overfitting/solution_demonstrate_overfitting.py
 ```
 
 ## Tips

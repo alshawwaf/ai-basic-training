@@ -131,4 +131,4 @@ _, deep_acc = model_deep.evaluate(X_test, y_test, verbose=0)
 print(f"2-conv CNN accuracy: {cnn_acc:.4f}")
 print(f"3-conv CNN accuracy: {deep_acc:.4f}")
 
-print("\n--- Exercise 3 complete. Move to ../4_malware_visualisation_context/solution.py ---")
+print("\n--- Exercise 3 complete. Move to ../4_malware_visualisation_context/solution_malware_visualisation_context.py ---")

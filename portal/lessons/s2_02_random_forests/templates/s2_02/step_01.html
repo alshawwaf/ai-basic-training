@@ -28,7 +28,7 @@ rf.fit(X_train, y_train)</code></pre>
 <div class="card">
     <h3>Feature Subsampling</h3>
     <p>At each split, the random forest considers only a <strong>random subset</strong> of features (not all). This is the key difference from plain bagging.</p>
-    <p>Default: <code>max_features='sqrt'</code> means &radic;(n_features) features per split. For 7 PE file features, that means each split considers ~3 features randomly.</p>
+    <p>Default: <code>max_features='sqrt'</code> means &radic;(n_features) features per split. The PE file data has 13 features, so each split considers 3 randomly chosen features (&radic;13 &asymp; 3.6, rounded down).</p>
     <p>This forces different trees to use different primary splits, producing <strong>diverse, uncorrelated trees</strong>. The ensemble benefit comes from this diversity &mdash; if all trees made the same mistakes, averaging would not help.</p>
 </div>
 
@@ -50,8 +50,8 @@ print(f"Test accuracy: {rf.score(X_test, y_test):.3f}")
     <table class="info-table">
         <thead><tr><th>Model</th><th>Train Acc</th><th>Test Acc</th><th>Gap</th></tr></thead>
         <tbody>
-            <tr><td>Single tree (no limit)</td><td>1.000</td><td>~0.891</td><td>0.109</td></tr>
-            <tr><td>Random Forest (200 trees)</td><td>~0.999</td><td>~0.950</td><td>0.049</td></tr>
+            <tr><td>Single tree (no limit)</td><td>1.000</td><td>0.867</td><td>0.133</td></tr>
+            <tr><td>Random Forest (200 trees)</td><td>1.000</td><td>0.938</td><td>0.062</td></tr>
         </tbody>
     </table>
     <p>The forest's test accuracy is significantly higher and its overfitting gap is smaller. The ensemble diversity pays off.</p>

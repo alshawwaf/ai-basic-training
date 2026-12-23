@@ -140,4 +140,4 @@ probs = model_multi.predict(X_sample, verbose=0)
 print(f"\nSoftmax output: {probs.flatten()}")
 print(f"Sum of probabilities: {probs.sum():.4f}  (should be 1.0)")
 
-print("\n--- Exercise 2 complete. Move to ../3_compile_and_train/solution.py ---")
+print("\n--- Exercise 2 complete. Move to ../3_compile_and_train/solution_compile_and_train.py ---")

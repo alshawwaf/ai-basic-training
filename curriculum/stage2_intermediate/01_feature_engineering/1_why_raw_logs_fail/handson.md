@@ -203,8 +203,8 @@ Run your file. You should see:
 ```
 TASK 4 (BONUS) — Private IP detection
 ============================================================
-Private source IPs:  ~140 (70%)
-Public source IPs:    ~60 (30%)
+Private source IPs:  133 (66%)
+Public source IPs:    67 (34%)
 ```
 
 ---

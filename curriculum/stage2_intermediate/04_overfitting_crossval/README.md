@@ -131,7 +131,7 @@ You have covered the concepts. Now build it yourself.
 ## Overfitting and Cross-Validation
 
 > Read first: [README.md](README.md)
-> Reference: Each exercise has a matching solution file (e.g. `1_overfitting_demo/solution_overfitting_crossval.py`)
+> Reference: Each exercise has a matching solution file (e.g. `1_overfitting_demo/solution_overfitting_demo.py`)
 
 ## What This Workshop Covers
 
@@ -148,7 +148,8 @@ You will deeply understand overfitting by watching a decision tree's train-vs-te
 
 ## Running an Exercise
 
+Start it in the main folder of the project, the one that holds `curriculum`:
+
 ```bash
-cd "C:/Users/admin/Desktop/AI Basic Training"
-python stage2_intermediate/04_overfitting_crossval/1_overfitting_demo/solution_overfitting_crossval.py
+python curriculum/stage2_intermediate/04_overfitting_crossval/1_overfitting_demo/solution_overfitting_demo.py
 ```

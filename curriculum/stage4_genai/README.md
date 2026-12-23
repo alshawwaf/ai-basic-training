@@ -52,7 +52,7 @@ A full RAG-based assistant that answers questions about CVEs and threat intellig
 ## Setup
 
 ```bash
-pip install transformers anthropic openai google-generativeai numpy pandas sentence-transformers
+pip install transformers anthropic openai google-genai numpy pandas sentence-transformers
 ```
 
 All scripts use [llm_client.py](llm_client.py) which auto-detects whichever key you have set.
@@ -64,7 +64,21 @@ You only need **one** of these:
 | OpenAI | `OPENAI_API_KEY` | platform.openai.com |
 | Gemini (Google) | `GOOGLE_API_KEY` | aistudio.google.com (free) |
 
-```bash
-set ANTHROPIC_API_KEY=your-key-here    # Windows
-export ANTHROPIC_API_KEY=your-key-here # Mac/Linux
+Set it in the terminal in which you start the script:
+
+```powershell
+# Windows, PowerShell
+$env:ANTHROPIC_API_KEY="your-key-here"
 ```
+
+```bat
+rem Windows, Command Prompt
+set ANTHROPIC_API_KEY=your-key-here
+```
+
+```bash
+# Mac/Linux
+export ANTHROPIC_API_KEY="your-key-here"
+```
+
+The **Run** button of the training site never passes a key on, so start these scripts in your own terminal.

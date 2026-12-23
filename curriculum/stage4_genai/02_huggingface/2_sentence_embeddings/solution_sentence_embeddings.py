@@ -129,4 +129,4 @@ print(f"    Sequential (bs=1):   {sequential_time:.3f}s")
 print(f"    Speedup:             {speedup:.1f}x")
 print(f"\n  Takeaway: always encode in batches when processing large corpora.")
 
-print("\n--- Exercise 2 complete. Move to ../3_semantic_search/solution.py ---")
+print("\n--- Exercise 2 complete. Move to ../3_semantic_search/solution_semantic_search.py ---")

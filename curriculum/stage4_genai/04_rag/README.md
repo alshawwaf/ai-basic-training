@@ -144,15 +144,31 @@ Work through them in order — each exercise is a component of the final pipelin
 
 ```bash
 pip install sentence-transformers
-# Plus one API key for Exercise 3:
+```
+
+Plus one API key for Exercise 3, set in the terminal in which you start it:
+
+```powershell
+# Windows, PowerShell
+$env:ANTHROPIC_API_KEY="your-key-here"
+```
+
+```bat
+rem Windows, Command Prompt
 set ANTHROPIC_API_KEY=your-key-here
+```
+
+```bash
+# Mac/Linux
+export ANTHROPIC_API_KEY="your-key-here"
 ```
 
 ## Running an Exercise
 
+Start it in the main folder of the project, the one that holds `curriculum`:
+
 ```bash
-cd "C:/Users/admin/Desktop/AI Basic Training"
-python stage4_genai/04_rag/1_chunking/solution_rag.py
+python curriculum/stage4_genai/04_rag/1_chunking/solution_chunking.py
 ```
 
 ## Tips

@@ -106,4 +106,4 @@ print(f"\n3x3 kernel: output={out_3x3}x{out_3x3}, params={params_3x3}")
 print(f"5x5 kernel: output={out_5x5}x{out_5x5}, params={params_5x5}")
 print(f"Larger kernel -> fewer output positions, more parameters per filter")
 
-print("\n--- Exercise 2 complete. Move to ../3_build_and_train_cnn/solution.py ---")
+print("\n--- Exercise 2 complete. Move to ../3_build_and_train_cnn/solution_build_and_train_cnn.py ---")

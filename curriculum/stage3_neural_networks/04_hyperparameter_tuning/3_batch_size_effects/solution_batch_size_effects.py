@@ -122,4 +122,4 @@ print("  - Smaller batches: noisier gradients, better generalisation, slower")
 print("  - Larger batches:  smoother gradients, faster training, may overfit")
 print("  - In practice, 32-128 is a good starting range for most problems")
 
-print("\n--- Exercise 3 complete. Move to ../4_architecture_search/solution.py ---")
+print("\n--- Exercise 3 complete. Move to ../4_architecture_search/solution_architecture_search.py ---")

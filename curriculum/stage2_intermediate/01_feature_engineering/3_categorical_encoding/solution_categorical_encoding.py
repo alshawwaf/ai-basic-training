@@ -129,4 +129,4 @@ print("\nNote: For tree-based models (Random Forest, Decision Tree) label encodi
 print("works fine because trees split on thresholds, not distances. But for linear")
 print("models and neural networks, always use one-hot encoding for nominal features.")
 
-print("\n--- Exercise 3 complete. Move to ../4_scaling_and_validation/solution.py ---")
+print("\n--- Exercise 3 complete. Move to ../4_scaling_and_validation/solution_scaling_and_validation.py ---")

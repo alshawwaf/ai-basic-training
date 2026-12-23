@@ -1,10 +1,13 @@
 # Stage 4 Milestone — Security Analyst Assistant
 #
 # A fully interactive RAG-based assistant that works with any LLM provider.
-# Set ONE of:
-#   set ANTHROPIC_API_KEY=...   (Claude)
-#   set OPENAI_API_KEY=...      (OpenAI)
-#   set GOOGLE_API_KEY=...      (Gemini)
+# Set ONE of these in the terminal in which you start this script:
+#   ANTHROPIC_API_KEY   (Claude)
+#   OPENAI_API_KEY      (OpenAI)
+#   GOOGLE_API_KEY      (Gemini)
+#   PowerShell:      $env:ANTHROPIC_API_KEY="your-key-here"
+#   Command Prompt:  set ANTHROPIC_API_KEY=your-key-here
+#   Mac/Linux:       export ANTHROPIC_API_KEY="your-key-here"
 #
 # Run normally:      python security_assistant.py
 # Interactive mode:  python security_assistant.py --interactive

@@ -117,4 +117,4 @@ print(f"  Sum: {sum(multi_result['scores']):.4f}")
 print("\nKey difference: multi-label allows an entry to be flagged as")
 print("both 'malicious activity' AND 'authentication event' simultaneously.")
 
-print("\n--- Exercise 1 complete. Move to ../2_sentence_embeddings/solution.py ---")
+print("\n--- Exercise 1 complete. Move to ../2_sentence_embeddings/solution_sentence_embeddings.py ---")

@@ -15,7 +15,7 @@ Create a new file called `03_rag_pipeline.py` in this folder.
 
 ## Step 2: Add the imports and set up both models
 
-This exercise combines the embedding model (for retrieval) with the LLM client (for generation). The `sys.path` fix gives Python access to `llm_client.py` one level up.
+This exercise combines the embedding model (for retrieval) with the LLM client (for generation). The `sys.path` fix gives Python access to `llm_client.py`, two levels up in `stage4_genai/`.
 
 ```python
 import re
@@ -23,7 +23,7 @@ import numpy as np
 from sklearn.metrics.pairwise import cosine_similarity
 from sentence_transformers import SentenceTransformer
 import sys, os
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..'))
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', '..'))
 from llm_client import get_client
 
 embed_model = SentenceTransformer("all-MiniLM-L6-v2")

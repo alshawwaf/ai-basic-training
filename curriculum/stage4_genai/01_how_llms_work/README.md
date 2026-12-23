@@ -498,9 +498,10 @@ Work through them in order — each exercise builds on the previous.
 
 ## Running an Exercise
 
+Start it in the main folder of the project, the one that holds `curriculum`:
+
 ```bash
-cd "C:/Users/admin/Desktop/AI Basic Training"
-python stage4_genai/01_how_llms_work/1_tokenisation/solution_how_llms_work.py
+python curriculum/stage4_genai/01_how_llms_work/1_tokenisation/solution_tokenisation.py
 ```
 
 ## Tips

@@ -153,4 +153,4 @@ for i, (_, row) in enumerate(malware_results.head(5).iterrows()):
     print(f"  {i+1}. entropy={row['file_entropy']:.1f}, packer={int(row['packer_detected'])}, "
           f"signature={int(row['has_valid_signature'])}, P(malware)={row['p_malware']:.3f}")
 
-print("\n--- Exercise 2 complete. Move to ../3_feature_importance/solution.py ---")
+print("\n--- Exercise 2 complete. Move to ../3_feature_importance/solution_feature_importance.py ---")

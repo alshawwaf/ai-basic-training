@@ -119,7 +119,8 @@ In this workshop you will build a logistic regression classifier that distinguis
 
 ## Running a Solution
 
+Start it in the main folder of the project, the one that holds `curriculum`:
+
 ```bash
-cd "C:/Users/admin/Desktop/AI Basic Training"
-python stage1_classic_ml/03_logistic_regression/1_from_regression_to_classification/solution_logistic_regression.py
+python curriculum/stage1_classic_ml/03_logistic_regression/1_from_regression_to_classification/solution_from_regression_to_classification.py
 ```

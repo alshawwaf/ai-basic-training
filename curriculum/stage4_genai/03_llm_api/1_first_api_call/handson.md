@@ -8,20 +8,22 @@
 
 Create a new file called `01_first_api_call.py` in this folder.
 
-> Requires at least one API key set in your environment:
-> - `set ANTHROPIC_API_KEY=...` (Claude — recommended)
-> - `set OPENAI_API_KEY=...`
-> - `set GOOGLE_API_KEY=...`
+> Requires at least one API key, set in the terminal in which you start your file. For Claude (recommended):
+> - PowerShell: `$env:ANTHROPIC_API_KEY="your-key-here"`
+> - Command Prompt: `set ANTHROPIC_API_KEY=your-key-here`
+> - Mac/Linux: `export ANTHROPIC_API_KEY="your-key-here"`
+>
+> For OpenAI the name is `OPENAI_API_KEY`, for Gemini `GOOGLE_API_KEY`. The **Run** button of the training site never passes a key on.
 
 ---
 
 ## Step 2: Add the imports
 
-The `sys.path` fix allows Python to find `llm_client.py` which sits one level up in `stage4_genai/`. `get_client()` auto-detects whichever API key you have set.
+The `sys.path` fix allows Python to find `llm_client.py`, which sits two levels up in `stage4_genai/`. `get_client()` auto-detects whichever API key you have set.
 
 ```python
 import sys, os
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..'))
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', '..'))
 from llm_client import get_client
 ```
 

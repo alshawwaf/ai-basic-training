@@ -116,4 +116,4 @@ print("  Real LLMs use ~100,000 subword tokens to avoid this problem.")
 print("  Subword tokenisation (BPE) splits rare words into known pieces,")
 print('  e.g. "ransomware" -> ["ran", "som", "ware"].')
 
-print("\n--- Exercise 1 complete. Move to ../2_embeddings/solution.py ---")
+print("\n--- Exercise 1 complete. Move to ../2_embeddings/solution_embeddings.py ---")

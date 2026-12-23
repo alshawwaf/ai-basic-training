@@ -7,7 +7,7 @@
         <thead><tr><th>Metric</th><th>Single Tree (no limit)</th><th>What it means</th></tr></thead>
         <tbody>
             <tr><td>Training accuracy</td><td>1.000</td><td>Perfect &mdash; but suspicious</td></tr>
-            <tr><td>Test accuracy</td><td>~0.891</td><td>10-point drop = overfitting</td></tr>
+            <tr><td>Test accuracy</td><td>0.867</td><td>13-point drop = overfitting</td></tr>
             <tr><td>Stability</td><td>Low</td><td>Small data changes produce very different trees</td></tr>
         </tbody>
     </table>
@@ -42,7 +42,7 @@ tree.fit(X_train, y_train)
 
 print(f"Train accuracy: {tree.score(X_train, y_train):.3f}")
 print(f"Test accuracy:  {tree.score(X_test, y_test):.3f}")
-# Expect: Train ~1.000, Test ~0.891 (overfitting gap)</code></pre>
+# Expect: Train 1.000, Test 0.867 (overfitting gap)</code></pre>
 </div>
 
 <div class="card">

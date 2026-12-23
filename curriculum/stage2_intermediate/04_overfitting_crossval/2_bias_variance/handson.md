@@ -48,7 +48,14 @@ attack = pd.DataFrame({'connection_rate': np.random.normal(80,25,n_per).clip(10,
 df = pd.concat([benign, attack], ignore_index=True).sample(frac=1, random_state=42)
 FEATURES = ['connection_rate','bytes_sent','bytes_received',
             'unique_dest_ports','duration_seconds','failed_connections']
-X = df[FEATURES]; y = df['label']
+X = df[FEATURES].astype(float).values
+y = df['label'].values
+
+# Add per-feature Gaussian noise so that the two classes overlap, as they do in real traffic.
+# Without it even a tree of depth 1 scores 99 % and there is no overfitting to see.
+rng = np.random.default_rng(13)
+X = X + rng.normal(0, X.std(axis=0) * 1.5, X.shape)
+
 X_temp, X_test, y_temp, y_test = train_test_split(X, y, test_size=0.2, random_state=42, stratify=y)
 X_train, X_val, y_train, y_val = train_test_split(X_temp, y_temp, test_size=0.25, random_state=42, stratify=y_temp)
 ```
@@ -80,9 +87,11 @@ for depth, label in configs:
 
 Run your file. You should see:
 ```
-depth=1  UNDERFIT:  train=0.652, val=0.648, gap=0.004
-depth=5  GOOD FIT:  train=0.990, val=0.969, gap=0.021
-depth=50 OVERFIT:   train=1.000, val=0.941, gap=0.059
+Depth     Regime |   Train |     Val |    Gap
+--------------------------------------------------
+    1   UNDERFIT |   0.728 |   0.743 | -0.015
+    5   GOOD FIT |   0.897 |   0.825 |  0.072
+   50    OVERFIT |   1.000 |   0.818 |  0.182
 ```
 
 ---
@@ -103,11 +112,11 @@ for depth, label in configs:
     print(classification_report(y_val, y_pred, target_names=['benign','attack']))
 ```
 
-Run your file. You should see:
+Run your file. You should see three reports. Look at the recall in the `attack` rows:
 ```
-depth=1: attack recall ~0.65 (misses many attacks — too simple)
-depth=5: attack recall ~0.97 (good detection)
-depth=50: attack recall ~0.94 (overfit but still decent on val)
+depth=1:  attack recall 0.62 (misses many attacks — too simple)
+depth=5:  attack recall 0.78 (catches more, with fewer false alarms: precision 0.86 instead of 0.82)
+depth=50: attack recall 0.79 (catches as many, but with more false alarms than depth=5: precision 0.84)
 ```
 
 ---
@@ -136,11 +145,14 @@ for ax, (depth, label) in zip(axes, configs):
     xx, yy = np.meshgrid(np.linspace(X_train_2d[:,0].min()-0.5, X_train_2d[:,0].max()+0.5, 200),
                           np.linspace(X_train_2d[:,1].min()-0.5, X_train_2d[:,1].max()+0.5, 200))
     Z = m2.predict(np.c_[xx.ravel(), yy.ravel()]).reshape(xx.shape)
-    ax.contourf(xx, yy, Z, alpha=0.3, cmap='RdBu')
-    ax.scatter(X_val_2d[:,0], X_val_2d[:,1], c=y_val, alpha=0.3, s=5, cmap='RdBu')
+    ax.contourf(xx, yy, Z, alpha=0.3, cmap='RdBu_r')
+    ax.scatter(X_val_2d[:,0], X_val_2d[:,1], c=y_val, alpha=0.3, s=5, cmap='RdBu_r')
     acc = m2.score(X_val_2d, y_val)
     ax.set_title(f'depth={depth} ({label})\nVal acc={acc:.3f}')
-plt.suptitle('Decision Boundaries: Underfit / Good / Overfit')
+    ax.locator_params(axis='x', nbins=5)
+    ax.set_xlabel('PC1')
+axes[0].set_ylabel('PC2')
+plt.suptitle('Decision Boundaries: Underfit / Good / Overfit  (blue = benign, red = attack)')
 plt.tight_layout()
 plt.show()
 ```

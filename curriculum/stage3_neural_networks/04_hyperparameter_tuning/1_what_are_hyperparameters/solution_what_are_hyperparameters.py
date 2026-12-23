@@ -168,4 +168,4 @@ tf.random.set_seed(99); np.random.seed(99)
 acc4 = make_model_and_train()
 print(f"With seed:    {acc3:.4f}, {acc4:.4f} — same? {abs(acc3-acc4) < 0.001}")
 
-print("\n--- Exercise 1 complete. Move to ../2_learning_rate_sensitivity/solution.py ---")
+print("\n--- Exercise 1 complete. Move to ../2_learning_rate_sensitivity/solution_learning_rate_sensitivity.py ---")

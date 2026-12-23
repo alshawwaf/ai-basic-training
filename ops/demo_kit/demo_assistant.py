@@ -4,8 +4,12 @@
 #
 # Setup:
 #   pip install sentence-transformers numpy
-#   Set ONE API key: ANTHROPIC_API_KEY, OPENAI_API_KEY, GOOGLE_API_KEY
-#   Or use Ollama: set OLLAMA_MODEL=huihui_ai/qwen3.5-abliterated:2B
+#   Set ONE of these in the terminal in which you start it:
+#     ANTHROPIC_API_KEY, OPENAI_API_KEY, GOOGLE_API_KEY,
+#     or OLLAMA_MODEL (a local model, e.g. huihui_ai/qwen3.5-abliterated:2B)
+#     PowerShell:      $env:ANTHROPIC_API_KEY="your-key-here"
+#     Command Prompt:  set ANTHROPIC_API_KEY=your-key-here
+#     Mac/Linux:       export ANTHROPIC_API_KEY="your-key-here"
 #
 # Run:
 #   python demo_assistant.py              (scripted demo — 4 pre-built queries)
@@ -18,11 +22,12 @@ import numpy as np
 from typing import List, Dict
 from pathlib import Path
 
-# Add parent so we can import llm_client
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "stage4_genai"))
+# llm_client.py and the documents are in curriculum/stage4_genai
+STAGE4_DIR = os.path.join(os.path.dirname(__file__), "..", "..", "curriculum", "stage4_genai")
+sys.path.insert(0, STAGE4_DIR)
 from llm_client import get_client
 
-DATA_DIR = os.path.join(os.path.dirname(__file__), "..", "stage4_genai", "data")
+DATA_DIR = os.path.join(STAGE4_DIR, "data")
 
 
 # ── Document Loader ──────────────────────────────────────────────────────────
@@ -183,5 +188,5 @@ if __name__ == "__main__":
         run_demo(assistant)
         print("=" * 65)
         print("  To run interactively:  python demo_assistant.py --interactive")
-        print("  To add documents:      drop .md files into stage4_genai/data/")
+        print("  To add documents:      drop .md files into curriculum/stage4_genai/data/")
         print("=" * 65)

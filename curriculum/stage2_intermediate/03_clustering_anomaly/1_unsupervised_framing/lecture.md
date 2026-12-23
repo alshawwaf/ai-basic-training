@@ -96,10 +96,10 @@ All features look like a mix — can't easily separate by eye.
 
 TASK 3 — Scatter plot (diagnostic):
 Plot shows 4 natural groupings:
-- Bottom-left cluster: low rate, moderate bytes (benign)
+- Middle cluster: low rate, moderate bytes (benign)
 - Top-left cluster: very high rate, low bytes (DoS)
 - Right cluster: low rate, high bytes_sent (exfil)
-- Middle cluster: moderate rate, very low bytes (port_scan)
+- Bottom-left cluster: moderate rate, very low bytes (port_scan)
 ```
 
 ---

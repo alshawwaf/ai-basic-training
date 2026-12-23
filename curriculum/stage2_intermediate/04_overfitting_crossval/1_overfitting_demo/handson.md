@@ -46,8 +46,13 @@ attack = pd.DataFrame({'connection_rate': np.random.normal(80,25,n_per).clip(10,
 df = pd.concat([benign, attack], ignore_index=True).sample(frac=1, random_state=42)
 FEATURES = ['connection_rate','bytes_sent','bytes_received',
             'unique_dest_ports','duration_seconds','failed_connections']
-X = df[FEATURES]
-y = df['label']
+X = df[FEATURES].astype(float).values
+y = df['label'].values
+
+# Add per-feature Gaussian noise so that the two classes overlap, as they do in real traffic.
+# Without it even a tree of depth 1 scores 99 % and there is no overfitting to see.
+rng = np.random.default_rng(13)
+X = X + rng.normal(0, X.std(axis=0) * 1.5, X.shape)
 ```
 
 ---
@@ -72,9 +77,9 @@ print(f"Test size:       {len(X_test)}  ({len(X_test)/len(X)*100:.0f}%)")
 
 Run your file. You should see:
 ```
-Train size:      2400 (60%)
-Validation size:  800 (20%)
-Test size:        800 (20%)
+Train size:      1200 (60%)
+Validation size: 400  (20%)
+Test size:       400  (20%)
 ```
 
 ---

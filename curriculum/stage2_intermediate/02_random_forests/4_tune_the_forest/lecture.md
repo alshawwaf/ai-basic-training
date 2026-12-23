@@ -15,17 +15,17 @@
 
 Adding trees always reduces variance — but the improvement shrinks quickly:
 
-| n_estimators | Typical accuracy gain | Training time |
-|-------------|----------------------|---------------|
-| 1 → 10 | +3–5% | Low |
-| 10 → 50 | +1–2% | Moderate |
-| 50 → 100 | +0.3–0.5% | Moderate |
-| 100 → 500 | +0.1% | High |
-| 500 → 1000 | < 0.05% | Very high |
+| n_estimators | Accuracy gain in this lesson | Training time |
+|-------------|------------------------------|---------------|
+| 1 → 10 | +9.5 points | Low |
+| 10 → 50 | +1.5 points | Moderate |
+| 50 → 100 | +0.7 points | Moderate |
+| 100 → 500 | +0.2 points | High |
+| 500 → 1000 | none | Very high |
 
 <div class="lecture-visual">
   <img src="/static/lecture_assets/rf_learning_curve.png" alt="Line chart of test accuracy versus n_estimators on a log x-axis with markers at 1, 5, 10, 25, 50, 100, 200, 500. The line jumps steeply from 0.823 at n=1 to 0.918 at n=10, climbs more slowly to 0.940 at n=100, then plateaus around 0.94 through n=500. A vertical orange dashed line marks the elbow at n=100.">
-  <div class="vis-caption">Real lab learning curve. The first 50 trees do almost all the work; everything past the elbow at <code>n_estimators=100</code> is paying CPU for hundredths of a percent.</div>
+  <div class="vis-caption">Real lab learning curve. The first 50 trees do almost all the work; everything past the elbow at <code>n_estimators=100</code> is paying CPU for about 0.2 points.</div>
 </div>
 
 The "elbow" of the learning curve — where accuracy plateaus — is usually around 100–200 trees. Beyond that, you are paying CPU time for tiny gains.
@@ -39,11 +39,11 @@ The "elbow" of the learning curve — where accuracy plateaus — is usually aro
 | max_features | Trees use | Effect |
 |-------------|---------|--------|
 | `None` (all) | All features at every split | Trees are similar → less diversity → worse ensemble |
-| `'sqrt'` (default) | √n_features ≈ 2-3 | Good diversity; most common choice |
-| `'log2'` | log₂(n_features) ≈ 3 | More aggressive diversity |
+| `'sqrt'` (default) | √13 ≈ 3.6 → 3 features | Good diversity; most common choice |
+| `'log2'` | log₂(13) ≈ 3.7 → 3 features | The same as `'sqrt'` here; more aggressive diversity when there are many features |
 | `0.5` | 50% of features | More diversity for high-dimensional data |
 
-For PE file features (7 features), `max_features='sqrt'` → 2-3 features per split. Increasing to `max_features=5` makes trees more powerful individually but more correlated with each other — reducing the ensemble benefit.
+For the PE file data (13 features), `max_features='sqrt'` → 3 features per split. Increasing to `max_features=5` makes trees more powerful individually but more correlated with each other — reducing the ensemble benefit.
 
 <div class="lecture-visual">
   <img src="/static/lecture_assets/rf_max_features.png" alt="Bar chart of test accuracy for max_features in {1, 2, 3, 4, 5, sqrt, log2}. The 'sqrt' bar is highlighted in cyan; the others are grey. All bars sit between 0.935 and 0.943. The bars at 2 and 4 are slightly higher, but the differences are within a single percentage point.">
@@ -89,7 +89,7 @@ n_estimators | Test Acc | Train Time (s)
 
 TASK 2 — Elbow:
 Recommended minimum n_estimators: 100
-(Beyond 100, accuracy improvement < 0.1%)
+(From 100 to 200 trees the improvement is below 0.1%)
 
 TASK 3 — max_features comparison (n_estimators=100):
 max_features | Accuracy

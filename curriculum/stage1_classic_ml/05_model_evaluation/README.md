@@ -123,7 +123,7 @@ You have covered the concepts. Now build it yourself.
 ## Model Evaluation on Imbalanced Security Data
 
 > Read first: [README.md](README.md)
-> Reference: Each exercise has a matching solution file (e.g. `1_the_accuracy_trap/solution_model_evaluation.py`)
+> Reference: Each exercise has a matching solution file (e.g. `1_the_accuracy_trap/solution_the_accuracy_trap.py`)
 
 ## What This Workshop Covers
 
@@ -141,7 +141,8 @@ In this workshop you will discover why accuracy is a dangerous metric for imbala
 
 ## Running a Solution
 
+Start it in the main folder of the project, the one that holds `curriculum`:
+
 ```bash
-cd "C:/Users/admin/Desktop/AI Basic Training"
-python stage1_classic_ml/05_model_evaluation/1_the_accuracy_trap/solution_model_evaluation.py
+python curriculum/stage1_classic_ml/05_model_evaluation/1_the_accuracy_trap/solution_the_accuracy_trap.py
 ```

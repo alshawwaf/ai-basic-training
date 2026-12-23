@@ -151,4 +151,4 @@ print(f"Final val accuracy: {final_val:.4f} at epoch 100")
 print(f"Overtraining cost:  {best_val - final_val:.4f}")
 print("(Training beyond the peak epoch gradually overfits.)")
 
-print("\n--- Exercise 3 complete. Move to ../4_evaluate_and_improve/solution.py ---")
+print("\n--- Exercise 3 complete. Move to ../4_evaluate_and_improve/solution_evaluate_and_improve.py ---")

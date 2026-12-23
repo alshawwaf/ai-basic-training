@@ -90,19 +90,19 @@ Test accuracy:     0.867
 Overfit gap:       0.133
 
 TASK 2 — Manual bagging (10 trees):
-Manual bagging test accuracy: 0.917  <- better than single tree!
+Manual bagging test accuracy: 0.905  <- better than single tree!
 Single tree test accuracy:    0.867
-Improvement from bagging:    +0.050
+Improvement from bagging:    +0.038
 
 TASK 3 — Variance comparison:
 20 single trees:   mean=0.865, std=0.007  <- baseline
 20 random forests: mean=0.940, std=0.003  <- much more stable
-Variance ratio: 2.3x higher for single trees
+Variance ratio: 2.2x higher for single trees
 
 TASK 4 (BONUS) — OOB score:
-OOB score:    0.930
-Test score:   0.940
-Difference:   0.010  <- OOB is a reliable proxy for test performance
+OOB score:    0.9308
+Test score:   0.9383
+Difference:   0.0075  <- OOB is a reliable proxy for test performance
 ```
 
 ---

@@ -6,8 +6,6 @@
 
 import numpy as np
 import pandas as pd
-import matplotlib
-matplotlib.use('Agg')
 import matplotlib.pyplot as plt
 from sklearn.tree import DecisionTreeClassifier
 from sklearn.ensemble import RandomForestClassifier
@@ -106,8 +104,8 @@ plt.title('Validation Curve — DecisionTreeClassifier (max_depth)')
 plt.legend()
 plt.grid(True, alpha=0.3)
 plt.tight_layout()
-plt.savefig('stage2_intermediate/lesson4_ex4_val_curve_tree.png')
-plt.close()
+plt.savefig('lesson4_ex4_val_curve_tree.png')
+plt.show()
 print("Validation curve plot saved.")
 
 # ============================================================
@@ -168,8 +166,8 @@ plt.title('Validation Curve — RandomForest (n_estimators)')
 plt.legend()
 plt.grid(True, alpha=0.3)
 plt.tight_layout()
-plt.savefig('stage2_intermediate/lesson4_ex4_val_curve_rf.png')
-plt.close()
+plt.savefig('lesson4_ex4_val_curve_rf.png')
+plt.show()
 print("RandomForest validation curve plot saved.")
 
 print("\n--- Exercise 4 complete. Lesson 2.4 workshop done! ---")

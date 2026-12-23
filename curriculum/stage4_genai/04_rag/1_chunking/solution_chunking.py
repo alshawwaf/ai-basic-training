@@ -128,4 +128,4 @@ for name, chunks in strategies.items():
     print(f"\n  [{name}] score={best_score}")
     print(f"  {best_chunk[:150]}...")
 
-print("\n--- Exercise 1 complete. Move to ../2_retrieval/solution.py ---")
+print("\n--- Exercise 1 complete. Move to ../2_retrieval/solution_retrieval.py ---")

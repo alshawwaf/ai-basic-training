@@ -47,7 +47,7 @@
 ## Common Questions and Answers
 
 **Q: Which LLM provider should I use for security work?**
-A: It depends on your constraints. For the highest capability, Claude (Anthropic) and GPT-4 (OpenAI) are the current leaders. For data sovereignty — when logs and incident data must not leave your environment — Ollama lets you run open-source models locally with no external API calls. For cost-sensitive batch processing, smaller models or Gemini may be more economical. Start by clarifying your data sensitivity and compliance requirements; that narrows the field immediately.
+A: It depends on your constraints. For the highest capability, look at the largest models of Anthropic (Claude), OpenAI (GPT) and Google (Gemini); which one leads changes every few months. For data sovereignty — when logs and incident data must not leave your environment — Ollama lets you run open-source models locally with no external API calls. For cost-sensitive batch processing, smaller models or Gemini may be more economical. Start by clarifying your data sensitivity and compliance requirements; that narrows the field immediately.
 
 **Q: Is it safe to send security logs to an LLM API?**
 A: Treat LLM API calls like any third-party data transfer. Read the provider's data usage policy: does the provider train on your data? (Most enterprise tiers do not, but verify.) Use TLS for transit encryption. Redact sensitive fields (credentials, PII, customer identifiers) before sending. For highly sensitive data, use a locally hosted model via Ollama — no data leaves your network. Document your data handling in your security policy.

@@ -35,4 +35,4 @@ You will be able to:
 - Handle common objections ("Isn't this just pattern matching?")
 - Ask discovery questions that uncover AI opportunities in customer environments
 
-**Next:** [Stage 1 — Classic Machine Learning](../stage1_classic_ml/README.md)
+**Next:** [Stage 1 — Classic Machine Learning](../../curriculum/stage1_classic_ml/README.md)

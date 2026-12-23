@@ -291,4 +291,4 @@ You've finished all four positioning sessions. You can now:
 - Handle AI objections with the ACE framework (Session 0.3)
 - Discover AI opportunities using PDFC (Session 0.4)
 
-**Next:** [Stage 1 — Classic Machine Learning](../../stage1_classic_ml/README.md) — time to build the technical depth behind the conversations.
+**Next:** [Stage 1 — Classic Machine Learning](../../../curriculum/stage1_classic_ml/README.md) — time to build the technical depth behind the conversations.

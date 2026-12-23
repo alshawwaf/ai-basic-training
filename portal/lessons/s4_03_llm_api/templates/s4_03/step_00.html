@@ -36,15 +36,15 @@ print(response)</code></pre>
 <div class="card">
     <h3>Understanding Tokens and Cost</h3>
     <table class="info-table">
-        <thead><tr><th>Provider</th><th>Input cost (per 1M tokens)</th><th>Output cost (per 1M tokens)</th><th>Free tier?</th></tr></thead>
+        <thead><tr><th>Model</th><th>Input cost (per 1M tokens)</th><th>Output cost (per 1M tokens)</th><th>Free tier?</th></tr></thead>
         <tbody>
-            <tr><td>Claude (Sonnet)</td><td>$3</td><td>$15</td><td>No</td></tr>
-            <tr><td>OpenAI (GPT-4o)</td><td>$2.50</td><td>$10</td><td>No</td></tr>
-            <tr><td>Gemini (Flash)</td><td>Free tier</td><td>Free tier</td><td>Yes</td></tr>
+            <tr><td>Claude Sonnet 4.6</td><td>$3</td><td>$15</td><td>No</td></tr>
+            <tr><td>GPT-6 Luna (OpenAI)</td><td>$0.10</td><td>$0.50</td><td>No</td></tr>
+            <tr><td>Gemini 3.5 Flash-Lite</td><td>$0.30</td><td>$2.50</td><td>Yes</td></tr>
             <tr><td>Ollama (local)</td><td>Free</td><td>Free</td><td>N/A -- runs locally</td></tr>
         </tbody>
     </table>
-    <p>A 1,000-word security report analysis costs approximately $0.001. For development and learning, the cost is negligible. Ollama runs entirely on your machine with no internet required after the initial model download.</p>
+    <p>These are the models that <code>llm_client.py</code> uses, with their prices of December 2026; providers change them often. Analysing a 1,000-word security report (about 1,300 tokens in, 400 tokens out) costs about $0.01 with Claude Sonnet 4.6 and less than $0.002 with the other two cloud models. For development and learning, the cost is negligible. Ollama runs entirely on your machine with no internet required after the initial model download.</p>
 </div>
 
 <div class="card">

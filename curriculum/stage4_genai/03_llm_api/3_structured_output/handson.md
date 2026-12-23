@@ -32,7 +32,7 @@ print(f"Provider: {provider}\n")
 
 ## Step 3: Define the data, system prompt, and JSON parser
 
-The system prompt tells the model it is a classification API and must return only JSON — no prose. The `parse_json_response` helper strips markdown code fences that some models add around JSON output before parsing.
+The system prompt tells the model it is a classification API and must return only JSON — no prose. The `parse_json_response` helper strips markdown code fences that some models add around JSON output, parses the text, and then checks that every field is there. Valid JSON is not enough: a model can leave a field out, and the next line of your program would stop with a `KeyError`.
 
 Add this to your file:
 
@@ -53,8 +53,10 @@ Return exactly these fields:
   confidence: number between 0.0 and 1.0
   summary: string (one sentence describing the finding)"""
 
+REQUIRED_FIELDS = ["threat_type", "technique_id", "severity", "confidence", "summary"]
+
 def parse_json_response(text):
-    """Parse JSON from model response, stripping markdown code fences if present."""
+    """Parse the model's JSON and check it. Raises ValueError or TypeError if it cannot be used."""
     text = text.strip()
     if text.startswith("```"):
         parts = text.split("```")
@@ -65,14 +67,22 @@ def parse_json_response(text):
             if part.startswith("{"):
                 text = part
                 break
-    return json.loads(text)
+    data = json.loads(text)
+
+    # The model may leave a field out, or send the confidence as text
+    missing = [field for field in REQUIRED_FIELDS if field not in data]
+    if missing:
+        raise ValueError(f"missing field(s): {', '.join(missing)}")
+    record = {field: str(data[field]) for field in REQUIRED_FIELDS}
+    record["confidence"] = float(data["confidence"])
+    return record
 ```
 
 ---
 
 ## Step 4: Get structured JSON for one log entry
 
-This confirms the model follows the JSON schema before you loop over all logs. Printing each field individually makes it easy to verify the response is correctly parsed.
+This confirms the model follows the JSON schema before you loop over all logs. Printing each field individually makes it easy to verify the response is correctly parsed. If the answer cannot be used, the script says why and goes on.
 
 Add this to your file:
 
@@ -82,11 +92,15 @@ raw = client.chat(
     messages=[{"role": "user", "content": LOGS[0]}],
     max_tokens=200,
 )
-data = parse_json_response(raw)
 
 print("--- Log 1 ---")
-for key in ["threat_type", "technique_id", "severity", "confidence", "summary"]:
-    print(f"  {key:<12} : {data[key]}")
+try:
+    data = parse_json_response(raw)
+    for key in REQUIRED_FIELDS:
+        print(f"  {key:<12} : {data[key]}")
+except (ValueError, TypeError) as err:
+    print(f"WARNING: The answer cannot be used: {err}")
+    print(f"Raw response: {raw}")
 ```
 
 Run your file. You should see:
@@ -111,17 +125,17 @@ Add this to your file:
 results = []
 for i, log in enumerate(LOGS, 1):
     print(f"Processing log {i}/{len(LOGS)}...")
+    raw = client.chat(
+        system=JSON_SYSTEM,
+        messages=[{"role": "user", "content": log}],
+        max_tokens=200,
+    )
     try:
-        raw = client.chat(
-            system=JSON_SYSTEM,
-            messages=[{"role": "user", "content": log}],
-            max_tokens=200,
-        )
         parsed = parse_json_response(raw)
         parsed["log"] = log[:50]
         results.append(parsed)
-    except json.JSONDecodeError:
-        print(f"WARNING: Could not parse JSON response for log {i}")
+    except (ValueError, TypeError) as err:      # no valid JSON, a missing field or a wrong value
+        print(f"WARNING: The answer for log {i} cannot be used: {err}")
         print(f"Raw response: {raw}")
         results.append(None)
 ```
@@ -147,7 +161,7 @@ print("\nSeverity   | Technique  | Conf | Summary")
 print("-----------+------------+------+" + "-" * 58)
 for r in results:
     if r is None:
-        print("  [parse error]")
+        print("  [no usable answer]")
         continue
     print(f"  {r['severity']:<10} | {r['technique_id']:<10} | {r['confidence']:.2f} | {r['summary'][:55]}")
 

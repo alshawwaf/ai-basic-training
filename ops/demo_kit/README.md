@@ -23,6 +23,12 @@ This is a packaged version of the Stage 4 Security Analyst Assistant designed fo
   ```
   pip install sentence-transformers numpy
   ```
+  and the package of your provider:
+  ```
+  pip install anthropic       # Claude
+  pip install openai          # GPT
+  pip install google-genai    # Gemini
+  ```
 
 ## Quick Start
 

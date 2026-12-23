@@ -14,7 +14,7 @@
 ## 1 Week Before
 
 - [ ] Do a complete read-through of the facilitator guide (guide_00_ai_landscape.md)
-- [ ] Do a complete read-through of the discussion guide (01_ai_landscape/discussion_guide.md)
+- [ ] Do a complete read-through of the discussion guide (ops/stage0_positioning/01_ai_landscape/discussion_guide.md)
 - [ ] Prepare your 1-2 personal examples of AI claims from the field
 - [ ] Prepare the 5-question framework as a shareable visual (slide, whiteboard, or screen share)
 - [ ] Test your screen sharing — can volunteers see the content clearly?

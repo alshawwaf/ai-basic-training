@@ -53,8 +53,11 @@ Return exactly these fields:
   summary: string (one sentence describing the finding)"""
 
 
+REQUIRED_FIELDS = ["threat_type", "technique_id", "severity", "confidence", "summary"]
+
+
 def parse_json_response(text):
-    """Parse JSON from model response, stripping markdown code fences if present."""
+    """Parse the model's JSON and check it. Raises ValueError or TypeError if it cannot be used."""
     text = text.strip()
     if text.startswith("```"):
         parts = text.split("```")
@@ -65,7 +68,15 @@ def parse_json_response(text):
             if part.startswith("{"):
                 text = part
                 break
-    return json.loads(text)
+    data = json.loads(text)
+
+    # The model may leave a field out, or send the confidence as text
+    missing = [field for field in REQUIRED_FIELDS if field not in data]
+    if missing:
+        raise ValueError(f"missing field(s): {', '.join(missing)}")
+    record = {field: str(data[field]) for field in REQUIRED_FIELDS}
+    record["confidence"] = float(data["confidence"])
+    return record
 
 
 # ============================================================
@@ -81,11 +92,15 @@ raw = client.chat(
     messages=[{"role": "user", "content": LOGS[0]}],
     max_tokens=200,
 )
-data = parse_json_response(raw)
 
 print("\n--- Log 1 ---")
-for key in ["threat_type", "technique_id", "severity", "confidence", "summary"]:
-    print(f"  {key:<12} : {data[key]}")
+try:
+    data = parse_json_response(raw)
+    for key in REQUIRED_FIELDS:
+        print(f"  {key:<12} : {data[key]}")
+except (ValueError, TypeError) as err:
+    print(f"WARNING: The answer cannot be used: {err}")
+    print(f"Raw response: {raw}")
 
 
 # ============================================================
@@ -99,17 +114,17 @@ print("=" * 60)
 results = []
 for i, log in enumerate(LOGS, 1):
     print(f"Processing log {i}/{len(LOGS)}...")
+    raw = client.chat(
+        system=JSON_SYSTEM,
+        messages=[{"role": "user", "content": log}],
+        max_tokens=200,
+    )
     try:
-        raw = client.chat(
-            system=JSON_SYSTEM,
-            messages=[{"role": "user", "content": log}],
-            max_tokens=200,
-        )
         parsed = parse_json_response(raw)
         parsed["log"] = log[:50]
         results.append(parsed)
-    except json.JSONDecodeError:
-        print(f"WARNING: Could not parse JSON response for log {i}")
+    except (ValueError, TypeError) as err:      # no valid JSON, a missing field or a wrong value
+        print(f"WARNING: The answer for log {i} cannot be used: {err}")
         print(f"Raw response: {raw}")
         results.append(None)
 
@@ -126,7 +141,7 @@ print("\nSeverity   | Technique  | Conf | Summary")
 print("-----------+------------+------+" + "-" * 58)
 for r in results:
     if r is None:
-        print("  [parse error]")
+        print("  [no usable answer]")
         continue
     print(f"  {r['severity']:<10} | {r['technique_id']:<10} | {r['confidence']:.2f} | {r['summary'][:55]}")
 

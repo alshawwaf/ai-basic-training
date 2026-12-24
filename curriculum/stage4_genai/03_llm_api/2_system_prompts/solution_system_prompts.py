@@ -53,7 +53,7 @@ print("\n--- Weak system prompt: 'You are a helpful assistant.' ---")
 weak_response = client.chat(
     system=weak_system,
     messages=[{"role": "user", "content": user_msg}],
-    max_tokens=400,
+    max_tokens=1500,  # nothing in this prompt keeps the answer short
 )
 print(weak_response)
 
@@ -61,7 +61,7 @@ print("\n--- Strong system prompt (threat hunter persona) ---")
 strong_response = client.chat(
     system=strong_system,
     messages=[{"role": "user", "content": user_msg}],
-    max_tokens=400,
+    max_tokens=600,
 )
 print(strong_response)
 
@@ -128,7 +128,7 @@ print("\n--- Formal tone (for executives) ---")
 formal_response = client.chat(
     system=formal_system,
     messages=[{"role": "user", "content": f"Explain this alert:\n{alert}"}],
-    max_tokens=300,
+    max_tokens=600,
 )
 print(formal_response)
 
@@ -136,7 +136,7 @@ print("\n--- Junior analyst briefing tone ---")
 junior_response = client.chat(
     system=junior_system,
     messages=[{"role": "user", "content": f"Explain this alert:\n{alert}"}],
-    max_tokens=300,
+    max_tokens=600,
 )
 print(junior_response)
 

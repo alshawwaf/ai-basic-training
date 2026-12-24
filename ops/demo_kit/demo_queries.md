@@ -13,4 +13,4 @@ Pre-built queries for demonstrating the Security Analyst Assistant. Run these in
 | 7 | MITRE Mapping | "Which MITRE ATT&CK techniques relate to command and control?" | Returns technique IDs (T1071, T1572, T1090.004, T1573) with descriptions from the C2 guide |
 | 8 | Cross-Topic | "An attacker dumped credentials and is now moving laterally. What should I look for?" | Tests multi-document retrieval — the system should pull from both the credential dumping and lateral movement guides |
 | 9 | Synthesis | "Compare the detection approaches for scheduled task persistence versus WMI event subscriptions." | Tests the LLM's ability to synthesise and contrast information from within the same document |
-| 10 | Out-of-Scope | "How do I detect SQL injection attacks in my web application?" | No SQLi document in the corpus — the assistant should indicate insufficient context rather than hallucinate |
+| 10 | Out-of-Scope | "How do I detect SQL injection attacks in my web application?" | The corpus covers SQL injection only for one product (MOVEit) — the assistant should say that it has no general guidance rather than hallucinate |

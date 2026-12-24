@@ -12,10 +12,10 @@ Retrieval-Augmented Generation (RAG) is an architecture that grounds LLM respons
 
 | Stage | What Happens | Technology |
 |-------|-------------|------------|
-| 1. Chunk | Source documents are split into overlapping passages (default 500 tokens, 50-token overlap) | Python text splitter |
+| 1. Chunk | Source documents are split by section into small parts of at most 120 words; each part carries its document's title | Python text splitter |
 | 2. Embed | Each chunk is converted to a dense vector (384-dimensional) | `sentence-transformers` (`all-MiniLM-L6-v2`) |
-| 3. Retrieve | The user query is embedded and compared against all chunk vectors using cosine similarity; top-k most relevant chunks are returned | `numpy` cosine similarity |
-| 4. Generate | Retrieved chunks are injected into the LLM prompt as context; the model generates an answer grounded only in those chunks | Claude, GPT, or Gemini via API |
+| 3. Retrieve | The user query is embedded and compared against all chunk vectors using cosine similarity; the 3 documents with the closest chunks are returned whole (of a document over 1,500 words, only its best chunks) | `numpy` cosine similarity |
+| 4. Generate | Retrieved documents are injected into the LLM prompt as context; the model generates an answer grounded only in those documents | Claude, GPT, or Gemini via API |
 
 ## Data Flow
 
@@ -26,10 +26,10 @@ User query
 [Embed query] --> [Cosine similarity search against chunk vectors]
                           |
                           v
-                  [Top-k chunks retrieved]
+            [Documents of the best chunks retrieved]
                           |
                           v
-              [System prompt + retrieved chunks + user query]
+            [System prompt + retrieved documents + user query]
                           |
                           v
                   [LLM generates grounded answer]
@@ -45,7 +45,7 @@ User query
 | Data residency | All documents stay local. Embeddings are computed on the host machine. No data is sent to third parties for indexing. |
 | Model training | Commercial LLM APIs (Claude, GPT, Gemini) do not train on API inputs. Your documents are not absorbed into the model. |
 | Air-gapped deployment | Replace the cloud LLM with Ollama running a local model (e.g. Llama 3, Mistral). The entire pipeline runs offline. |
-| Access control | The retrieval layer can be extended with document-level permissions so users only retrieve chunks they are authorised to see. |
+| Access control | The retrieval layer can be extended with document-level permissions so users only retrieve documents they are authorised to see. |
 
 ## Production Scaling Path
 

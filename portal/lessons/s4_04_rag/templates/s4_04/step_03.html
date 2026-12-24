@@ -24,7 +24,8 @@
 Answer the question based ONLY on the provided context.
 If the context does not contain enough information, say:
 'The provided context does not contain information about this.'
-Do not use your general knowledge. Cite specific details from the context."""
+Do not use your general knowledge. Cite specific details from the context.
+Keep the answer under 150 words."""
 
     user_message = f"""Context:
 {context}
@@ -54,7 +55,7 @@ def rag_query(question, chunk_embeddings, chunks, k=3):
     answer = client.chat(
         system=system,
         messages=[{"role": "user", "content": user_msg}],
-        max_tokens=400,
+        max_tokens=600,
     )
 
     return {

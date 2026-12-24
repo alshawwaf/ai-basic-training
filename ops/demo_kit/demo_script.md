@@ -16,10 +16,10 @@ Walk through the pipeline:
 
 | Step | What Happens | Plain Language |
 |------|-------------|----------------|
-| 1. Chunk | Documents are split into small, overlapping passages | "We break your runbooks into bite-sized pieces" |
+| 1. Chunk | Documents are split by section into small parts | "We break your runbooks into bite-sized pieces" |
 | 2. Embed | Each chunk is converted to a numerical vector | "We give each piece a mathematical fingerprint" |
-| 3. Retrieve | The user's question is embedded and matched to the closest chunks | "We find the pieces most relevant to the question" |
-| 4. Generate | The LLM answers using only the retrieved chunks as context | "The AI writes an answer grounded in your actual docs — not its training data" |
+| 3. Retrieve | The user's question is embedded and matched to the closest chunks; the model gets the documents they come from | "We find the documents most relevant to the question" |
+| 4. Generate | The LLM answers using only the retrieved documents as context | "The AI writes an answer grounded in your actual docs — not its training data" |
 
 > "The key insight: the LLM never answers from memory. It only uses what we retrieve. That's what eliminates hallucination."
 
@@ -69,7 +69,7 @@ How do I detect SQL injection attacks?
 ```
 
 **Talking points:**
-- The assistant should indicate it doesn't have enough context to answer confidently (no SQLi document in the corpus).
+- The assistant should say that it has no general guidance. The corpus covers SQL injection only for one product, MOVEit, so it may show those indicators.
 - "This is a feature, not a bug. The system knows what it knows and what it doesn't. It won't make something up."
 
 ## Value and Next Steps (4:00 - 5:00)

@@ -16,7 +16,7 @@
 
 <div class="card">
     <h3>Building a Multi-Turn Conversation</h3>
-    <pre><code class="language-python">system = "You are a threat intelligence analyst. Be concise and technical."
+    <pre><code class="language-python">system = "You are a threat intelligence analyst. Be concise and technical: under 150 words."
 messages = []
 
 def chat(user_input):
@@ -26,7 +26,7 @@ def chat(user_input):
     response = client.chat(
         system=system,
         messages=messages,
-        max_tokens=300,
+        max_tokens=600,
     )
 
     messages.append({"role": "assistant", "content": response})
@@ -65,7 +65,7 @@ When given an incident description, help the analyst through triage:
 2. Suggest containment actions
 3. Identify evidence to preserve
 4. Recommend escalation criteria
-Maintain context across the conversation."""
+Maintain context across the conversation. Keep every answer under 150 words."""
 
 messages = []
 
@@ -78,7 +78,7 @@ while True:
         break
 
     messages.append({"role": "user", "content": user_input})
-    response = client.chat(system=system, messages=messages, max_tokens=400)
+    response = client.chat(system=system, messages=messages, max_tokens=600)
     messages.append({"role": "assistant", "content": response})
 
     print(f"\nAssistant: {response}")</code></pre>

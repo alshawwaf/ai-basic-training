@@ -68,4 +68,4 @@ The assistant will automatically load and embed every `.md` file in the `curricu
 
 **Swap the LLM provider:** Change the API key environment variable to switch between Claude, GPT, or Gemini. No code changes needed.
 
-**Adjust retrieval:** Edit the `top_k` and `chunk_size` parameters in `demo_assistant.py` to tune how many chunks are retrieved and how large each chunk is.
+**Adjust retrieval:** Edit these parameters in `demo_assistant.py`: `top_k` (how many documents the model gets, 3), `chunk_size` (the largest part that is searched, 120 words) and `max_words` (a longer document is not handed over whole, only its best parts, 1,500 words). After a change, run the questions in `demo_queries.md` again.

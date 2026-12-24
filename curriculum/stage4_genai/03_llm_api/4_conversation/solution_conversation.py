@@ -31,7 +31,8 @@ print(f"Provider: {provider}\n")
 ANALYST_SYSTEM = """You are a senior incident responder at a MSSP.
 When given information about a potential security incident, analyse it progressively —
 each message will reveal more detail. Build your understanding cumulatively.
-Be concise: 3-5 sentences per response. Use bullet points for recommendations."""
+Be concise: 3-5 sentences per response, bullet points for recommendations,
+never more than 150 words in total."""
 
 
 # ============================================================
@@ -47,7 +48,7 @@ messages = []
 
 turn1_q = "What MITRE technique describes credential dumping from LSASS?"
 messages.append({"role": "user", "content": turn1_q})
-reply1 = client.chat(system=ANALYST_SYSTEM, messages=messages, max_tokens=200)
+reply1 = client.chat(system=ANALYST_SYSTEM, messages=messages, max_tokens=600)
 messages.append({"role": "assistant", "content": reply1})
 
 print(f"\n[Turn 1] User: {turn1_q}")
@@ -55,7 +56,7 @@ print(f"[Turn 1] Analyst: {reply1}\n")
 
 turn2_q = "What are the top 2 indicators of compromise for that technique?"
 messages.append({"role": "user", "content": turn2_q})
-reply2 = client.chat(system=ANALYST_SYSTEM, messages=messages, max_tokens=200)
+reply2 = client.chat(system=ANALYST_SYSTEM, messages=messages, max_tokens=600)
 messages.append({"role": "assistant", "content": reply2})
 
 print(f"[Turn 2] User: {turn2_q}")
@@ -81,7 +82,7 @@ print("\n=== Incident Investigation ===\n")
 messages = []
 for i, user_turn in enumerate(INCIDENT_TURNS, 1):
     messages.append({"role": "user", "content": user_turn})
-    reply = client.chat(system=ANALYST_SYSTEM, messages=messages, max_tokens=250)
+    reply = client.chat(system=ANALYST_SYSTEM, messages=messages, max_tokens=600)
     messages.append({"role": "assistant", "content": reply})
     print(f"[Turn {i}] User: {user_turn}")
     print(f"[Turn {i}] Analyst: {reply}\n")
@@ -121,7 +122,7 @@ if __name__ == "__main__":
         if not user_input:
             continue
         repl_messages.append({"role": "user", "content": user_input})
-        reply = client.chat(system=ANALYST_SYSTEM, messages=repl_messages, max_tokens=300)
+        reply = client.chat(system=ANALYST_SYSTEM, messages=repl_messages, max_tokens=600)
         repl_messages.append({"role": "assistant", "content": reply})
         print(f"Analyst: {reply}")
 

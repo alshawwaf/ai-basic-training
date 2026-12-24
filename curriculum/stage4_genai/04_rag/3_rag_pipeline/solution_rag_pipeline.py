@@ -158,7 +158,8 @@ def build_rag_prompt(query, top_k=3):
         "You are a security analyst assistant.\n"
         "Answer the user's question using ONLY the information in the context below.\n"
         "If the answer is not in the context, say 'I don't have that information in my knowledge base.'\n"
-        "Always cite which [Source: ...] you used.\n\n"
+        "Always cite which [Source: ...] you used.\n"
+        "Keep the answer under 150 words.\n\n"
         f"CONTEXT:\n{context}"
     )
 
@@ -178,9 +179,9 @@ print("=" * 60)
 if llm_client:
     print("\n=== Pure LLM (no context) ===")
     pure_resp = llm_client.chat(
-        system="You are a security analyst assistant.",
+        system="You are a security analyst assistant. Keep the answer under 150 words.",
         messages=[{"role": "user", "content": QUESTIONS[0]}],
-        max_tokens=200,
+        max_tokens=600,
     )
     print(pure_resp)
 
@@ -189,7 +190,7 @@ if llm_client:
     rag_resp = llm_client.chat(
         system=rag_system,
         messages=[{"role": "user", "content": QUESTIONS[0]}],
-        max_tokens=200,
+        max_tokens=600,
     )
     print(rag_resp)
 else:
@@ -214,7 +215,7 @@ if llm_client:
         answer = llm_client.chat(
             system=rag_system,
             messages=[{"role": "user", "content": question}],
-            max_tokens=250,
+            max_tokens=600,
         )
         print(f"Q: {question}")
         print(f"Retrieved: {sources}")
@@ -243,7 +244,7 @@ if llm_client:
     answer = llm_client.chat(
         system=rag_system,
         messages=[{"role": "user", "content": OUT_OF_SCOPE}],
-        max_tokens=150,
+        max_tokens=600,
     )
     print(f"\nRAG answer: {answer}")
 

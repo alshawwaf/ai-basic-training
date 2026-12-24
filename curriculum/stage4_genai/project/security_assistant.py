@@ -137,7 +137,8 @@ class SecurityAssistant:
 Answer questions ONLY based on the provided context documents.
 If information is not in the context, say so — do not hallucinate.
 Format answers clearly with bullet points where appropriate.
-Always cite which document your answer comes from."""
+Always cite which document your answer comes from.
+Keep every answer under 250 words."""
 
     def __init__(self):
         self.rag = RAGEngine(KNOWLEDGE_BASE)
@@ -160,7 +161,7 @@ Always cite which document your answer comes from."""
             answer = client.chat(
                 system=self.SYSTEM,
                 messages=self.history[-7:],  # the last 3 exchanges and the new question
-                max_tokens=600,
+                max_tokens=1200,
             )
         self.history.append({"role": "assistant", "content": answer})
         return answer

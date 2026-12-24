@@ -71,12 +71,12 @@ print("=" * 60)
 log_entry = "Failed login for root from 45.33.32.156 (198 attempts in 60 seconds)"
 
 response = client.chat(
-    system="You are a senior SOC analyst. Identify threats concisely.",
+    system="You are a senior SOC analyst. Identify threats concisely, in under 150 words.",
     messages=[{
         "role": "user",
         "content": f"Analyse this log entry and identify the threat:\n{log_entry}",
     }],
-    max_tokens=300,
+    max_tokens=600,
 )
 
 print(f"\nLog: {log_entry}")
@@ -92,7 +92,7 @@ print("=" * 60)
 
 # The same question with two different max_tokens values.
 # A low limit forces the model to truncate mid-sentence.
-question = "Explain the MITRE ATT&CK framework and list 5 tactics with descriptions."
+question = "Explain the MITRE ATT&CK framework and list 5 tactics, in under 120 words."
 
 for limit in [50, 400]:
     response = client.chat(
@@ -107,7 +107,8 @@ for limit in [50, 400]:
     print(f"  Response: {response[:200]}{'...' if len(response) > 200 else ''}")
 
 print("\nKey takeaway: max_tokens controls the hard upper limit on output length.")
-print("Too low and the response is cut off mid-sentence. Too high and you pay")
-print("for unused capacity. 200-600 is a good default for most security analysis.")
+print("Too low and the response is cut off mid-sentence. The model does not know the")
+print("limit, so ask for a short answer in the prompt and leave some room above it.")
+print("You pay only for the tokens it writes. 200-600 is a good default here.")
 
 print("\n--- Exercise 1 complete. Move to ../2_system_prompts/solution_system_prompts.py ---")

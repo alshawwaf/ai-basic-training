@@ -18,14 +18,14 @@ The LLM API is **stateless** — it has no memory of previous calls. Every call 
 **Turn 1:**
 ```python
 messages = [{"role": "user", "content": "What is lateral movement?"}]
-reply1 = client.chat(system=..., messages=messages, max_tokens=200)
+reply1 = client.chat(system=..., messages=messages, max_tokens=600)
 messages.append({"role": "assistant", "content": reply1})
 ```
 
 **Turn 2 — the model sees the entire history:**
 ```python
 messages.append({"role": "user", "content": "How do I detect it?"})
-reply2 = client.chat(system=..., messages=messages, max_tokens=200)
+reply2 = client.chat(system=..., messages=messages, max_tokens=600)
 # reply2 is informed by the lateral movement context from turn 1
 ```
 

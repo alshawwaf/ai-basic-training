@@ -93,10 +93,10 @@ analysis = client.chat(
     system=(
         "You are a SOC analyst. When given a log entry, identify the threat type, "
         "severity (Critical/High/Medium/Low), and one recommended action. "
-        "Be concise — 3 bullet points maximum."
+        "Be concise — 3 short bullet points maximum."
     ),
     messages=[{"role": "user", "content": f"Analyse this log entry:\n{LOG_ENTRY}"}],
-    max_tokens=200,
+    max_tokens=400,
 )
 
 print(f"\nLog: {LOG_ENTRY}")
@@ -116,14 +116,14 @@ Analysis:
 
 ## Step 6: Token limit experiment (Bonus Task 4)
 
-Setting `max_tokens` too low cuts the response mid-sentence. This demonstrates that the limit is a hard ceiling, not a target length.
+Setting `max_tokens` too low cuts the response mid-sentence. This demonstrates that the limit is a hard ceiling, not a target length. The model does not know the limit, so ask for a short answer in the prompt and leave some room above it.
 
 Add this to your file:
 
 ```python
 for limit in [50, 400]:
     resp = client.chat(
-        system="You are a SOC analyst. Give a detailed threat analysis.",
+        system="You are a SOC analyst. Give a threat analysis in under 120 words.",
         messages=[{"role": "user", "content": f"Analyse this log entry:\n{LOG_ENTRY}"}],
         max_tokens=limit,
     )

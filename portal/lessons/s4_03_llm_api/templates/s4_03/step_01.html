@@ -47,8 +47,8 @@ personas = {
 for name, system in personas.items():
     response = client.chat(
         system=system,
-        messages=[{"role": "user", "content": f"Analyse: {log_entry}"}],
-        max_tokens=300,
+        messages=[{"role": "user", "content": f"Analyse in under 150 words: {log_entry}"}],
+        max_tokens=600,
     )
     print(f"\n--- {name} ---")
     print(response)</code></pre>

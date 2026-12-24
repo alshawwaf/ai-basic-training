@@ -43,7 +43,7 @@ QUIZ = [
             "The number of API retries",
         ],
         "answer": 1,
-        "explanation": "<code>max_tokens</code> caps the <strong>output length</strong>. Set it too low and answers get truncated mid-sentence; set it too high and you pay for unused capacity. In a security pipeline processing thousands of alerts/hour, this is a primary <strong>cost and latency control</strong>.",
+        "explanation": "<code>max_tokens</code> caps the <strong>output length</strong>. Set it too low and answers get truncated mid-sentence; set it high and a long answer may cost more, but you pay only for the tokens the model writes. It does not know the limit, so ask for a short answer in the prompt as well. In a security pipeline processing thousands of alerts/hour, this is a primary <strong>cost and latency control</strong>.",
     },
     {
         "q": "What is the purpose of the <strong>system prompt</strong>?",

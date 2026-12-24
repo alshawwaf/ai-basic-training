@@ -24,7 +24,7 @@ print(f"Using provider: {provider}")
 response = client.chat(
     system="You are a cybersecurity analyst. Be concise and technical.",
     messages=[
-        {"role": "user", "content": "What is a reverse shell?"}
+        {"role": "user", "content": "What is a reverse shell? Explain in 2 sentences."}
     ],
     max_tokens=200,
 )

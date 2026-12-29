@@ -17,7 +17,7 @@
 
 <div class="card">
     <h3>The shuffled-pixels experiment</h3>
-    <p>The definitive proof that Dense ignores spatial structure: <strong>randomly shuffle every pixel in every image</strong>, then retrain. Dense accuracy barely changes because it never used spatial relationships in the first place.</p>
+    <p>The definitive proof that Dense ignores spatial structure: <strong>shuffle the pixels of every image with the same fixed permutation</strong>, then retrain. Dense accuracy barely changes because it never used spatial relationships in the first place.</p>
 
     <pre><code class="language-python">import numpy as np
 from tensorflow import keras

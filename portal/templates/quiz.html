@@ -229,8 +229,9 @@
         if (answeredCount() === quizData.length) renderResults();
     };
 
-    window.quizReset = function() {
-        if (!confirm('Clear your answers and retake the quiz?')) return;
+    window.quizReset = async function() {
+        const ok = await showConfirm({ title: 'Retake the quiz?', body: 'This clears your answers.', confirmLabel: 'Retake', danger: true });
+        if (!ok) return;
         state = { answers: {} };
         persist();
         // Hide results, repaint, scroll up

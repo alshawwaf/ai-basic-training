@@ -65,6 +65,30 @@
         const maxGap = Math.max(...gap);
         const peakValEpoch = data.val_accs.indexOf(Math.max(...data.val_accs)) + 1;
 
+        // Dashed line at the epoch with the best validation accuracy
+        const bestValPlugin = {
+            id: 'bestVal',
+            afterDatasetsDraw(chart) {
+                const x = chart.scales.x.getPixelForValue(peakValEpoch - 1);
+                const y = chart.scales.y;
+                const ctx = chart.ctx;
+                ctx.save();
+                ctx.strokeStyle = '#f59e0b';
+                ctx.fillStyle = '#f59e0b';
+                ctx.lineWidth = 2;
+                ctx.setLineDash([4, 4]);
+                ctx.beginPath();
+                ctx.moveTo(x, y.top);
+                ctx.lineTo(x, y.bottom);
+                ctx.stroke();
+                ctx.font = "12px 'Space Mono', monospace";
+                const right = x > (chart.chartArea.left + chart.chartArea.right) / 2;
+                ctx.textAlign = right ? 'right' : 'left';
+                ctx.fillText('Best val', x + (right ? -6 : 6), y.bottom - 8);
+                ctx.restore();
+            }
+        };
+
         if (accChart) accChart.destroy();
         accChart = new Chart(document.getElementById('acc-chart'), {
             type: 'line',
@@ -83,15 +107,9 @@
                 },
                 plugins: {
                     legend: {labels: {color: getCSS('--text'), font: {family: "'Space Mono'"}}},
-                    annotation: {
-                        annotations: {
-                            peak: {type: 'line', xMin: peakValEpoch-1, xMax: peakValEpoch-1,
-                                   borderColor: '#f59e0b', borderDash: [4,4], borderWidth: 2,
-                                   label: {display: true, content: 'Best val', color: '#f59e0b', position: 'start'}},
-                        },
-                    },
                 },
             },
+            plugins: [bestValPlugin],
         });
 
         if (gapChart) gapChart.destroy();

@@ -2,15 +2,11 @@
 {% block content %}
 <div class="card">
     <h3>Classify the risk: what data is at stake?</h3>
-    <p>Workforce AI Security classifies the prompts it monitors in real time. Your job: read each prompt and tag the sensitive data types. Click the prompt to reveal the answer.</p>
+    <p>Workforce AI Security classifies the prompts it monitors in real time. Your job: read each prompt and decide which sensitive data types it contains. Then click the prompt to compare with the answer.</p>
 
     <div id="prompts-list"></div>
 
-    <div style="display:grid; grid-template-columns:1fr 1fr; gap:16px; margin-top:20px;" id="score-area" style="display:none;">
-        <div class="metric-card" style="text-align:center;">
-            <div style="font-size:28px; font-weight:700; color:var(--cyan);" id="score-correct">0</div>
-            <div style="font-size:12px; color:var(--text-dim);">Correctly classified</div>
-        </div>
+    <div style="margin-top:20px;" id="score-area">
         <div class="metric-card" style="text-align:center;">
             <div style="font-size:28px; font-weight:700; color:var(--text-dim);" id="score-total">0 / {{ prompts | length }}</div>
             <div style="font-size:12px; color:var(--text-dim);">Prompts reviewed</div>
@@ -65,7 +61,7 @@
     };
     const riskColors = {critical: 'var(--red)', high: 'var(--orange)', medium: 'var(--cyan)', low: 'var(--green)'};
 
-    let reviewed = 0, correct = 0;
+    let reviewed = 0;
 
     const list = document.getElementById('prompts-list');
     list.innerHTML = prompts.map((p, i) => {

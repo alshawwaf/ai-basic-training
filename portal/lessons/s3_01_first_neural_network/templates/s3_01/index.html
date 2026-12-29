@@ -40,7 +40,11 @@
 </div>
 
 <script>
-    const visited = getVisitedSteps();
+    let visited = [];
+    try {
+        const progress = JSON.parse(localStorage.getItem('portalProgress') || '{}');
+        visited = progress['{{ lesson_id }}'] || [];
+    } catch (e) {}
     const total = {{ steps | length }};
     const count = visited.length;
     visited.forEach(step => {

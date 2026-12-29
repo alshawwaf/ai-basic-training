@@ -173,7 +173,7 @@ QUIZ = [
             "scikit-learn will throw an error",
         ],
         "answer": 1,
-        "explanation": "Rule of thumb: keep parameters well <strong>below ~10x your training samples</strong>. With 22 parameters per sample, the network can essentially memorise every example. Either use a smaller architecture or get more data.",
+        "explanation": "Warning sign: <strong>far more parameters than training samples</strong>. With 22 parameters per sample, the network can essentially memorise every example. Either use a smaller architecture, get more data, or add regularisation such as dropout and early stopping.",
     },
     {
         "q": "During training, the loss curve sometimes <strong>goes up</strong> for a few batches. Is this a problem?",
@@ -211,7 +211,7 @@ CHALLENGES = {
     },
     2: {
         "q": "A network with 10 inputs and layers [256, 128, 64, 1] has 44,000+ parameters but only 2,000 training samples. What happens?",
-        "a": "More parameters than samples = <strong>overfitting guaranteed</strong>. The network memorises training data instead of learning patterns. Rule of thumb: keep parameters well below 10x your training samples.",
+        "a": "Far more parameters than samples = <strong>high risk of overfitting</strong>. The network can memorise training data instead of learning patterns. Use a smaller network, more data, or regularisation such as dropout and early stopping.",
     },
     3: {
         "q": "Click 'New random weights' several times. Does the same input always produce the same output?",

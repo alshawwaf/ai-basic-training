@@ -288,6 +288,8 @@
         <div class="run-modal-body" id="runModalBody"></div>
     </div>
 
+    {% include "_confirm_modal.html" %}
+
     <script src="https://cdn.jsdelivr.net/npm/prismjs@1.29.0/prism.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/prismjs@1.29.0/components/prism-python.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/prismjs@1.29.0/components/prism-bash.min.js"></script>
@@ -321,7 +323,6 @@
                     ts: Date.now()
                 }));
             } catch(e) {}
-            markStepVisited(step);
             _apiPost('/api/user/progress', {
                 lessonId: lessonId, step: step, title: '{{ lesson_title }}'
             });
@@ -445,7 +446,14 @@
                                 var h = a.getAttribute('href');
                                 if (!h || /^#/.test(h)) return;
                                 if (/^https?:\/\//.test(h)) { a.target = '_blank'; a.rel = 'noopener'; return; }
-                                if (!/\.(md|py)$/i.test(h)) a.classList.add('dead-link');
+                                if (!/\.(md|py)$/i.test(h)) { a.classList.add('dead-link'); return; }
+                                a.addEventListener('click', function(e) {
+                                    e.preventDefault();
+                                    var p = _resolveRelative(basePath, h);
+                                    var name = p.split('/').pop();
+                                    if (/\.py$/i.test(p)) openCodeModal(p, name);
+                                    else openDrawer(p, name.replace(/\.md$/i, ''));
+                                });
                             });
                         }
                         // Syntax highlighting

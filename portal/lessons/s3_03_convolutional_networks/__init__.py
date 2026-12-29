@@ -36,7 +36,7 @@ QUIZ = [
         "explanation": "Flattening a 28&times;28 image gives 784 numbers with no preserved geometry. The Dense layer treats them as 784 independent features. <strong>CNNs use small filters that look at local pixel neighbourhoods</strong>, learning edges, curves, and textures that depend on adjacency.",
     },
     {
-        "q": "If you randomly shuffle every pixel in an MNIST image, Dense accuracy barely changes. What does that prove?",
+        "q": "If you shuffle the pixels of every MNIST image with the same fixed permutation and train again, Dense accuracy barely changes. What does that prove?",
         "options": [
             "Dense is robust to noise",
             "Dense has zero spatial awareness &mdash; it sees the same statistical distribution regardless of pixel positions; a CNN would lose its advantage because its filters depend on adjacency",
@@ -84,7 +84,7 @@ QUIZ = [
 
 CHALLENGES = {
     0: {
-        "q": "You shuffle every pixel in an MNIST image randomly. Dense accuracy barely changes. Why does this prove Dense ignores spatial structure?",
+        "q": "You shuffle the pixels of every MNIST image with the same fixed permutation and train again. Dense accuracy barely changes. Why does this prove Dense ignores spatial structure?",
         "a": "Dense treats the image as a <strong>flat vector of 784 independent numbers</strong>. Shuffling changes pixel positions but not the statistical distribution of values — Dense still sees the same correlations. A CNN trained on shuffled digits <strong>loses its advantage</strong> (about 0.88 instead of 0.97 in the lab setup) because its 3x3 filters rely on adjacent pixels forming local patterns (edges, curves). This proves Dense has <strong>zero spatial awareness</strong>.",
     },
     1: {

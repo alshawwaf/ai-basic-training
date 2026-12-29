@@ -4,7 +4,7 @@
     <h3 style="margin:0 0 4px;">What digit is this?</h3>
     <p style="margin:0 0 10px;">A machine learning dataset is just rows of numbers. Each row below is an 8x8 image of a handwritten digit. Can you tell what it is?</p>
 
-    <div class="grids-row" style="margin:0; justify-content:center;">
+    <div class="grids-row" style="margin:14px 0 12px; justify-content:center;">
         <div class="grid-container" style="margin:0;">
             <div class="digit-grid medium" id="digit-display"></div>
         </div>
@@ -19,10 +19,6 @@
             </button>
             {% endfor %}
         </div>
-        <div id="result-area" class="hidden" style="margin-bottom:10px;">
-            <div class="info-box" id="result-text"></div>
-        </div>
-
         <div style="display:flex; justify-content:center; align-items:center; gap:16px;">
             <button class="btn btn-primary btn-cta-pulse" id="btn-new" onclick="newDigit()">
                 <span aria-hidden="true">&#8635;</span> New digit
@@ -30,16 +26,35 @@
             <div class="streak-display" id="streak">Streak: 0</div>
         </div>
     </div>
+</div>
 
-    <div id="answer-area" class="hidden">
-        <h3>What the model receives:</h3>
-        <p>Not an image — just a flat array of 64 numbers:</p>
-        <div class="flat-array" id="flat-display"></div>
-        <div class="next-up-note">
-            <span class="next-up-icon">&#128218;</span>
-            <span>Ready for the why? Hit <strong>Next: Read &rarr;</strong> at the bottom-right (or press <span class="kbd">&rarr;</span>) to open the lecture &mdash; you can also click any phase pill at the top to jump straight to <strong>Reflect</strong>.</span>
+{# The result of a guess: over the page, so the game above stays where it is. #}
+<div class="answer-overlay" id="answerOverlay" onclick="closeAnswerDialog()"></div>
+<div class="answer-dialog" id="answerDialog" role="dialog" aria-modal="true" aria-labelledby="answerTitle">
+    <header class="answer-head">
+        <span class="answer-mark" aria-hidden="true"></span>
+        <div class="answer-headline">
+            <h2 class="answer-title" id="answerTitle"></h2>
+            <p class="answer-line" id="result-text"></p>
+        </div>
+        <span class="answer-streak" id="answer-streak"></span>
+    </header>
+    <div class="answer-body answer-split">
+        <figure class="answer-figure">
+            <div class="digit-grid small" id="answer-digit"></div>
+            <figcaption>What you saw</figcaption>
+        </figure>
+        <div class="answer-text">
+            <h3>What the model receives</h3>
+            <p>Not an image, just a flat row of 64 numbers:</p>
+            <div class="flat-array" id="flat-display"></div>
         </div>
     </div>
+    <p class="answer-hint">Ready for the why? <strong>Next: Read &rarr;</strong> at the bottom right opens the lecture.</p>
+    <footer class="answer-actions">
+        <button class="btn" type="button" onclick="closeAnswerDialog()">Close <span class="kbd">Esc</span></button>
+        <button class="btn btn-primary" type="button" data-answer-primary onclick="newDigit()"><span aria-hidden="true">&#8635;</span> New digit <span class="kbd">Enter</span></button>
+    </footer>
 </div>
 {% endblock %}
 
@@ -66,6 +81,7 @@
         guessed = true;
 
         const correct = digit === label;
+        const titleEl = document.getElementById('answerTitle');
         const resultEl = document.getElementById('result-text');
         const buttons = document.querySelectorAll('.guess-btn');
 
@@ -75,31 +91,19 @@
 
         if (correct) {
             streak++;
-            resultEl.className = 'info-box green';
-            resultEl.innerHTML = `<strong>Correct!</strong> It's a ${label}.`;
+            titleEl.textContent = 'Correct';
+            resultEl.innerHTML = `It is a <strong>${label}</strong>.`;
         } else {
             streak = 0;
-            resultEl.className = 'info-box red';
-            resultEl.innerHTML = `Not quite — it's a <strong>${label}</strong>, not a ${digit}.`;
+            titleEl.textContent = 'Not quite';
+            resultEl.innerHTML = `It is a <strong>${label}</strong>, not a ${digit}.`;
         }
 
         updateStreak();
-        document.getElementById('result-area').classList.remove('hidden');
-        const answerArea = document.getElementById('answer-area');
-        answerArea.classList.remove('hidden');
         document.getElementById('flat-display').textContent = '[' + flat.join(', ') + ']';
-
-        // Reveal the flat-array section by scrolling the lesson content panel.
-        // The scroll container is .content-main (viewport-locked layout) — fall
-        // back to window scroll if that element isn't found for any reason.
-        requestAnimationFrame(function() {
-            const scroller = document.querySelector('.content-main');
-            if (scroller) {
-                scroller.scrollTo({ top: scroller.scrollHeight, behavior: 'smooth' });
-            } else {
-                answerArea.scrollIntoView({ behavior: 'smooth', block: 'end' });
-            }
-        });
+        renderGrid('answer-digit', image);
+        document.getElementById('answer-streak').textContent = streak > 0 ? `Streak ${streak}` : '';
+        openAnswerDialog(correct);
     }
 
     function updateStreak() {
@@ -116,8 +120,7 @@
         guessed = false;
 
         renderGrid('digit-display', image, {animate: true});
-        document.getElementById('answer-area').classList.add('hidden');
-        document.getElementById('result-area').classList.add('hidden');
+        closeAnswerDialog();
 
         const buttons = document.querySelectorAll('.guess-btn');
         buttons.forEach(b => {

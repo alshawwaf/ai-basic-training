@@ -33,19 +33,6 @@
                 {% endfor %}
             </div>
         </div>
-
-        <div id="result-area" class="hidden">
-            <div class="info-box" id="result-text"></div>
-            <div class="grids-row" style="margin-top:12px;">
-                <div class="grid-container">
-                    <div class="label" id="result-label"></div>
-                    <div class="digit-grid medium" id="result-grid"></div>
-                </div>
-            </div>
-            <div style="text-align:center; margin-top:12px;">
-                <button class="btn btn-primary" id="btn-next" onclick="nextRound()">Next round</button>
-            </div>
-        </div>
     </div>
 
     <div id="final-score" class="hidden">
@@ -55,6 +42,29 @@
             <button class="btn btn-primary" onclick="resetGame()">Play again</button>
         </div>
     </div>
+</div>
+
+{# The result of a round: over the page, so the row of numbers above stays where it is. #}
+<div class="answer-overlay" id="answerOverlay" onclick="closeAnswerDialog()"></div>
+<div class="answer-dialog" id="answerDialog" role="dialog" aria-modal="true" aria-labelledby="answerTitle">
+    <header class="answer-head">
+        <span class="answer-mark" aria-hidden="true"></span>
+        <div class="answer-headline">
+            <h2 class="answer-title" id="answerTitle"></h2>
+            <p class="answer-line" id="result-text"></p>
+        </div>
+        <span class="answer-streak" id="answer-score"></span>
+    </header>
+    <div class="answer-body">
+        <figure class="answer-figure">
+            <div class="digit-grid medium" id="result-grid"></div>
+            <figcaption id="result-label"></figcaption>
+        </figure>
+    </div>
+    <footer class="answer-actions">
+        <button class="btn" type="button" onclick="closeAnswerDialog()">Close <span class="kbd">Esc</span></button>
+        <button class="btn btn-primary" type="button" id="btn-next" data-answer-primary onclick="nextRound()">Next round <span class="kbd">Enter</span></button>
+    </footer>
 </div>
 {% endblock %}
 
@@ -106,7 +116,8 @@
             dotsEl.innerHTML += '<div class="hint-dot"></div>';
         }
 
-        document.getElementById('result-area').classList.add('hidden');
+        closeAnswerDialog();
+        document.getElementById('btn-next').firstChild.textContent = round + 1 >= totalRounds ? 'See final score ' : 'Next round ';
     }
 
     function revealHint() {
@@ -150,23 +161,21 @@
         if (!isCorrect) buttons[currentLabel].classList.add('was-answer');
         buttons.forEach(b => b.style.pointerEvents = 'none');
 
+        const titleEl = document.getElementById('answerTitle');
         const resultEl = document.getElementById('result-text');
         if (isCorrect) {
-            resultEl.className = 'info-box green';
-            resultEl.innerHTML = `<strong>Correct!</strong> It was a ${currentLabel}.` +
-                (hintsUsed === 0 ? ' <strong>No hints used!</strong>' : ` (${hintsUsed} hint${hintsUsed > 1 ? 's' : ''} used)`);
+            titleEl.textContent = 'Correct';
+            resultEl.innerHTML = `It was a <strong>${currentLabel}</strong>` +
+                (hintsUsed === 0 ? ', and you used no hint.' : `, with ${hintsUsed} hint${hintsUsed > 1 ? 's' : ''}.`);
         } else {
-            resultEl.className = 'info-box red';
-            resultEl.innerHTML = `Not quite — it was a <strong>${currentLabel}</strong>, not a ${digit}.`;
+            titleEl.textContent = 'Not quite';
+            resultEl.innerHTML = `It was a <strong>${currentLabel}</strong>, not a ${digit}.`;
         }
 
-        document.getElementById('result-label').textContent = `Answer: digit ${currentLabel}`;
+        document.getElementById('result-label').textContent = 'The same 64 numbers, drawn as a picture';
         renderGrid('result-grid', currentImage, {animate: true});
-        document.getElementById('result-area').classList.remove('hidden');
-
-        if (round + 1 >= totalRounds) {
-            document.getElementById('btn-next').textContent = 'See final score';
-        }
+        document.getElementById('answer-score').textContent = `Score ${correct}/${round + 1}`;
+        openAnswerDialog(isCorrect);
     }
 
     async function nextRound() {
@@ -183,6 +192,7 @@
     }
 
     function showFinalScore() {
+        closeAnswerDialog();
         document.getElementById('game-area').classList.add('hidden');
         document.getElementById('final-score').classList.remove('hidden');
 

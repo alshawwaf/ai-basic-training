@@ -1,5 +1,9 @@
 # Evaluate and Improve
 
+> Read this guide fully before opening the lab.
+
+---
+
 ## What You Will Learn
 
 - How `model.evaluate()` measures performance on unseen test data
@@ -13,10 +17,10 @@
 
 Both methods run a forward pass — no weight updates happen.
 
-| Method | Returns | When to use |
-|--------|---------|-------------|
+| Method                 | Returns                       | When to use                                   |
+|:-----------------------|:------------------------------|:----------------------------------------------|
 | `model.evaluate(X, y)` | (loss, metric1, metric2, ...) | Get numeric performance on a labelled dataset |
-| `model.predict(X)` | raw probabilities/scores | Get predictions for new inputs |
+| `model.predict(X)`     | raw probabilities/scores      | Get predictions for new inputs                |
 
 ```python
 # model.evaluate — for measuring performance
@@ -52,16 +56,17 @@ This is identical to the threshold tuning concept from Lesson 1.3. A lower thres
 
 ## Concept: AUC Is Better Than Accuracy on Imbalanced Data
 
-With 90% benign, 10% attack:
-- A model that predicts "benign" for everything gets **90% accuracy** — useless!
+The lab data is 88% benign and 12% attack:
+
+- A model that predicts "benign" for everything gets **88% accuracy** and catches nothing. The lab's network scores 94%, only six points more
 - AUC measures whether the model's **probability scores rank positives above negatives** — it's threshold-independent
 
-| AUC | Interpretation |
-|---:|---|
+| AUC | Interpretation               |
+|----:|:-----------------------------|
 | 0.5 | random classifier — no skill |
-| 0.7 | reasonable baseline |
-| 0.9 | good model |
-| 1.0 | perfect ranking |
+| 0.7 | reasonable baseline          |
+| 0.9 | good model                   |
+| 1.0 | perfect ranking              |
 
 Always report AUC (or average precision) alongside accuracy on imbalanced datasets.
 
@@ -71,7 +76,8 @@ Always report AUC (or average precision) alongside accuracy on imbalanced datase
 
 ## Concept: Is Neural Network Better Than Logistic Regression?
 
-On this dataset, results will be very close. Neural networks excel when:
+On this dataset the neural network wins: the lab prints a test AUC of about 0.91 against 0.83 for logistic regression, because no straight line separates the attacks well. How big the win is depends on the data. On six more datasets from the same generator it ranged from nothing at all to almost 0.08. Neural networks excel when:
+
 - Data has complex non-linear relationships
 - Dataset is large (100k+ samples)
 - Input is high-dimensional (images, text, sequences)
@@ -79,25 +85,29 @@ On this dataset, results will be very close. Neural networks excel when:
 On small structured datasets with good features, logistic regression often matches or beats neural networks. The lesson here: **always benchmark against a simple baseline**.
 
 <div class="lecture-visual">
-  <img src="/static/lecture_assets/nn_nn_vs_lr_auc.png" alt="Bar chart titled 'AUC: simple baseline vs neural networks on the same test set'. Three bars from left to right: grey 'Logistic Regression' at 0.825, cyan '2-layer NN' at 0.945, violet '3-layer NN' at 0.941. A grey dashed horizontal line marks AUC=0.5 labelled 'random'.">
-  <div class="vis-caption">Real lab numbers from the lecture-4 dataset. The 2-layer neural network beats the logistic regression baseline by ≈0.12 AUC; adding a third hidden layer does not improve things — deeper isn't always better on simple tabular data.</div>
+  <img src="/static/lecture_assets/nn_nn_vs_lr_auc.png" alt="Bar chart titled 'AUC: simple baseline vs neural networks on the same test set'. Three bars from left to right: grey 'Logistic Regression' at 0.831, cyan '2-layer NN' at 0.910, violet '3-layer NN' at 0.915. A grey dashed horizontal line marks AUC=0.5 labelled 'random'.">
+  <div class="vis-caption">Real lab numbers. The network with two hidden layers beats the logistic regression baseline by about 0.08 AUC. A third hidden layer adds about 0.005, which is too small to count. Your own numbers can differ a little: another TensorFlow version or processor changes the last digits.</div>
 </div>
 
 ---
 
 ## What Each Task Asks You to Do
 
-### Task 1 — model.evaluate() on the Test Set
+### Task 1: model.evaluate() on the Test Set
+
 Call `model.evaluate(X_test, y_test, verbose=0)` and print test loss and test accuracy. This is the only honest performance estimate — training and validation data were used to train or select the model.
 
-### Task 2 — Classification Report
+### Task 2: Classification Report
+
 Get probabilities with `model.predict()`, convert to labels with threshold 0.5, then print `classification_report`. Focus on the minority class (attack/label=1) — is the F1 score acceptable for a security use case?
 
-### Task 3 — AUC Comparison with Logistic Regression
+### Task 3: AUC Comparison with Logistic Regression
+
 Train a `LogisticRegression` baseline and compare test AUC to the neural network. Print which model achieves higher AUC and by how much. If the difference is under 0.01, the simpler model is probably the right choice.
 
 ### Task 4 (BONUS) — Deeper Network
-Add a third hidden layer and compare AUC. On simple tabular datasets, deeper doesn't always win. Verify this experimentally.
+
+Add a third hidden layer and compare AUC. On simple tabular datasets, deeper doesn't always win. In the lab it gains about 0.005, which is too small to count.
 
 ---
 
@@ -106,4 +116,13 @@ Add a third hidden layer and compare AUC. On simple tabular datasets, deeper doe
 - **Evaluating on training data**: Always call `model.evaluate(X_test, y_test)` — not `X_train`.
 - **Forgetting `.flatten()`**: `model.predict()` returns 2D shape `(n, 1)`. Pass `.flatten()` before comparing with y_test (1D).
 - **Using `.predict_classes()`**: This method was removed in TF 2.6+. Use `(model.predict(X) > 0.5).astype(int)` instead.
-- **Reporting only accuracy on imbalanced data**: With 90/10 split, a dummy classifier gets 90% accuracy. AUC and F1 on the minority class are the informative metrics.
+- **Reporting only accuracy on imbalanced data**: With 12% attacks, a dummy classifier gets 88% accuracy. AUC and F1 on the minority class are the informative metrics.
+
+---
+
+## Where next
+
+- **Do the lab:** [Lab 4: Evaluate and Improve](handson.md)
+- **Solution script:** [solution_evaluate_and_improve.py](solution_evaluate_and_improve.py)
+- **Next lesson:** [Lesson 3.2: Deeper Networks, Dropout & Batch Normalisation](../../02_dropout_regularisation/README.md)
+- **Lesson index:** [Lesson 3.1: Your First Neural Network in Keras](../README.md)

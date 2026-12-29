@@ -2,7 +2,7 @@
 {% block content %}
 <div class="card">
     <h3>20 words vs 100,000 — what gets lost in translation</h3>
-    <p>Our toy vocabulary has only <strong>20 words</strong>. Real LLMs use <strong>~100,000 tokens</strong>. Watch the <em>same sentence</em> get processed by both — and see exactly why real LLMs needed BPE.</p>
+    <p>Our toy vocabulary has only <strong>20 words</strong>. Real LLMs use <strong>100,000 to 200,000 tokens</strong>. Watch the <em>same sentence</em> get processed by both — and see exactly why real LLMs needed BPE.</p>
 
     <div class="vl-input-row">
         <input type="text" id="vl-input"
@@ -42,7 +42,7 @@
         <div class="vl-side vl-side-bpe">
             <div class="vl-side-head">
                 <div class="vl-side-badge vl-badge-good">BPE · ~100K tokens</div>
-                <div class="vl-side-sub">subword tokeniser — anything unknown is split into known pieces, so <strong>nothing is ever lost</strong></div>
+                <div class="vl-side-sub">subword tokeniser, with the splits of GPT-4 for the words of the examples (for other words the pieces are a guess). Anything unknown is split into known pieces, so <strong>nothing is ever lost</strong></div>
             </div>
 
             <div class="vl-tokens" id="vl-bpe-tokens"></div>
@@ -72,28 +72,29 @@
 const VOCAB = {{ vocab | tojson }};
 const TOY_WORDS = new Set(Object.keys(VOCAB));
 
-// Hardcoded "realistic" BPE splits for words the user is likely to type.
-// This is illustrative — not the exact cl100k_base table — but it captures
-// the right behaviour: rare/technical strings split into many subword pieces.
+// Real splits of GPT-4's tokeniser (cl100k_base) for words the user is likely
+// to type, as they appear inside a sentence (with a space in front).
 const BPE_HINTS = {
-    'ransomware':    ['ran', 'som', 'ware'],
-    'encrypted':     ['encrypt', 'ed'],
+    'ransomware':    ['ransom', 'ware'],
+    'encrypted':     ['encrypted'],
+    'all':           ['all'],
     'files':         ['files'],
-    'cve-2024-1234': ['CVE', '-', '2024', '-', '1234'],
+    'on':            ['on'],
+    'cve-2024-1234': ['CVE', '-', '202', '4', '-', '123', '4'],
     'allows':        ['allows'],
     'remote':        ['remote'],
     'code':          ['code'],
-    'execution':     ['exec', 'ution'],
-    'malware':       ['mal', 'ware'],
-    'phishing':      ['phish', 'ing'],
+    'execution':     ['execution'],
+    'malware':       ['malware'],
+    'phishing':      ['phishing'],
     'exfiltration':  ['ex', 'filtr', 'ation'],
     '192.168.1.1':   ['192', '.', '168', '.', '1', '.', '1'],
     'sha256':        ['SHA', '256'],
     '443':           ['443'],
     '80':            ['80'],
-    'powershell':    ['Power', 'Shell'],
-    'investigate':   ['Invest', 'igate'],
-    'compromised':   ['comprom', 'ised'],
+    'powershell':    ['powers', 'hell'],
+    'investigate':   ['investigate'],
+    'compromised':   ['compromised'],
     'lateral':       ['lateral'],
     'movement':      ['movement'],
 };
@@ -102,7 +103,7 @@ function bpeSplit(word) {
     const lower = word.toLowerCase();
     if (TOY_WORDS.has(lower)) return [word];
     if (BPE_HINTS[lower]) return BPE_HINTS[lower];
-    // Fallback: chunk into 3–4 char pieces (good enough for unfamiliar words)
+    // Fallback for words not in the list: a guess with 3–4 char pieces, not a real split
     const out = [];
     let i = 0;
     while (i < word.length) {
@@ -175,7 +176,7 @@ function vlUpdate() {
     } else {
         const wordform = lost === 1 ? 'word' : 'words';
         takeaway.className = 'vl-takeaway vl-takeaway-bad';
-        takeaway.innerHTML = `<strong>${lost} ${wordform} destroyed by the toy vocab.</strong> BPE rescues all of them by splitting unknown words into known subword pieces (e.g. <code>ransomware → ran + som + ware</code>). Nothing is ever lost — but rare words cost more tokens, and that's the trade-off real LLMs make.`;
+        takeaway.innerHTML = `<strong>${lost} ${wordform} destroyed by the toy vocab.</strong> BPE rescues all of them by splitting unknown words into known subword pieces (e.g. <code>ransomware → ransom + ware</code> in GPT-4). Nothing is ever lost — but rare words cost more tokens, and that's the trade-off real LLMs make.`;
     }
 }
 

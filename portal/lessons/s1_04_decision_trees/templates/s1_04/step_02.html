@@ -15,13 +15,13 @@ for name, imp in sorted(zip(FEATURES, importances),
 <div class="card">
     <h3>Why These Features Matter for Network Security</h3>
     <table class="info-table">
-        <thead><tr><th>Feature</th><th>High value suggests</th></tr></thead>
+        <thead><tr><th>Feature</th><th>High value suggests (and importance in the lab)</th></tr></thead>
         <tbody>
-            <tr><td><code>connection_rate</code></td><td>Port scanning or brute-force attack</td></tr>
-            <tr><td><code>bytes_sent</code></td><td>Data exfiltration (large outbound transfer)</td></tr>
-            <tr><td><code>unique_dest_ports</code></td><td>Port scanning (probing many services)</td></tr>
-            <tr><td><code>duration_seconds</code></td><td>Low-and-slow attacks vs quick scans</td></tr>
-            <tr><td><code>failed_conns</code></td><td>Brute-force or malformed exploit attempts</td></tr>
+            <tr><td><code>connection_rate</code></td><td>Denial of service (DoS flood). The strongest feature in the lab: 0.373</td></tr>
+            <tr><td><code>bytes_sent</code></td><td>Data exfiltration (large outbound transfer): 0.251</td></tr>
+            <tr><td><code>unique_dest_ports</code></td><td>Port scanning (probing many services): 0.314</td></tr>
+            <tr><td><code>duration_seconds</code></td><td>Long transfers such as exfiltration; scans and floods are short: 0.062</td></tr>
+            <tr><td><code>failed_connections</code></td><td>Port scanning. The lab tree does not use it (0.000), because <code>unique_dest_ports</code> separates scans better</td></tr>
         </tbody>
     </table>
 </div>
@@ -59,7 +59,7 @@ plt.show()</code></pre>
 {% block security %}
 <div class="security-callout">
     <strong>Cybersecurity tie-in:</strong> Feature importance guides <strong>feature selection</strong>.
-    If <code>bytes_received</code> has near-zero importance, you might drop it to simplify the model
+    In the lab <code>bytes_received</code> has an importance of 0.000, so you might drop it to simplify the model
     and reduce the data you need to collect. In production, less data collection = lower storage and processing cost.
 </div>
 {% endblock %}

@@ -33,7 +33,7 @@ Keep the answer under 150 words."""
 Question: {question}"""
 
     return system, user_message</code></pre>
-    <p>The instruction "based ONLY on the provided context" is the most important line. Without it, the model blends its pre-training knowledge with your documents, making it impossible to verify where the answer came from.</p>
+    <p>The instruction "based ONLY on the provided context" is the most important line. Without it, the model may blend its pre-training knowledge with your documents, and it is hard to see where the answer came from. It is an instruction, not a guarantee, so check the source as well.</p>
 </div>
 
 <div class="card">
@@ -77,18 +77,18 @@ print(f"\nBased on {len(result['sources'])} retrieved chunks")</code></pre>
             <tr><td>Knowledge source</td><td>Pre-training data (stale)</td><td>Your documents (up-to-date)</td></tr>
             <tr><td>Knowledge cutoff</td><td>Fixed at training date</td><td>Updated when you add documents</td></tr>
             <tr><td>Internal policies</td><td>Unknown to the model</td><td>Indexed and searchable</td></tr>
-            <tr><td>Hallucination risk</td><td>High -- model invents plausible answers</td><td>Low -- answer grounded in context</td></tr>
-            <tr><td>Attribution</td><td>None -- cannot cite sources</td><td>Yes -- you know which chunks were used</td></tr>
-            <tr><td>Cost per query</td><td>Lower (no retrieval step)</td><td>Slightly higher (embedding + retrieval + generation)</td></tr>
+            <tr><td>Hallucination risk</td><td>Higher -- the model may invent plausible answers</td><td>Lower, not zero -- the answer is grounded in context</td></tr>
+            <tr><td>Attribution</td><td>None of your documents</td><td>Yes -- you know which chunks were used</td></tr>
+            <tr><td>Cost per query</td><td>Lower (no retrieval step)</td><td>Slightly higher (the retrieved chunks are sent as well)</td></tr>
         </tbody>
     </table>
-    <p>For security work, the attribution and accuracy benefits of RAG far outweigh the marginal cost increase. When an analyst asks "what is our response procedure for ransomware?", the answer must come from <em>your</em> runbook -- not the model's general knowledge.</p>
+    <p>For security work, attribution and answers from your own documents are usually worth the small extra cost. When an analyst asks "what is our response procedure for ransomware?", the answer must come from <em>your</em> runbook -- not the model's general knowledge.</p>
 </div>
 {% endblock %}
 
 {% block security %}
 <div class="security-callout">
-    <strong>Cybersecurity tie-in:</strong> RAG is the architecture behind every production security assistant --
+    <strong>Cybersecurity tie-in:</strong> RAG is a common design for security assistants --
     from CVE lookup tools to incident response copilots. The "based on context only" instruction is a
     <strong>safety control against hallucination</strong>. Without it, the model might generate remediation steps
     that sound correct but are fabricated. In a security context, hallucinated remediation advice during an active

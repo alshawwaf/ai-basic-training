@@ -19,15 +19,15 @@ benign_data = np.column_stack([
     np.random.poisson(3, n_benign)
 ])
 attack_data = np.column_stack([
-    np.random.normal(80, 30, n_attack),
-    np.random.normal(500, 300, n_attack),
-    np.random.poisson(30, n_attack)
+    np.random.normal(18, 6, n_attack),
+    np.random.normal(2800, 1200, n_attack),
+    np.random.poisson(8, n_attack)
 ])
 X = np.vstack([benign_data, attack_data])
 y = np.array([0]*n_benign + [1]*n_attack)
-# Add per-feature Gaussian noise so classes overlap the way real captures do.
-rng = np.random.default_rng(7)
-X = X + rng.normal(0, X.std(axis=0) * 1.9, X.shape)
+# 20 labels are wrong, as in real alert data: 10 benign events logged as attack, 10 attacks as benign
+y[:10] = 1
+y[-10:] = 0
 idx = np.random.permutation(len(y))
 X, y = X[idx], y[idx]
 X_train, X_test, y_train, y_test = train_test_split(

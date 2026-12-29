@@ -7,6 +7,9 @@
 #
 # Prerequisite: pip install tensorflow matplotlib
 
+import os
+os.environ['TF_ENABLE_ONEDNN_OPTS'] = '0'   # set before importing tensorflow: fewer differences between PCs
+
 import numpy as np
 import matplotlib.pyplot as plt
 import tensorflow as tf
@@ -16,8 +19,8 @@ print("=" * 60)
 print("EXERCISE 2 — Conv2D and MaxPooling2D")
 print("=" * 60)
 
-np.random.seed(42)
-tf.random.set_seed(42)
+keras.utils.set_random_seed(42)                  # Python, NumPy and TensorFlow seeds
+tf.config.experimental.enable_op_determinism()   # same run, same numbers
 
 # ── Load MNIST for the visualisation in Task 3 ────────────────────────────────
 (X_train, y_train), (X_test, y_test) = keras.datasets.mnist.load_data()

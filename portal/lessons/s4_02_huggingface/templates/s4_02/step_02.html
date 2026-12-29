@@ -47,23 +47,23 @@ def search(query, doc_embeddings, documents, k=3):
     for rank, idx in enumerate(top_k, 1):
         print(f"{rank}. [{scores[idx]:.3f}] {documents[idx]}")
 
-search("how to detect credential dumping")
-# 1. [0.71] Mimikatz extracts credentials from LSASS process memory
-# 2. [0.48] Phishing emails impersonate trusted senders to steal credentials
-# 3. [0.31] SSH brute force: repeated failed login attempts on port 22</code></pre>
-    <p>The search function found the Mimikatz document even though the query never mentioned "Mimikatz" or "LSASS". This is the power of semantic matching.</p>
+search("how to detect credential dumping", doc_embeddings, documents)
+# 1. [0.380] Mimikatz extracts credentials from LSASS process memory
+# 2. [0.351] Phishing emails impersonate trusted senders to steal credentials
+# 3. [0.196] Ransomware encrypts files and demands cryptocurrency payment</code></pre>
+    <p>The search function found the Mimikatz document even though the query never mentioned "Mimikatz" or "LSASS". But look at the scores: the phishing sentence is close behind, and the third result does not fit at all. A search always returns its best matches, even when they do not answer the question. In the lab you use a minimum score to drop results that do not fit.</p>
 </div>
 
 <div class="card">
     <h3>Why This Matters: The Retrieval Half of RAG</h3>
-    <p>What you just built is the retrieval component of a RAG (Retrieval-Augmented Generation) pipeline. In the next lesson on RAG, you will combine this retrieval mechanism with an LLM to generate grounded answers:</p>
+    <p>What you just built is the retrieval component of a RAG (Retrieval-Augmented Generation) pipeline. In Lesson 4.4 on RAG, you will combine this retrieval mechanism with an LLM to generate grounded answers:</p>
     <table class="info-table">
         <thead><tr><th>Component</th><th>What it does</th><th>You built it in</th></tr></thead>
         <tbody>
             <tr><td>Sentence embeddings</td><td>Encode documents and queries as vectors</td><td>Step 2 (this lesson)</td></tr>
             <tr><td>Semantic search</td><td>Find the most relevant documents for a query</td><td>Step 3 (this step)</td></tr>
-            <tr><td>Chunking</td><td>Split long documents into embeddable pieces</td><td>Lesson 4.4, Step 1</td></tr>
-            <tr><td>LLM generation</td><td>Answer the question using retrieved context</td><td>Lesson 4.4, Step 3</td></tr>
+            <tr><td>Chunking</td><td>Split long documents into embeddable pieces</td><td>Lesson 4.4, Step 2</td></tr>
+            <tr><td>LLM generation</td><td>Answer the question using retrieved context</td><td>Lesson 4.4, Step 4</td></tr>
         </tbody>
     </table>
 </div>
@@ -73,7 +73,7 @@ search("how to detect credential dumping")
 <div class="security-callout">
     <strong>Cybersecurity tie-in:</strong> A semantic search engine over your organisation's threat intelligence
     lets analysts query "how do we respond to credential dumping?" and get relevant runbooks, past incident reports,
-    and CVE advisories -- even if those documents never use the exact phrase "credential dumping". This replaces
-    brittle keyword search with meaning-based retrieval.
+    and advisories -- even if those documents never use the exact phrase "credential dumping". Keep keyword search as well:
+    it is the better tool for exact strings such as CVE numbers, IP addresses and hashes.
 </div>
 {% endblock %}

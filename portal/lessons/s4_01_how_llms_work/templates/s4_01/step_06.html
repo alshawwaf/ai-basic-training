@@ -18,7 +18,7 @@
             <table class="log-table" id="attn-table" style="font-size:12px;"></table>
         </div>
         <div class="info-box blue" style="margin-top:8px;">
-            Each row sums to 1.0 (softmax). Read row-wise: "When processing [row word], how much does it attend to [column word]?"
+            Each row sums to 1.0, as it does after a softmax. Read row-wise: "When processing [row word], how much does it attend to [column word]?" The weights are written by hand to show the idea. In a GPT-style model a word cannot look at the words after it, so all weights to the right of the diagonal are 0.
         </div>
     </div>
 </div>
@@ -28,7 +28,7 @@
 <div class="security-callout">
     <strong>Cybersecurity tie-in:</strong> Attention is why LLMs can understand context. In
     "the firewall <strong>blocked</strong> malicious connection", the model knows "blocked" relates to
-    "firewall" (the blocker) and "malicious" (what was blocked). This contextual understanding
+    "firewall" (the blocker) and "malicious" (it describes what was blocked). This contextual understanding
     is what makes LLMs useful for parsing security logs and threat descriptions.
 </div>
 {% endblock %}

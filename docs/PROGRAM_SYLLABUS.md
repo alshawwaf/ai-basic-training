@@ -258,7 +258,7 @@ The program awards progressive certifications. Each tier builds on the previous 
 | Day | Self-Paced | Time |
 |-----|-----------|------|
 | Mon-Tue | Session 5.1: Workforce AI Security — dashboard, policy actions, data classification | 2 hrs |
-| Wed | Docker setup for labs (cp-agentic-mcp-playground + Lakera-Demo) | 1 hr |
+| Wed | Docker setup for labs (cp-agentic-mcp-playground + ai-guardrails-demo) | 1 hr |
 | Thu-Fri | Session 5.2: AI Agent Security + MCP — agent architecture, MCP servers, hands-on lab | 3 hrs |
 
 | Live Session | Duration | Content |
@@ -269,7 +269,7 @@ The program awards progressive certifications. Each tier builds on the previous 
 
 | Day | Self-Paced | Time |
 |-----|-----------|------|
-| Mon-Tue | Session 5.3: AI Guardrails — LLM threat landscape, hands-on with Lakera-Demo | 3 hrs |
+| Mon-Tue | Session 5.3: AI Guardrails — LLM threat landscape, hands-on with ai-guardrails-demo | 3 hrs |
 | Wed | Session 5.4: Positioning Check Point AI Security — competitive matrix, demo prep | 2 hrs |
 | Thu-Fri | Final demo preparation — integrate Check Point AI Security into capstone narrative | 2 hrs |
 
@@ -350,7 +350,7 @@ If you fall more than one week behind:
 - **Tiered certification** — Tier 1, 2, or 3 based on gates passed
 - **Complete code portfolio** — 67 exercises + 4 capstone projects, all in your own repository
 - **Customer demo kit** — the RAG security assistant, pre-loaded with curated threat data, with a presentation script
-- **Check Point AI Security expertise** — hands-on experience with Workforce AI Security, AI Guardrails (Lakera-Demo), and AI Agent Security (MCP playground)
+- **Check Point AI Security expertise** — hands-on experience with Workforce AI Security, AI Guardrails (ai-guardrails-demo), and AI Agent Security (MCP playground)
 - **AI vocabulary cheat sheet** — terms and definitions mapped to security contexts
 - **Alumni network access** — persistent channel for ongoing knowledge sharing
 

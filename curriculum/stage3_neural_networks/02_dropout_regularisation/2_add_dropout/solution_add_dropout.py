@@ -1,10 +1,13 @@
 # Exercise 2 — Add Dropout
 #
-# Dropout(rate) randomly silences a fraction of neurons each training batch,
+# Dropout(rate) randomly silences a fraction of neurons for each training sample,
 # forcing every neuron to learn independently useful features. At prediction
 # time, all neurons are active — giving an implicit ensemble effect.
 #
 # Prerequisite: pip install tensorflow scikit-learn matplotlib
+
+import os
+os.environ['TF_ENABLE_ONEDNN_OPTS'] = '0'   # set before importing tensorflow: fewer differences between PCs
 
 import numpy as np
 import matplotlib.pyplot as plt
@@ -18,13 +21,13 @@ print("=" * 60)
 print("EXERCISE 2 — Add Dropout")
 print("=" * 60)
 
-np.random.seed(42)
-tf.random.set_seed(42)
+keras.utils.set_random_seed(42)                  # Python, NumPy and TensorFlow seeds
+tf.config.experimental.enable_op_determinism()   # same run, same numbers
 
 # ── Dataset setup (same as exercise 1) ───────────────────────────────────────────
 X, y = make_classification(
-    n_samples=8000, n_features=15, n_informative=10, n_redundant=3,
-    weights=[0.92, 0.08], flip_y=0.03, random_state=42
+    n_samples=2000, n_features=10, n_informative=6,
+    weights=[0.9, 0.1], flip_y=0.05, random_state=42
 )
 X_train, X_test, y_train, y_test = train_test_split(
     X, y, test_size=0.2, random_state=42, stratify=y
@@ -36,6 +39,7 @@ input_dim = X_train_s.shape[1]
 
 # ── Train baseline (no dropout) for comparison ──────────────────────────────────
 print("Training baseline (no dropout)...")
+keras.utils.set_random_seed(42)
 baseline = keras.Sequential([
     keras.layers.Dense(256, activation='relu', input_shape=(input_dim,)),
     keras.layers.Dense(256, activation='relu'),
@@ -44,28 +48,27 @@ baseline = keras.Sequential([
 ], name='baseline')
 baseline.compile(optimizer='adam', loss='binary_crossentropy', metrics=['accuracy'])
 h_base = baseline.fit(
-    X_train_s, y_train, epochs=50, batch_size=64,
-    validation_split=0.15, verbose=0
+    X_train_s, y_train, epochs=50, batch_size=32,
+    validation_split=0.2, verbose=0
 )
 base_val_loss = h_base.history['val_loss'][-1]
 base_val_acc  = h_base.history['val_accuracy'][-1]
 print(f"Baseline (no dropout): val_loss={base_val_loss:.4f}, val_acc={base_val_acc:.4f}")
 
 # ── TASK 1 — Add Dropout(0.3) After Each Dense Layer ────────────────────────────
-# Dropout(0.3) zeroes 30% of neurons randomly in each training batch.
-# Different neurons are zeroed each batch — like training thousands of
+# Dropout(0.3) zeroes each neuron with a 30% chance during training.
+# Every sample gets its own random selection — like training thousands of
 # slightly different networks simultaneously (ensemble effect).
 # IMPORTANT: never add Dropout after the output layer.
 print("\n" + "=" * 60)
 print("TASK 1 — Add Dropout(0.3) After Each Dense Layer")
 print("=" * 60)
 
-np.random.seed(42)
-tf.random.set_seed(42)
+keras.utils.set_random_seed(42)
 
 model_dropout = keras.Sequential([
     keras.layers.Dense(256, activation='relu', input_shape=(input_dim,)),
-    keras.layers.Dropout(0.3),   # 30% of 256 neurons zeroed each batch
+    keras.layers.Dropout(0.3),   # about 30% of the 256 neurons zeroed per sample
     keras.layers.Dense(256, activation='relu'),
     keras.layers.Dropout(0.3),
     keras.layers.Dense(256, activation='relu'),
@@ -76,8 +79,8 @@ model_dropout = keras.Sequential([
 model_dropout.compile(optimizer='adam', loss='binary_crossentropy', metrics=['accuracy'])
 
 h_drop = model_dropout.fit(
-    X_train_s, y_train, epochs=50, batch_size=64,
-    validation_split=0.15, verbose=0
+    X_train_s, y_train, epochs=50, batch_size=32,
+    validation_split=0.2, verbose=0
 )
 
 drop_val_loss = h_drop.history['val_loss'][-1]
@@ -108,14 +111,15 @@ axes[1].set_title('Val Accuracy: Baseline vs Dropout')
 axes[1].legend()
 
 plt.tight_layout()
-plt.savefig('lesson10_ex2_dropout.png')
+plt.savefig('lesson3_2_ex2_dropout.png')
 plt.show()
-print("Plot saved to lesson10_ex2_dropout.png")
+print("Plot saved to lesson3_2_ex2_dropout.png")
 
 # ── TASK 3 — Compare Rates 0.1, 0.3, 0.5 ───────────────────────────────────────
 # 0.1 = very mild regularisation
-# 0.3 = standard starting point (usually best)
-# 0.5 = strong — may cause underfitting (too much capacity lost)
+# 0.3 = standard starting point
+# 0.5 = strong: suits a network this far oversized. On a small network it
+#       may cause underfitting (too much capacity lost)
 print("\n" + "=" * 60)
 print("TASK 3 — Compare Dropout Rates 0.1, 0.3, 0.5")
 print("=" * 60)
@@ -123,8 +127,7 @@ print("=" * 60)
 rate_results = {}
 
 for rate in [0.1, 0.3, 0.5]:
-    np.random.seed(42)
-    tf.random.set_seed(42)
+    keras.utils.set_random_seed(42)
 
     m = keras.Sequential([
         keras.layers.Dense(256, activation='relu', input_shape=(input_dim,)),
@@ -136,16 +139,16 @@ for rate in [0.1, 0.3, 0.5]:
         keras.layers.Dense(1,   activation='sigmoid')
     ])
     m.compile(optimizer='adam', loss='binary_crossentropy', metrics=['accuracy'])
-    h = m.fit(X_train_s, y_train, epochs=50, batch_size=64,
-              validation_split=0.15, verbose=0)
+    h = m.fit(X_train_s, y_train, epochs=50, batch_size=32,
+              validation_split=0.2, verbose=0)
 
     val_acc = h.history['val_accuracy'][-1]
-    rate_results[rate] = val_acc
+    rate_results[rate] = (val_acc, h.history['val_loss'][-1])
 
-print(f"{'Rate':>6} | {'Val Accuracy':>12}")
-print("-" * 22)
-for rate, acc in rate_results.items():
-    print(f"  {rate:.1f}  |  {acc:.4f}")
+print(f"{'Rate':>6} | {'Val Accuracy':>12} | {'Val Loss':>8}")
+print("-" * 33)
+for rate, (acc, loss) in rate_results.items():
+    print(f"{rate:>6.1f} | {acc:>12.4f} | {loss:>8.4f}")
 
 # ── TASK 4 (BONUS) — Verify Dropout Is Off During Prediction ────────────────────
 # Dropout is only active during training (model.fit).

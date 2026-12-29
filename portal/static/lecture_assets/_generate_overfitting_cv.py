@@ -2,9 +2,9 @@
 Generate visuals for the four Overfitting / Cross-Validation lectures (Stage 2.4).
     python portal/static/lecture_assets/_generate_overfitting_cv.py
 
-Reproduces the synthetic intrusion dataset (2 000 samples, 6 features) and
-the same depth sweeps / CV runs the four solution_*.py files do, with
-sigma=1.5 Gaussian noise so depth=1 actually underfits.
+Reproduces the synthetic intrusion dataset of the lesson (2 000 samples,
+6 features, overlapping classes, about 10% wrong labels) and runs the same
+depth sweeps and CV runs the four solution_*.py files do.
 """
 from pathlib import Path
 import numpy as np
@@ -43,29 +43,33 @@ np.random.seed(42)
 n_per = 1000
 
 benign = pd.DataFrame({
-    'connection_rate':    np.random.normal(10, 3, n_per).clip(1, 25),
-    'bytes_sent':         np.random.normal(5000, 1500, n_per).clip(100, 15000),
-    'bytes_received':     np.random.normal(8000, 2000, n_per).clip(100, 20000),
-    'unique_dest_ports':  np.random.poisson(3, n_per).clip(1, 10),
-    'duration_seconds':   np.random.normal(30, 10, n_per).clip(1, 120),
-    'failed_connections': np.random.poisson(0.5, n_per),
+    'connection_rate': np.random.normal(20, 8, n_per).clip(1, 60),
+    'bytes_sent': np.random.normal(8000, 3000, n_per).clip(100, 30000),
+    'bytes_received': np.random.normal(8000, 2500, n_per).clip(100, 20000),
+    'unique_dest_ports': np.random.poisson(4, n_per).clip(1, 20),
+    'duration_seconds': np.random.normal(30, 10, n_per).clip(1, 120),
+    'failed_connections': np.random.poisson(1, n_per),
     'label': 0})
+
 attack = pd.DataFrame({
-    'connection_rate':    np.random.normal(80, 25, n_per).clip(10, 250),
-    'bytes_sent':         np.random.normal(30000, 15000, n_per).clip(100, 200000),
-    'bytes_received':     np.random.normal(2000, 1000, n_per).clip(0, 20000),
-    'unique_dest_ports':  np.random.normal(20, 10, n_per).clip(1, 60).astype(int),
-    'duration_seconds':   np.random.normal(10, 5, n_per).clip(0.1, 60),
-    'failed_connections': np.random.poisson(3, n_per),
+    'connection_rate': np.random.normal(35, 12, n_per).clip(1, 120),
+    'bytes_sent': np.random.normal(14000, 5000, n_per).clip(100, 60000),
+    'bytes_received': np.random.normal(5000, 2500, n_per).clip(0, 20000),
+    'unique_dest_ports': np.random.normal(10, 4, n_per).clip(1, 40).astype(int),
+    'duration_seconds': np.random.normal(18, 10, n_per).clip(0.1, 120),
+    'failed_connections': np.random.poisson(2.5, n_per),
     'label': 1})
+
 df = pd.concat([benign, attack], ignore_index=True).sample(frac=1, random_state=42)
+
+# Real labels are never perfect: about 10% of the flows are mislabelled.
+flip = np.random.rand(len(df)) < 0.10
+df.loc[flip, 'label'] = 1 - df.loc[flip, 'label']
+
 FEATURES = ['connection_rate', 'bytes_sent', 'bytes_received',
             'unique_dest_ports', 'duration_seconds', 'failed_connections']
-X = df[FEATURES].astype(float).values
+X = df[FEATURES].values
 y = df['label'].values
-
-rng = np.random.default_rng(13)
-X = X + rng.normal(0, X.std(axis=0) * 1.5, X.shape)
 
 # Three-way split (Exercise 1) and two-way split (Exercises 3 & 4)
 X_temp, X_test, y_temp, y_test = train_test_split(
@@ -139,12 +143,13 @@ ax.axvline(best_depth, color=GREEN, linestyle='--', lw=2,
 gap = train_accs[-1] - val_accs[-1]
 ax.annotate('', xy=(20, train_accs[-1]), xytext=(20, val_accs[-1]),
             arrowprops=dict(arrowstyle='<->', color=ORANGE, lw=2))
-ax.text(20.3, (train_accs[-1] + val_accs[-1]) / 2,
-        f'Overfit\ngap = {gap:.2f}', va='center', color=ORANGE, fontsize=10)
+ax.text(19.7, (train_accs[-1] + val_accs[-1]) / 2,
+        f'Overfit\ngap = {gap:.2f}', va='center', ha='right', color=ORANGE, fontsize=10)
 
 ax.set_xlabel('max_depth')
 ax.set_ylabel('Accuracy')
-ax.set_title('Overfitting demo: train climbs to 1.0, validation stalls')
+ax.set_title('Overfitting demo: train climbs to 1.0, validation falls back')
+ax.set_ylim(0.68, 1.02)       # room for the legend below the curves
 ax.set_xticks(depths)
 ax.legend(loc='lower right')
 ax.grid(True, alpha=0.3)
@@ -159,14 +164,15 @@ save(fig, "cv_overfit_curve.png")
 pca = PCA(n_components=2, random_state=42)
 X_train_2d = pca.fit_transform(X_train)
 X_val_2d   = pca.transform(X_val)
+X_2d       = np.vstack([X_train_2d, X_val_2d])   # sets the size of the map
 
 fig, axes = plt.subplots(1, 3, figsize=(14, 4.6))
 configs = [(1, 'UNDERFIT', RED), (5, 'GOOD FIT', GREEN), (50, 'OVERFIT', ORANGE)]
 for ax, (d, label, edge) in zip(axes, configs):
     m2 = DecisionTreeClassifier(max_depth=d, random_state=42).fit(X_train_2d, y_train)
     xx, yy = np.meshgrid(
-        np.linspace(X_train_2d[:, 0].min() - 0.5, X_train_2d[:, 0].max() + 0.5, 250),
-        np.linspace(X_train_2d[:, 1].min() - 0.5, X_train_2d[:, 1].max() + 0.5, 250))
+        np.linspace(X_2d[:, 0].min(), X_2d[:, 0].max(), 400),
+        np.linspace(X_2d[:, 1].min(), X_2d[:, 1].max(), 400))
     Z = m2.predict(np.c_[xx.ravel(), yy.ravel()]).reshape(xx.shape)
     ax.contourf(xx, yy, Z, alpha=0.30, levels=[-0.5, 0.5, 1.5],
                 colors=[ACCENT, RED])
@@ -190,8 +196,8 @@ fig, axes = plt.subplots(1, 3, figsize=(14, 4.6), sharey=True)
 for ax, (d, label, col) in zip(axes, configs):
     m = DecisionTreeClassifier(max_depth=d, random_state=42)
     sizes, tr_scores, va_scores = learning_curve(
-        m, X_train_all, y_train_all, cv=5, n_jobs=-1,
-        train_sizes=np.linspace(0.1, 1.0, 8), scoring='accuracy')
+        m, X_train, y_train, cv=5, n_jobs=-1,
+        train_sizes=np.linspace(0.1, 1.0, 10), scoring='accuracy')
     tr_mean = tr_scores.mean(axis=1)
     va_mean = va_scores.mean(axis=1)
     tr_std  = tr_scores.std(axis=1)
@@ -204,7 +210,7 @@ for ax, (d, label, col) in zip(axes, configs):
                     alpha=0.15, color=RED)
     ax.set_title(f'depth={d}  ({label})', color=col)
     ax.set_xlabel('Training set size')
-    ax.legend(loc='lower right', fontsize=9)
+    ax.legend(loc='upper right' if d < 50 else 'center right', fontsize=9)
     ax.grid(True, alpha=0.3)
 axes[0].set_ylabel('Accuracy')
 fig.suptitle('Learning curves — bias / variance signature per regime', y=1.02)
@@ -278,7 +284,7 @@ ax.bar([positions[1]], [cv5.mean()], width=0.55,
        label='5-fold CV (mean ± std)')
 ax.scatter([positions[1]] * len(cv5), cv5, s=42, color='white',
            edgecolor=ACCENT, linewidth=1.6, zorder=5)
-ax.text(positions[1], cv5.mean() + cv5.std() + 0.005,
+ax.text(positions[1], cv5.max() + 0.005,
         f'{cv5.mean():.3f} ± {cv5.std():.3f}',
         ha='center', va='bottom', fontsize=10, color=ACCENT)
 
@@ -288,16 +294,16 @@ ax.bar([positions[2]], [cv10.mean()], width=0.55,
        label='10-fold CV (mean ± std)')
 ax.scatter([positions[2]] * len(cv10), cv10, s=42, color='white',
            edgecolor=VIOLET, linewidth=1.6, zorder=5)
-ax.text(positions[2], cv10.mean() + cv10.std() + 0.005,
+ax.text(positions[2], cv10.max() + 0.005,
         f'{cv10.mean():.3f} ± {cv10.std():.3f}',
         ha='center', va='bottom', fontsize=10, color=VIOLET)
 
 ax.set_xticks(positions)
 ax.set_xticklabels(['Single 80/20', '5-fold CV', '10-fold CV'])
 ax.set_ylabel('Accuracy (depth=5)')
-ax.set_ylim(0.7, max(cv10.mean() + cv10.std(), single_score) + 0.05)
+ax.set_ylim(0.7, 0.91)
 ax.set_title('Single split gives one number; CV gives a distribution')
-ax.legend(loc='lower right', fontsize=9)
+ax.legend(loc='upper center', ncol=3, fontsize=9)
 ax.grid(True, alpha=0.3, axis='y')
 save(fig, "cv_single_vs_kfold.png")
 
@@ -324,6 +330,7 @@ ax.set_xlabel('max_depth')
 ax.set_ylabel('Accuracy (5-fold CV)')
 ax.set_title('Cross-validated accuracy vs depth — a mean and a spread for every depth')
 ax.set_xticks(ds)
+ax.set_ylim(0.70, 0.87)       # room for the legend below the curve
 ax.legend(loc='lower right')
 ax.grid(True, alpha=0.3)
 save(fig, "cv_depth_sweep.png")
@@ -354,6 +361,7 @@ ax.axvline(best_vc_depth, color=GREEN, linestyle='--', lw=2,
 ax.set_xlabel('max_depth')
 ax.set_ylabel('Accuracy')
 ax.set_title('validation_curve(): train and validation with ±1 std bands')
+ax.set_ylim(0.64, 1.02)       # room for the legend below the curves
 ax.set_xticks(param_range)
 ax.legend(loc='lower right')
 ax.grid(True, alpha=0.3)
@@ -367,25 +375,25 @@ ax.plot(param_range, va_mean, '-s', color=RED,    lw=2.4, label='Validation')
 
 # Background shading
 ax.axvspan(0.5, 2.5,  alpha=0.10, color=RED)
-ax.axvspan(2.5, 9.5,  alpha=0.10, color=GREEN)
-ax.axvspan(9.5, 20.5, alpha=0.10, color=ORANGE)
+ax.axvspan(2.5, 7.5,  alpha=0.10, color=GREEN)
+ax.axvspan(7.5, 20.5, alpha=0.10, color=ORANGE)
 
-ax.text(1.5, 1.02, 'UNDERFIT\n(high bias)', ha='center', fontsize=10, color=RED, fontweight='bold')
-ax.text(6.0, 1.02, 'SWEET SPOT', ha='center', fontsize=10, color=GREEN, fontweight='bold')
-ax.text(15.0, 1.02, 'OVERFIT\n(high variance)', ha='center', fontsize=10, color=ORANGE, fontweight='bold')
+ax.text(1.5, 1.02, 'UNDERFIT\n(high bias)', ha='center', fontsize=9, color=RED, fontweight='bold')
+ax.text(5.0, 1.02, 'SWEET SPOT', ha='center', fontsize=10, color=GREEN, fontweight='bold')
+ax.text(14.0, 1.02, 'OVERFIT\n(high variance)', ha='center', fontsize=10, color=ORANGE, fontweight='bold')
 
 ax.set_xlabel('max_depth')
 ax.set_ylabel('Accuracy')
 ax.set_title('Three regions of the validation curve')
 ax.set_xticks(param_range)
 ax.set_ylim(va_mean.min() - 0.05, 1.10)
-ax.legend(loc='lower right')
+ax.legend(loc='center right')
 ax.grid(True, alpha=0.3)
 save(fig, "cv_three_regions.png")
 
 
 # 10. cv_rf_validation_curve.png — RF n_estimators sweep, plateau
-rf_range = [5, 10, 25, 50, 75, 100, 150, 200, 300]
+rf_range = [10, 25, 50, 75, 100, 150, 200]
 tr_rf, va_rf = validation_curve(
     RandomForestClassifier(random_state=42),
     X_train_all, y_train_all,
@@ -404,7 +412,7 @@ ax.axhline(va_rf_mean[-1], color=GREEN, linestyle=':', lw=1.6,
 ax.set_xlabel('n_estimators')
 ax.set_ylabel('Accuracy')
 ax.set_title('Random Forest validation curve — climbs, then plateaus, never drops')
-ax.legend(loc='lower right')
+ax.legend(loc='center right')
 ax.grid(True, alpha=0.3)
 save(fig, "cv_rf_validation_curve.png")
 

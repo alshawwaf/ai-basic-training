@@ -1,5 +1,7 @@
 # k-Means Clustering
 
+Most security data has no labels. K-means groups connections by similarity, and anything far from every group is worth investigating. You choose the number of clusters, score anomalies by distance, and check the result against the known labels.
+
 ---
 
 ## Concept: Finding Groups Without Labels
@@ -30,7 +32,7 @@ You almost never have a perfectly labelled dataset of "attacks." What you *do* h
 4. Move each centroid to the mean of its assigned points
 5. Repeat steps 3-4 until assignments stop changing
 
-```
+```text
   bytes_sent
     ^
     |   o o           x x x         o = cluster 1 (normal traffic)
@@ -74,11 +76,12 @@ for k in range(1, 11):
 ## Anomaly Detection with Clustering
 
 After clustering normal traffic:
+
 1. Fit k-Means on baseline (known-good) data
 2. For each new connection, measure its **distance to its nearest centroid**
 3. If distance > threshold → flag as anomalous
 
-Say you have fitted k-Means on two weeks of baseline traffic and stored it as `km`. When new connections arrive in `X_new`, score them like this:
+Say you have scaled two weeks of baseline traffic and fitted k-Means on it as `km`. Scale new connections with the same scaler into `X_new`, then score them like this:
 
 ```python
 distances = km.transform(X_new).min(axis=1)
@@ -99,15 +102,15 @@ X_scaled = scaler.fit_transform(X)
 km = KMeans(n_clusters=3, random_state=42, n_init=10)
 km.fit(X_scaled)
 
-labels  = km.labels_          # cluster assignment per point
-centers = km.cluster_centers_ # centroid coordinates
+labels = km.labels_  # cluster assignment per point
+centers = km.cluster_centers_  # centroid coordinates
 ```
 
 ---
 
 ## Important: Always Scale Before Clustering
 
-k-Means uses Euclidean distance. If `bytes_sent` ranges 0–1,000,000 and `duration` ranges 0–300, the bytes feature will dominate. StandardScaler normalises all features to the same scale.
+k-Means uses Euclidean distance, so the features with the largest numbers win. In the lab data `bytes_sent` ranges from 40 to 229,000 and `duration_seconds` from 0 to 487. Without scaling, the two byte counts make up more than 99.9% of the squared distance between connections, and the duration counts for nothing. StandardScaler normalises all features to the same scale.
 
 ---
 
@@ -119,41 +122,30 @@ k-Means uses Euclidean distance. If `bytes_sent` ranges 0–1,000,000 and `durat
 
 ---
 
-## Next Lesson
+## Workshop: Network Anomaly Detection with K-Means Clustering
 
-**[Lesson 2.4 — Cross-Validation & Overfitting](../04_overfitting_crossval/README.md):** How to know if your model will actually work on new data — not just the data you trained on.
+You will apply K-Means clustering to unlabelled network traffic to discover behavioural groups. Normal traffic forms dense, predictable clusters; most attacks become outliers with high distance to any centroid, and a few quiet ones hide inside the clusters. You will choose the right number of clusters, score anomalies by centroid distance, and check how many of your anomalies are real attacks by using the known labels.
 
----
+Read each lecture, do its lab, then compare your script with the solution.
 
-## Ready for the Workshop?
+| # | Exercise | What it covers | Read | Do | Check |
+|:--|:--|:--|:--|:--|:--|
+| 1 | **Unsupervised Framing** | No labels available, what clustering finds | [Lecture](1_unsupervised_framing/lecture.md) | [Lab](1_unsupervised_framing/handson.md) | [Solution](1_unsupervised_framing/solution_unsupervised_framing.py) |
+| 2 | **K-Means and Visualisation** | KMeans, PCA to 2D, colour-coded cluster plot | [Lecture](2_kmeans_and_visualisation/lecture.md) | [Lab](2_kmeans_and_visualisation/handson.md) | [Solution](2_kmeans_and_visualisation/solution_kmeans_and_visualisation.py) |
+| 3 | **Choosing K** | Elbow method, silhouette score | [Lecture](3_choosing_k/lecture.md) | [Lab](3_choosing_k/handson.md) | [Solution](3_choosing_k/solution_choosing_k.py) |
+| 4 | **Anomaly Scoring** | Distance from centroid, threshold, flag top anomalies | [Lecture](4_anomaly_scoring/lecture.md) | [Lab](4_anomaly_scoring/handson.md) | [Solution](4_anomaly_scoring/solution_anomaly_scoring.py) |
 
-You have covered the concepts. Now build it yourself.
-
-**[Open README.md](README.md)**
-
-# Lesson 2.3 — Workshop Guide
-## Network Anomaly Detection with K-Means Clustering
-
-> Read first: [README.md](README.md)
-> Reference: Each exercise has a matching solution file (e.g. `1_unsupervised_framing/solution_unsupervised_framing.py`)
-
-## What This Workshop Covers
-
-You will apply K-Means clustering to unlabelled network traffic to discover behavioural groups. Normal traffic forms tight, predictable clusters; attacks become outliers with high distance to any centroid. You will choose the right number of clusters, score anomalies by centroid distance, and verify that your anomalies overlap with the known attack labels.
-
-## Exercise Overview
-
-| # | Guide | Lab | Topic |
-|---|-------|---------------|-------|
-| 1 | [lecture.md](1_unsupervised_framing/lecture.md) | [handson.md](1_unsupervised_framing/handson.md) | No labels available, what clustering finds |
-| 2 | [lecture.md](2_kmeans_and_visualisation/lecture.md) | [handson.md](2_kmeans_and_visualisation/handson.md) | KMeans, PCA to 2D, colour-coded cluster plot |
-| 3 | [lecture.md](3_choosing_k/lecture.md) | [handson.md](3_choosing_k/handson.md) | Elbow method, silhouette score |
-| 4 | [lecture.md](4_anomaly_scoring/lecture.md) | [handson.md](4_anomaly_scoring/handson.md) | Distance from centroid, threshold, flag top anomalies |
-
-## Running an Exercise
+### Run a solution
 
 Start it in the main folder of the project, the one that holds `curriculum`:
 
 ```bash
 python curriculum/stage2_intermediate/03_clustering_anomaly/1_unsupervised_framing/solution_unsupervised_framing.py
 ```
+
+---
+
+## Where next
+
+- **Next lesson:** [Lesson 2.4: Cross-Validation & Overfitting](../04_overfitting_crossval/README.md)
+- **Stage index:** [Stage 2: Intermediate ML](../README.md)

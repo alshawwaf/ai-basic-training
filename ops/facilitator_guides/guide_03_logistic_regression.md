@@ -6,7 +6,7 @@
 
 ## Pre-Session Checklist
 
-- [ ] Reviewed the lecture slides (20 slides) and all 4 exercise guides
+- [ ] Reviewed the lecture slides (23 slides) and all 4 exercise guides
 - [ ] Run through the phishing URL feature engineering exercise — confirmed the feature extraction code works
 - [ ] Prepared 3-4 example URLs (mix of legitimate and phishing) to demonstrate feature engineering live
 - [ ] Reviewed the sigmoid function — be ready to sketch it on the whiteboard

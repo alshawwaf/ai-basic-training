@@ -2,8 +2,8 @@
 {% block content %}
 <div class="card">
     <h3>Words become fingerprints</h3>
-    <p>A computer can't read text. So each word gets replaced by <strong>4 numbers</strong> &mdash; its embedding "fingerprint". Each number tracks one property of meaning. Words with <strong>similar meanings end up with similar fingerprints</strong>, and the model learns this from billions of examples.</p>
-    <p style="font-size:13px;color:var(--text-dim);margin-top:6px;">Real LLMs use 768 to 4&nbsp;096 numbers per word. We use 4 here so you can read every one of them.</p>
+    <p>A computer can't read text. So each word gets replaced by <strong>4 numbers</strong> &mdash; its embedding "fingerprint". Words with <strong>similar meanings have similar fingerprints</strong>. A real model learns its numbers during training. The numbers here are written by hand, and each one tracks one property of meaning.</p>
+    <p style="font-size:13px;color:var(--text-dim);margin-top:6px;">Real models use hundreds or thousands of numbers per token, for example 768 or 4&nbsp;096. We use 4 here so you can read every one of them.</p>
 </div>
 
 <!-- ── Dimension legend ─────────────────────────────────────────── -->
@@ -43,7 +43,7 @@
             <tr><td style="color:var(--violet);font-weight:700;">Detection</td><td><code>+0.50</code></td><td>Something you'd want to detect</td></tr>
         </tbody>
     </table>
-    <p>Each value makes intuitive sense. The model never saw a label saying "attack is threatening" &mdash; it learned this from how the word appears in context across billions of sentences. In the next step, you'll compare two fingerprints side-by-side and see how the model tells synonyms from opposites.</p>
+    <p>Each value makes intuitive sense, because we chose it. A real model gets no such labels: it learns its numbers from how a word appears in context across billions of sentences, and no single number has a clear meaning. In the next step, you'll compare two fingerprints side-by-side and see which words are close and which are not.</p>
 </div>
 
 <style>

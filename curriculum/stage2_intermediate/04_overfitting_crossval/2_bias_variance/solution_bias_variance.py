@@ -15,36 +15,37 @@ from sklearn.decomposition import PCA
 np.random.seed(42)
 
 # ── Generate network traffic dataset (self-contained) ────────────────────────
+# The two classes overlap on purpose, so no single feature separates them.
 n_per = 1000
 
 benign = pd.DataFrame({
-    'connection_rate': np.random.normal(10, 3, n_per).clip(1, 25),
-    'bytes_sent': np.random.normal(5000, 1500, n_per).clip(100, 15000),
-    'bytes_received': np.random.normal(8000, 2000, n_per).clip(100, 20000),
-    'unique_dest_ports': np.random.poisson(3, n_per).clip(1, 10),
+    'connection_rate': np.random.normal(20, 8, n_per).clip(1, 60),
+    'bytes_sent': np.random.normal(8000, 3000, n_per).clip(100, 30000),
+    'bytes_received': np.random.normal(8000, 2500, n_per).clip(100, 20000),
+    'unique_dest_ports': np.random.poisson(4, n_per).clip(1, 20),
     'duration_seconds': np.random.normal(30, 10, n_per).clip(1, 120),
-    'failed_connections': np.random.poisson(0.5, n_per),
+    'failed_connections': np.random.poisson(1, n_per),
     'label': 0})
 
 attack = pd.DataFrame({
-    'connection_rate': np.random.normal(80, 25, n_per).clip(10, 250),
-    'bytes_sent': np.random.normal(30000, 15000, n_per).clip(100, 200000),
-    'bytes_received': np.random.normal(2000, 1000, n_per).clip(0, 20000),
-    'unique_dest_ports': np.random.normal(20, 10, n_per).clip(1, 60).astype(int),
-    'duration_seconds': np.random.normal(10, 5, n_per).clip(0.1, 60),
-    'failed_connections': np.random.poisson(3, n_per),
+    'connection_rate': np.random.normal(35, 12, n_per).clip(1, 120),
+    'bytes_sent': np.random.normal(14000, 5000, n_per).clip(100, 60000),
+    'bytes_received': np.random.normal(5000, 2500, n_per).clip(0, 20000),
+    'unique_dest_ports': np.random.normal(10, 4, n_per).clip(1, 40).astype(int),
+    'duration_seconds': np.random.normal(18, 10, n_per).clip(0.1, 120),
+    'failed_connections': np.random.poisson(2.5, n_per),
     'label': 1})
 
 df = pd.concat([benign, attack], ignore_index=True).sample(frac=1, random_state=42)
 
+# Real labels are never perfect: about 10% of the flows are mislabelled.
+flip = np.random.rand(len(df)) < 0.10
+df.loc[flip, 'label'] = 1 - df.loc[flip, 'label']
+
 FEATURES = ['connection_rate', 'bytes_sent', 'bytes_received',
             'unique_dest_ports', 'duration_seconds', 'failed_connections']
-X = df[FEATURES].astype(float).values
-y = df['label'].values
-
-# Inject Gaussian noise so the bias/variance regimes are actually visible.
-rng = np.random.default_rng(13)
-X = X + rng.normal(0, X.std(axis=0) * 1.5, X.shape)
+X = df[FEATURES]
+y = df['label']
 
 X_temp, X_test, y_temp, y_test = train_test_split(
     X, y, test_size=0.2, random_state=42, stratify=y)
@@ -78,9 +79,8 @@ for depth, label in configs:
 # TASK 2 — Classification reports
 # ============================================================
 # Detailed precision/recall/f1 for each regime on the validation set.
-# Watch how attack recall changes: the underfit tree misses many attacks
-# (0.62), the good fit catches more (0.78). The overfit tree catches as
-# many (0.79), but with a few more false alarms: its gap shows in TASK 1.
+# Watch how attack recall changes: underfit misses attacks, good fit
+# catches more of them, overfit loses some again and raises more false alarms.
 print("\n" + "=" * 60)
 print("TASK 2 — Classification reports")
 print("=" * 60)
@@ -103,6 +103,7 @@ print("=" * 60)
 pca = PCA(n_components=2, random_state=42)
 X_train_2d = pca.fit_transform(X_train)
 X_val_2d   = pca.transform(X_val)
+X_2d       = np.vstack([X_train_2d, X_val_2d])   # sets the size of the map
 
 fig, axes = plt.subplots(1, 3, figsize=(15, 5))
 for ax, (depth, label) in zip(axes, configs):
@@ -111,25 +112,22 @@ for ax, (depth, label) in zip(axes, configs):
     m2.fit(X_train_2d, y_train)
 
     # Create a mesh grid covering the PCA feature space
-    xx, yy = np.meshgrid(
-        np.linspace(X_train_2d[:, 0].min() - 0.5,
-                    X_train_2d[:, 0].max() + 0.5, 200),
-        np.linspace(X_train_2d[:, 1].min() - 0.5,
-                    X_train_2d[:, 1].max() + 0.5, 200))
+    xx, yy = np.meshgrid(np.linspace(X_2d[:, 0].min(), X_2d[:, 0].max(), 400),
+                         np.linspace(X_2d[:, 1].min(), X_2d[:, 1].max(), 400))
     Z = m2.predict(np.c_[xx.ravel(), yy.ravel()]).reshape(xx.shape)
 
     ax.contourf(xx, yy, Z, alpha=0.3, cmap='RdBu_r')
-    ax.scatter(X_val_2d[:, 0], X_val_2d[:, 1], c=y_val, alpha=0.3,
-               s=5, cmap='RdBu_r')
+    ax.scatter(X_val_2d[:, 0], X_val_2d[:, 1], c=y_val, alpha=0.6,
+               s=8, cmap='RdBu_r')
     acc = m2.score(X_val_2d, y_val)
     ax.set_title(f'depth={depth} ({label})\nVal acc={acc:.3f}')
     ax.locator_params(axis='x', nbins=5)
     ax.set_xlabel('PC1')
 
 axes[0].set_ylabel('PC2')
-plt.suptitle('Decision Boundaries: Underfit / Good / Overfit  (blue = benign, red = attack)')
+plt.suptitle('Decision Boundaries: Underfit / Good / Overfit (blue = benign, red = attack)')
 plt.tight_layout()
-plt.savefig('lesson4_ex2_boundaries.png')
+plt.savefig('lesson2_4_ex2_boundaries.png')
 plt.show()
 print("Decision boundary plot saved.")
 print("The trees in this picture are new ones that see only the two PCA values,")
@@ -164,7 +162,7 @@ for ax, (depth, label) in zip(axes, configs):
 axes[0].set_ylabel('Accuracy')
 plt.suptitle('Learning Curves')
 plt.tight_layout()
-plt.savefig('lesson4_ex2_learning_curves.png')
+plt.savefig('lesson2_4_ex2_learning_curves.png')
 plt.show()
 print("Learning curves plot saved.")
 

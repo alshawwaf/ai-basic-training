@@ -2,16 +2,16 @@
 {% block content %}
 <div class="card">
     <h3>Which pixels predict the digit?</h3>
-    <p>Each pixel has a correlation with the label. High correlation = that pixel helps the model classify.
-       Drag the slider to keep only the most important pixels.</p>
+    <p>Each pixel has a correlation with the label. A high value means the pixel rises or falls with the digit.
+       Drag the slider to keep only the pixels with the strongest link.</p>
 
     <div class="controls">
         <div class="slider-group">
             <label>Minimum correlation</label>
-            <input type="range" id="threshold" min="0" max="0.65" step="0.05" value="0.3"
+            <input type="range" id="threshold" min="0" max="0.35" step="0.05" value="0.15"
                    oninput="updateMask()">
         </div>
-        <div class="slider-value" id="thresh-val">0.30</div>
+        <div class="slider-value" id="thresh-val">0.15</div>
         <button class="btn" onclick="showOnDigit()">Show on digit</button>
         <button class="btn btn-play" id="btn-cycle" onclick="toggleCycle()">&#9654; Cycle all digits</button>
     </div>
@@ -22,7 +22,7 @@
             <div class="digit-grid medium" id="grid-corr"></div>
         </div>
         <div class="grid-container">
-            <div class="label">Important pixels</div>
+            <div class="label">Pixels at or above</div>
             <div class="digit-grid medium" id="grid-mask"></div>
         </div>
         <div class="grid-container">
@@ -35,7 +35,8 @@
 </div>
 
 <div class="card">
-    <h3>Top 10 most predictive pixels</h3>
+    <h3>Top 10 pixels by correlation</h3>
+    <p>The best value is only 0.39, so no single pixel predicts the digit. A low value does not prove a pixel is useless either: correlation only finds straight-line links.</p>
     <table class="data-table">
         <thead><tr><th>Rank</th><th>Pixel</th><th>Position</th><th>Correlation</th></tr></thead>
         <tbody>
@@ -54,10 +55,9 @@
 
 {% block security %}
 <div class="security-callout">
-    <strong>Cybersecurity tie-in:</strong> This is feature selection. In security ML:
-    <strong>high-correlation features</strong> are dest_port, bytes_sent, entropy.
-    <strong>Low-correlation features</strong> are source MAC, TTL.
-    Dropping useless features makes models faster and more accurate.
+    <strong>Cybersecurity tie-in:</strong> This is a first step of feature selection. In a log with
+    hundreds of fields, correlation with the label quickly shows which ones to look at first, such as
+    bytes sent or payload entropy. Do not drop a field only because its value is low: test the model with and without it.
 </div>
 {% endblock %}
 
@@ -67,7 +67,7 @@
     let cycleTimer = null;
     let cycleDigit = 0;
 
-    renderGrid('grid-corr', correlations, {colorFn: corrColor, maxVal: 0.7, showVals: true, textFn: (v) => v > 0.35 ? '#000' : '#ccc'});
+    renderGrid('grid-corr', correlations, {colorFn: (v) => corrColor(v * 1.75), maxVal: 0.4, showVals: true, textFn: () => '#fff'});
 
     function updateMask() {
         const t = parseFloat(document.getElementById('threshold').value);

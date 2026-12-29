@@ -9,7 +9,7 @@
 If you haven't already, activate your virtual environment and install the libraries used throughout Stage 3:
 
 ```bash
-pip install tensorflow nnfs
+pip install tensorflow nnfs numpy pandas scikit-learn matplotlib
 ```
 
 > You only need to do this once. If you have already installed these packages, skip to Step 1.
@@ -27,9 +27,15 @@ Create a new file called `01_from_numpy_to_keras.py` in this folder.
 Add these imports to the top of your file:
 
 ```python
+import os
+os.environ['TF_ENABLE_ONEDNN_OPTS'] = '0'   # set before importing tensorflow: fewer differences between PCs
+
 import numpy as np
 import tensorflow as tf
 from tensorflow import keras
+
+keras.utils.set_random_seed(42)                  # Python, NumPy and TensorFlow seeds
+tf.config.experimental.enable_op_determinism()   # same run, same numbers
 ```
 
 ---
@@ -43,6 +49,7 @@ print("=" * 60)
 print("TASK 1 — Build a tiny Sequential model")
 print("=" * 60)
 
+keras.utils.set_random_seed(42)
 model = keras.Sequential([
     keras.layers.Dense(8, activation='relu', input_shape=(4,)),
     keras.layers.Dense(1, activation='sigmoid')
@@ -51,17 +58,21 @@ model.summary()
 ```
 
 Run your file. You should see:
-```
+
+```text
 TASK 1 — Build a tiny Sequential model
 ============================================================
 Model: "sequential"
-_________________________________________________________________
- Layer (type)         Output Shape         Param #
-=================================================================
- dense (Dense)        (None, 8)            40
- dense_1 (Dense)      (None, 1)            9
-=================================================================
-Total params: 49  Trainable params: 49
+┌─────────────────────────────────┬────────────────────────┬───────────────┐
+│ Layer (type)                    │ Output Shape           │       Param # │
+├─────────────────────────────────┼────────────────────────┼───────────────┤
+│ dense (Dense)                   │ (None, 8)              │            40 │
+├─────────────────────────────────┼────────────────────────┼───────────────┤
+│ dense_1 (Dense)                 │ (None, 1)              │             9 │
+└─────────────────────────────────┴────────────────────────┴───────────────┘
+ Total params: 49 (196.00 B)
+ Trainable params: 49 (196.00 B)
+ Non-trainable params: 0 (0.00 B)
 ```
 
 ---
@@ -77,19 +88,18 @@ print("=" * 60)
 
 layer1_params = (4 * 8) + 8
 layer2_params = (8 * 1) + 1
-total         = layer1_params + layer2_params
-print(f"Layer 1 (Dense 8):  ({4} × {8}) + {8} = {layer1_params}")
-print(f"Layer 2 (Dense 1):  ({8} × {1}) + {1} = {layer2_params}")
-print(f"Total parameters:   {total}")
+total = layer1_params + layer2_params
+print(f"Layer 1 (Dense 8): ({4} × {8}) + {8} = {layer1_params}")
+print(f"Layer 2 (Dense 1): ({8} × {1}) + {1} = {layer2_params}")
+print(f"Total parameters: {total}")
 print(f"model.count_params(): {model.count_params()}")
 print(f"Match: {total == model.count_params()}")
 ```
 
-Run your file. You should see:
-```
-Layer 1 (Dense 8):  (4 × 8) + 8 = 40
-Layer 2 (Dense 1):  (8 × 1) + 1 = 9
-Total parameters:   49
+```text
+Layer 1 (Dense 8): (4 × 8) + 8 = 40
+Layer 2 (Dense 1): (8 × 1) + 1 = 9
+Total parameters: 49
 model.count_params(): 49
 Match: True
 ```
@@ -107,24 +117,23 @@ print("=" * 60)
 
 np.random.seed(0)
 sample_input = np.random.randn(3, 4).astype('float32')
-predictions  = model.predict(sample_input, verbose=0)
-print(f"Input shape:   {sample_input.shape}")
-print(f"Output shape:  {predictions.shape}")
+predictions = model.predict(sample_input, verbose=0)
+print(f"Input shape: {sample_input.shape}")
+print(f"Output shape: {predictions.shape}")
 print(f"Output values: {predictions.flatten().round(4)}")
 print(f"All between 0-1: {(predictions >= 0).all() and (predictions <= 1).all()}")
 ```
 
-Run your file. You should see:
-```
-Input shape:   (3, 4)
-Output shape:  (3, 1)
-Output values: [some values between 0 and 1]
+```text
+Input shape: (3, 4)
+Output shape: (3, 1)
+Output values: [0.8397 0.6272 0.6728]
 All between 0-1: True
 ```
 
 ---
 
-## Step 6: Compare parameter counts across architectures (Task 4 — Bonus)
+## Step 6: Compare parameter counts across architectures (Task 4: Bonus)
 
 Building three models of different sizes shows how parameter count grows with layer width and depth. Add this to your file:
 
@@ -152,15 +161,27 @@ for config in configs:
 print("\n--- Exercise 1 complete. Move to 02_build_the_network.py ---")
 ```
 
-Run your file. You should see:
-```
-Architecture [4, 1]: 51 params
-Architecture [64, 32, 1]: 2,625 params
-Architecture [256, 128, 64, 1]: 67,393 params
+```text
+Architecture [4, 1]: 49 params
+Architecture [64, 32, 1]: 2,817 params
+Architecture [256, 128, 64, 1]: 44,033 params
 ```
 
 ---
 
 ## Your completed script
 
-At this point your file contains all the working code. Compare it against `solution_from_numpy_to_keras.py` if anything looks different.
+At this point your file contains all the working code. Compare it against [solution_from_numpy_to_keras.py](solution_from_numpy_to_keras.py) if anything looks different.
+
+The solution uses the same data, models and seed and prints the same numbers. A few message lines are worded differently.
+
+The sample outputs in this lab come from a real run of the lab code with TensorFlow 2.22 on a CPU. The seeds make your own runs repeat exactly, but another TensorFlow version or processor can change the last digits.
+
+---
+
+## Where next
+
+- **Read the lecture:** [Exercise 1: From NumPy to Keras](lecture.md)
+- **Solution script:** [solution_from_numpy_to_keras.py](solution_from_numpy_to_keras.py)
+- **Next exercise:** [Build the Network](../2_build_the_network/lecture.md)
+- **Lesson index:** [Lesson 3.1: Your First Neural Network in Keras](../README.md)

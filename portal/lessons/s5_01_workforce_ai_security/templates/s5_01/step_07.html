@@ -2,7 +2,7 @@
 {% block content %}
 <div class="card">
     <h3>The full picture: connecting all stages</h3>
-    <p>Every concept you've learned across the program powers Workforce AI Security. Here's the complete map.</p>
+    <p>What you learned across the program helps you explain Workforce AI Security. Here's the map.</p>
 
     <div class="pipeline-flow">
         <div class="pipe-stage">
@@ -37,16 +37,16 @@
             <tbody>
                 <tr><td><strong>Stage 1</strong><br>Classic ML</td>
                     <td>Classification, features, labels, accuracy traps</td>
-                    <td>Sensitive data classification — PII, credentials, source code detection in real time</td></tr>
+                    <td>Sensitive data classification — PII, credentials and source code, with pattern rules and AI</td></tr>
                 <tr><td><strong>Stage 2</strong><br>Intermediate ML</td>
                     <td>Feature engineering, anomaly detection, scaling</td>
-                    <td>Risk scoring, UEBA for AI usage, extracting signals from prompt metadata</td></tr>
+                    <td>Event fields as features (application, account, action, data type). Closest match to anomaly detection: the Dangerous Deviation detector, which has no learned baseline</td></tr>
                 <tr><td><strong>Stage 3</strong><br>Neural Networks</td>
                     <td>Deep learning, activation functions, architecture</td>
-                    <td>NLP models for content analysis, NER for entity extraction</td></tr>
+                    <td>Context data types, which use AI to judge the meaning of text</td></tr>
                 <tr><td><strong>Stage 4</strong><br>Generative AI</td>
                     <td>Tokenisation, embeddings, attention, LLM internals</td>
-                    <td>Understanding what data enters the AI service, token-level inspection</td></tr>
+                    <td>Understanding what data enters the AI service with each prompt</td></tr>
                 <tr><td><strong>Stage 5</strong><br>CP AI Security</td>
                     <td>Policy design, dashboard interpretation, risk governance</td>
                     <td>This lesson — and the foundation for Sessions 5.2 (Agent Security) and 5.3 (Guardrails)</td></tr>
@@ -59,13 +59,13 @@
         <table class="log-table" style="font-size:13px;">
             <thead><tr><th>Step</th><th>Concept</th><th>Key takeaway</th></tr></thead>
             <tbody>
-                <tr><td>0</td><td>Shadow AI discovery</td><td>You can't govern what you can't see — discovery comes first</td></tr>
-                <tr><td>1</td><td>Data classification</td><td>Every prompt is classified in real time: PII, credentials, code, financial, medical</td></tr>
-                <tr><td>2</td><td>Six policy actions</td><td>Allow, Prevent, Redact, Detect, Block, Ask — graduated response, not binary</td></tr>
-                <tr><td>3</td><td>Policy matrix</td><td>Different tools + different data types = different actions</td></tr>
-                <tr><td>4</td><td>Redaction</td><td>Strip sensitive data while preserving prompt utility</td></tr>
-                <tr><td>5</td><td>Dashboard</td><td>Metrics tell a story — adoption, risk, enforcement, shadow AI</td></tr>
-                <tr><td>6</td><td>Risk scoring</td><td>UEBA for AI usage — same anomaly detection from Stage 2, new data source</td></tr>
+                <tr><td>1</td><td>Shadow AI discovery</td><td>You can't govern what you can't see — discovery comes first</td></tr>
+                <tr><td>2</td><td>Data classification</td><td>Monitored prompts are classified in real time: PII, credentials, code, financial, medical</td></tr>
+                <tr><td>3</td><td>Six policy actions</td><td>Allow, Prevent, Redact, Detect, Block, Ask — graduated response, not binary</td></tr>
+                <tr><td>4</td><td>Policy matrix</td><td>Different tools + different data types = different actions</td></tr>
+                <tr><td>5</td><td>Redaction</td><td>Strip sensitive data while preserving prompt utility</td></tr>
+                <tr><td>6</td><td>Dashboard</td><td>Metrics tell a story — adoption, risk, enforcement, shadow AI</td></tr>
+                <tr><td>7</td><td>Risk scoring</td><td>A score you can build from exported events — anomaly detection from Stage 2, new data source</td></tr>
             </tbody>
         </table>
     </div>
@@ -75,8 +75,8 @@
             <h3 style="color:var(--red);">Common customer objections</h3>
             <ul style="font-size:13px; line-height:1.8; color:var(--text);">
                 <li>"We just block all AI" &rarr; Drives usage underground</li>
-                <li>"Our DLP handles this" &rarr; DLP doesn't understand AI context</li>
-                <li>"Our employees don't use AI" &rarr; 41% adoption is typical</li>
+                <li>"Our DLP handles this" &rarr; It finds data, not AI apps, personal accounts or MCP tools</li>
+                <li>"Our employees don't use AI" &rarr; The average organisation runs ten AI apps a month (Check Point AI Security Report 2026)</li>
                 <li>"We'll build our own" &rarr; Real-time inline scanning at scale is hard</li>
             </ul>
         </div>
@@ -95,8 +95,8 @@
 {% block security %}
 <div class="security-callout">
     <strong>Cybersecurity tie-in:</strong> Workforce AI Security is where <strong>everything converges</strong>.
-    Classification from Stage 1, anomaly detection from Stage 2, neural networks from Stage 3,
-    LLM understanding from Stage 4 — all working together to solve a real, immediate security problem.
+    Classification from Stage 1, event data and scoring from Stage 2, neural networks from Stage 3 and
+    LLM understanding from Stage 4 all help you with a real, immediate security problem.
     You now understand <em>how</em> it works, not just <em>what</em> it does.
 </div>
 {% endblock %}

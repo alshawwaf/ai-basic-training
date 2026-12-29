@@ -6,10 +6,10 @@
     <p><strong>Your objective:</strong> Position Workforce AI Security as the path from "block everything" to "govern and enable."</p>
     <p><strong>Key points:</strong></p>
     <ul>
-        <li>Blocking creates shadow AI &mdash; employees use personal devices</li>
+        <li>Blocking can create shadow AI &mdash; some employees move to personal devices or a VPN</li>
         <li>Governance with visibility is more effective than prohibition</li>
         <li>Start with Detect mode to understand current state</li>
-        <li>Redact mode allows AI usage while stripping sensitive data</li>
+        <li>Redact allows AI usage and removes or masks sensitive data in the text (it does not work for files)</li>
     </ul>
 </div>
 
@@ -19,10 +19,10 @@
     <p><strong>Your objective:</strong> Explain prompt injection in plain language, demonstrate it, and position AI Guardrails.</p>
     <p><strong>Key points:</strong></p>
     <ul>
-        <li>Prompt injection is a new attack class &mdash; WAFs don't catch it</li>
+        <li>Prompt injection is plain language &mdash; classic WAF signatures often miss it. Some WAFs have an extra engine for it, Check Point WAF included</li>
         <li>Live demo: show an injection being blocked</li>
         <li>Inbound + outbound scanning protects both input and output</li>
-        <li>Latency: ~30ms is invisible compared to LLM generation</li>
+        <li>Latency: for 1,000 characters, 95 of 100 requests finish within 50 ms with one detector and 100 ms with the default policy</li>
     </ul>
 </div>
 
@@ -33,8 +33,8 @@
     <p><strong>Key points:</strong></p>
     <ul>
         <li>Agent &ne; chatbot &mdash; autonomous action changes the security model</li>
-        <li>MCP is the emerging standard &mdash; every connection is a capability grant</li>
-        <li>Monitor first (Detect mode), then enforce</li>
+        <li>MCP is a widely used open standard &mdash; every connection is a capability grant</li>
+        <li>Monitor first (like Detect mode in Workforce AI Security), then enforce</li>
         <li>The blast radius question: "If compromised, what's the worst it could do?"</li>
     </ul>
 </div>

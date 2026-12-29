@@ -22,7 +22,7 @@ GREEN = "#16a34a"
 # ── 1. .describe() output as a real styled table ───────────────────────────
 df = pd.DataFrame(digits.data, columns=[f"pixel_{i}" for i in range(64)])
 df["target"] = digits.target
-desc = df[["pixel_0", "pixel_28", "pixel_36", "pixel_63", "target"]].describe().round(2)
+desc = df[["pixel_0", "pixel_10", "pixel_36", "pixel_63", "target"]].describe().round(2)
 
 fig, ax = plt.subplots(figsize=(8, 3.6))
 ax.axis("off")
@@ -60,7 +60,7 @@ for r in range(1, len(desc.index) + 1):
     cell.set_facecolor("#f3f4f6")
     cell.set_text_props(family="monospace", weight="bold")
 
-ax.set_title('df[[...]].describe().round(2)  -  std=0 row highlighted, pixel_0 in red',
+ax.set_title('df[[...]].describe().round(2)  -  std row highlighted, pixel_0 in red',
              fontsize=10, family="monospace", pad=12)
 plt.tight_layout()
 plt.savefig(OUT / "statistics_describe.png", **SAVE)
@@ -82,11 +82,12 @@ ax.set_xticks([0, 8, 16, 24, 32, 40, 48, 56, 63])
 # Legend
 from matplotlib.patches import Patch
 legend_elems = [
-    Patch(facecolor=RED, label="std < 0.5  -  useless"),
-    Patch(facecolor=ORANGE, label="std 0.5-3  -  weak signal"),
-    Patch(facecolor=ACCENT, label="std > 3  -  informative"),
+    Patch(facecolor=RED, label="std < 0.5  -  almost never inked"),
+    Patch(facecolor=ORANGE, label="std 0.5-3  -  varies a little"),
+    Patch(facecolor=ACCENT, label="std > 3  -  varies a lot"),
 ]
-ax.legend(handles=legend_elems, loc="upper right", fontsize=8, framealpha=0.9)
+ax.set_ylim(0, 8.6)
+ax.legend(handles=legend_elems, loc="upper right", fontsize=8, framealpha=0.9, ncol=3)
 plt.tight_layout()
 plt.savefig(OUT / "statistics_pixel_std.png", **SAVE)
 plt.close(fig)
@@ -114,7 +115,7 @@ for i in range(8):
         if std_grid[i, j] < 0.5:
             ax.add_patch(plt.Rectangle((j - 0.5, i - 0.5), 1, 1,
                                        fill=False, edgecolor=RED, linewidth=2))
-ax.set_title("Red = std < 0.5 (useless)",
+ax.set_title("Red = std < 0.5 (almost never inked)",
              fontsize=10, family="monospace", color=RED)
 ax.axis("off")
 

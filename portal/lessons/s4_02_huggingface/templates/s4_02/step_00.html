@@ -10,21 +10,21 @@
             <tr><td>Zero-shot classifier</td><td>No -- define labels at call time</td><td>Just add a new label string</td><td>Map SIEM alerts to MITRE ATT&amp;CK tactics</td></tr>
         </tbody>
     </table>
-    <p>The trade-off: zero-shot is less accurate than a fine-tuned model, but infinitely more flexible. For security teams that need to classify novel threat types without waiting for labelled datasets, this is transformative.</p>
+    <p>The trade-off: zero-shot needs no labelled data to start, but it reads only the words. It does not know what an event means on a real network. On 30 labelled log lines it got 18 right and found only 4 of the 10 attacks. So check it on logs you have labelled yourself before you trust it.</p>
 </div>
 
 <div class="card">
     <h3>How It Works: Natural Language Inference (NLI)</h3>
-    <p>Under the hood, zero-shot classification uses an NLI model. It frames the problem as: "Does the input text <strong>entail</strong> each candidate label?" The model scores each label independently:</p>
+    <p>Under the hood, zero-shot classification uses an NLI model. It frames the problem as: "Does the input text <strong>entail</strong> each candidate label?" The model checks each label once, and the pipeline turns the answers into scores that sum to 1. Real scores of <code>facebook/bart-large-mnli</code>:</p>
     <table class="info-table">
-        <thead><tr><th>Input text</th><th>Candidate label</th><th>Entailment score</th></tr></thead>
+        <thead><tr><th>Input text</th><th>Candidate label</th><th>Score</th></tr></thead>
         <tbody>
-            <tr><td rowspan="3">Outbound connection to 185.234.219.47:443 after powershell execution</td><td>malicious activity</td><td>0.87</td></tr>
-            <tr><td>normal traffic</td><td>0.08</td></tr>
-            <tr><td>configuration change</td><td>0.05</td></tr>
+            <tr><td rowspan="3">Brute force SSH attack detected: 5000 failed logins from 45.33.32.156 in 2 minutes</td><td>malicious activity</td><td>0.9868</td></tr>
+            <tr><td>configuration change</td><td>0.0088</td></tr>
+            <tr><td>normal traffic</td><td>0.0045</td></tr>
         </tbody>
     </table>
-    <p>The model has never seen these specific labels before. It uses its understanding of language to assess how well each label describes the input.</p>
+    <p>The model was not trained on these labels. It uses its understanding of language to assess how well each label describes the input. This text names the attack, so it is easy. The first log of the lab, "Outbound LDAP connection to 185.219.47.33 immediately after encoded PowerShell execution on WORKSTATION-042", gets a wrong label: "system anomaly" (0.36) instead of "malicious activity" (0.24).</p>
 </div>
 
 <div class="card">
@@ -50,8 +50,8 @@ result = classifier(
 )
 
 print(result["labels"][0])   # "lateral movement"
-print(result["scores"][0])   # 0.92</code></pre>
-    <p>Three lines of code. No training data. No model architecture decisions. HuggingFace handles tokenisation, model loading, and post-processing automatically.</p>
+print(round(result["scores"][0], 4))   # 0.9807</code></pre>
+    <p>A few lines of code. No training data. No model architecture decisions. HuggingFace handles tokenisation, model loading, and post-processing automatically.</p>
 </div>
 
 <div class="card">
@@ -59,20 +59,21 @@ print(result["scores"][0])   # 0.92</code></pre>
     <table class="info-table">
         <thead><tr><th>Task</th><th>Pipeline name</th><th>Security use case</th></tr></thead>
         <tbody>
-            <tr><td>Text classification</td><td><code>text-classification</code></td><td>Classify log severity, phishing detection</td></tr>
-            <tr><td>Named entity recognition</td><td><code>ner</code></td><td>Extract IPs, CVEs, malware names from reports</td></tr>
-            <tr><td>Summarisation</td><td><code>summarization</code></td><td>Summarise threat intel reports</td></tr>
-            <tr><td>Question answering</td><td><code>question-answering</code></td><td>Extract answers from policy documents</td></tr>
-            <tr><td>Zero-shot classification</td><td><code>zero-shot-classification</code></td><td>Map alerts to custom categories without training</td></tr>
+            <tr><td>Text classification</td><td><code>text-classification</code></td><td>Sort emails or alerts, with a model that was trained for that job</td></tr>
+            <tr><td>Named entity recognition</td><td><code>ner</code></td><td>Find names of people, organisations and places in reports (use a regex for IPs and CVE numbers)</td></tr>
+            <tr><td>Summarisation</td><td><code>text-generation</code> with a chat model</td><td>Summarise threat intel reports</td></tr>
+            <tr><td>Question answering</td><td><code>text-generation</code> with a chat model</td><td>Answer questions about policy documents</td></tr>
+            <tr><td>Zero-shot classification</td><td><code>zero-shot-classification</code></td><td>Sort text into your own categories without training, then check it</td></tr>
         </tbody>
     </table>
+    <p>Older tutorials use the pipelines <code>summarization</code> and <code>question-answering</code>. Version 5 of <code>transformers</code> removed both.</p>
 </div>
 {% endblock %}
 
 {% block security %}
 <div class="security-callout">
-    <strong>Cybersecurity tie-in:</strong> Zero-shot classification lets a SOC team map raw SIEM alerts to MITRE ATT&amp;CK tactics
-    without any labelled training data. Define your tactic labels (initial access, lateral movement, exfiltration, etc.) and the model
-    classifies each alert in real time. When a new tactic emerges, just add a label string -- no retraining needed.
+    <strong>Cybersecurity tie-in:</strong> Zero-shot classification can give SIEM alerts a first label, such as a MITRE ATT&amp;CK tactic,
+    without any labelled training data. It works best when the alert text already says what happened. On raw log lines, attacks are often missed.
+    A new label is just a new string, with no retraining. Test each set of labels on alerts you have labelled before you use it.
 </div>
 {% endblock %}

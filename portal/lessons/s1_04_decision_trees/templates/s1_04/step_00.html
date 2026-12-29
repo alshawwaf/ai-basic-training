@@ -4,12 +4,12 @@
     <h3>The If/Else Tree</h3>
     <p>A decision tree is a flowchart of yes/no questions. Each node asks about one <span class="tree-question">feature</span>; each branch is a <span class="tree-yes">YES</span> or <span class="tree-no">NO</span> answer; each leaf is a <span class="tree-leaf-safe">prediction</span>.</p>
 <div class="decision-tree"><span class="tree-question">Is connection_rate &gt; 50?</span>
-<span class="tree-connector">├──</span> <span class="tree-yes">YES</span> <span class="tree-arrow">→</span> <span class="tree-question">Is unique_dest_ports &gt; 20?</span>
-<span class="tree-connector">│          ├──</span> <span class="tree-yes">YES</span> <span class="tree-arrow">→</span> <span class="tree-leaf-warn">port_scan</span>
-<span class="tree-connector">│          └──</span> <span class="tree-no">NO </span> <span class="tree-arrow">→</span> <span class="tree-question">Is bytes_sent &gt; 100000?</span>
-<span class="tree-connector">│                     ├──</span> <span class="tree-yes">YES</span> <span class="tree-arrow">→</span> <span class="tree-leaf-danger">exfiltration</span>
-<span class="tree-connector">│                     └──</span> <span class="tree-no">NO </span> <span class="tree-arrow">→</span> <span class="tree-leaf-safe">benign</span>
-<span class="tree-connector">└──</span> <span class="tree-no">NO </span> <span class="tree-arrow">→</span> <span class="tree-leaf-safe">benign</span></div>
+<span class="tree-connector">├──</span> <span class="tree-yes">YES</span> <span class="tree-arrow">→</span> <span class="tree-leaf-danger">DoS</span>
+<span class="tree-connector">└──</span> <span class="tree-no">NO </span> <span class="tree-arrow">→</span> <span class="tree-question">Is unique_dest_ports &gt; 8?</span>
+<span class="tree-connector">           ├──</span> <span class="tree-yes">YES</span> <span class="tree-arrow">→</span> <span class="tree-leaf-warn">port_scan</span>
+<span class="tree-connector">           └──</span> <span class="tree-no">NO </span> <span class="tree-arrow">→</span> <span class="tree-question">Is bytes_sent &gt; 10000?</span>
+<span class="tree-connector">                      ├──</span> <span class="tree-yes">YES</span> <span class="tree-arrow">→</span> <span class="tree-leaf-danger">exfil</span>
+<span class="tree-connector">                      └──</span> <span class="tree-no">NO </span> <span class="tree-arrow">→</span> <span class="tree-leaf-safe">benign</span></div>
     <p>The model learns <em>which</em> questions to ask and <em>which</em> thresholds to use by finding splits that best separate the classes. Each <span style="color:var(--cyan); font-weight:700;">cyan question</span> is a learned (feature, threshold) pair; each coloured leaf is a final prediction.</p>
 </div>
 
@@ -21,8 +21,8 @@
         <thead><tr><th>Scenario</th><th>Gini</th><th>Interpretation</th></tr></thead>
         <tbody>
             <tr><td>All samples are benign</td><td>0.0</td><td>Pure node &mdash; perfect</td></tr>
-            <tr><td>50% benign, 50% attack</td><td>0.5</td><td>Maximum uncertainty</td></tr>
-            <tr><td>25% each of 4 classes</td><td>0.75</td><td>Very impure</td></tr>
+            <tr><td>50% benign, 50% attack</td><td>0.5</td><td>The most for two classes</td></tr>
+            <tr><td>25% each of 4 classes</td><td>0.75</td><td>The most for four classes</td></tr>
         </tbody>
     </table>
     <p>The tree tries every possible feature/threshold combination and picks the split that produces the <strong>largest decrease in Gini</strong> (information gain).</p>
@@ -33,11 +33,13 @@
     <p style="margin-bottom:10px;">Two parameters in the snippet below are worth flagging now so you don't get hung up on them: <code>max_depth=4</code> caps how many yes/no questions the tree can ask in a row &mdash; we'll explore <em>why</em> this matters in <strong>Step 3: Depth and Overfitting</strong>. <code>random_state=42</code> and <code>np.random.seed(42)</code> are reproducibility seeds (covered in Lesson 1.2): they lock the randomness so every run produces identical results. The number 42 itself is arbitrary.</p>
     <pre><code class="language-python">from sklearn.tree import DecisionTreeClassifier
 import numpy as np
+import pandas as pd
 
-# Synthetic network traffic dataset
+# Synthetic network traffic dataset (the lab builds X_train and y_train)
 np.random.seed(42)                # reproducible random data (see Lesson 1.2)
-# Features: connection_rate, bytes_sent, unique_dest_ports, ...
-# Labels: 'benign', 'port_scan', 'exfiltration'
+FEATURES = ['connection_rate', 'bytes_sent', 'bytes_received',
+            'unique_dest_ports', 'duration_seconds', 'failed_connections']
+CLASS_NAMES = ['benign', 'port_scan', 'exfil', 'DoS']   # labels 0, 1, 2, 3
 
 model = DecisionTreeClassifier(
     max_depth=4,                  # limit tree depth — explained in Step 3
@@ -46,9 +48,9 @@ model = DecisionTreeClassifier(
 model.fit(X_train, y_train)
 
 # Classify a new connection
-new_conn = [[55, 150000, 25, 30, 2, 5000]]
+new_conn = pd.DataFrame([[12, 15000, 5000, 3, 60, 1]], columns=FEATURES)
 prediction = model.predict(new_conn)
-print(f"Prediction: {prediction[0]}")</code></pre>
+print(f"Prediction: {CLASS_NAMES[prediction[0]]}")   # exfil</code></pre>
 </div>
 {% endblock %}
 
@@ -56,7 +58,7 @@ print(f"Prediction: {prediction[0]}")</code></pre>
 <div class="security-callout">
     <strong>Cybersecurity tie-in:</strong> Decision trees are uniquely valuable in security because
     you can <strong>explain every prediction</strong>. A SOC analyst can trace the path:
-    "flagged because connection_rate > 50 AND unique_dest_ports > 20." Try explaining a neural network's
+    "flagged as a port scan because connection_rate is at most 50 AND unique_dest_ports > 8." Try explaining a neural network's
     decision that clearly.
 </div>
 {% endblock %}

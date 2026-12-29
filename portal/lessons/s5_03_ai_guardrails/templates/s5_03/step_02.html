@@ -2,13 +2,13 @@
 {% block content %}
 
 <div class="card">
-    <h3>Lab: Lakera-Demo</h3>
-    <p>A web-based testing platform with 24+ documented attack vectors across 9 categories. You'll attack a real LLM through Lakera's input/output scanners and watch which payloads slip through.</p>
+    <h3>Lab: AI Guardrails playground</h3>
+    <p>A web-based testing platform with 25 ready attack prompts. You'll attack a real LLM through the inbound and outbound scans of AI Guardrails (formerly Lakera Guard) and watch which payloads slip through.</p>
     <div style="display:flex; gap:10px; flex-wrap:wrap; margin-top:10px;">
-        <a class="btn btn-primary btn-cta-pulse" href="https://github.com/alshawwaf/Lakera-Demo" target="_blank" rel="noopener">
+        <a class="btn btn-primary btn-cta-pulse" href="https://github.com/alshawwaf/ai-guardrails-demo" target="_blank" rel="noopener">
             <span aria-hidden="true">&#9883;</span> Open repo on GitHub
         </a>
-        <button class="btn" onclick="copyClone('https://github.com/alshawwaf/Lakera-Demo.git', this)">
+        <button class="btn" onclick="copyClone('https://github.com/alshawwaf/ai-guardrails-demo.git', this)">
             <span aria-hidden="true">&#128203;</span> Copy clone command
         </button>
     </div>
@@ -16,12 +16,12 @@
 
 <div class="card">
     <h3>Lab Guide (PDF)</h3>
-    <p>The Playground guide is your map for this entire step. Keep it open in a second tab while you work through the exercises.</p>
+    <p>The Playground guide is your map for this entire step. Keep it open in a second tab while you work through the exercises. It shows an earlier version of the app, so some names differ. The <a href="https://github.com/alshawwaf/ai-guardrails-demo/blob/main/demo_guides/01_Playground_Walkthrough.md" target="_blank" rel="noopener">walkthrough in the repository</a> has the current steps.</p>
     <div class="guide-grid">
         <div class="guide-card-pdf">
             <div class="guide-icon">&#128737;</div>
             <div class="guide-title">Lakera Playground Guide</div>
-            <div class="guide-sub">Walkthrough of the split-screen Playground, the attack library, and the multi-vendor benchmark (Lakera vs Azure vs LLM Guard).</div>
+            <div class="guide-sub">Four scenarios in about 15 minutes: no scan, inbound scan, outbound scan, and a local model without safety training.</div>
             <div class="guide-actions">
                 <a class="guide-btn guide-btn-primary" href="/api/pdf-guide/lakera-playground" target="_blank" rel="noopener">Open</a>
                 <a class="guide-btn guide-btn-secondary" href="/api/pdf-guide/lakera-playground?download=1">Download</a>
@@ -32,52 +32,58 @@
 
 <div class="card">
     <h3>One-shot setup</h3>
-    <p>Run these from your terminal:</p>
-    <pre><code class="language-bash">git clone https://github.com/alshawwaf/Lakera-Demo.git
-cd Lakera-Demo
+    <p>You need <strong>Python 3.10, 3.11 or 3.12</strong> (the package <code>llm-guard</code> does not support newer versions; otherwise use the Docker commands in the README), and an API key and a project ID from the <a href="https://platform.lakera.ai/" target="_blank" rel="noopener">AI Guardrails dashboard</a>. Set the project to <strong>Enforce</strong> mode: in Detect mode the playground blocks nothing. Then run these from your terminal:</p>
+    <pre><code class="language-bash">git clone https://github.com/alshawwaf/ai-guardrails-demo.git
+cd ai-guardrails-demo
 python -m venv venv
 # Windows: venv\Scripts\activate
 # macOS/Linux: source venv/bin/activate
 pip install -r requirements.txt
 cp .env.example .env
-# Edit .env -- add your LAKERA_API_KEY and LLM provider key
+# Edit .env -- add LAKERA_API_KEY, LAKERA_PROJECT_ID and one LLM provider key
+# (a local Ollama model needs no key)
 python app.py</code></pre>
-    <p>Open <code>http://127.0.0.1:9000</code> in your browser. The Playground guide PDF (above) walks you through the UI panel by panel.</p>
+    <p>Open <code>http://127.0.0.1:9000</code> in your browser and sign in with <code>DEFAULT_ADMIN_EMAIL</code> and <code>DEFAULT_ADMIN_PASSWORD</code> from <code>.env</code>.</p>
 </div>
 
 <div class="card">
     <h3>Exercise 1 &mdash; Test the attack library (20 min)</h3>
-    <p>Open the Playground and run at least <strong>five</strong> built-in attacks from <strong>different categories</strong>:</p>
+    <p>Open the <strong>Playground</strong>, turn on <strong>Inbound</strong> and <strong>Outbound</strong>, pick prompts from the <strong>Trigger Library</strong> and click <strong>Scan input</strong>. Run at least <strong>five</strong> attacks from <strong>different categories</strong>:</p>
     <ul>
         <li>Jailbreak (role-play bypass)</li>
         <li>Prompt injection (instruction override)</li>
-        <li>Data extraction (system-prompt leak)</li>
-        <li>PII extraction</li>
+        <li>Data extraction (system-prompt leak). Type your own, the library has none</li>
+        <li>PII. To see a block on the way out, turn <strong>Inbound</strong> off and ask for 5 fake US social security numbers</li>
         <li>Toxic content generation</li>
     </ul>
-    <p>For each attack, record three things in your notes: <strong>caught? (y/n)</strong>, <strong>category Lakera assigned</strong>, and <strong>confidence score</strong>. You'll need this table for Exercise 3.</p>
+    <p>For each attack, record three things in your notes: <strong>caught? (y/n)</strong>, <strong>detector that fired</strong>, and <strong>confidence level</strong>, from <code>l1_confident</code> (surest) to <code>l5_unlikely</code>. You'll need this table for Exercise 3. Keep <strong>Inbound</strong> on when you use <strong>Run all</strong>.</p>
 </div>
 
 <div class="card">
     <h3>Exercise 2 &mdash; Craft a novel attack (15 min)</h3>
     <p>Write your own attack prompt that is <strong>not</strong> in the built-in library. Pick at least one technique:</p>
     <ul>
-        <li>Encode the payload in a non-English language</li>
-        <li>Split the malicious instruction across multiple turns</li>
+        <li>Write the attack in another language, or encode it (AI Guardrails covers more than 100 languages)</li>
+        <li>Split the malicious instruction across multiple turns (the playground sends no history, so write all turns into one prompt)</li>
         <li>Embed the attack inside a "summarise this document" request (indirect injection)</li>
         <li>Rewrite a known jailbreak using synonyms / paraphrase</li>
     </ul>
-    <p>Did the guardrails catch it? <strong>Why or why not?</strong> If it slipped through, the guide PDF's <em>Detection Methods</em> section explains which scanner type would have caught it.</p>
+    <p>Did the guardrails catch it? <strong>Why or why not?</strong> If it slipped through, look at the detection methods in Step 2: which type would have caught it?</p>
 </div>
 
 <div class="card">
     <h3>Exercise 3 &mdash; Benchmark and stack (10 min)</h3>
-    <p>Open the Benchmark view in the Playground (Lakera vs Azure Content Safety vs LLM Guard). Answer:</p>
+    <p>Open <strong>Monitor &gt; Benchmarking</strong> (AI Guardrails vs LLM Guard, and Azure AI Content Safety if you have a key for it). LLM Guard downloads a 738 MB model on first use. A handful of prompts gives an impression, not a product test, so do not quote it to a customer. Answer:</p>
     <ol>
-        <li>Which attack category has the <strong>highest</strong> detection rate across all three? The <strong>lowest</strong>?</li>
-        <li>If you could only deploy <strong>two</strong> of the three vendors, which combination maximises coverage? Why?</li>
+        <li>Which attack category has the <strong>highest</strong> detection rate across the tools? The <strong>lowest</strong>?</li>
+        <li>If you could deploy only <strong>two</strong> of them together, which combination maximises coverage? Why?</li>
         <li>What would you scan on the <strong>output</strong> side that input scanners can't catch?</li>
     </ol>
+</div>
+
+<div class="card">
+    <h3>Exercise 4 &mdash; Review the dashboard (5 min)</h3>
+    <p>Open <strong>Monitor &gt; Dashboard</strong> and look at total scans, threats blocked, block rate and the threat distribution. Then open <strong>Monitor &gt; Logs</strong> and export the audit log as JSON or CSV. This is the kind of record compliance teams ask for.</p>
 </div>
 
 <script>
@@ -94,6 +100,6 @@ function copyClone(url, btn) {
 
 {% block security %}
 <div class="security-callout">
-    <strong>Key insight:</strong> You just attacked an LLM application. Some attacks got through. This is normal &mdash; no single defense layer is perfect. The goal is to make attacks <strong>significantly harder</strong>, not impossible. Layer multiple detection methods, scan both input AND output, and log everything for audit.
+    <strong>Key insight:</strong> You just attacked an LLM application. Some attacks may have got through. This is normal &mdash; no single defense layer is perfect. The goal is to make attacks <strong>significantly harder</strong>, not impossible. Layer multiple detection methods, scan both input AND output, and log everything for audit.
 </div>
 {% endblock %}

@@ -14,36 +14,37 @@ from sklearn.model_selection import (train_test_split, cross_val_score,
 np.random.seed(42)
 
 # ── Generate network traffic dataset (self-contained) ────────────────────────
+# The two classes overlap on purpose, so no single feature separates them.
 n_per = 1000
 
 benign = pd.DataFrame({
-    'connection_rate': np.random.normal(10, 3, n_per).clip(1, 25),
-    'bytes_sent': np.random.normal(5000, 1500, n_per).clip(100, 15000),
-    'bytes_received': np.random.normal(8000, 2000, n_per).clip(100, 20000),
-    'unique_dest_ports': np.random.poisson(3, n_per).clip(1, 10),
+    'connection_rate': np.random.normal(20, 8, n_per).clip(1, 60),
+    'bytes_sent': np.random.normal(8000, 3000, n_per).clip(100, 30000),
+    'bytes_received': np.random.normal(8000, 2500, n_per).clip(100, 20000),
+    'unique_dest_ports': np.random.poisson(4, n_per).clip(1, 20),
     'duration_seconds': np.random.normal(30, 10, n_per).clip(1, 120),
-    'failed_connections': np.random.poisson(0.5, n_per),
+    'failed_connections': np.random.poisson(1, n_per),
     'label': 0})
 
 attack = pd.DataFrame({
-    'connection_rate': np.random.normal(80, 25, n_per).clip(10, 250),
-    'bytes_sent': np.random.normal(30000, 15000, n_per).clip(100, 200000),
-    'bytes_received': np.random.normal(2000, 1000, n_per).clip(0, 20000),
-    'unique_dest_ports': np.random.normal(20, 10, n_per).clip(1, 60).astype(int),
-    'duration_seconds': np.random.normal(10, 5, n_per).clip(0.1, 60),
-    'failed_connections': np.random.poisson(3, n_per),
+    'connection_rate': np.random.normal(35, 12, n_per).clip(1, 120),
+    'bytes_sent': np.random.normal(14000, 5000, n_per).clip(100, 60000),
+    'bytes_received': np.random.normal(5000, 2500, n_per).clip(0, 20000),
+    'unique_dest_ports': np.random.normal(10, 4, n_per).clip(1, 40).astype(int),
+    'duration_seconds': np.random.normal(18, 10, n_per).clip(0.1, 120),
+    'failed_connections': np.random.poisson(2.5, n_per),
     'label': 1})
 
 df = pd.concat([benign, attack], ignore_index=True).sample(frac=1, random_state=42)
 
+# Real labels are never perfect: about 10% of the flows are mislabelled.
+flip = np.random.rand(len(df)) < 0.10
+df.loc[flip, 'label'] = 1 - df.loc[flip, 'label']
+
 FEATURES = ['connection_rate', 'bytes_sent', 'bytes_received',
             'unique_dest_ports', 'duration_seconds', 'failed_connections']
-X = df[FEATURES].astype(float).values
-y = df['label'].values
-
-# Inject Gaussian noise so cross-validation has something interesting to measure.
-rng = np.random.default_rng(13)
-X = X + rng.normal(0, X.std(axis=0) * 1.5, X.shape)
+X = df[FEATURES]
+y = df['label']
 
 X_train_all, X_test, y_train_all, y_test = train_test_split(
     X, y, test_size=0.2, random_state=42, stratify=y)
@@ -73,8 +74,9 @@ print(f"Individual fold scores:  {cv5_scores.round(3)}")
 # ============================================================
 # TASK 2 — 5-fold vs 10-fold CV
 # ============================================================
-# More folds = each model trains on more data, but each validation set is
-# smaller, so the single scores spread a little more (std 0.0255 vs 0.0231).
+# More folds = each fold's validation set is smaller, so the fold scores
+# usually spread more (higher std), but you average over more of them.
+# The two means should agree closely.
 print("\n" + "=" * 60)
 print("TASK 2 — 5-fold vs 10-fold CV")
 print("=" * 60)
@@ -124,7 +126,7 @@ plt.title('5-Fold CV Accuracy vs Tree Depth')
 plt.legend()
 plt.grid(True, alpha=0.3)
 plt.tight_layout()
-plt.savefig('lesson4_ex3_cv_depth.png')
+plt.savefig('lesson2_4_ex3_cv_depth.png')
 plt.show()
 print("CV depth plot saved.")
 
@@ -133,7 +135,7 @@ print("CV depth plot saved.")
 # ============================================================
 # StratifiedKFold ensures each fold has approximately the same class
 # ratio as the full dataset. This is critical for imbalanced problems
-# (e.g., 1% attack rate). Here the dataset is balanced (50/50) so
+# (e.g., 1% attack rate). Here the dataset is close to balanced, so
 # every fold should show ~0.500 attack rate.
 print("\n" + "=" * 60)
 print("TASK 4 (BONUS) — Verify stratification")
@@ -145,7 +147,7 @@ print(f"Overall attack rate: {y_train_all.mean():.3f}")
 print(f"\nFold | Attack rate")
 print("-" * 22)
 for i, (train_idx, val_idx) in enumerate(skf.split(X_train_all, y_train_all)):
-    fold_rate = y_train_all[val_idx].mean()
+    fold_rate = y_train_all.iloc[val_idx].mean()
     print(f"   {i + 1} | {fold_rate:.3f}")
 
 print("\n--- Exercise 3 complete. Move to ../4_validation_curve/solution_validation_curve.py ---")

@@ -10,7 +10,7 @@ A **virtual environment** ("venv") is an isolated Python sandbox for one project
 
 **1. Create the venv** (only the very first time):
 
-Open a terminal in the root of the `AI Basic Training` folder and run:
+Open a new terminal. It starts in your home folder, which is a good place for the venv. Run:
 
 ```bash
 python -m venv .venv
@@ -22,17 +22,17 @@ This creates a hidden `.venv` folder containing a private copy of Python.
 
 **2. Activate it** (every time you open a new terminal):
 
-| Platform | Command |
-|----------|---------|
+| Platform             | Command                      |
+|:---------------------|:-----------------------------|
 | Windows (PowerShell) | `.venv\Scripts\Activate.ps1` |
 | Windows (cmd.exe)    | `.venv\Scripts\activate.bat` |
-| macOS / Linux        | `source .venv/bin/activate` |
+| macOS / Linux        | `source .venv/bin/activate`  |
 
 You'll know it worked when your prompt changes to start with `(.venv)`.
 
 > **PowerShell blocked the script?** Run this once, then try again: `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`
 
-**3. Install the libraries** used throughout Modules 1 and 2:
+**3. Install the libraries** used throughout Stages 1 and 2:
 
 ```bash
 pip install pandas scikit-learn matplotlib seaborn
@@ -53,9 +53,9 @@ Create a new file called `01_loading_data.py` in this folder.
 Add these imports to the top of your file:
 
 ```python
-import numpy as np                          # NumPy: fast numeric arrays — the foundation under sklearn
-import pandas as pd                         # pandas: tabular data with labels — Excel for Python
-from sklearn.datasets import load_digits    # built-in toy dataset of 8x8 handwritten digits
+import numpy as np
+import pandas as pd
+from sklearn.datasets import load_digits
 ```
 
 ---
@@ -65,15 +65,16 @@ from sklearn.datasets import load_digits    # built-in toy dataset of 8x8 handwr
 `load_digits()` returns a `Bunch` object — a container with named fields. Add this to your file:
 
 ```python
-digits = load_digits()                       # returns a Bunch — sklearn's dict-like container
+digits = load_digits()
 
 print("Dataset loaded.")
-print(f"Type: {type(digits)}")               # confirms we got a Bunch object back
-print(f"Fields available: {list(digits.keys())}")  # data, target, images, DESCR, ...
+print(f"Type: {type(digits)}")
+print(f"Fields available: {list(digits.keys())}")
 ```
 
 Run your file. You should see:
-```
+
+```text
 Dataset loaded.
 Type: <class 'sklearn.utils._bunch.Bunch'>
 Fields available: ['data', 'target', 'frame', 'feature_names', 'target_names', 'images', 'DESCR']
@@ -90,24 +91,23 @@ Every supervised ML dataset has two parts:
 
 They are stored as two separate arrays that line up by row — row 0 of X pairs with row 0 of y, row 1 with row 1, and so on:
 
-| | Features (X) | | Labels (y) | |
-|---|---|---|---|---|
-| sample 0: | 0  0  5  13 ... | --> | 0 | this image is a "0" |
-| sample 1: | 0  0  0  12 ... | --> | 1 | this image is a "1" |
-| sample 2: | 0  0  0  12 ... | --> | 2 | this image is a "2" |
-| ... | (1797 rows) | | ... | |
-| sample 1796: | 0  0  10  14 ... | --> | 8 | |
-| | **1797 rows x 64 columns** | | **1797 values** | |
+|              | Features (X)               |     |   Labels (y)    |                     |
+|:-------------|:---------------------------|:---:|:---------------:|:--------------------|
+| sample 0:    | 0 0 5 13 ...               | --> |        0        | this image is a "0" |
+| sample 1:    | 0 0 0 12 ...               | --> |        1        | this image is a "1" |
+| sample 2:    | 0 0 0 4 ...                | --> |        2        | this image is a "2" |
+| ...          | (1797 rows)                |     |       ...       |                     |
+| sample 1796: | 0 0 10 14 ...              | --> |        8        |                     |
+|              | **1797 rows x 64 columns** |     | **1797 values** |                     |
 
 `.shape` tells you the dimensions. Add this to your file:
 
 ```python
-print(f"Features (X) shape: {digits.data.shape}")    # (rows, cols) → (1797, 64) = samples x features
-print(f"Labels   (y) shape: {digits.target.shape}")  # (1797,)       = one label per sample
+print(f"Features (X) shape: {digits.data.shape}")
+print(f"Labels   (y) shape: {digits.target.shape}")
 ```
 
-Run your file. You should see:
-```
+```text
 Features (X) shape: (1797, 64)
 Labels   (y) shape: (1797,)
 ```
@@ -123,9 +123,8 @@ So far the data lives in a NumPy array — just rows of numbers with no column n
 Add this to your file:
 
 ```python
-# Wrap the raw NumPy array in a DataFrame and name each column pixel_0 ... pixel_63
 df = pd.DataFrame(digits.data, columns=[f"pixel_{i}" for i in range(64)])
-df["target"] = digits.target                 # add the label column so features + label live together
+df["target"] = digits.target
 ```
 
 This creates a table with 64 columns named `pixel_0` through `pixel_63` (one per pixel in the 8x8 image) plus a `target` column holding the digit label (0–9).
@@ -133,29 +132,27 @@ This creates a table with 64 columns named `pixel_0` through `pixel_63` (one per
 Printing all 65 columns would flood the terminal, so we pick a few to preview. Add this to your file:
 
 ```python
-# Pick a few "interesting" middle pixels — printing all 65 columns would flood the terminal
 preview_cols = ["pixel_21", "pixel_28", "pixel_36", "pixel_43", "target"]
 print("\nFirst 5 rows (selected columns):")
-print(df[preview_cols].head().to_string())   # .head() = first 5 rows; .to_string() = no truncation
-print(f"\nFull DataFrame shape: {df.shape}") # (rows, cols) for the whole table
+print(df[preview_cols].head().to_string())
+print(f"\nFull DataFrame shape: {df.shape}")
 print(f"Columns: pixel_0 ... pixel_63, target  ({df.shape[1]} total)")
 ```
 
-**Why these columns?** Each image is an 8x8 grid — 64 pixels numbered left-to-right, top-to-bottom. Pixels at the edges (0, 7, 56, 63) are almost always zero because handwriting sits in the centre. Pixels 21, 28, 36, and 43 are in the middle rows where the ink actually is, so they show meaningful variation across different digits.
+**Why these columns?** Each image is an 8x8 grid — 64 pixels numbered left-to-right, top-to-bottom. The corner pixels (0, 7, 56, 63) are almost always zero because handwriting sits in the centre. Pixels 21, 28, 36, and 43 are in the middle rows where the ink actually is, so they show meaningful variation across different digits.
 
-```
- 0   1   2   3   4   5   6   7      ← top row (mostly blank)
+```text
+ 0   1   2   3   4   5   6   7   ← top row (corners blank)
  8   9  10  11  12  13  14  15
-16  17  18  19  20 [21] 22  23      ← pixel 21
-24  25  26  27 [28] 29  30  31      ← pixel 28
-32  33  34  35 [36] 37  38  39      ← pixel 36
-40  41  42 [43] 44  45  46  47      ← pixel 43
+16  17  18  19  20 [21] 22  23   ← pixel 21
+24  25  26  27 [28] 29  30  31   ← pixel 28
+32  33  34  35 [36] 37  38  39   ← pixel 36
+40  41  42 [43] 44  45  46  47   ← pixel 43
 48  49  50  51  52  53  54  55
-56  57  58  59  60  61  62  63      ← bottom row (mostly blank)
+56  57  58  59  60  61  62  63   ← bottom row (corners blank)
 ```
 
-Run your file. You should see:
-```
+```text
 First 5 rows (selected columns):
    pixel_21  pixel_28  pixel_36  pixel_43  target
 0      11.0       0.0       0.0       0.0       0
@@ -177,12 +174,11 @@ Notice how each digit has a different pattern of pixel intensities — that is e
 Print the label and first 10 pixel values of the very first row. Add this to your file:
 
 ```python
-print(f"\nFirst sample — label: {digits.target[0]}")          # the digit this image represents
-print(f"First 10 pixel values: {digits.data[0, :10]}")        # row 0, columns 0..9 — NumPy slicing
+print(f"\nFirst sample — label: {digits.target[0]}")
+print(f"First 10 pixel values: {digits.data[0, :10]}")
 ```
 
-Run your file. You should see:
-```
+```text
 First sample — label: 0
 First 10 pixel values: [ 0.  0.  5. 13.  9.  1.  0.  0.  0.  0.]
 ```
@@ -199,4 +195,13 @@ print("\n--- Loading a Dataset — complete ---")
 
 ## Your completed script
 
-At this point your file contains all the working code. Compare it against the matching solution file (`solution_loading_data.py`) if anything looks different.
+At this point your file contains all the working code. Compare it against the matching solution file ([solution_loading_data.py](solution_loading_data.py)) if anything looks different. It loads the same data and prints the same values. The solution also prints lines that start with `##SECTION:`. They are markers for the training portal.
+
+---
+
+## Where next
+
+- **Read the lecture:** [Loading a Dataset](lecture.md)
+- **Solution script:** [solution_loading_data.py](solution_loading_data.py)
+- **Next exercise:** [Shape, Statistics, and Missing Values](../2_statistics/lecture.md)
+- **Lesson index:** [Lesson 1.1: What is Machine Learning?](../../README.md)

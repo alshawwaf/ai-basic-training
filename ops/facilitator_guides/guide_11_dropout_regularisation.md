@@ -46,7 +46,7 @@
 ## Common Questions and Answers
 
 **Q: If dropout disables neurons randomly, doesn't that make the model worse?**
-A: Only during training. At inference time, all neurons are active — but their outputs are scaled down to compensate. The effect is that the network learns multiple redundant pathways to the same answer, making it more robust. Think of it as training with intentional handicaps so the full team performs better on game day.
+A: Only during training. At inference time, all neurons are active and their outputs are used unchanged, because Keras already scales the surviving outputs up during training. The effect is that the network learns multiple redundant pathways to the same answer, making it more robust. Think of it as training with intentional handicaps so the full team performs better on game day.
 
 **Q: Can I use all three techniques together?**
 A: Yes, and it is common to do so. A typical setup is: batch normalisation after each dense layer, dropout after batch norm, and early stopping monitoring validation loss. They address different aspects of the problem — batch norm stabilises training, dropout prevents co-adaptation, and early stopping prevents training too long.

@@ -8,15 +8,21 @@
 #   5. Full evaluation with security-relevant metrics
 #   6. Simulate a live detection scenario
 
+import sys
 import numpy as np
 import pandas as pd
 import matplotlib.pyplot as plt
 from sklearn.linear_model import LogisticRegression
 from sklearn.tree import DecisionTreeClassifier
 from sklearn.model_selection import train_test_split, cross_val_score
+from sklearn.pipeline import make_pipeline
 from sklearn.metrics import (classification_report, roc_auc_score,
                               RocCurveDisplay, confusion_matrix, ConfusionMatrixDisplay)
 from sklearn.preprocessing import StandardScaler
+
+# A Windows pipe cannot write "─" in its default encoding, so print UTF-8
+if hasattr(sys.stdout, "reconfigure"):
+    sys.stdout.reconfigure(encoding="utf-8")
 
 print("=" * 60)
 print("  STAGE 1 MILESTONE: PHISHING URL CLASSIFIER")
@@ -29,18 +35,18 @@ n = 2000
 def make_urls(n, phishing=False):
     if phishing:
         return pd.DataFrame({
-            'url_length':           np.random.normal(85, 25, n).clip(20, 250),
-            'domain_length':        np.random.normal(30, 10, n).clip(8, 80),
-            'num_dots':             np.random.poisson(6, n).clip(2, 15),
-            'num_hyphens':          np.random.poisson(4, n).clip(0, 12),
-            'has_at_symbol':        np.random.binomial(1, 0.28, n),
-            'has_ip_address':       np.random.binomial(1, 0.22, n),
-            'uses_https':           np.random.binomial(1, 0.38, n),
-            'num_subdomains':       np.random.poisson(5, n).clip(1, 12),
-            'path_length':          np.random.normal(55, 20, n).clip(0, 200),
-            'num_query_params':     np.random.poisson(4, n).clip(0, 15),
-            'has_suspicious_words': np.random.binomial(1, 0.60, n),  # login/verify/update
-            'entropy':              np.random.normal(4.2, 0.4, n).clip(2, 5),
+            'url_length':           np.random.normal(60, 22, n).clip(15, 250),
+            'domain_length':        np.random.normal(17, 8, n).clip(4, 80),
+            'num_dots':             np.random.poisson(3, n).clip(1, 15),
+            'num_hyphens':          np.random.poisson(1, n).clip(0, 12),
+            'has_at_symbol':        np.random.binomial(1, 0.08, n),
+            'has_ip_address':       np.random.binomial(1, 0.06, n),
+            'uses_https':           np.random.binomial(1, 0.65, n),
+            'num_subdomains':       np.random.poisson(2, n).clip(0, 12),
+            'path_length':          np.random.normal(28, 15, n).clip(0, 200),
+            'num_query_params':     np.random.poisson(2, n).clip(0, 15),
+            'has_suspicious_words': np.random.binomial(1, 0.35, n),  # login/verify/update
+            'entropy':              np.random.normal(3.8, 0.4, n).clip(2, 5),
             'label': 1
         })
     else:
@@ -64,6 +70,9 @@ df = pd.concat([
     make_urls(n, phishing=False),
     make_urls(n, phishing=True)
 ], ignore_index=True).sample(frac=1, random_state=42)
+# About 3% of the labels are wrong, as in real reported-phishing data
+flip = np.random.rand(len(df)) < 0.03
+df.loc[flip, 'label'] = 1 - df.loc[flip, 'label']
 
 feature_cols = [c for c in df.columns if c != 'label']
 X = df[feature_cols]
@@ -108,14 +117,16 @@ candidates = {
 results = {}
 for name, m in candidates.items():
     m.fit(X_train_s, y_train)
-    cv = cross_val_score(m, X_train_s, y_train, cv=5, scoring='roc_auc')
+    # Each fold fits its own scaler, so the rows it is scored on stay unseen
+    cv = cross_val_score(make_pipeline(StandardScaler(), m), X_train, y_train,
+                         cv=5, scoring='roc_auc')
     proba = m.predict_proba(X_test_s)[:, 1]
     auc = roc_auc_score(y_test, proba)
     results[name] = {'model': m, 'auc': auc, 'cv_auc': cv.mean(), 'proba': proba}
     print(f"  {name:<30} CV AUC: {cv.mean():.4f} ± {cv.std():.4f}  |  Test AUC: {auc:.4f}")
 
-# Pick best by test AUC
-best_name = max(results, key=lambda k: results[k]['auc'])
+# Pick best by cross-validated AUC: the test set must not choose the model
+best_name = max(results, key=lambda k: results[k]['cv_auc'])
 best = results[best_name]
 print(f"\n  Best model: {best_name}")
 
@@ -139,9 +150,9 @@ test_urls = pd.DataFrame([
      'has_at_symbol': 0, 'has_ip_address': 0, 'uses_https': 1, 'num_subdomains': 1,
      'path_length': 12, 'num_query_params': 1, 'has_suspicious_words': 0, 'entropy': 3.4},
     # Ambiguous
-    {'url_length': 65, 'domain_length': 20, 'num_dots': 4, 'num_hyphens': 2,
-     'has_at_symbol': 0, 'has_ip_address': 0, 'uses_https': 1, 'num_subdomains': 3,
-     'path_length': 35, 'num_query_params': 3, 'has_suspicious_words': 1, 'entropy': 3.8},
+    {'url_length': 52, 'domain_length': 15, 'num_dots': 3, 'num_hyphens': 1,
+     'has_at_symbol': 0, 'has_ip_address': 0, 'uses_https': 1, 'num_subdomains': 1,
+     'path_length': 24, 'num_query_params': 2, 'has_suspicious_words': 0, 'entropy': 3.7},
 ])
 test_urls['dots_per_length']   = test_urls['num_dots'] / (test_urls['url_length'] + 1)
 test_urls['subdomain_density'] = test_urls['num_subdomains'] / (test_urls['num_dots'] + 1)

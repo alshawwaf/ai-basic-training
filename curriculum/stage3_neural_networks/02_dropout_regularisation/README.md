@@ -1,14 +1,16 @@
 # Deeper Networks & Dropout
 
+Deeper networks learn richer patterns, but they also memorise. This lesson shows overfitting on purpose, then reduces it with three tools: dropout, batch normalisation and early stopping.
+
 ---
 
-## Concept: Going Deeper
+## Concept: Going deeper
 
 Adding more layers lets the network learn more complex, hierarchical patterns:
 
 - **Layer 1** might learn low-level features (e.g. high packet rate)
 - **Layer 2** might learn combinations (high rate + specific port = scan)
-- **Layer 3** might learn context (that combination with long duration = APT)
+- **Layer 3** might learn context (that combination with long duration = scan campaign)
 
 But deeper networks have two new problems: **overfitting** and **unstable training**.
 
@@ -19,10 +21,10 @@ But deeper networks have two new problems: **overfitting** and **unstable traini
 During training, randomly "drop" (zero out) a fraction of neurons in a layer. This forces the network to not rely on any single neuron — similar to ensemble learning.
 
 ```python
-keras.layers.Dropout(0.3)   # randomly zero 30% of neurons each training step
+keras.layers.Dropout(0.3) # randomly zero 30% of neurons each training step
 ```
 
-```
+```text
 Without Dropout:             With Dropout (rate=0.3):
                              X = dropped this step
 
@@ -44,9 +46,10 @@ Without Dropout:             With Dropout (rate=0.3):
 
 ---
 
-## Batch Normalisation
+## Batch normalisation
 
 Normalises the activations within each mini-batch during training. This:
+
 - Speeds up training (can use higher learning rates)
 - Reduces sensitivity to weight initialisation
 - Acts as a mild regulariser
@@ -55,7 +58,8 @@ Normalises the activations within each mini-batch during training. This:
 keras.layers.BatchNormalization()
 ```
 
-Place it **between** a Dense layer and its activation:
+The original design places it **between** a Dense layer and its activation. The lab uses the simpler order, after the activation, and the difference is small for most problems.
+
 ```python
 keras.layers.Dense(64),
 keras.layers.BatchNormalization(),
@@ -64,14 +68,14 @@ keras.layers.Activation('relu'),
 
 ---
 
-## Early Stopping
+## Early stopping
 
 Instead of choosing the number of epochs manually, let Keras stop training when validation loss stops improving:
 
 ```python
 early_stop = keras.callbacks.EarlyStopping(
     monitor='val_loss',
-    patience=10,        # stop if no improvement for 10 epochs
+    patience=10, # stop if no improvement for 10 epochs
     restore_best_weights=True
 )
 model.fit(..., callbacks=[early_stop])
@@ -81,61 +85,57 @@ This is the most practical way to prevent overfitting without manual tuning.
 
 ---
 
-## Class Imbalance in Neural Networks
+## Class imbalance in neural networks
 
-Security data is heavily imbalanced (1% attacks). Fix with:
+Security data is heavily imbalanced, often with 1% attacks or fewer. Class weights make every rare row count more during training:
+
 ```python
+import numpy as np
 from sklearn.utils import class_weight
-weights = class_weight.compute_class_weight('balanced', classes=[0,1], y=y_train)
+
+weights = class_weight.compute_class_weight('balanced', classes=np.array([0, 1]), y=y_train)
 model.fit(..., class_weight={0: weights[0], 1: weights[1]})
 ```
 
-This tells the model to penalise missing an attack much more than a false alarm.
+With `balanced`, each class is weighted by the inverse of its frequency, so missing a rare attack costs the model much more than a false alarm.
+
+Weights do not make the model better at telling the classes apart. They move it along the same trade-off as a lower threshold. This is the network of exercise 4, scored on the 400 test rows with a threshold of 0.5:
+
+| Training | Attacks found | False alarms | AUC |
+|:--|:--|:--|:--|
+| Without class weights | 31 of 48 | 8 | 0.912 |
+| With class weights | 40 of 48 | 34 | 0.917 |
+
+Your own numbers can differ a little. Seven more datasets from the same generator gave the same picture: more attacks found and more false alarms every time, and an AUC between 0.014 lower and 0.012 higher. To try it, add `class_weight` to the `fit` call of exercise 4 and score the model on `X_test`.
 
 ---
 
-## What to Notice When You Run It
+## What to notice when you run it
 
 1. Compare the loss curves to Lesson 3.1 — does dropout help?
 2. The early stopping callback — how many epochs did it actually train?
-3. Final AUC vs the shallow model from 3.1
+3. The lowest `val_loss` of the big network vs the small one from 3.1: does the extra size pay off?
 
 ---
 
-## Next Lesson
+## Workshop
 
-**[Lesson 3.3 — CNNs](../03_convolutional_networks/README.md):** A different network architecture designed for spatial/grid data like images.
+You will deliberately overfit a large neural network to see the problem clearly, then apply three techniques one by one: dropout, batch normalisation and early stopping. Each exercise isolates one technique so you can measure its effect directly. By the end you will have a regularised model that stops training automatically at the right moment.
 
----
+The labs use a synthetic binary classification dataset with 10 features and a 90/10 class imbalance, the same one as in Lesson 3.1. 5% of its rows get a random label, so a big network has noise to memorise. Import and setup code is provided in each lab, so do not modify it.
 
-## Ready for the Workshop?
+### Exercises
 
-You have covered the concepts. Now build it yourself.
+| # | Lecture                                                         | Lab                                         | Solution                                                                | What you do                                                     |
+|:--|:----------------------------------------------------------------|:--------------------------------------------|:------------------------------------------------------------------------|:----------------------------------------------------------------|
+| 1 | [Demonstrate overfitting](1_demonstrate_overfitting/lecture.md) | [Lab](1_demonstrate_overfitting/handson.md) | [Script](1_demonstrate_overfitting/solution_demonstrate_overfitting.py) | Build a large unregularised network and plot the diverging loss |
+| 2 | [Add dropout](2_add_dropout/lecture.md)                         | [Lab](2_add_dropout/handson.md)             | [Script](2_add_dropout/solution_add_dropout.py)                         | Add `Dropout(0.3)` and compare validation loss with exercise 1  |
+| 3 | [Batch normalisation](3_batch_normalisation/lecture.md)         | [Lab](3_batch_normalisation/handson.md)     | [Script](3_batch_normalisation/solution_batch_normalisation.py)         | Get smoother curves, then combine with dropout                  |
+| 4 | [Early stopping](4_early_stopping/lecture.md)                   | [Lab](4_early_stopping/handson.md)          | [Script](4_early_stopping/solution_early_stopping.py)                   | Use the callback, patience and `restore_best_weights`           |
 
-**[Open README.md](README.md)**
+For each exercise, read the lecture, work through the lab, then compare your file with the solution script.
 
-# Lesson 3.10 — Workshop Guide
-## Dropout and Regularisation
-
-> **Read first:** [README.md](README.md)
-> **Reference solutions:** Each exercise has a matching solution file (e.g. `1_demonstrate_overfitting/solution_demonstrate_overfitting.py`) — open only after finishing the exercise
-
-## What This Workshop Covers
-
-You will deliberately overfit a large neural network to see the problem clearly, then apply three regularisation techniques one by one: Dropout, Batch Normalisation, and Early Stopping. Each exercise isolates one technique so you can measure its effect directly. By the end you will have a regularised model that generalises well and stops training automatically at the right moment.
-
-This workshop reuses the same synthetic binary classification dataset from Lesson 3.9 (10 features, 90/10 class imbalance). Import and setup code is provided in each exercise — do not modify it.
-
-## Exercise Overview
-
-| # | Guide | Lab | Topic |
-|---|-------|---------------|-------|
-| 1 | [lecture.md](1_demonstrate_overfitting/lecture.md) | [handson.md](1_demonstrate_overfitting/handson.md) | Build large unregularised network, plot diverging loss |
-| 2 | [lecture.md](2_add_dropout/lecture.md) | [handson.md](2_add_dropout/handson.md) | Add Dropout(0.3), compare val loss to exercise 1 |
-| 3 | [lecture.md](3_batch_normalisation/lecture.md) | [handson.md](3_batch_normalisation/handson.md) | BatchNormalization, smoother curves, combine with Dropout |
-| 4 | [lecture.md](4_early_stopping/lecture.md) | [handson.md](4_early_stopping/handson.md) | EarlyStopping callback, patience, restore_best_weights |
-
-## Running an Exercise
+### Run an exercise
 
 Start it in the main folder of the project, the one that holds `curriculum`:
 
@@ -143,8 +143,13 @@ Start it in the main folder of the project, the one that holds `curriculum`:
 python curriculum/stage3_neural_networks/02_dropout_regularisation/1_demonstrate_overfitting/solution_demonstrate_overfitting.py
 ```
 
-## Tips
+### Tips
 
-- Training 50 epochs on a large network takes 5-15 seconds — be patient
-- Overfitting may not always be dramatic on this synthetic dataset — look for any increasing val_loss trend
-- Random seed is set for reproducibility but some variance in results is expected
+- Training 50 epochs on the large network takes about 20 seconds or more on a CPU. Exercise 2 trains five models and exercise 3 trains four, so be patient.
+- Compare the models by `val_loss`. The validation set has 320 rows, so small differences in accuracy are noise.
+- The seeds are fixed, so your runs repeat exactly. Another TensorFlow version or processor can change the last digits.
+
+**Next lesson**
+
+- [Lesson 3.3: Convolutional networks](../03_convolutional_networks/README.md), a different architecture for grid data such as images
+- Back to [Stage 3](../README.md)

@@ -8,11 +8,12 @@ How to use:
 - Pick two digits with the radio buttons.
 - Click "New pair" to draw a fresh sample of each.
 - The third panel shows the *absolute pixel difference*. Bright = the
-  pixels that disagree most. Those are the pixels a model would weight.
+  pixels that disagree most. A model gives weight to the pixels that
+  keep differing from pair to pair.
 
 CHALLENGES:
-1. Which two digits look almost identical in the difference map? Those
-   are the pairs a classifier confuses most.
+1. Which two digits look almost identical in the difference map? A
+   classifier tends to confuse such pairs.
 2. Pick (1, 7). Click "New pair" 5 times. Does the difference map stay
    similar, or change a lot? What does that tell you about the digit 1?
 3. Pick (4, 9). Where do they differ? Top, middle, or bottom?
@@ -23,7 +24,7 @@ import matplotlib.pyplot as plt
 from matplotlib.widgets import RadioButtons, Button
 from sklearn.datasets import load_digits
 
-if "agg" in plt.get_backend().lower():
+if plt.get_backend().lower() == "agg":
     print("ERROR: Non-interactive matplotlib backend detected.")
     print("Run from a normal terminal: python explore_02_spot_difference.py")
     sys.exit(1)
@@ -101,7 +102,7 @@ redraw()
 plt.show()
 
 print()
-print("That bright 'difference map' is essentially what a linear model")
+print("That bright 'difference map' hints at what a linear model")
 print("learns to weight. Pixels that consistently differ between two")
 print("classes get large coefficients; pixels that always look the same")
 print("get coefficients near zero.")

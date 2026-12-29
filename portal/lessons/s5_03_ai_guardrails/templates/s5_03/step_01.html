@@ -2,44 +2,47 @@
 {% block content %}
 <div class="card">
     <h3>Two Checkpoints</h3>
-    <p>AI Guardrails operates as an inline scanning layer with two checkpoints:</p>
+    <p>AI Guardrails is an API. Your application, or an AI gateway in front of the model, calls it at one or two checkpoints. The API answers <code>flagged: true</code> or <code>false</code>, and the application decides what to do.</p>
     <table class="info-table">
         <thead><tr><th>Checkpoint</th><th>What It Scans</th><th>What It Catches</th></tr></thead>
         <tbody>
-            <tr><td><strong>Inbound</strong> (user &rarr; LLM)</td><td>User's prompt before it reaches the LLM</td><td>Prompt injection, jailbreak attempts, prohibited topics</td></tr>
-            <tr><td><strong>Outbound</strong> (LLM &rarr; user)</td><td>LLM's response before the user sees it</td><td>Hallucinated content, data leakage, toxic output</td></tr>
+            <tr><td><strong>Inbound</strong> (user &rarr; LLM)</td><td>User's prompt before it reaches the LLM</td><td>Prompt injection, jailbreak attempts, harmful content, PII in prompts</td></tr>
+            <tr><td><strong>Outbound</strong> (LLM &rarr; user)</td><td>LLM's response before the user sees it</td><td>Data leakage, harmful content, PII in responses, links to unknown domains</td></tr>
         </tbody>
     </table>
+    <p>Check Point <a href="https://docs.lakera.ai/docs/integration" target="_blank" rel="noopener">recommends one call</a>, after the model has answered and before the user sees the answer. It screens both together. A separate inbound call is optional.</p>
 </div>
 
 <div class="card">
     <h3>Detection Methods</h3>
+    <p>Guardrail products combine methods like these four:</p>
     <table class="info-table">
-        <thead><tr><th>Method</th><th>How It Works</th><th>Latency</th></tr></thead>
+        <thead><tr><th>Method</th><th>How It Works</th><th>Limitations</th></tr></thead>
         <tbody>
-            <tr><td><strong>Pattern matching</strong></td><td>Known attack signatures and templates</td><td>1&ndash;5 ms</td></tr>
-            <tr><td><strong>NLP classification</strong></td><td>ML models trained on attack datasets</td><td>5&ndash;20 ms</td></tr>
-            <tr><td><strong>Semantic analysis</strong></td><td>Embedding-based comparison to known attacks</td><td>10&ndash;30 ms</td></tr>
-            <tr><td><strong>Contextual analysis</strong></td><td>Full conversation context, catches multi-turn attacks</td><td>15&ndash;40 ms</td></tr>
+            <tr><td><strong>Pattern matching</strong></td><td>Known attack signatures and templates</td><td>Misses novel or rephrased attacks</td></tr>
+            <tr><td><strong>NLP classification</strong></td><td>ML models trained on attack datasets</td><td>Needs training data, can have false positives</td></tr>
+            <tr><td><strong>Semantic analysis</strong></td><td>Judges the meaning, with a language model or by comparing embeddings</td><td>Higher latency than pattern matching</td></tr>
+            <tr><td><strong>Contextual analysis</strong></td><td>Reads the latest message with the conversation before it, catches multi-turn attacks</td><td>The application must send the history with every call</td></tr>
         </tbody>
     </table>
-    <p>Total end-to-end: <strong>~20&ndash;50 ms</strong> &mdash; invisible compared to LLM generation time (500ms&ndash;3s).</p>
+    <p>For its own guardrails, Check Point documents machine learning and language models with rule-based filters.</p>
+    <p><strong><a href="https://docs.lakera.ai/docs/evaluation-overview" target="_blank" rel="noopener">Documented latency</a></strong> (95% of the calls are at least this fast): 1,000 characters take <strong>50 ms</strong> with the prompt attack detector only and <strong>100 ms</strong> with the default policy of 16 detectors. 5,000 characters take 100 ms and 300 ms.</p>
 </div>
 
 <div class="card">
     <h3>Connection to What You Know</h3>
     <ul>
-        <li><strong>Stage 1 (Classification)</strong> &mdash; attack detection is a classification problem: safe, injection, jailbreak, toxic</li>
-        <li><strong>Stage 4 (Embeddings)</strong> &mdash; semantic analysis uses the same embedding + cosine similarity approach from RAG</li>
-        <li><strong>Stage 1 (Evaluation)</strong> &mdash; the same precision/recall tradeoff applies: too aggressive = blocks legitimate prompts, too permissive = misses attacks</li>
+        <li><strong>Stage 1 (Classification)</strong> &mdash; attack detection is a classification problem: each detector answers a yes or no question with a confidence level. One detector covers both injection and jailbreak</li>
+        <li><strong>Stage 4 (Embeddings)</strong> &mdash; some guardrails, such as the open-source scanner Vigil, compare embeddings with cosine similarity like your RAG search. Check Point does not describe AI Guardrails in that detail, so do not say that it works this way</li>
+        <li><strong>Stage 1 (Evaluation)</strong> &mdash; the same precision/recall tradeoff applies: too aggressive = blocks legitimate prompts, too permissive = misses attacks. In AI Guardrails the threshold is the policy level, L1 (lenient) to L4 (strictest, the default)</li>
     </ul>
 </div>
 {% endblock %}
 
 {% block security %}
 <div class="security-callout">
-    <strong>Key insight:</strong> Guardrails use the same ML techniques you've learned throughout this program.
-    Classification, embeddings, semantic similarity &mdash; you can explain <em>how</em> they work, not just <em>that</em> they work.
+    <strong>Key insight:</strong> Guardrails use ML ideas you've learned throughout this program.
+    Classifiers and thresholds, and in some tools embeddings &mdash; you can explain <em>how</em> this kind of detection works, not just <em>that</em> it works.
     That technical depth is your competitive advantage.
 </div>
 {% endblock %}

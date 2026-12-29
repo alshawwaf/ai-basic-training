@@ -37,7 +37,7 @@ plt.savefig("sample_digits.png")
 plt.show()
 
 print("##SECTION:Average digit prototypes##")
-# Average all images in each class — reveals the "prototype" shape the model learns
+# Average all images in each class — gives the "prototype", the typical shape of each digit
 fig, axes = plt.subplots(1, 10, figsize=(18, 2))
 fig.suptitle("Average image per digit class", fontsize=12)
 for digit, ax in enumerate(axes):

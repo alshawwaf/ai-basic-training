@@ -8,7 +8,7 @@
         <tbody>
             <tr><td>Volume</td><td>Security analysts cannot label every network connection</td></tr>
             <tr><td>Novelty</td><td>New attack types have no historical labels</td></tr>
-            <tr><td>Zero-days</td><td>Never-before-seen exploits look nothing like past attacks</td></tr>
+            <tr><td>Zero-days</td><td>Never-before-seen exploits have no signature and no labelled examples yet</td></tr>
         </tbody>
     </table>
     <p>Unsupervised learning finds structure <strong>without labels</strong>. You do not need to know what an attack looks like &mdash; you just need to know when something looks <strong>different from normal</strong>.</p>
@@ -20,13 +20,14 @@
     <table class="info-table">
         <thead><tr><th>Cluster</th><th>Behaviour</th><th>Characteristics</th></tr></thead>
         <tbody>
-            <tr><td>A: Web browsing</td><td>Many connections, port 443</td><td>Moderate bytes, short duration</td></tr>
-            <tr><td>B: File server</td><td>Internal IPs, large transfers</td><td>High bytes, long duration</td></tr>
-            <tr><td>C: DNS</td><td>Small packets, UDP, port 53</td><td>Low bytes, very frequent</td></tr>
-            <tr><td>D: IoT heartbeats</td><td>Fixed schedule, tiny payloads</td><td>Predictable intervals</td></tr>
+            <tr><td>A: Web browsing</td><td>Small requests, large downloads, port 443</td><td>Moderate rate (~12), moderate bytes sent (~8,000), short</td></tr>
+            <tr><td>B: DNS</td><td>Small packets, UDP, port 53</td><td>Higher rate (~35), tiny bytes sent (~900), very short</td></tr>
+            <tr><td>C: Remote admin</td><td>A few long SSH or RDP sessions</td><td>Low rate (~4), moderate bytes sent (~12,000), very long</td></tr>
+            <tr><td>D: File transfer</td><td>Uploads to a file or backup server</td><td>Low rate (~5), high bytes sent (~65,000), long</td></tr>
         </tbody>
     </table>
-    <p>Attacks break these patterns: unusual ports, abnormal volumes, unexpected timing. They appear <strong>far from any dense cluster</strong>.</p>
+    <p>Attacks break these patterns: unusual ports, abnormal volumes, unexpected timing. Most appear <strong>far from any dense cluster</strong>, but a quiet attack that copies normal traffic stays close to one.</p>
+    <p>The lab data has 3,000 connections: 2,910 normal ones in these four behaviours (97%) and only 90 attacks (3%), namely 30 port scans, 30 exfiltrations and 30 DoS connections.</p>
 </div>
 
 <div class="card">
@@ -36,7 +37,7 @@
         <tbody>
             <tr><td>Labels required</td><td>Yes &mdash; benign/attack for every sample</td><td>No &mdash; learns from structure alone</td></tr>
             <tr><td>Catches known attacks</td><td>Excellent (trained on examples)</td><td>Good (if they deviate from normal)</td></tr>
-            <tr><td>Catches novel attacks</td><td>Poor (never seen before)</td><td>Good (any deviation is flagged)</td></tr>
+            <tr><td>Catches novel attacks</td><td>Poor (never seen before)</td><td>Good (if they deviate from normal)</td></tr>
             <tr><td>False positives</td><td>Lower</td><td>Higher (any anomaly is flagged)</td></tr>
         </tbody>
     </table>
@@ -52,7 +53,7 @@ scaler = StandardScaler()
 X_scaled = scaler.fit_transform(X)
 
 # 2. Cluster into K groups
-#    n_clusters=4 — we picked 4 to match the four behaviour types in the table above.
+#    n_clusters=4 — we picked 4 to match the four normal behaviours in the table above.
 #                   In real projects you'd use the elbow method or silhouette score to choose K.
 #    n_init=10    — run k-means 10 times with different starting points and keep the best result
 #                   (k-means is sensitive to where it starts, so multiple restarts help).
@@ -62,7 +63,7 @@ km.fit(X_scaled)
 
 # 3. Each sample now has a cluster label
 print(km.labels_)  # [0, 2, 1, 0, 3, ...]</code></pre>
-    <p>Note: you <strong>must scale</strong> before clustering. If <code>bytes_sent</code> ranges 0&ndash;1,000,000 and <code>duration</code> ranges 0&ndash;300, the bytes feature dominates the distance calculation.</p>
+    <p>Note: you <strong>must scale</strong> before clustering. In the lab data <code>bytes_sent</code> ranges from 40 to 229,000 and <code>duration_seconds</code> from 0 to 487, so without scaling the byte counts dominate the distance calculation.</p>
 </div>
 {% endblock %}
 
@@ -70,6 +71,6 @@ print(km.labels_)  # [0, 2, 1, 0, 3, ...]</code></pre>
 <div class="security-callout">
     <strong>Cybersecurity tie-in:</strong> Most SOC environments have millions of logs but almost no labels. Unsupervised
     anomaly detection lets you build a <strong>baseline of normal</strong> from unlabelled data. When a zero-day exploit
-    generates traffic that doesn't fit any known pattern, clustering flags it &mdash; no prior knowledge of the attack required.
+    generates traffic that doesn't fit any known pattern, clustering can flag it &mdash; no prior knowledge of the attack required.
 </div>
 {% endblock %}

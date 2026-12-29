@@ -6,23 +6,24 @@
     <table class="info-table">
         <thead><tr><th>Sentence</th><th>Vector (384 dims)</th><th>Note</th></tr></thead>
         <tbody>
-            <tr><td>"The system was compromised via phishing"</td><td>[0.23, -0.45, 0.87, ...]</td><td></td></tr>
-            <tr><td>"A spear-phishing email led to the breach"</td><td>[0.21, -0.42, 0.89, ...]</td><td>Similar meaning, similar vector</td></tr>
-            <tr><td>"Pizza delivery takes 30 minutes"</td><td>[-0.55, 0.31, -0.12, ...]</td><td>Different meaning, distant vector</td></tr>
+            <tr><td>"The system was compromised via phishing"</td><td>[-0.051, 0.056, -0.008, ...]</td><td></td></tr>
+            <tr><td>"A spear-phishing email led to the breach"</td><td>[-0.079, 0.047, 0.063, ...]</td><td>Same topic: cosine similarity 0.66 with row 1</td></tr>
+            <tr><td>"Pizza delivery takes 30 minutes"</td><td>[0.010, 0.040, 0.014, ...]</td><td>Unrelated: 0.05 with row 1</td></tr>
         </tbody>
     </table>
-    <p>Sentences with similar meanings produce similar vectors, regardless of the specific words used. This is why sentence embeddings are the foundation of every modern RAG system.</p>
+    <p>You cannot see from the first few numbers which sentences belong together. The likeness shows when you compare all 384 numbers at once. Sentences about the same topic produce similar vectors, even in other words. The search step of a RAG system (Lesson 4.4) uses this.</p>
 </div>
 
 <div class="card">
-    <h3>Why Sentence Embeddings Beat Keywords</h3>
-    <p>Keyword search matches exact strings. Sentence embeddings match <strong>meaning</strong>:</p>
+    <h3>Sentence Embeddings and Keywords</h3>
+    <p>Keyword search matches exact strings. Sentence embeddings compare <strong>meaning</strong>. Real scores of <code>all-MiniLM-L6-v2</code>:</p>
     <table class="info-table">
-        <thead><tr><th>Query</th><th>Keyword match?</th><th>Embedding match?</th></tr></thead>
+        <thead><tr><th>Query</th><th>Text</th><th>Same words?</th><th>Cosine similarity</th></tr></thead>
         <tbody>
-            <tr><td>"How to detect credential theft"</td><td>Misses documents about "password dumping"</td><td>Finds documents about password dumping, Mimikatz, LSASS</td></tr>
-            <tr><td>"Lateral movement techniques"</td><td>Misses documents about "pivoting between hosts"</td><td>Finds documents about pivoting, pass-the-hash, RDP hopping</td></tr>
-            <tr><td>"Data exfiltration via DNS"</td><td>Requires exact phrase</td><td>Finds documents about DNS tunnelling, covert channels</td></tr>
+            <tr><td>"credential theft"</td><td>"password dumping"</td><td>None, keyword search misses it</td><td>0.45, found</td></tr>
+            <tr><td>"Data exfiltration via DNS"</td><td>"DNS tunnelling"</td><td>Only "DNS"</td><td>0.62, found</td></tr>
+            <tr><td>"lateral movement"</td><td>"pivoting between hosts"</td><td>None</td><td>0.12, the small model does not know this jargon</td></tr>
+            <tr><td>"credential theft"</td><td>"quarterly budget report"</td><td>None</td><td>0.04, unrelated</td></tr>
         </tbody>
     </table>
 </div>
@@ -32,7 +33,7 @@
     <pre><code class="language-python">from sentence_transformers import SentenceTransformer
 from sklearn.metrics.pairwise import cosine_similarity
 
-# Load model (80MB, excellent quality/speed trade-off)
+# Load model (91 MB download, runs on a CPU)
 model = SentenceTransformer("all-MiniLM-L6-v2")
 
 # Encode sentences into vectors
@@ -46,22 +47,24 @@ embeddings = model.encode(sentences)
 
 # Compare them
 sims = cosine_similarity(embeddings)
-print(f"SSH sentences: {sims[0][1]:.3f}")   # ~0.85 (similar)
-print(f"SSH vs budget: {sims[0][2]:.3f}")   # ~0.05 (unrelated)</code></pre>
+print(f"SSH sentences: {sims[0][1]:.3f}")   # 0.622 (same topic)
+print(f"SSH vs budget: {sims[0][2]:.3f}")   # -0.019 (unrelated)</code></pre>
 </div>
 
 <div class="card">
     <h3>Cosine Similarity Refresher</h3>
-    <p>Cosine similarity measures the angle between two vectors, ignoring magnitude:</p>
+    <p>Cosine similarity measures the angle between two vectors, ignoring magnitude. These are real scores from <code>all-MiniLM-L6-v2</code>:</p>
     <table class="info-table">
         <thead><tr><th>Score</th><th>Meaning</th><th>Example</th></tr></thead>
         <tbody>
-            <tr><td>1.0</td><td>Identical meaning</td><td>Same sentence, rephrased</td></tr>
-            <tr><td>0.7 - 0.9</td><td>Closely related</td><td>"SSH brute force" vs "failed SSH logins"</td></tr>
-            <tr><td>0.3 - 0.6</td><td>Loosely related</td><td>"SSH brute force" vs "network attack"</td></tr>
-            <tr><td>0.0 - 0.2</td><td>Unrelated</td><td>"SSH brute force" vs "pizza delivery"</td></tr>
+            <tr><td>0.95</td><td>Opposite statement, same topic</td><td>"The host is infected" vs "The host is not infected"</td></tr>
+            <tr><td>0.62</td><td>Same topic</td><td>"SSH brute force" vs "failed SSH logins"</td></tr>
+            <tr><td>0.44</td><td>Same meaning, other words</td><td>"The server is not responding" vs "The host is down"</td></tr>
+            <tr><td>0.37</td><td>Loosely related</td><td>"SSH brute force" vs "network attack"</td></tr>
+            <tr><td>0.08</td><td>Unrelated</td><td>"SSH brute force" vs "pizza delivery"</td></tr>
         </tbody>
     </table>
+    <p>A high score means the same topic. It does not mean the same statement, and it does not tell good from bad. So do not use one fixed number as "same" or "different".</p>
     <p>In the next step, you will use cosine similarity to build a full semantic search engine.</p>
 </div>
 {% endblock %}
@@ -69,8 +72,8 @@ print(f"SSH vs budget: {sims[0][2]:.3f}")   # ~0.05 (unrelated)</code></pre>
 {% block security %}
 <div class="security-callout">
     <strong>Cybersecurity tie-in:</strong> Sentence embeddings enable semantic search over threat intelligence.
-    When an analyst searches for "credential theft", a keyword-based system misses documents about "password dumping"
-    or "LSASS memory access". Embedding-based search captures meaning, not just words -- surfacing relevant advisories
-    that would otherwise be invisible.
+    When an analyst searches for "credential theft", a keyword-based system misses documents about "password dumping".
+    Embedding-based search compares meaning, not just words, so it can find them. It finds text about a topic. It does not decide
+    whether an event is an attack.
 </div>
 {% endblock %}

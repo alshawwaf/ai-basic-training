@@ -2,14 +2,14 @@
 {% block content %}
 <div class="card">
     <h3>Why early stopping?</h3>
-    <p>Setting <code>epochs=200</code> without early stopping means the model trains for the full 200 epochs -- even when <code>val_loss</code> stopped improving at epoch 25. The extra 175 epochs waste computation and allow the model to slowly overfit as it memorises noise in the training data.</p>
+    <p>Setting <code>epochs=200</code> without early stopping means the model trains for the full 200 epochs -- even when <code>val_loss</code> stopped improving long before. In the lab's network the best epoch is about number 12. The more than 180 epochs after it waste computation and allow the model to slowly overfit as it memorises noise in the training data.</p>
 
     <table class="info-table">
         <thead><tr><th>Approach</th><th>Epochs trained</th><th>Risk</th></tr></thead>
         <tbody>
-            <tr><td>Fixed epochs (too few)</td><td>10</td><td>Model has not converged -- underfitting</td></tr>
+            <tr><td>Fixed epochs (too few)</td><td>1</td><td>Model has not converged -- underfitting</td></tr>
             <tr><td>Fixed epochs (too many)</td><td>200</td><td>Model overfits past the optimum</td></tr>
-            <tr><td>Early stopping</td><td>25 (automatic)</td><td>Stops at the best point automatically</td></tr>
+            <tr><td>Early stopping</td><td>10 (automatic, <code>patience=5</code>)</td><td>Low: stops soon after the best epoch and goes back to it</td></tr>
         </tbody>
     </table>
 </div>
@@ -27,7 +27,7 @@
 
 history = model.fit(
     X_train, y_train,
-    validation_data=(X_val, y_val),
+    validation_split=0.2,
     epochs=200,                  # set high -- early stopping controls actual count
     batch_size=32,
     callbacks=[early_stop],
@@ -61,9 +61,9 @@ val_losses = history.history['val_loss']
 best_epoch = val_losses.index(min(val_losses)) + 1
 print(f"Best val_loss at epoch {best_epoch}: {min(val_losses):.4f}")
 
-# With restore_best_weights=True, the model already uses best epoch's weights
-final_val_loss = model.evaluate(X_val, y_val, verbose=0)
-print(f"Current model val_loss: {final_val_loss[0]:.4f}")</code></pre>
+# With restore_best_weights=True, the model already uses the best epoch's weights
+test_loss, test_acc = model.evaluate(X_test, y_test, verbose=0)
+print(f"Test loss of the restored model: {test_loss:.4f}")</code></pre>
 </div>
 {% endblock %}
 

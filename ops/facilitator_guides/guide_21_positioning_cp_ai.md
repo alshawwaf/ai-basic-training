@@ -17,8 +17,8 @@
 | Time | Section | Activity |
 |------|---------|----------|
 | 0:00 – 0:05 | Recap | Recap 5.3. Ask: "What was the most creative attack someone in your group designed against the guardrails — and what did it teach you about the product?" |
-| 0:05 – 0:15 | Unified pitch delivery | Walk through positioning all three pillars together: Workforce AI Security (visibility + control), AI Agent Security (autonomous action governance), and AI Guardrails (LLM protection). Demonstrate a 2-minute unified pitch. Ask: "What would you change for your top account?" |
-| 0:15 – 0:25 | Competitive positioning | Cover head-to-head positioning against key competitors and open-source alternatives. For each competitor, identify: what they do well, where Check Point differentiates, and the discovery question that exposes the gap. |
+| 0:05 – 0:15 | Unified pitch delivery | Walk through positioning all three pillars together: Workforce AI Security (visibility + control), AI Agent Security (agent discovery, risk rating and runtime checks), and AI Guardrails (LLM protection). Demonstrate a 2-minute unified pitch. Ask: "What would you change for your top account?" |
+| 0:15 – 0:25 | Competitive positioning | Cover head-to-head positioning against key competitors and open-source alternatives. For each competitor, identify: what they do well, where Check Point differentiates, and the question to ask the customer. The large vendors now cover employees, applications and agents too, so nobody should say that a competitor has nothing in an area. Lakera is part of Check Point, not a competitor. |
 | 0:25 – 0:50 | Role-play scenarios | Run all 3 scenarios from the discussion guide (~8 min each). One participant plays the SE, another plays the customer. Rest of group observes and debriefs. Rotate roles across scenarios. |
 | 0:50 – 1:00 | Program wrap-up | Celebrate the full AI Ninja Program completion. Recap the journey: from "What is ML?" to building a RAG assistant to positioning AI security. Connect to capstone: graduates now demo BOTH their RAG assistant AND Check Point AI Security. |
 
@@ -43,13 +43,13 @@
 ## Common Questions and Answers
 
 **Q: What if the customer hasn't started with AI yet?**
-A: They have — they just don't know it. Employees are using ChatGPT, Copilot, Gemini, and dozens of other AI tools through browsers and personal accounts. The discovery capability in Workforce AI Security proves this. Position the first conversation as an assessment: "Let us show you what's already happening in your environment." The data always tells a compelling story.
+A: They have — they just don't know it. Employees are using ChatGPT, Copilot, Gemini, and other AI tools through browsers and personal accounts. The discovery capability in Workforce AI Security shows it. Position the first conversation as an assessment: "Let us show you what's already happening in your environment." The data always tells a compelling story.
 
 **Q: How do I handle a customer who only wants one product (e.g., just guardrails)?**
 A: Start where the pain is. If they only need guardrails today, sell guardrails today. But during the engagement, ask: "Who in your organisation is using AI tools beyond this application?" and "Are any of your teams building AI agents?" These discovery questions naturally expand the conversation to the full platform. Land and expand is the right motion — never force a customer into a bundle they don't need yet.
 
 **Q: How do I position against free open-source tools?**
-A: Open-source guardrail libraries (Guardrails AI, NeMo Guardrails, LLM Guard) are building blocks, not solutions. They require engineering effort to deploy, maintain, and update. They don't come with management consoles, audit logging, compliance reporting, or enterprise support. The positioning is the same as Linux vs enterprise Linux, or OpenSSL vs a managed TLS service: the technology might be similar, but the operational overhead and enterprise readiness are the differentiators. Ask: "Who on your team will maintain and update the open-source guardrails when new attack techniques emerge next month?"
+A: Open-source guardrail libraries (Guardrails AI, NeMo Guardrails, LLM Guard) are building blocks, not solutions. They require engineering effort to deploy, maintain, and update. LLM Guard was archived in July 2026 and is no longer maintained. NVIDIA's NeMo Guardrails is still active, but NVIDIA's enterprise support for the packaged microservice ended on 1 October 2026. The positioning is the same as Linux vs enterprise Linux, or OpenSSL vs a managed TLS service: the technology might be similar, but the operational overhead and enterprise readiness are the differentiators. Ask: "Who on your team will maintain and update the open-source guardrails when new attack techniques emerge next month?"
 
 ---
 

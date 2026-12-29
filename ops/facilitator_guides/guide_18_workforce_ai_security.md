@@ -27,8 +27,8 @@
 
 ## Key Points to Emphasise
 
-1. **Blocking AI creates shadow AI** — when security teams ban AI tools outright, employees find workarounds (personal devices, browser extensions, copy-paste to personal accounts). The risk doesn't disappear; it becomes invisible. Managed access is always safer than blanket prohibition.
-2. **Sensitive data classification is ML in production** — the engine that detects PII, source code, and financial data in AI prompts uses the same classification and NLP techniques participants learned in Stages 1-4. This is a concrete example of ML they already understand.
+1. **Blocking AI can create shadow AI** — when security teams ban AI tools outright, employees often find workarounds (personal devices, browser extensions, copy-paste to personal accounts). The risk doesn't disappear; it becomes invisible. Managed access is always safer than blanket prohibition.
+2. **Sensitive data classification is ML in production** — the detection of PII, source code, and financial data in AI prompts is a classification problem, like the ones participants solved in Stage 1. Part of it uses pattern rules, keywords and dictionaries. Context data types use AI to judge the meaning of the text. This is a concrete example of ML they already understand.
 3. **Managed vs unmanaged is the critical metric** — the most important number on the dashboard isn't "how many AI tools are in use" but "how many are managed vs unmanaged." An organisation with 50 managed AI tools has better security posture than one with 5 unmanaged tools.
 
 ---
@@ -44,13 +44,13 @@
 ## Common Questions and Answers
 
 **Q: How is this different from DLP?**
-A: Traditional DLP monitors data leaving through known channels — email, file shares, web uploads. Workforce AI Security specifically understands the AI application layer: it can parse prompts, detect when sensitive data is being sent to an AI model, and apply policies that are context-aware (which AI tool, which user, what type of data). DLP doesn't understand the difference between a Google search and a ChatGPT prompt — this does.
+A: Be honest: its data rules are DLP rules too. The difference is what comes with them: discovery of AI apps and agents, the difference between managed and unmanaged accounts, rules for MCP servers and tools, and checks on prompts and pasted text while the user types. The policy can depend on the AI tool, the user and the type of data.
 
 **Q: What if the customer has no AI tools in their environment?**
-A: They almost certainly do — they just don't know it. The discovery capability is the opening move. Run a 30-day assessment and the results will speak for themselves. In nearly every deployment, the number of discovered AI tools is 3-5x what the customer expected.
+A: They almost certainly do — they just don't know it. The discovery capability is the opening move. Run an assessment and the results will speak for themselves. The average organisation runs ten AI applications a month, many of them without formal approval (Check Point AI Security Report 2026).
 
 **Q: Can this see encrypted AI traffic?**
-A: The solution works at the application layer, not by breaking encryption. It integrates with browsers, endpoints, and cloud access points to inspect AI interactions before they're encrypted for transit. It sees what the user types into the AI tool, not by decrypting the wire but by sitting at the point of interaction.
+A: Yes. With the browser extension or the desktop client, the check happens on the device, where the user works with the AI tool. A Security Gateway can do the check too, from R82.20, but then it needs HTTPS Inspection.
 
 ---
 
@@ -58,11 +58,11 @@ A: The solution works at the application layer, not by breaking encryption. It i
 
 - This is the first session of Stage 5. Participants are transitioning from building AI (Stage 4) to securing AI. Make the bridge explicit: "You now know how these systems work under the hood — that's what makes you credible when selling security for them."
 - The dashboard demo creates the most impact. If you can show a live environment with real discovered apps and data events, it will land far better than slides. Prepare a backup set of screenshots in case the demo environment is unavailable.
-- Watch for participants who dismiss this as "just another CASB." The key differentiator is AI-native understanding — prompt inspection, model-aware policies, and GenAI-specific data classification.
+- Watch for participants who dismiss this as "just another CASB." The key points are prompt inspection, different rules for managed and unmanaged accounts, and rules for MCP servers and tools.
 
 ---
 
 ## Connections to Sales Conversations
 
 - **When a customer says:** "Our employees are using AI tools everywhere and we have no visibility."
-- **You can now say:** "That's exactly the problem Workforce AI Security solves. Let me show you what a typical discovery scan reveals — most organisations find 3-5x more AI tools than they expected. From there, we build policies that let your teams use AI productively while keeping sensitive data under control."
+- **You can now say:** "That's exactly the problem Workforce AI Security solves. Let me show you what discovery reveals — the average organisation runs ten AI applications a month, many of them without formal approval. From there, we build policies that let your teams use AI productively while keeping sensitive data under control."

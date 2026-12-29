@@ -6,6 +6,9 @@
 #
 # Prerequisite: pip install tensorflow scikit-learn matplotlib
 
+import os
+os.environ['TF_ENABLE_ONEDNN_OPTS'] = '0'   # set before importing tensorflow: fewer differences between PCs
+
 import time
 import numpy as np
 import matplotlib.pyplot as plt
@@ -20,13 +23,13 @@ print("=" * 60)
 print("EXERCISE 4 — Early Stopping")
 print("=" * 60)
 
-np.random.seed(42)
-tf.random.set_seed(42)
+keras.utils.set_random_seed(42)                  # Python, NumPy and TensorFlow seeds
+tf.config.experimental.enable_op_determinism()   # same run, same numbers
 
 # ── Dataset setup (same as exercises 1-3) ────────────────────────────────────────
 X, y = make_classification(
-    n_samples=8000, n_features=15, n_informative=10, n_redundant=3,
-    weights=[0.92, 0.08], flip_y=0.03, random_state=42
+    n_samples=2000, n_features=10, n_informative=6,
+    weights=[0.9, 0.1], flip_y=0.05, random_state=42
 )
 X_train, X_test, y_train, y_test = train_test_split(
     X, y, test_size=0.2, random_state=42, stratify=y
@@ -36,18 +39,15 @@ X_train_s = scaler.fit_transform(X_train)
 X_test_s  = scaler.transform(X_test)
 input_dim = X_train_s.shape[1]
 
-# ── Helper: build the regularised model (from exercises 2-3) ─────────────────────
+# ── Helper: build the Dropout(0.3) model (from exercise 2) ─────────────────────
 def build_model():
-    """Returns a fresh 3x256 model with BatchNorm + Dropout."""
+    """Returns a fresh 3x256 model with Dropout(0.3)."""
     return keras.Sequential([
         keras.layers.Dense(256, activation='relu', input_shape=(input_dim,)),
-        keras.layers.BatchNormalization(),
         keras.layers.Dropout(0.3),
         keras.layers.Dense(256, activation='relu'),
-        keras.layers.BatchNormalization(),
         keras.layers.Dropout(0.3),
         keras.layers.Dense(256, activation='relu'),
-        keras.layers.BatchNormalization(),
         keras.layers.Dropout(0.3),
         keras.layers.Dense(1,   activation='sigmoid')
     ])
@@ -60,8 +60,7 @@ print("\n" + "=" * 60)
 print("TASK 1 — Train with EarlyStopping")
 print("=" * 60)
 
-np.random.seed(42)
-tf.random.set_seed(42)
+keras.utils.set_random_seed(42)
 
 model = build_model()
 model.compile(optimizer='adam', loss='binary_crossentropy', metrics=['accuracy'])
@@ -78,9 +77,9 @@ start_time = time.time()
 history = model.fit(
     X_train_s, y_train,
     epochs=200,                   # upper bound — early stopping will halt sooner
-    batch_size=64,
-    validation_split=0.15,
-    callbacks=[early_stop],       # must be a list
+    batch_size=32,
+    validation_split=0.2,
+    callbacks=[early_stop],       # pass it in a list
     verbose=0
 )
 train_time = time.time() - start_time
@@ -92,6 +91,10 @@ final_val_acc  = history.history['val_accuracy'][-1]
 print(f"Stopped at epoch: {epochs_run}  (out of 200)")
 print(f"Final val_loss:   {final_val_loss:.4f}")
 print(f"Final val_acc:    {final_val_acc:.4f}")
+best = int(np.argmin(history.history['val_loss']))   # the epoch that was restored
+print(f"Restored epoch:    {best + 1}")
+print(f"Restored val_loss: {history.history['val_loss'][best]:.4f}")
+print(f"Restored val_acc:  {history.history['val_accuracy'][best]:.4f}")
 print(f"Training time:    {train_time:.1f}s")
 
 # ── TASK 2 — Plot with Stop Marker ──────────────────────────────────────────────
@@ -123,9 +126,9 @@ ax.set_title('Early Stopping — Training Halted at the Right Time')
 ax.legend()
 
 plt.tight_layout()
-plt.savefig('lesson10_ex4_early_stopping.png')
+plt.savefig('lesson3_2_ex4_early_stopping.png')
 plt.show()
-print("Plot saved to lesson10_ex4_early_stopping.png")
+print("Plot saved to lesson3_2_ex4_early_stopping.png")
 
 # ── TASK 3 — Training Efficiency Report ─────────────────────────────────────────
 # Calculate how many epochs were saved and estimate time savings.
@@ -149,7 +152,7 @@ print(f"Estimated time saved: {est_time_saved:.1f}s")
 # ── TASK 4 (BONUS) — Compare Patience Values ────────────────────────────────────
 # patience=1: stops very aggressively — may stop before converging.
 # patience=5: standard balanced choice.
-# patience=20: lenient — allows plateaus but may allow some overfitting.
+# patience=20: lenient — rides out plateaus but costs more epochs.
 print("\n" + "=" * 60)
 print("TASK 4 (BONUS) — Compare Patience Values (1, 5, 20)")
 print("=" * 60)
@@ -157,8 +160,7 @@ print("=" * 60)
 patience_results = {}
 
 for p in [1, 5, 20]:
-    np.random.seed(42)
-    tf.random.set_seed(42)
+    keras.utils.set_random_seed(42)
 
     m = build_model()
     m.compile(optimizer='adam', loss='binary_crossentropy', metrics=['accuracy'])
@@ -168,21 +170,23 @@ for p in [1, 5, 20]:
         restore_best_weights=True, verbose=0
     )
     h = m.fit(
-        X_train_s, y_train, epochs=200, batch_size=64,
-        validation_split=0.15, callbacks=[es], verbose=0
+        X_train_s, y_train, epochs=200, batch_size=32,
+        validation_split=0.2, callbacks=[es], verbose=0
     )
 
     ep = len(h.history['loss'])
-    va = h.history['val_accuracy'][-1]
-    patience_results[p] = (ep, va)
+    b = int(np.argmin(h.history['val_loss']))   # the epoch that was restored
+    patience_results[p] = (ep, b + 1, h.history['val_loss'][b],
+                           h.history['val_accuracy'][b])
 
-print(f"{'Patience':>8} | {'Epochs ran':>10} | {'Val accuracy':>12}")
-print("-" * 38)
-for p, (ep, va) in patience_results.items():
-    print(f"      {p:>2} | {ep:>10} | {va:>12.4f}")
+print(f"{'Patience':>10} | {'Epochs ran':>10} | {'Best epoch':>10} | {'Val loss':>8} | {'Val accuracy':>12}")
+print("-" * 62)
+for p, (ep, b, vl, va) in patience_results.items():
+    print(f"{p:>10} | {ep:>10} | {b:>10} | {vl:>8.4f} | {va:>12.4f}")
 
-print("\npatience=1 often stops too early (lower accuracy).")
+print("\npatience=1 stops at the first bad epoch, so it can miss a better one.")
 print("patience=5 is the standard balanced choice.")
-print("patience=20 allows more training but may permit gradual overfitting.")
+print("patience=20 searches longest and costs the most epochs. The best epoch is")
+print("restored, so the extra epochs do not make the final model worse.")
 
-print("\n--- Lesson 10 done. All exercises complete! ---")
+print("\n--- Lesson 3.2 done. All exercises complete! ---")

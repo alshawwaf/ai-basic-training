@@ -36,9 +36,9 @@ import pandas as pd
 
 # Generate synthetic data with a known relationship
 np.random.seed(42)   # lock the random number generator so every run produces identical data
-n_samples = 500
-requests_per_second = np.random.uniform(10, 200, n_samples)
-response_time_ms = 1.8 * requests_per_second + 30 + np.random.normal(0, 15, n_samples)
+n = 500
+requests_per_second = np.random.uniform(5, 200, n)
+response_time_ms = 1.8 * requests_per_second + 30 + np.random.normal(0, 15, n)
 
 df = pd.DataFrame({
     'requests_per_second': requests_per_second,

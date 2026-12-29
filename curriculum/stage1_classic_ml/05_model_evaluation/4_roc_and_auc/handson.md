@@ -32,7 +32,7 @@ from sklearn.metrics import (roc_curve, roc_auc_score,
 
 ## Step 3: Set up the dataset
 
-This code creates the data for this exercise. Add it after the imports:
+This code creates the data for this exercise. Attack traffic overlaps with benign traffic, and 20 of the 10,000 labels are wrong, as in real alert data. All five labs of this lesson use the same data. Add the code after the imports:
 
 ```python
 np.random.seed(42)
@@ -43,12 +43,15 @@ benign_data = np.column_stack([
     np.random.poisson(3, n_benign)
 ])
 attack_data = np.column_stack([
-    np.random.normal(80, 30, n_attack),
-    np.random.normal(500, 300, n_attack),
-    np.random.poisson(30, n_attack)
+    np.random.normal(18, 6, n_attack),
+    np.random.normal(2800, 1200, n_attack),
+    np.random.poisson(8, n_attack)
 ])
 X = np.vstack([benign_data, attack_data])
 y = np.array([0]*n_benign + [1]*n_attack)
+# 20 labels are wrong, as in real alert data: 10 benign events logged as attack, 10 attacks as benign
+y[:10] = 1
+y[-10:] = 0
 idx = np.random.permutation(len(y))
 X, y = X[idx], y[idx]
 X_train, X_test, y_train, y_test = train_test_split(
@@ -78,10 +81,11 @@ lr_scores = lr.predict_proba(X_te_sc)[:, 1]
 fpr, tpr, thresholds = roc_curve(y_test, lr_scores)
 auc_lr = roc_auc_score(y_test, lr_scores)
 print(f"LogisticRegression AUC: {auc_lr:.3f}")
-#
+
 plt.figure(figsize=(7, 6))
 plt.plot(fpr, tpr, label=f'LR (AUC={auc_lr:.3f})')
 plt.plot([0,1], [0,1], 'k--', label='Random (AUC=0.50)')
+
 # Mark threshold=0.5 point
 idx_05 = np.argmin(np.abs(thresholds - 0.5))
 plt.scatter(fpr[idx_05], tpr[idx_05], color='red', zorder=5, label='threshold=0.5')
@@ -94,8 +98,9 @@ plt.show()
 ```
 
 Run your file. You should see:
-```
-LogisticRegression AUC: ~0.983
+
+```text
+LogisticRegression AUC: 0.983
 ```
 
 ---
@@ -104,16 +109,13 @@ LogisticRegression AUC: ~0.983
 
 Plot ROC curves for all three models on the same axes. Note: DummyClassifier always predicts 0 — use np.zeros or predict_proba fallback. Label each with its AUC. Identify the winner.
 
-Add this to your file:
-
 ```python
 print("\n" + "=" * 60)
 print("TASK 2 — ROC curves for three models")
 print("=" * 60)
 dummy_scores = np.zeros(len(y_test))  # always predicts benign
-#
+
 dt_scores = dt.predict_proba(X_test)[:, 1]
-#
 models_info = [
     ("DummyClassifier",    dummy_scores),
     ("LogisticRegression", lr_scores),
@@ -134,21 +136,19 @@ plt.grid(True, alpha=0.3)
 plt.show()
 ```
 
-Run your file. You should see:
-```
+```text
 DummyClassifier           AUC: 0.500
-LogisticRegression        AUC: ~0.983
-DecisionTree              AUC: ~0.966
-(Plot shows LR curve above DT curve, both well above the diagonal)
+LogisticRegression        AUC: 0.983
+DecisionTree              AUC: 0.938
 ```
+
+> **LogisticRegression wins on ranking:** Its AUC is 0.983 against 0.938 for the tree. A tree of depth 5 has few leaves, so it gives only a few different scores and its curve is made of long straight lines. The dummy sits on the diagonal at 0.500, although its accuracy is 0.950.
 
 ---
 
 ## Step 6: Find the Optimal Threshold
 
 For LogisticRegression, find the threshold that minimises the distance to the top-left corner of the ROC curve: sqrt((1 - TPR)^2 + FPR^2) Print the optimal threshold, its TPR, and its FPR.
-
-Add this to your file:
 
 ```python
 print("\n" + "=" * 60)
@@ -165,19 +165,18 @@ print(f"Optimal threshold (min distance to top-left): {opt_thresh:.3f}")
 print(f"At this threshold: TPR={opt_tpr:.3f}, FPR={opt_fpr:.3f}")
 ```
 
-Run your file. You should see:
+```text
+Optimal threshold (min distance to top-left): 0.086
+At this threshold: TPR=0.940, FPR=0.033
 ```
-Optimal threshold: ~0.37
-TPR=~0.860, FPR=~0.012
-```
+
+This threshold is far below the default of 0.5. It catches 94 of 100 attacks, but it raises 156 alerts and 62 of them are false. The rule treats the two rates as equally important. With 19 benign events for every attack, a small false positive rate still means many false alarms. Lab 5 chooses thresholds from operational goals.
 
 ---
 
 ## Step 7: TASK 4 (BONUS) — Full Evaluation Scorecard
 
 Print a table with columns: Model | Accuracy | Precision | Recall | F1 | AUC for all three models. This is the complete comparison.
-
-Add this to your file:
 
 ```python
 print("\n" + "=" * 60)
@@ -205,16 +204,25 @@ for name, y_pred, scores in all_models:
     print(f"{name:25s} {acc:>8.3f} {p:>9.3f} {r:>7.3f} {f:>7.3f} {auc:>7.3f}")
 ```
 
-Run your file. You should see:
-```
-Model                  Accuracy  Precision  Recall    F1     AUC
-DummyClassifier          0.950     0.000    0.000  0.000  0.500
-LogisticRegression        0.980     ~0.857   ~0.720 ~0.783 ~0.983
-DecisionTree              0.977     ~0.812   ~0.780 ~0.796 ~0.966
+```text
+Model                     Accuracy Precision  Recall      F1     AUC
+----------------------------------------------------------------------
+DummyClassifier              0.950     0.000   0.000   0.000   0.500
+LogisticRegression           0.986     0.928   0.770   0.842   0.983
+DecisionTree                 0.984     0.878   0.790   0.832   0.938
 ```
 
 ---
 
 ## Your completed script
 
-At this point your file contains all the working code. Compare it against the matching solution file `solution_roc_and_auc.py` if anything looks different.
+At this point your file contains all the working code. Compare it against the matching solution file [solution_roc_and_auc.py](solution_roc_and_auc.py) if anything looks different.
+
+---
+
+## Where next
+
+- **Read the lecture:** [Exercise 4: ROC Curve and AUC](lecture.md)
+- **Solution script:** [solution_roc_and_auc.py](solution_roc_and_auc.py)
+- **Next exercise:** [Threshold Tuning for Your Use Case](../5_threshold_tuning/lecture.md)
+- **Lesson index:** [Lesson 1.5: Model Evaluation](../README.md)

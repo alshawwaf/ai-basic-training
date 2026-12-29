@@ -2,7 +2,7 @@
 {% block content %}
 <div class="card">
     <h3>All 10 prototypes at a glance</h3>
-    <p>Each image is the average of all samples for that digit — the "prototype" a model learns.
+    <p>Each image is the average of all samples for that digit — its "prototype", the typical shape.
        Click any two to compare them below.</p>
 
     <div class="proto-grid" id="proto-overview"></div>
@@ -19,7 +19,7 @@
         </label>
         <label>Digit B:
             <select id="sel-b" onchange="update()">
-                {% for d in range(10) %}<option value="{{ d }}" {{ 'selected' if d == 8 }}>{{ d }}</option>{% endfor %}
+                {% for d in range(10) %}<option value="{{ d }}" {{ 'selected' if d == 9 }}>{{ d }}</option>{% endfor %}
             </select>
         </label>
         <button class="btn" onclick="randomPair()">Random pair</button>
@@ -31,7 +31,7 @@
             <div class="digit-grid medium" id="grid-a"></div>
         </div>
         <div class="grid-container">
-            <div class="label" id="label-b">Average 8</div>
+            <div class="label" id="label-b">Average 9</div>
             <div class="digit-grid medium" id="grid-b"></div>
         </div>
         <div class="grid-container">
@@ -59,7 +59,7 @@
 
 <div class="card">
     <h3>All pair rankings</h3>
-    <p>The most similar pairs are the ones a model will confuse most.</p>
+    <p>The most similar pairs tend to be the ones a model confuses.</p>
     <button class="btn" onclick="document.getElementById('rank-table').classList.toggle('hidden')">
         Show/hide rankings
     </button>
@@ -73,7 +73,7 @@
                 <td>{{ p.a }} vs {{ p.b }}</td>
                 <td style="color: {{ 'var(--red)' if p.sim > 0.85 else 'var(--text)' }}">
                     {{ (p.sim * 100) | round(0) | int }}%
-                    {% if loop.index == 1 %} — hardest!{% endif %}
+                    {% if loop.index == 1 %} — most similar{% endif %}
                 </td>
             </tr>
         {% endfor %}
@@ -85,8 +85,8 @@
 {% block security %}
 <div class="security-callout">
     <strong>Cybersecurity tie-in:</strong> "Normal HTTPS traffic" and "C2 beaconing" can look
-    very similar in feature space — like 3 vs 8 in digits. A model's false positive rate
-    depends on how much the class prototypes overlap.
+    very similar in feature space — like 3 vs 9 in digits. The more the classes overlap,
+    the more false alarms or missed attacks a model produces.
 </div>
 {% endblock %}
 

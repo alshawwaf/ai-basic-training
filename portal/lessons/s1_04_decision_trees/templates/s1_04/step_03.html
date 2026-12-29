@@ -7,7 +7,7 @@
         <thead><tr><th>Depth</th><th>Behaviour</th><th>Risk</th></tr></thead>
         <tbody>
             <tr><td>1</td><td>Single yes/no question</td><td>Underfit &mdash; too simple</td></tr>
-            <tr><td>3&ndash;5</td><td>Captures major patterns</td><td>Good generalisation</td></tr>
+            <tr><td>4&ndash;6</td><td>Captures major patterns</td><td>Good generalisation</td></tr>
             <tr><td>10+</td><td>Tiny leaves for individual samples</td><td>Overfit &mdash; memorises data</td></tr>
             <tr><td>None</td><td>Grows until all leaves are pure</td><td>Severe overfitting</td></tr>
         </tbody>
@@ -16,13 +16,13 @@
 
 <div class="card">
     <h3>The Overfitting Signal</h3>
-    <p>An unlimited tree achieves ~100% training accuracy but fails on new data. The <strong>gap</strong> between training and test accuracy is the overfitting indicator:</p>
+    <p>An unlimited tree achieves ~100% training accuracy but does worse on new data (in the lab 78.5%). The <strong>gap</strong> between training and test accuracy is the overfitting indicator:</p>
     <table class="info-table">
-        <thead><tr><th></th><th>Underfit (depth=1)</th><th>Good (depth=5)</th><th>Overfit (depth=15)</th></tr></thead>
+        <thead><tr><th></th><th>Underfit (depth=1)</th><th>Good (depth=6)</th><th>Overfit (depth=15)</th></tr></thead>
         <tbody>
-            <tr><td>Train accuracy</td><td>65%</td><td>99%</td><td>100%</td></tr>
-            <tr><td>Test accuracy</td><td>65%</td><td>97%</td><td>94%</td></tr>
-            <tr><td>Gap</td><td>0%</td><td>2%</td><td style="color:var(--red);">6%</td></tr>
+            <tr><td>Train accuracy</td><td>47%</td><td>88%</td><td>98%</td></tr>
+            <tr><td>Test accuracy</td><td>48%</td><td>88%</td><td>81%</td></tr>
+            <tr><td>Gap</td><td>-1 pp</td><td>1 pp</td><td style="color:var(--red);">17 pp</td></tr>
         </tbody>
     </table>
     <p>Pick the depth just before the gap starts widening &mdash; that's where generalisation is best.</p>
@@ -45,7 +45,7 @@ plt.ylabel('Accuracy')
 plt.legend()
 plt.title('Depth vs Accuracy — find the sweet spot')
 plt.show()</code></pre>
-    <p>The test curve typically rises, plateaus, then gently declines. The plateau is your target depth.</p>
+    <p>The test curve typically rises, plateaus, then declines. The start of the plateau is your target depth: in the lab test accuracy peaks at 0.877 at depth 6 and falls after depth 9.</p>
 </div>
 
 <div class="card">

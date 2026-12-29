@@ -3,7 +3,7 @@
 <div class="card">
     <h3>What is a Validation Curve?</h3>
     <p>A validation curve answers: <strong>"How does model performance change as I vary one hyperparameter?"</strong></p>
-    <p>In Step 0 you wrote a manual loop over <code>max_depth</code> values. <code>validation_curve()</code> does the same thing but:</p>
+    <p>In Step 1 you wrote a manual loop over <code>max_depth</code> values. <code>validation_curve()</code> does the same thing but:</p>
     <table class="info-table">
         <thead><tr><th>Advantage</th><th>Why it matters</th></tr></thead>
         <tbody>
@@ -35,8 +35,8 @@ train_scores, val_scores = validation_curve(
         <thead><tr><th>max_depth</th><th>Train score</th><th>Val score</th><th>Diagnosis</th></tr></thead>
         <tbody>
             <tr><td>1&ndash;2 (shallow)</td><td>Low</td><td>Low</td><td><strong>High bias</strong> &mdash; model too simple (underfitting)</td></tr>
-            <tr><td>3&ndash;9 (moderate)</td><td>High</td><td>Peaks here (at 8)</td><td><strong>Best complexity</strong> &mdash; choose the depth at the peak</td></tr>
-            <tr><td>10&ndash;20 (deep)</td><td>&asymp; 1.000</td><td>Drops slightly</td><td><strong>High variance</strong> &mdash; memorising noise (overfitting)</td></tr>
+            <tr><td>3&ndash;7 (moderate)</td><td>High</td><td>Peaks here (0.838 at depth 6)</td><td><strong>Best complexity</strong> &mdash; choose a depth here</td></tr>
+            <tr><td>8&ndash;20 (deep)</td><td>Climbs towards 1.000</td><td>Drops (0.762 at depth 20)</td><td><strong>High variance</strong> &mdash; memorising noise (overfitting)</td></tr>
         </tbody>
     </table>
     <p>The validation curve is a <strong>complete diagnostic</strong>: it shows the underfit zone, the sweet spot, and the overfit zone in a single plot.</p>

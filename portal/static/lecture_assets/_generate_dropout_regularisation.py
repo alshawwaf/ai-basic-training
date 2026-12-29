@@ -2,8 +2,8 @@
 Generate visuals for the four Dropout / Regularisation lectures (Stage 3.2).
     python portal/static/lecture_assets/_generate_dropout_regularisation.py
 
-Reproduces the imbalanced intrusion dataset (8000 samples, 15 features) used
-by every Stage 3.2 solution_*.py file and trains the same 3 × Dense(256)
+Reproduces the imbalanced dataset (2000 samples, 10 features) used by every
+Stage 3.2 solution_*.py file and trains the same 3 × Dense(256)
 networks (baseline, dropout, batchnorm, batchnorm+dropout, early stopping)
 so the curves match what learners see when they run the labs.
 """
@@ -23,6 +23,8 @@ from sklearn.preprocessing import StandardScaler
 
 import tensorflow as tf
 from tensorflow import keras
+
+tf.config.experimental.enable_op_determinism()   # same run, same numbers
 
 OUT = Path(__file__).resolve().parent
 
@@ -55,12 +57,11 @@ def save(fig, name):
 
 
 # ── Reproduce the lab dataset (same as every Stage 3.2 solution) ──────────────
-np.random.seed(42)
-tf.random.set_seed(42)
+keras.utils.set_random_seed(42)
 
 X, y = make_classification(
-    n_samples=8000, n_features=15, n_informative=10, n_redundant=3,
-    weights=[0.92, 0.08], flip_y=0.03, random_state=42)
+    n_samples=2000, n_features=10, n_informative=6,
+    weights=[0.9, 0.1], flip_y=0.05, random_state=42)
 X_train, X_test, y_train, y_test = train_test_split(
     X, y, test_size=0.2, random_state=42, stratify=y)
 sc = StandardScaler()
@@ -119,43 +120,43 @@ def build_combined():
 
 def fit(model, epochs=50, callbacks=None):
     model.compile(optimizer='adam', loss='binary_crossentropy', metrics=['accuracy'])
-    return model.fit(X_train_s, y_train, epochs=epochs, batch_size=64,
-                     validation_split=0.15, callbacks=callbacks, verbose=0)
+    return model.fit(X_train_s, y_train, epochs=epochs, batch_size=32,
+                     validation_split=0.2, callbacks=callbacks, verbose=0)
 
 
 # ═════════════════════════════════════════════════════════════════════════════
 # Train all the networks once, reuse histories for multiple visuals
 # ═════════════════════════════════════════════════════════════════════════════
 print("\n  → training baseline (no regularisation, 50 epochs)...")
-np.random.seed(42); tf.random.set_seed(42)
+keras.utils.set_random_seed(42)
 m_base = build_baseline()
 h_base = fit(m_base)
 
 print("  → training Dropout(0.3) ...")
-np.random.seed(42); tf.random.set_seed(42)
+keras.utils.set_random_seed(42)
 m_drop = build_dropout(0.3)
 h_drop = fit(m_drop)
 
 print("  → training rates 0.1 / 0.3 / 0.5 ...")
 rate_results = {}
 for r in [0.1, 0.3, 0.5]:
-    np.random.seed(42); tf.random.set_seed(42)
+    keras.utils.set_random_seed(42)
     h = fit(build_dropout(r))
-    rate_results[r] = h.history['val_accuracy'][-1]
+    rate_results[r] = h.history['val_loss'][-1]
 
 print("  → training BatchNorm ...")
-np.random.seed(42); tf.random.set_seed(42)
+keras.utils.set_random_seed(42)
 m_bn = build_batchnorm()
 h_bn = fit(m_bn)
 
 print("  → training BatchNorm + Dropout combined ...")
-np.random.seed(42); tf.random.set_seed(42)
+keras.utils.set_random_seed(42)
 m_combined = build_combined()
 h_combined = fit(m_combined)
 
 print("  → training with EarlyStopping(patience=5) ...")
-np.random.seed(42); tf.random.set_seed(42)
-m_es = build_combined()
+keras.utils.set_random_seed(42)
+m_es = build_dropout(0.3)
 es_cb = keras.callbacks.EarlyStopping(
     monitor='val_loss', patience=5, restore_best_weights=True, verbose=0)
 h_es = fit(m_es, epochs=200, callbacks=[es_cb])
@@ -170,7 +171,7 @@ best_val_loss = val_losses[best_epoch]
 # LECTURE 1 — Demonstrate Overfitting
 # ═════════════════════════════════════════════════════════════════════════════
 
-# 1. dr_capacity_vs_data.png — visual: 134k params vs 5440 training samples
+# 1. dr_capacity_vs_data.png — visual: 134,657 params vs 1280 training samples
 fig, ax = plt.subplots(figsize=(10, 4.4))
 ax.set_xlim(0, 11); ax.set_ylim(0, 5); ax.axis('off')
 
@@ -187,7 +188,7 @@ ax.text(3.0, 1.4, '(3 × Dense(256))', ha='center', va='center',
         fontsize=10, color='white', style='italic')
 
 # Small block: samples
-n_train = int(len(X_train_s) * 0.85)
+n_train = int(len(X_train_s) * 0.8)
 ax.add_patch(FancyBboxPatch((6.5, 1.7), 3.2, 1.8,
                             boxstyle="round,pad=0.05",
                             facecolor=ACCENT, edgecolor='white', lw=2, alpha=0.85))
@@ -214,14 +215,14 @@ axes[0].plot(ep, h_base.history['loss'],     '-', color=ACCENT, lw=2.4, label='T
 axes[0].plot(ep, h_base.history['val_loss'], '-', color=RED,    lw=2.4, label='Val loss')
 axes[0].set_xlabel('Epoch')
 axes[0].set_ylabel('Loss')
-axes[0].set_title('Loss — train falls forever, val turns upward')
-axes[0].legend(loc='upper right')
+axes[0].set_title('Loss — train falls towards zero, val turns upward')
+axes[0].legend(loc='upper center')
 axes[0].grid(True, alpha=0.3)
 # Annotate divergence point: where val loss reaches min
 min_val_ep = int(np.argmin(h_base.history['val_loss']))
 min_val = h_base.history['val_loss'][min_val_ep]
 axes[0].axvline(min_val_ep + 1, color=GREEN, ls='--', lw=1.4, alpha=0.7)
-axes[0].text(min_val_ep + 1.3, min_val + 0.02, f'val min @ ep {min_val_ep + 1}',
+axes[0].text(min_val_ep + 1.8, 0.55, f'val min @ ep {min_val_ep + 1}',
              fontsize=9, color=GREEN)
 
 axes[1].plot(ep, h_base.history['accuracy'],     '-', color=ACCENT, lw=2.4, label='Train acc')
@@ -248,7 +249,7 @@ fig, axes = plt.subplots(1, 3, figsize=(13, 4.8))
 rng = np.random.default_rng(7)
 
 def draw_layer(ax, mask, title, edge_col):
-    ax.set_xlim(0, 4); ax.set_ylim(0, 9); ax.axis('off')
+    ax.set_xlim(0, 3.5); ax.set_ylim(1.5, 8.5); ax.set_aspect('equal'); ax.axis('off')
     cols = 2; rows = 4
     for i in range(8):
         c = i % cols; r = i // cols
@@ -266,13 +267,13 @@ def draw_layer(ax, mask, title, edge_col):
                     color=RED, lw=2.5)
     ax.set_title(title, color=edge_col, fontsize=12, fontweight='bold')
 
-# Training batch 1
+# Training sample 1
 mask1 = np.array([1, 0, 1, 1, 0, 1, 1, 0])  # 3 dropped out of 8 (~37%)
-draw_layer(axes[0], mask1, 'TRAINING — batch 1\nDropout(0.3) zeroes 3/8 randomly', ORANGE)
+draw_layer(axes[0], mask1, 'TRAINING — sample 1\nDropout(0.3) zeroes 3 of 8 here', ORANGE)
 
-# Training batch 2 (different mask)
+# Training sample 2 (different mask)
 mask2 = np.array([1, 1, 0, 1, 1, 0, 0, 1])
-draw_layer(axes[1], mask2, 'TRAINING — batch 2\ndifferent random set zeroed', ORANGE)
+draw_layer(axes[1], mask2, 'TRAINING — sample 2\na different random set is zeroed', ORANGE)
 
 # Prediction (all on)
 mask3 = np.ones(8, dtype=int)
@@ -291,15 +292,15 @@ axes[0].plot(ep, h_base.history['val_loss'], '-', color=GREY,   lw=2.4, label='N
 axes[0].plot(ep, h_drop.history['val_loss'], '-', color=ACCENT, lw=2.4, label='Dropout(0.3)')
 axes[0].set_xlabel('Epoch')
 axes[0].set_ylabel('Validation loss')
-axes[0].set_title('Val loss — Dropout flattens the upward drift')
-axes[0].legend(loc='upper right')
+axes[0].set_title('Val loss — Dropout slows the upward drift')
+axes[0].legend(loc='upper left')
 axes[0].grid(True, alpha=0.3)
 
 axes[1].plot(ep, h_base.history['val_accuracy'], '-', color=GREY,   lw=2.4, label='No dropout')
 axes[1].plot(ep, h_drop.history['val_accuracy'], '-', color=ACCENT, lw=2.4, label='Dropout(0.3)')
 axes[1].set_xlabel('Epoch')
 axes[1].set_ylabel('Validation accuracy')
-axes[1].set_title('Val accuracy — Dropout reaches and holds the peak')
+axes[1].set_title('Val accuracy — both end at about 0.93')
 axes[1].legend(loc='lower right')
 axes[1].grid(True, alpha=0.3)
 
@@ -314,20 +315,20 @@ save(fig, "dr_dropout_vs_baseline.png")
 # 5. dr_dropout_rates.png — bar chart of rates 0.1, 0.3, 0.5
 fig, ax = plt.subplots(figsize=(8, 5))
 rates = list(rate_results.keys())
-accs  = list(rate_results.values())
+losses = list(rate_results.values())
 colours = [LIGHT, ACCENT, ORANGE]
-bars = ax.bar([f'rate = {r}' for r in rates], accs,
+bars = ax.bar([f'rate = {r}' for r in rates], losses,
               color=colours, edgecolor='white', linewidth=2)
-for bar, val in zip(bars, accs):
-    ax.text(bar.get_x() + bar.get_width() / 2, val + 0.003,
+for bar, val in zip(bars, losses):
+    ax.text(bar.get_x() + bar.get_width() / 2, val + 0.008,
             f'{val:.3f}', ha='center', va='bottom', fontsize=12,
             fontweight='bold', color=DARK)
-best_idx = int(np.argmax(accs))
+best_idx = int(np.argmin(losses))
 bars[best_idx].set_edgecolor(GREEN)
 bars[best_idx].set_linewidth(3)
-ax.set_ylabel('Final validation accuracy')
-ax.set_title('Choosing the dropout rate — too little leaks, too much underfits')
-ax.set_ylim(min(accs) - 0.02, max(accs) + 0.02)
+ax.set_ylabel('Final validation loss')
+ax.set_title('Final validation loss by dropout rate (lower is better)')
+ax.set_ylim(0, max(losses) + 0.08)
 ax.grid(True, alpha=0.3, axis='y')
 save(fig, "dr_dropout_rates.png")
 
@@ -381,7 +382,7 @@ axes[0].plot(ep, h_base.history['loss'], '-', color=GREY,   lw=2.0, label='No Ba
 axes[0].plot(ep, h_bn.history['loss'],   '-', color=ACCENT, lw=2.4, label='With BatchNorm')
 axes[0].set_xlabel('Epoch')
 axes[0].set_ylabel('Training loss')
-axes[0].set_title('Training loss — BN smooths the curve')
+axes[0].set_title('Training loss — BN falls faster and rises less often')
 axes[0].legend(loc='upper right')
 axes[0].grid(True, alpha=0.3)
 
@@ -389,11 +390,11 @@ axes[1].plot(ep, h_base.history['val_loss'], '-', color=GREY,   lw=2.0, label='N
 axes[1].plot(ep, h_bn.history['val_loss'],   '-', color=ACCENT, lw=2.4, label='With BatchNorm')
 axes[1].set_xlabel('Epoch')
 axes[1].set_ylabel('Validation loss')
-axes[1].set_title('Validation loss — same trend, less wobble')
-axes[1].legend(loc='upper right')
+axes[1].set_title('Validation loss — both still overfit')
+axes[1].legend(loc='upper left')
 axes[1].grid(True, alpha=0.3)
 
-fig.suptitle('BatchNorm reduces noise during training (real lab numbers)', y=1.02)
+fig.suptitle('What BatchNorm changes during training (real lab numbers)', y=1.02)
 fig.tight_layout()
 save(fig, "dr_batchnorm_smoothing.png")
 
@@ -452,7 +453,7 @@ ax.set_xlabel('Epoch')
 ax.set_ylabel('Loss')
 ax.set_title(f'EarlyStopping(patience=5, restore_best_weights=True) — '
              f'stopped after {epochs_run}/200 epochs')
-ax.legend(loc='upper right')
+ax.legend(loc='upper center')
 ax.grid(True, alpha=0.3)
 save(fig, "dr_early_stopping_curves.png")
 
@@ -462,12 +463,12 @@ fig, ax = plt.subplots(figsize=(11.5, 4.6))
 ax.set_xlim(0, 13); ax.set_ylim(0, 6); ax.axis('off')
 
 events = [
-    ('Epoch 15', 'val_loss = 0.170', '↓ best', GREEN, 0),
-    ('Epoch 16', 'val_loss = 0.172', 'count=1', ORANGE, 1),
-    ('Epoch 17', 'val_loss = 0.175', 'count=2', ORANGE, 2),
-    ('Epoch 18', 'val_loss = 0.178', 'count=3', ORANGE, 3),
-    ('Epoch 19', 'val_loss = 0.180', 'count=4', ORANGE, 4),
-    ('Epoch 20', 'val_loss = 0.182', 'STOP — restore epoch 15', RED, 5),
+    ('Epoch 18', 'val_loss = 0.169', '↓ best', GREEN, 0),
+    ('Epoch 19', 'val_loss = 0.174', 'count=1', ORANGE, 1),
+    ('Epoch 20', 'val_loss = 0.177', 'count=2', ORANGE, 2),
+    ('Epoch 21', 'val_loss = 0.179', 'count=3', ORANGE, 3),
+    ('Epoch 22', 'val_loss = 0.181', 'count=4', ORANGE, 4),
+    ('Epoch 23', 'val_loss = 0.184', 'count=5: STOP', RED, 5),
 ]
 
 for i, (lab, vl, note, col, idx) in enumerate(events):
@@ -484,7 +485,7 @@ for i, (lab, vl, note, col, idx) in enumerate(events):
 ax.annotate('', xy=(0.6 + 0.9, 1.85), xytext=(0.6 + 5 * 2.05 + 0.9, 1.85),
             arrowprops=dict(arrowstyle='->', color=GOLD, lw=2.5,
                             connectionstyle="arc3,rad=-0.25"))
-ax.text(6.0, 0.8, 'restore_best_weights=True → rewind to epoch 15',
+ax.text(6.0, 0.8, 'restore_best_weights=True → rewind to epoch 18',
         ha='center', va='center', fontsize=11, color=DARK, fontweight='bold',
         bbox=dict(boxstyle="round,pad=0.4", facecolor=LIGHT, edgecolor=GOLD))
 
@@ -495,7 +496,7 @@ save(fig, "dr_patience_timeline.png")
 print("\n10 dropout / regularisation visuals written to portal/static/lecture_assets/")
 print(f"  baseline:        train={h_base.history['accuracy'][-1]:.3f}, val={h_base.history['val_accuracy'][-1]:.3f}")
 print(f"  dropout(0.3):    val_loss {h_base.history['val_loss'][-1]:.3f} → {h_drop.history['val_loss'][-1]:.3f}")
-print(f"  rates 0.1/0.3/0.5: {[f'{v:.3f}' for v in rate_results.values()]}")
+print(f"  rates 0.1/0.3/0.5 val_loss: {[f'{v:.3f}' for v in rate_results.values()]}")
 print(f"  batchnorm:       val_loss = {h_bn.history['val_loss'][-1]:.3f}")
 print(f"  combined BN+DO:  val_acc = {h_combined.history['val_accuracy'][-1]:.3f}")
 print(f"  early stopping:  ran {epochs_run}/200 epochs, best @ {best_epoch + 1}")

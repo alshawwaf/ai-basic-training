@@ -54,7 +54,7 @@ print(chat("What Sigma rules should I deploy?"))</code></pre>
             <tr><td>Ollama (small models)</td><td>4K-32K tokens</td><td>~3,000-24,000 words</td></tr>
         </tbody>
     </table>
-    <p>When the conversation exceeds the context window, you must truncate older messages. Common strategies: drop the oldest turns, summarise the conversation so far, or keep only the system prompt and last N turns.</p>
+    <p>What happens when the conversation exceeds the context window depends on the provider: the Claude API returns an error, Ollama drops the oldest messages and carries on. So shorten the history before that. Common strategies: drop the oldest turns, summarise the conversation so far, or keep only the system prompt and last N turns.</p>
 </div>
 
 <div class="card">

@@ -25,7 +25,7 @@ for i, c in enumerate(counts):
 ax.set_xticks(range(10))
 ax.set_xlabel("Digit class", family="monospace")
 ax.set_ylabel("Number of samples", family="monospace")
-ax.set_title("Digits dataset — balanced (~178 per class, ratio 1.0:1)",
+ax.set_title("Digits dataset — balanced (174 to 183 per class, ratio 1.05:1)",
              fontsize=11, family="monospace")
 ax.set_ylim(0, max(counts) * 1.15)
 ax.grid(axis="y", alpha=0.3)
@@ -44,7 +44,7 @@ for bar, v in zip(bars, values):
     ax.text(bar.get_x() + bar.get_width() / 2, v + 150, f"{v:,}",
             ha="center", fontsize=12, family="monospace")
 ax.set_ylabel("Number of samples", family="monospace")
-ax.set_title("Real security dataset — 19:1 imbalance (95% / 5%)",
+ax.set_title("Example security dataset — 19:1 imbalance (95% / 5%)",
              fontsize=11, family="monospace")
 ax.set_ylim(0, max(values) * 1.2)
 ax.grid(axis="y", alpha=0.3)

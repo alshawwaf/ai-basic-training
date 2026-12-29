@@ -2,18 +2,18 @@
 {% block content %}
 <div class="card">
     <h3>n_estimators: More Trees, Diminishing Returns</h3>
-    <p>Adding trees always reduces variance, but the improvement shrinks quickly. The "elbow" where accuracy plateaus is typically around 100&ndash;200 trees.</p>
+    <p>Adding trees always reduces variance, but the improvement shrinks quickly. The "elbow" is where accuracy starts to plateau. In this lesson it means the smallest forest within 0.5% of the best score: 50 trees.</p>
     <table class="info-table">
         <thead><tr><th>n_estimators</th><th>Accuracy gain in this lesson</th><th>Training time</th></tr></thead>
         <tbody>
-            <tr><td>1 &rarr; 10</td><td>+9.5 points</td><td>Low</td></tr>
-            <tr><td>10 &rarr; 50</td><td>+1.5 points</td><td>Moderate</td></tr>
-            <tr><td>50 &rarr; 100</td><td>+0.7 points</td><td>Moderate</td></tr>
-            <tr><td>100 &rarr; 500</td><td>+0.2 points</td><td>High</td></tr>
-            <tr><td>500 &rarr; 1000</td><td>none</td><td>Very high</td></tr>
+            <tr><td>1 &rarr; 10</td><td>+8.4 points</td><td>Low</td></tr>
+            <tr><td>10 &rarr; 50</td><td>+2.5 points</td><td>Moderate</td></tr>
+            <tr><td>50 &rarr; 100</td><td>+0.2 points</td><td>Moderate</td></tr>
+            <tr><td>100 &rarr; 500</td><td>+0.1 points</td><td>High</td></tr>
+            <tr><td>500 &rarr; 1000</td><td>none (-0.1)</td><td>Very high</td></tr>
         </tbody>
     </table>
-    <p>Beyond the elbow, you are paying CPU time for negligible accuracy gains.</p>
+    <p>Beyond the elbow, you are paying CPU time for tiny accuracy gains. Treat the elbow as the minimum and 100 trees, the scikit-learn default, as the normal choice: the score then depends less on the seed.</p>
 </div>
 
 <div class="card">
@@ -40,24 +40,23 @@ for n in n_trees:
         <thead><tr><th>max_features</th><th>Trees use</th><th>Effect</th></tr></thead>
         <tbody>
             <tr><td><code>None</code> (all)</td><td>All features at every split</td><td>Trees are similar &rarr; worse ensemble</td></tr>
-            <tr><td><code>'sqrt'</code> (default)</td><td>&radic;13 &asymp; 3.6 &rarr; 3 features</td><td>Good diversity; most common choice</td></tr>
-            <tr><td><code>'log2'</code></td><td>log&#8322;(13) &asymp; 3.7 &rarr; 3 features</td><td>The same as <code>'sqrt'</code> here; more aggressive diversity when there are many features</td></tr>
-            <tr><td><code>0.5</code></td><td>50% of features</td><td>Good for high-dimensional data</td></tr>
+            <tr><td><code>'sqrt'</code> (default)</td><td>&radic;7 &asymp; 2.6 &rarr; 2 features</td><td>Good diversity; most common choice</td></tr>
+            <tr><td><code>'log2'</code></td><td>log&#8322;(7) &asymp; 2.8 &rarr; 2 features</td><td>The same as <code>'sqrt'</code> here; more aggressive diversity when there are many features</td></tr>
+            <tr><td><code>0.5</code></td><td>50% of features &rarr; 3</td><td>Less diversity than <code>'sqrt'</code></td></tr>
         </tbody>
     </table>
-    <p>For the PE file data (13 features), <code>max_features='sqrt'</code> means 3 features per split.</p>
+    <p>For the PE file data (7 features), <code>max_features='sqrt'</code> means 2 features per split. The settings from 2 to 5 have the best OOB scores (0.837 to 0.839); 1 feature and all 7 features drop to 0.834.</p>
 </div>
 
 <div class="card">
     <h3>Finding the Sweet Spot</h3>
-    <pre><code class="language-python"># Identify the elbow: where adding more trees gives < 0.1% improvement
-prev_acc = 0
+    <pre><code class="language-python"># Identify the elbow: the smallest forest within 0.5% of the best accuracy
+best = max(acc for n, acc, t in results)
+elbow = next(n for n, acc, t in results if best - acc < 0.005)
 for n, acc, t in results:
-    gain = acc - prev_acc
-    marker = " <-- elbow" if 0 < gain < 0.001 else ""
-    print(f"n={n:>4d}  acc={acc:.4f}  gain={gain:+.4f}{marker}")
-    prev_acc = acc</code></pre>
-    <p>Pick the n_estimators value at the elbow. In a real-time malware scanning pipeline, inference speed matters as much as accuracy. A 500-tree forest takes 5x longer to predict than a 100-tree forest for a tiny accuracy gain.</p>
+    marker = " <-- elbow" if n == elbow else ""
+    print(f"n={n:>4d}  acc={acc:.4f}  below best={best - acc:.4f}{marker}")</code></pre>
+    <p>Never go below the elbow: 50 trees here. In a real-time malware scanning pipeline, inference speed matters as much as accuracy. A 500-tree forest takes 5x longer to predict than a 100-tree forest for a tiny accuracy gain.</p>
 </div>
 {% endblock %}
 

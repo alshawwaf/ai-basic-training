@@ -2,8 +2,8 @@
 Generate visuals for the four CNN lectures (Stage 3.3).
     python portal/static/lecture_assets/_generate_convolutional_networks.py
 
-Trains the same Dense baseline and 2-conv CNN on MNIST that the
-Stage 3.3 solution_*.py files use, then renders 10 visuals (image vs
+Trains the same Dense baseline and CNNs that the Stage 3.3 solution_*.py
+files use (first 6,000 MNIST training images, same seeds), then renders 10 visuals (image vs
 flat vector, parameter comparison, shuffled-pixels demo, filter sliding,
 max-pooling, shape trace, full architecture, real training curves,
 CNN vs Dense bar chart, synthetic malware-family fingerprints).
@@ -53,9 +53,10 @@ def save(fig, name):
 
 # ── Load MNIST ────────────────────────────────────────────────────────────────
 print("\n  → loading MNIST ...")
-np.random.seed(42)
-tf.random.set_seed(42)
+keras.utils.set_random_seed(42)
+tf.config.experimental.enable_op_determinism()
 (X_train, y_train), (X_test, y_test) = keras.datasets.mnist.load_data()
+X_train, y_train = X_train[:6000], y_train[:6000]   # same 6,000 images as the labs
 X_train = X_train.astype('float32') / 255.0
 X_test  = X_test.astype('float32')  / 255.0
 X_train_4d = X_train[..., np.newaxis]
@@ -112,7 +113,7 @@ ax.set_title('Parameter cost — Dense vs Conv2D for the same MNIST input')
 ax.set_ylim(0, max(counts) * 1.15)
 ax.grid(True, alpha=0.3, axis='y')
 ratio = counts[0] / counts[1]
-ax.text(0.5, 0.85, f'Dense uses {ratio:.0f}× more parameters',
+ax.text(0.73, 0.55, f'Dense uses {ratio:.0f}× more parameters',
         ha='center', fontsize=12, color=ORANGE, fontweight='bold',
         transform=ax.transAxes)
 save(fig, "cnn_dense_vs_cnn_params.png")
@@ -125,14 +126,14 @@ perm = np.random.permutation(784)
 shuffled_img = flat[perm].reshape(28, 28)
 
 axes[0].imshow(img, cmap='gray', interpolation='nearest')
-axes[0].set_title('Original — humans see "7"', color=ACCENT, fontsize=12)
+axes[0].set_title(f'Original — humans see "{y_test[sample_idx]}"', color=ACCENT, fontsize=12)
 axes[0].set_xticks([]); axes[0].set_yticks([])
 
 axes[1].imshow(shuffled_img, cmap='gray', interpolation='nearest')
 axes[1].set_title('Same pixels, shuffled positions', color=RED, fontsize=12)
 axes[1].set_xticks([]); axes[1].set_yticks([])
 
-fig.suptitle('Dense scores ≈ identically on both — it has no spatial awareness',
+fig.suptitle('Trained on either version, Dense scores about the same',
              y=1.02, fontsize=12)
 fig.tight_layout()
 save(fig, "cnn_shuffled_pixels.png")
@@ -144,7 +145,7 @@ save(fig, "cnn_shuffled_pixels.png")
 
 # 4. cnn_filter_slide.png — 3×3 filter sliding over a 6×6 input, three positions
 fig, ax = plt.subplots(figsize=(11, 5.6))
-ax.set_xlim(0, 14); ax.set_ylim(0, 7); ax.axis('off')
+ax.set_xlim(0, 12.5); ax.set_ylim(0.3, 5.8); ax.axis('off')
 
 # Input grid (6×6)
 grid_x0, grid_y0 = 0.5, 0.5
@@ -174,7 +175,7 @@ for top_i, top_j, col in positions:
 
 # Filter (3×3) on the right
 filt_x0 = 5.6
-ax.text(filt_x0 + 1.5 * cell, grid_y0 + 5.6 * cell,
+ax.text(filt_x0 + 1.5 * cell, grid_y0 + 5 * cell + 0.15,
         '3 × 3 filter (shared weights)',
         ha='center', fontsize=10, color=ACCENT)
 filt_vals = np.array([[1, 0, -1], [2, 0, -2], [1, 0, -1]])
@@ -189,17 +190,18 @@ for i in range(3):
 
 # Output grid (4×4) — small
 out_x0 = 9.5
-ax.text(out_x0 + 2 * cell, grid_y0 + 5.6 * cell,
+ax.text(out_x0 + 2 * cell, grid_y0 + 5 * cell + 0.15,
         '4 × 4 output map', ha='center', fontsize=10, color=DARK)
-np.random.seed(8)
-out_vals = np.random.randint(-5, 8, (4, 4))
+# real result of the convolution (bias = 0), so readers can check the numbers
+out_vals = np.array([[(input_vals[i:i + 3, j:j + 3] * filt_vals).sum()
+                      for j in range(4)] for i in range(4)])
 for i in range(4):
     for j in range(4):
         v = out_vals[i, j]
-        ax.add_patch(Rectangle((out_x0 + j * cell, grid_y0 + (3 - i) * cell),
+        ax.add_patch(Rectangle((out_x0 + j * cell, grid_y0 + (4 - i) * cell),
                                cell, cell, facecolor=LIGHT, edgecolor='white', lw=1))
         ax.text(out_x0 + j * cell + cell / 2,
-                grid_y0 + (3 - i) * cell + cell / 2,
+                grid_y0 + (4 - i) * cell + cell / 2,
                 str(v), ha='center', va='center', fontsize=9, color=DARK)
 
 # Highlight where each filter position lands in the output
@@ -207,12 +209,12 @@ out_positions = [(0, 0, ORANGE), (1, 2, GREEN), (3, 3, VIOLET)]
 for oi, oj, col in out_positions:
     if oi < 4 and oj < 4:
         x_ = out_x0 + oj * cell
-        y_ = grid_y0 + (3 - oi) * cell
+        y_ = grid_y0 + (4 - oi) * cell
         ax.add_patch(Rectangle((x_, y_), cell, cell,
                                facecolor='none', edgecolor=col, lw=2.4))
 
 # Annotation
-ax.text(7.0, 6.4, 'every position = same filter weights × local 3×3 patch + bias',
+ax.text(6.4, 5.2, 'each output cell = sum of (filter weights × 3×3 patch) + bias   (bias = 0 here)',
         ha='center', fontsize=11, color=DARK,
         bbox=dict(boxstyle="round,pad=0.4", facecolor=LIGHT, edgecolor=GREY))
 
@@ -264,7 +266,7 @@ ax.annotate('', xy=(7.6, 2.7), xytext=(5.2, 2.7),
             arrowprops=dict(arrowstyle='->', color=DARK, lw=2))
 ax.text(6.4, 3.1, 'MaxPool(2,2)', ha='center', fontsize=11, color=DARK,
         fontweight='bold')
-ax.text(6.4, 2.4, 'keep max\nof each block', ha='center', fontsize=9,
+ax.text(6.4, 2.5, 'keep max\nof each block', ha='center', va='top', fontsize=9,
         color=GREY, style='italic')
 
 # Output 2×2
@@ -293,14 +295,14 @@ save(fig, "cnn_max_pooling.png")
 
 # 6. cnn_shape_trace.png — Shape trace Conv → Pool → Conv → Pool
 fig, ax = plt.subplots(figsize=(13, 4.4))
-ax.set_xlim(0, 14); ax.set_ylim(0, 5); ax.axis('off')
+ax.set_xlim(-0.2, 14.2); ax.set_ylim(0.3, 4); ax.axis('off')
 
 stages = [
     ("Input\n(28, 28, 1)", 1.0, GREY, "greyscale image"),
     ("Conv2D(32)\n(26, 26, 32)", 4.0, ACCENT, "28 - 3 + 1 = 26\n32 filters"),
     ("MaxPool(2,2)\n(13, 13, 32)", 7.0, ORANGE, "26 / 2 = 13\nhalf the size"),
     ("Conv2D(64)\n(11, 11, 64)", 10.0, ACCENT, "13 - 3 + 1 = 11\n64 filters"),
-    ("MaxPool(2,2)\n(5, 5, 64)", 13.0, ORANGE, "11 / 2 = 5\nhalf again"),
+    ("MaxPool(2,2)\n(5, 5, 64)", 13.0, ORANGE, "11 / 2 = 5.5 → 5\nrounded down"),
 ]
 for label, x_, col, sub in stages:
     ax.add_patch(FancyBboxPatch((x_ - 1.0, 1.8), 2.0, 1.6,
@@ -315,7 +317,7 @@ for i in range(4):
                 xytext=(stages[i][1] + 1.0, 2.6),
                 arrowprops=dict(arrowstyle='->', color=DARK, lw=1.8))
 
-ax.set_title('Shape trace through one CNN block: Conv shrinks by (k − 1), Pool halves',
+ax.set_title('Shape trace through two CNN blocks: Conv shrinks by (k − 1), Pool halves',
              pad=12)
 save(fig, "cnn_shape_trace.png")
 
@@ -363,7 +365,7 @@ save(fig, "cnn_full_architecture.png")
 
 # 8. cnn_training_curves.png + 9. cnn_vs_dense_accuracy.png
 print("\n  → training Dense baseline (3 epochs, fast) ...")
-np.random.seed(42); tf.random.set_seed(42)
+keras.utils.set_random_seed(42)
 m_dense = keras.Sequential([
     keras.layers.Dense(128, activation='relu', input_shape=(784,)),
     keras.layers.Dense(10,  activation='softmax'),
@@ -376,7 +378,7 @@ _, dense_acc = m_dense.evaluate(X_test_flat, y_test, verbose=0)
 print(f"     Dense test accuracy = {dense_acc:.4f}")
 
 print("\n  → training 2-conv CNN (5 epochs) ...")
-np.random.seed(42); tf.random.set_seed(42)
+keras.utils.set_random_seed(42)
 m_cnn = keras.Sequential([
     keras.layers.Conv2D(32, (3, 3), activation='relu', input_shape=(28, 28, 1)),
     keras.layers.MaxPooling2D((2, 2)),
@@ -394,7 +396,7 @@ _, cnn_acc = m_cnn.evaluate(X_test_4d, y_test, verbose=0)
 print(f"     CNN test accuracy = {cnn_acc:.4f}")
 
 print("\n  → training 3-conv CNN (5 epochs) ...")
-np.random.seed(42); tf.random.set_seed(42)
+keras.utils.set_random_seed(42)
 m_cnn3 = keras.Sequential([
     keras.layers.Conv2D(32, (3, 3), activation='relu', input_shape=(28, 28, 1)),
     keras.layers.MaxPooling2D((2, 2)),
@@ -427,10 +429,12 @@ axes[1].plot(ep, h_cnn.history['val_accuracy'], '-s', color=RED,    lw=2.4, labe
 axes[1].set_xlabel('Epoch'); axes[1].set_ylabel('Accuracy')
 axes[1].set_title(f'CNN accuracy — final test = {cnn_acc:.3f}')
 axes[1].legend(loc='lower right')
-axes[1].set_ylim(0.96, 1.001)
+axes[1].set_ylim(0.70, 1.005)
+for a in axes:
+    a.set_xticks(list(ep))
 axes[1].grid(True, alpha=0.3)
 
-fig.suptitle('Real 2-conv CNN training on MNIST (5 epochs, batch=128)', y=1.02)
+fig.suptitle('Real 2-conv CNN training on 6,000 MNIST images (5 epochs, batch=128)', y=1.02)
 fig.tight_layout()
 save(fig, "cnn_training_curves.png")
 
@@ -447,13 +451,13 @@ for bar, a, n in zip(bars, accs, counts):
     ax.text(bar.get_x() + bar.get_width() / 2, a + 0.001,
             f'{a:.4f}', ha='center', va='bottom', fontsize=12,
             fontweight='bold', color=DARK)
-    ax.text(bar.get_x() + bar.get_width() / 2, 0.962,
+    ax.text(bar.get_x() + bar.get_width() / 2, 0.857,
             f'{n:,} params', ha='center', va='bottom', fontsize=9,
             color='white', fontweight='bold')
 
 ax.set_ylabel('MNIST test accuracy')
-ax.set_ylim(0.96, 1.0)
-ax.set_title('CNN beats Dense even with similar parameter counts')
+ax.set_ylim(0.85, 1.0)
+ax.set_title('The CNN beats the Dense baseline (trained on 6,000 images)')
 ax.grid(True, alpha=0.3, axis='y')
 save(fig, "cnn_vs_dense_accuracy.png")
 
@@ -482,11 +486,9 @@ def make_trojan(size=64, rng=None):
     return rng.integers(0, 256, (size, size), dtype=np.uint8)
 
 def make_rootkit(size=64):
-    rows = []
-    for i in range(size):
-        v = 200 if (i // 4) % 2 == 0 else 60
-        rows.append(np.full(size, v, dtype=np.uint8))
-    return np.array(rows)
+    # vertical bands, as in the lab
+    cols = [200 if (i // 4) % 2 == 0 else 60 for i in range(size)]
+    return np.tile(np.array(cols, dtype=np.uint8), (size, 1))
 
 fig, axes = plt.subplots(1, 4, figsize=(14, 4))
 fams = [
@@ -501,7 +503,7 @@ for ax, (name, im, sub) in zip(axes, fams):
     ax.set_xlabel(sub, fontsize=9, color=GREY, style='italic')
     ax.set_xticks([]); ax.set_yticks([])
 
-fig.suptitle('Four malware families — same CNN architecture, different visual fingerprints',
+fig.suptitle('Four invented patterns, named after malware types: different visual fingerprints',
              y=1.02)
 fig.tight_layout()
 save(fig, "cnn_malware_families.png")

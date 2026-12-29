@@ -81,7 +81,7 @@ for i in range(8):
                 fontsize=7, color=color, family="monospace")
 plt.colorbar(im, ax=ax, fraction=0.046, pad=0.04)
 
-# Right panel: top 3 most predictive pixels highlighted on a digit
+# Right panel: the 3 pixels with the highest correlation highlighted on a digit
 ax = axes[1]
 sample_3 = digits.images[digits.target == 3][0]
 ax.imshow(sample_3, cmap="gray_r")
@@ -90,9 +90,10 @@ for idx in top_indices:
     r, c = idx // 8, idx % 8
     ax.add_patch(plt.Rectangle((c - 0.5, r - 0.5), 1, 1,
                                fill=False, edgecolor=ACCENT, linewidth=2.5))
-    ax.text(c, r - 0.85, f"#{idx}", ha="center", va="center",
-            fontsize=8, color=ACCENT, family="monospace", weight="bold")
-ax.set_title("top-3 predictive pixels on a real 3",
+    ax.text(c - 0.65, r, f"#{idx}", ha="right", va="center",
+            fontsize=8, color=ACCENT, family="monospace", weight="bold",
+            bbox=dict(boxstyle="round,pad=0.15", facecolor="white", edgecolor="none"))
+ax.set_title("top-3 correlated pixels on a real 3",
              fontsize=10, family="monospace", color=ACCENT)
 ax.axis("off")
 
@@ -109,15 +110,15 @@ for i in range(8):
         idx = i * 8 + j
         ax.text(j, i, str(idx), ha="center", va="center",
                 fontsize=10, color=ACCENT, family="monospace")
-# Highlight pixel 43 (row 5, col 3)
-r, c = 43 // 8, 43 % 8
+# Highlight pixel 52 (row 6, col 4)
+r, c = 52 // 8, 52 % 8
 ax.add_patch(plt.Rectangle((c - 0.5, r - 0.5), 1, 1,
                            fill=False, edgecolor=RED, linewidth=2.5))
 ax.set_xticks(range(8))
 ax.set_yticks(range(8))
 ax.set_xlabel("col = i % 8", family="monospace")
 ax.set_ylabel("row = i // 8", family="monospace")
-ax.set_title("Pixel index to row/col\n(pixel_43 = row 5, col 3)",
+ax.set_title("Pixel index to row/col\n(pixel_52 = row 6, col 4)",
              fontsize=11, family="monospace", color=RED)
 plt.tight_layout()
 plt.savefig(OUT / "model_sees_index_grid.png", **SAVE)
@@ -142,12 +143,12 @@ ax.set_title("Digits: first 10 pixel values     ->     label = 0",
 # Bottom: security flat vector
 ax = axes[1]
 ax.imshow(np.ones((1, 9)), cmap="gray_r", vmin=0, vmax=20, aspect="auto")
-sec_vals = ["1048576", "443", "2.4", "14", "0", "3", "1", "0.87", "2048"]
+sec_vals = ["1048576", "443", "2.4", "1024", "0", "3", "1", "0.87", "1024"]
 sec_names = ["bytes", "port", "secs", "pkts", "rst", "syn", "fin", "entropy", "size"]
 for k, (v, name) in enumerate(zip(sec_vals, sec_names)):
     ax.text(k, -0.05, v, ha="center", va="center",
             fontsize=10, color=ACCENT, family="monospace")
-    ax.text(k, 0.45, name, ha="center", va="center",
+    ax.text(k, 0.3, name, ha="center", va="center",
             fontsize=8, color="#666", family="monospace", style="italic")
 ax.set_xticks([])
 ax.set_yticks([])

@@ -1,9 +1,9 @@
 """
 Explore — What Is a Model?
 ==========================
-A "model" is just a small bag of numbers. For linear regression that
-bag has exactly TWO numbers: a weight and a bias. Together they describe
-a single straight line:
+A "model" is just a small bag of numbers. For linear regression with one
+input that bag has exactly TWO numbers: a weight and a bias. Together
+they describe a single straight line:
 
     response_time = (weight * requests_per_second) + bias
 
@@ -33,7 +33,7 @@ import matplotlib.pyplot as plt
 from matplotlib.widgets import Slider, Button
 from sklearn.linear_model import LinearRegression
 
-if "agg" in plt.get_backend().lower():
+if plt.get_backend().lower() == "agg":
     print("ERROR: Non-interactive matplotlib backend detected.")
     print("Run from a normal terminal: python explore_model_knobs.py")
     sys.exit(1)
@@ -127,7 +127,7 @@ plt.show()
 print()
 print("Takeaway: a 'trained model' is nothing more than the numeric values")
 print("of its parameters. Linear regression: 2 numbers. The digits classifier")
-print("you met in lesson 1.1: ~640 numbers. GPT-4: a few hundred billion.")
+print("you met in lesson 1.1: 650 numbers. GPT-3: 175 billion.")
 print("Same idea, different scale.")
 print()
 print("The algorithm's job is to PICK those numbers. Once it has, the")

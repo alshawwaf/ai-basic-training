@@ -1,22 +1,31 @@
 # Visualising Your Data
 
+> Read this guide fully before opening the lab.
+
 ---
 
 ## What You Will Learn
 
-- Why visual inspection catches problems that statistics miss
-- How to reserve a grid of panels with `plt.subplots()`
-- How to display numeric arrays as images with `ax.imshow()`
-- How to add titles and labels, and control layout with `plt.tight_layout()`
-- How to build a reusable function that plots sample grids
+- How matplotlib creates figure grids with `subplots()`
+- How to render a NumPy array as a greyscale image with `imshow()`
+- Why visual inspection before training is not optional
+- How to compute average images per class — and what they predict about model difficulty
 
 ---
 
 ## Concept: Always Look at Your Data
 
 > "If you haven't looked at your data, you don't understand your data."
+> — A lesson most ML practitioners learn the hard way.
 
-Statistics alone won't catch mislabelled samples, corrupted rows, or sensor artifacts a model could latch onto instead of the real signal. You have to *see* examples. In security this matters twice over: visual inspection is how you confirm your training data isn't quietly tied to one network, time window, or capture host.
+You cannot catch data problems by looking at statistics alone. You need to see examples. Problems that visual inspection catches:
+
+- **Mislabelled samples** — a digit 7 labelled as 1; a benign file labelled malicious
+- **Corrupted data** — broken log entries that look like all-zero rows
+- **Poisoned data** — an attacker slipped false samples into your training set
+- **Unexpected patterns** — all samples of class 8 happen to come from one sensor, giving the model an artifact to exploit instead of learning the real signal
+
+In security you have an additional concern: if your training data contains data from a specific network or time period, visually checking it confirms you are not accidentally building a model that works only for that context.
 
 ---
 
@@ -118,8 +127,8 @@ The `cmap` is the only knob that decides what colours come out. The same digit, 
 |---|---|---|
 | `"gray_r"` | white &rarr; black | digits, scanned text |
 | `"gray"` | black &rarr; white | astronomy, MRI scans |
-| `"hot"` | black &rarr; red &rarr; yellow | heatmaps, feature importance |
-| `"viridis"` | dark blue &rarr; green &rarr; yellow | scientific data (perceptually uniform) |
+| `"hot"` | black &rarr; red &rarr; yellow &rarr; white | heatmaps, feature importance |
+| `"viridis"` | purple &rarr; blue &rarr; green &rarr; yellow | scientific data (perceptually uniform) |
 
 ---
 
@@ -206,27 +215,72 @@ class_images = digits.images[digits.target == digit]
 class_rows = df[df["target"] == digit]
 ```
 
-You will use this in every lesson.
+You will use this again in Lesson 1.3.
 
 ---
 
 ## Concept: Average Images — Predicting Model Difficulty
 
-Average all images of digit 3 together, pixel by pixel, and you get a *prototype* — the typical shape of a 3.
+If you average all images of digit 3 together, pixel by pixel, you get a "prototype" — the typical shape of a 3.
 
 ```python
 mean_image = digits.images[digits.target == 3].mean(axis=0)
-# axis=0 averages across samples → result shape (8, 8)
+
+# axis=0 means: average across the first axis (samples)
+# result shape: (8, 8) — one value per pixel position
 ```
 
-Compare two prototypes pairwise. The smaller the pixel difference between them, the more often the model will mix those classes up:
+**Why this is useful:**
 
-| Pair | Pixel difference | What it predicts |
-|---|---|---|
-| `proto(3)` vs `proto(8)` | **LOW** | model will confuse 3 and 8 |
-| `proto(0)` vs `proto(1)` | **HIGH** | model will separate them easily |
+Two prototypes that look nearly identical mean the model will struggle to separate those classes. The model has to find subtle pixel-level differences to distinguish them.
 
-You can predict the worst confusion-matrix cells before training anything — and verify it in Lesson 1.5.
+<div class="lecture-visual">
+  <img src="/static/lecture_assets/average_digits_per_class.png" alt="Ten blurry greyscale images in a row, the average of all samples of each digit from 0 to 9">
+  <div class="vis-caption">The average image of each digit. Compare 3 with 9, and 1 with 8.</div>
+</div>
+
+The prototypes of 3 and 9 share the top curve and the right side. A 1 and an 8 both put their ink in the middle columns.
+
+Pairs with similar prototypes tend to be the ones the model confuses. We checked this with a logistic regression trained on 20 different 80/20 splits. The 15 most similar pairs produced 169 of the 267 mistakes, and the 15 least similar pairs produced 23. It is a tendency, not a rule: 1 and 8 were confused most often (39 mistakes), but 5 and 9 came second (25 mistakes) although their prototypes rank only 12th in similarity.
+
+**Average images → predict model confusion**
+
+For each digit, take the mean of every sample of that class. The result is a *prototype* — what that digit looks like "on average". Then compare prototypes pairwise:
+
+| All samples of… | Average together →       | Prototype  | Compared to | Pixel difference | What it tells you               |
+|:----------------|:-------------------------|:-----------|:------------|:-----------------|:--------------------------------|
+| digit **3**     | `mean(axis=0)` per class | `proto(3)` | `proto(9)`  | **LOW** (1.59)   | the model may confuse 3 and 9   |
+| digit **3**     | `mean(axis=0)` per class | `proto(3)` | `proto(4)`  | **HIGH** (3.97)  | the model separates them easily |
+
+The pixel difference is the mean absolute difference per pixel, on the 0 to 16 scale. The lower it is, the more likely the model is to mix those two classes up.
+
+---
+
+## What Each Task Asks You to Do
+
+### Task 1: One sample per class (1×10 grid)
+
+Create a 1-row, 10-column figure. For each digit 0–9, show one example image with the digit number as the panel title.
+
+Use: `digits.images[digits.target == digit][0]` — the `[0]` at the end takes the first example.
+
+### Task 2: Two samples per class (2×10 grid)
+
+Create a 2-row, 10-column figure. Show two different examples of each digit.
+
+The key: `zip(axes, samples[:2])` pairs the two rows of the `axes` grid with the first two sample images. `axes` has shape `(2, 10)` — iterating over it gives you `axes[0]` (first row) then `axes[1]` (second row).
+
+This shows how much variation exists within a single class — the model must generalise across all that variation.
+
+### Task 3: Average image per class (1×10 grid)
+
+For each digit, compute the mean across all its images using `.mean(axis=0)`. Plot the results.
+
+After this, identify visually which digit pairs look most alike.
+
+### Task 4: Find the most similar class pair (Bonus)
+
+Compute the mean absolute difference between every pair of average images. A low difference marks a pair the model may confuse. Print the top 3. You should get (3, 9) at 1.59, (1, 8) at 1.70 and (8, 9) at 1.77.
 
 ---
 
@@ -236,7 +290,16 @@ You can predict the worst confusion-matrix cells before training anything — an
 `axes` is a 2D array — you need `axes[row][col]` not `axes[col]`. When iterating with `zip(axes, samples[:2])`, the variable from `axes` is already the full row — use `row[digit]` to get the individual panel.
 
 **Plot window appears but is blank**
-`plt.tight_layout()` must come before `plt.show()`. Also make sure you called `ax.imshow()` before `plt.show()`.
+Nothing was drawn before the window opened: `ax.imshow()` must come before `plt.show()`. If the saved picture is blank, `plt.savefig()` came after `plt.show()`.
 
 **`savefig` gives a `FileNotFoundError`**
-The directory in the save path must already exist. Run from the repo root so the path resolves correctly.
+The folder in the save path must already exist. The lab uses plain file names, so its pictures land in the folder you run the script from.
+
+---
+
+## Where next
+
+- **Do the lab:** [Lab 4: Visualising Your Data](handson.md)
+- **Solution script:** [solution_visualise.py](solution_visualise.py)
+- **Next exercise:** [What the Model Actually Sees](../5_what_model_sees/lecture.md)
+- **Lesson index:** [Lesson 1.1: What is Machine Learning?](../../README.md)

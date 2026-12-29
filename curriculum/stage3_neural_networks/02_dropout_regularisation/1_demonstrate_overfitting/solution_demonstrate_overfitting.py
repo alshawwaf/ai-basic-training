@@ -6,6 +6,9 @@
 #
 # Prerequisite: pip install tensorflow scikit-learn matplotlib
 
+import os
+os.environ['TF_ENABLE_ONEDNN_OPTS'] = '0'   # set before importing tensorflow: fewer differences between PCs
+
 import numpy as np
 import matplotlib.pyplot as plt
 import tensorflow as tf
@@ -18,14 +21,16 @@ print("=" * 60)
 print("EXERCISE 1 — Demonstrate Overfitting")
 print("=" * 60)
 
-np.random.seed(42)
-tf.random.set_seed(42)
+keras.utils.set_random_seed(42)                  # Python, NumPy and TensorFlow seeds
+tf.config.experimental.enable_op_determinism()   # same run, same numbers
 
 # ── Dataset setup ────────────────────────────────────────────────────────────────
-# 8000 samples, 15 features, 8% attacks — more imbalanced than lesson 9
+# Same data as Lesson 3.1: 2000 samples, 10 features, 10% attacks.
+# flip_y=0.05 gives 5% of the rows a random label. A big network can only
+# get those rows right by memorising them, which is what makes it overfit.
 X, y = make_classification(
-    n_samples=8000, n_features=15, n_informative=10, n_redundant=3,
-    weights=[0.92, 0.08], flip_y=0.03, random_state=42
+    n_samples=2000, n_features=10, n_informative=6,
+    weights=[0.9, 0.1], flip_y=0.05, random_state=42
 )
 X_train, X_test, y_train, y_test = train_test_split(
     X, y, test_size=0.2, random_state=42, stratify=y
@@ -39,13 +44,14 @@ print(f"Training samples: {len(X_train)} | Input features: {input_dim}")
 print(f"Attack rate: {y.mean()*100:.1f}%")
 
 # ── TASK 1 — Build and Train the Large Network ──────────────────────────────────
-# 3 x Dense(256) = ~133k parameters trained on ~5,100 samples (after val split).
-# That is ~26 parameters per sample — the model has enough capacity to
+# 3 x Dense(256) = ~135k parameters trained on 1,280 samples (after val split).
+# That is ~105 parameters per sample — the model has enough capacity to
 # memorise every training example, including random noise.
 print("\n" + "=" * 60)
 print("TASK 1 — Build and Train the Large Network (3 x Dense(256))")
 print("=" * 60)
 
+keras.utils.set_random_seed(42)
 model = keras.Sequential([
     keras.layers.Dense(256, activation='relu', input_shape=(input_dim,)),
     keras.layers.Dense(256, activation='relu'),
@@ -60,8 +66,8 @@ print(f"Total parameters: {model.count_params():,}")
 history = model.fit(
     X_train_s, y_train,
     epochs=50,
-    batch_size=64,
-    validation_split=0.15,
+    batch_size=32,
+    validation_split=0.2,
     verbose=0
 )
 
@@ -72,7 +78,7 @@ print(f"Final val accuracy:   {final_val_acc:.4f}")
 
 # ── TASK 2 — Plot the Diverging Curves ───────────────────────────────────────────
 # In a healthy run, train and val loss track each other.
-# Here, val_loss starts rising after ~10-20 epochs while train_loss keeps falling.
+# Here, val_loss starts rising after epoch 2 while train_loss keeps falling.
 # This divergence IS the overfitting signal.
 print("\n" + "=" * 60)
 print("TASK 2 — Plot the Diverging Curves")
@@ -95,12 +101,13 @@ axes[1].set_title('Train vs Val Accuracy')
 axes[1].legend()
 
 plt.tight_layout()
-plt.savefig('lesson10_ex1_overfitting.png')
+plt.savefig('lesson3_2_ex1_overfitting.png')
 plt.show()
-print("Plot saved to lesson10_ex1_overfitting.png")
+print("Plot saved to lesson3_2_ex1_overfitting.png")
 
 # ── TASK 3 — Measure the Gap ────────────────────────────────────────────────────
-# Accuracy gap > 0.03 is significant. Loss gap > 0.05 is clearly overfitting.
+# Accuracy gap > 0.05 is significant. A loss gap has no such limit: what counts
+# is that it grows after the epoch with the lowest val_loss.
 # These numbers become your baseline to compare against in exercises 2-4.
 print("\n" + "=" * 60)
 print("TASK 3 — Measure the Gap")
@@ -113,20 +120,18 @@ print(f"Train accuracy:  {final_train_acc:.4f}  | Val accuracy:  {final_val_acc:
 print(f"Accuracy gap (train - val): {acc_gap:.4f}")
 print(f"Loss gap (val - train):     {loss_gap:.4f}")
 
-if acc_gap > 0.03:
-    print("Accuracy gap > 0.03 — significant overfitting detected.")
-if loss_gap > 0.05:
-    print("Loss gap > 0.05 — model is clearly overfitting.")
+if acc_gap > 0.05:
+    print("Accuracy gap > 0.05 — significant overfitting detected.")
 
-# ── TASK 4 (BONUS) — More Depth = More Overfit ──────────────────────────────────
+# ── TASK 4 (BONUS) — More Depth ─────────────────────────────────────────────────
 # Adding 2 more Dense(256) layers (5 total) increases capacity further.
-# With no regularisation, deeper = more memorisation = worse generalisation.
+# Both models memorise the training data, so the accuracy gaps are about equal.
+# The loss gap of the deeper model is larger: extra depth does not help here.
 print("\n" + "=" * 60)
-print("TASK 4 (BONUS) — More Depth = More Overfit (5 x Dense(256))")
+print("TASK 4 (BONUS) — More Depth (5 x Dense(256))")
 print("=" * 60)
 
-np.random.seed(42)
-tf.random.set_seed(42)
+keras.utils.set_random_seed(42)
 
 model_deep = keras.Sequential([
     keras.layers.Dense(256, activation='relu', input_shape=(input_dim,)),
@@ -142,16 +147,18 @@ print(f"Total parameters (5-layer): {model_deep.count_params():,}")
 
 history_deep = model_deep.fit(
     X_train_s, y_train,
-    epochs=50, batch_size=64,
-    validation_split=0.15, verbose=0
+    epochs=50, batch_size=32,
+    validation_split=0.2, verbose=0
 )
 
 deep_train_acc = history_deep.history['accuracy'][-1]
 deep_val_acc   = history_deep.history['val_accuracy'][-1]
 deep_gap       = deep_train_acc - deep_val_acc
 
-print(f"3-layer accuracy gap: {acc_gap:.4f}")
-print(f"5-layer accuracy gap: {deep_gap:.4f}")
-print("Deeper without regularisation = worse generalisation gap.")
+deep_loss_gap = history_deep.history['val_loss'][-1] - history_deep.history['loss'][-1]
+print(f"3-layer gap: accuracy {acc_gap:.4f}, loss {loss_gap:.4f}")
+print(f"5-layer gap: accuracy {deep_gap:.4f}, loss {deep_loss_gap:.4f}")
+print(f"Lowest 3-layer val loss: {min(history.history['val_loss']):.4f} "
+      f"at epoch {int(np.argmin(history.history['val_loss'])) + 1}")
 
 print("\n--- Exercise 1 complete. Move to ../2_add_dropout/solution_add_dropout.py ---")

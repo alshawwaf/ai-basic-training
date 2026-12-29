@@ -2,7 +2,7 @@
 {% block content %}
 <div class="card">
     <h3>Architecture as a hyperparameter</h3>
-    <p>When people say "hyperparameter tuning," they often mean learning rate and batch size. But the <strong>network architecture itself</strong> is also a hyperparameter -- and often has a bigger impact on performance.</p>
+    <p>When people say "hyperparameter tuning," they often mean learning rate and batch size. But the <strong>network architecture itself</strong> is also a hyperparameter -- and it can matter too, once the learning rate is sensible.</p>
 
     <table class="info-table">
         <thead><tr><th>Architecture hyperparameter</th><th>Options</th><th>Impact</th></tr></thead>
@@ -31,8 +31,9 @@ depth_options = [1, 2, 3]
 results = []
 
 for units, depth in itertools.product(units_options, depth_options):
+    keras.utils.set_random_seed(42)   # same start for every run
     # Build model with this configuration
-    layers = [keras.layers.Dense(units, activation='relu', input_shape=(10,))]
+    layers = [keras.layers.Dense(units, activation='relu', input_shape=(20,))]
     for _ in range(depth - 1):
         layers.append(keras.layers.Dense(units, activation='relu'))
     layers.append(keras.layers.Dense(1, activation='sigmoid'))
@@ -43,18 +44,20 @@ for units, depth in itertools.product(units_options, depth_options):
 
     history = model.fit(X_train, y_train,
                         validation_data=(X_val, y_val),
-                        epochs=50, batch_size=32, verbose=0)
+                        epochs=30, batch_size=64, verbose=0)
 
-    best_val_loss = min(history.history['val_loss'])
+    val_acc = history.history['val_accuracy'][-1]
     n_params = model.count_params()
 
     results.append({
         'units': units, 'depth': depth,
-        'params': n_params, 'best_val_loss': round(best_val_loss, 4),
+        'params': n_params, 'val_acc': round(val_acc, 4),
     })
 
-df = pd.DataFrame(results).sort_values('best_val_loss')
+df = pd.DataFrame(results).sort_values('val_acc', ascending=False)
 print(df.to_string(index=False))</code></pre>
+
+    <p style="margin-top:12px;">In the lab, 128 units with 3 layers win with 0.89, but 64 units with 2 layers are less than 0.01 behind with 5,569 parameters instead of 35,841. In practice you would pick the smaller network.</p>
 </div>
 
 <div class="card">
@@ -78,7 +81,7 @@ print(df.to_string(index=False))</code></pre>
         <tbody>
             <tr><td>Wider models consistently beat narrow ones</td><td>The task needs more capacity per layer</td><td>Try even wider models, but watch for overfitting</td></tr>
             <tr><td>Deeper models do not improve over shallow</td><td>The data is not complex enough for depth</td><td>Stick with 1-2 layers; add regularisation instead</td></tr>
-            <tr><td>Best model has far more params than training samples</td><td>Likely overfitting; val_loss may be misleading</td><td>Add dropout, reduce capacity, or get more data</td></tr>
+            <tr><td>Best model has far more params than training samples</td><td>Likely overfitting; compare the training and validation scores</td><td>Add dropout, reduce capacity, or get more data</td></tr>
             <tr><td>All models perform similarly</td><td>Architecture is not the bottleneck</td><td>Focus on feature engineering or data quality instead</td></tr>
         </tbody>
     </table>

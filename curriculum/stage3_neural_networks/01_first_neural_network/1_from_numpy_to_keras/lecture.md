@@ -1,5 +1,9 @@
 # From NumPy to Keras
 
+> Read this guide fully before opening the lab.
+
+---
+
 ## What You Will Learn
 
 - How a Keras `Dense` layer directly mirrors the NumPy matrix multiply you did in the foundations
@@ -17,7 +21,7 @@ In `stage3_neural_networks/foundations/4_layers_as_classes.py` you wrote:
 class Layer_Dense:
     def __init__(self, n_inputs, n_neurons):
         self.weights = 0.10 * np.random.randn(n_inputs, n_neurons)
-        self.biases  = np.zeros((1, n_neurons))
+        self.biases = np.zeros((1, n_neurons))
 
     def forward(self, inputs):
         self.output = np.dot(inputs, self.weights) + self.biases
@@ -30,11 +34,11 @@ Keras `Dense(8, activation='relu')` does exactly this — plus the activation fu
   <div class="vis-caption">Inside one Dense neuron: each input is multiplied by its own weight, the weighted values are summed with one bias, and the sum passes through an activation function. A <code>Dense(N)</code> layer is just N copies of this circuit, each with its own private weights and bias.</div>
 </div>
 
-| Stage | What it does | Formula |
-|---|---|---|
-| 1. Multiply | each input is multiplied by its own weight | `x1·w1, x2·w2, x3·w3, x4·w4` |
+| Stage         | What it does                                                     | Formula                                 |
+|:--------------|:-----------------------------------------------------------------|:----------------------------------------|
+| 1. Multiply   | each input is multiplied by its own weight                       | `x1·w1, x2·w2, x3·w3, x4·w4`            |
 | 2. Sum + bias | the weighted contributions are added together with one bias term | `z = x1·w1 + x2·w2 + x3·w3 + x4·w4 + b` |
-| 3. Activation | the sum passes through a non-linear function | `output = relu(z)` |
+| 3. Activation | the sum passes through a non-linear function                     | `output = relu(z)`                      |
 
 ---
 
@@ -50,8 +54,9 @@ model = keras.Sequential([
 ```
 
 Data flow:
-```
-Input (shape: 4)  →  Dense(8, relu)  →  Dense(1, sigmoid)  →  Output (shape: 1)
+
+```text
+Input (shape: 4) → Dense(8, relu) → Dense(1, sigmoid) → Output (shape: 1)
 ```
 
 <div class="lecture-visual">
@@ -59,11 +64,11 @@ Input (shape: 4)  →  Dense(8, relu)  →  Dense(1, sigmoid)  →  Output (shap
   <div class="vis-caption">Every input is connected to every hidden neuron, and every hidden neuron is connected to the output. That "all-to-all" wiring with one private weight per edge is what makes a layer "Dense".</div>
 </div>
 
-| Layer | Neurons | Each neuron receives | Each neuron's output goes to |
-|---|---:|---|---|
-| Input | 4 | the raw feature value | every neuron in the next Dense |
-| `Dense(8, relu)` | 8 | all 4 inputs (its own weights + bias) | every neuron in the next Dense |
-| `Dense(1, sigmoid)` | 1 | all 8 outputs from the previous layer | the model's final probability |
+| Layer               | Neurons | Each neuron receives                  | Each neuron's output goes to   |
+|:--------------------|--------:|:--------------------------------------|:-------------------------------|
+| Input               |       4 | the raw feature value                 | every neuron in the next Dense |
+| `Dense(8, relu)`    |       8 | all 4 inputs (its own weights + bias) | every neuron in the next Dense |
+| `Dense(1, sigmoid)` |       1 | all 8 outputs from the previous layer | the model's final probability  |
 
 You only need to specify `input_shape` on the first layer. Keras infers the rest.
 
@@ -74,19 +79,21 @@ You only need to specify `input_shape` on the first layer. Keras infers the rest
 ## Concept: Counting Parameters
 
 Every `Dense` layer has two sets of parameters:
+
 - **Weight matrix** W of shape `(n_inputs, n_units)`
 - **Bias vector** b of shape `(n_units,)`
 
 Total parameters in one Dense layer:
 
-```
+```text
 params = (n_inputs × n_units) + n_units
 ```
 
 Example for `Dense(8)` receiving 4 inputs:
-```
-W: 4 × 8 = 32  entries
-b:     8 =  8  entries
+
+```text
+W: 4 × 8 = 32 entries
+b: 8 = 8 entries
 Total = 40 parameters
 ```
 
@@ -95,7 +102,7 @@ Total = 40 parameters
   <div class="vis-caption">A <code>Dense(8)</code> layer over a 4-feature input holds 32 weights in its W matrix plus 8 biases — exactly 40 trainable parameters, which is what <code>model.summary()</code> prints in the "Param #" column.</div>
 </div>
 
-This is exactly what `model.summary()` shows in the "Param #" column.
+This is exactly what `model.summary()` reports in the "Param #" column for that layer.
 
 ---
 
@@ -113,16 +120,20 @@ This applies each layer's matrix multiply and activation in sequence. Before tra
 
 ## What Each Task Asks You to Do
 
-### Task 1 — Build the Model
+### Task 1: Build the Model
+
 Build a 2-layer Sequential model and call `model.summary()`. Read the output: what are the layer names, output shapes, and parameter counts?
 
-### Task 2 — Manual Parameter Count
+### Task 2: Manual Parameter Count
+
 Calculate the parameter count for each layer by hand using `(inputs × units) + units`. Verify your answer matches `model.count_params()`.
 
-### Task 3 — Run a Prediction
+### Task 3: Run a Prediction
+
 Create 3 random input samples of 4 features each. Run `model.predict()`. Confirm the output shape is `(3, 1)` and all values are between 0 and 1 (because the last layer uses sigmoid).
 
 ### Task 4 (BONUS) — Architecture Comparison
+
 Build three models with very different sizes and compare parameter counts. Notice how the count grows rapidly — a 256-unit first layer with input_shape=(10,) already creates 2,816 parameters in that layer alone.
 
 ---
@@ -132,3 +143,12 @@ Build three models with very different sizes and compare parameter counts. Notic
 - **Forgetting `input_shape` on the first layer**: Keras needs to know the input dimensions to build the weight matrix. Without it, `model.summary()` shows "?" for output shapes.
 - **Confusing units with parameters**: Dense(8) has 8 *neurons* but the *parameter count* also depends on how many inputs it receives.
 - **Using `model.predict()` with wrong input shape**: input must be 2D — `(n_samples, n_features)`. A 1D array of shape `(4,)` needs to be reshaped to `(1, 4)`.
+
+---
+
+## Where next
+
+- **Do the lab:** [Lab 1: From NumPy to Keras](handson.md)
+- **Solution script:** [solution_from_numpy_to_keras.py](solution_from_numpy_to_keras.py)
+- **Next exercise:** [Build the Network](../2_build_the_network/lecture.md)
+- **Lesson index:** [Lesson 3.1: Your First Neural Network in Keras](../README.md)

@@ -27,12 +27,12 @@
         </tbody>
     </table>
 
-    <p style="margin-top:12px;">The result: each layer always receives inputs with approximately mean=0 and std=1, regardless of what happened in earlier layers.</p>
+    <p style="margin-top:12px;">The result: the next layer receives inputs with a stable mean and spread, regardless of what happened in earlier layers. Training starts with gamma=1 and beta=0, so with mean=0 and std=1, and then adjusts both.</p>
 </div>
 
 <div class="card">
-    <h3>Placement: Dense then BatchNorm then activation</h3>
-    <p>The recommended placement is between the Dense layer and its activation function. This normalises the values before the non-linearity is applied.</p>
+    <h3>Placement: before or after the activation</h3>
+    <p>The original design, shown here, places it between the Dense layer and its activation function. This normalises the values before the non-linearity is applied. The lab uses the simpler order, <code>Dense(256, activation='relu')</code> and then <code>BatchNormalization()</code>. The difference is small for most problems.</p>
 
     <pre><code class="language-python">model = keras.Sequential([
     # Block 1

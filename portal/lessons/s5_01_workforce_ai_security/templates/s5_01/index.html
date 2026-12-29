@@ -33,12 +33,16 @@
     </div>
 </div>
 <script>
-    const visited = getVisitedSteps();
+    let visited = [];
+    try {
+        const progress = JSON.parse(localStorage.getItem('portalProgress') || '{}');
+        visited = progress['{{ lesson_id }}'] || [];
+    } catch (e) {}
     const total = {{ steps | length }};
     visited.forEach(step => { const c = document.getElementById('card-'+step); if(c){c.classList.add('done');c.querySelector('.num').textContent='\u2713';c.querySelector('.step-status').textContent='Done';}});
     const pct = total > 0 ? visited.length / total : 0;
     const ring = document.getElementById('progRing');
-    if(ring) ring.style.strokeDashoffset = 163.36 * (1 - pct);
+    if(ring) ring.style.width = (pct * 100) + '%';
     document.getElementById('progPct').textContent = Math.round(pct*100)+'%';
     document.getElementById('progLabel').textContent = visited.length + ' of ' + total + ' steps completed';
 </script>

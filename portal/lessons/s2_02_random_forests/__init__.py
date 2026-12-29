@@ -43,13 +43,13 @@ QUIZ = [
             "It runs the same tree many times for redundancy",
         ],
         "answer": 1,
-        "explanation": "A Random Forest is <strong>bagging</strong>: train N trees on N different bootstrap samples, then average their votes. Each individual tree overfits its sample, but their errors are uncorrelated, so averaging them produces a model that <em>generalises</em> much better than any single tree.",
+        "explanation": "A Random Forest is <strong>bagging</strong>: train N trees on N different bootstrap samples, then average their votes. Each individual tree overfits its sample, but the trees make different mistakes, so averaging them produces a model that <em>generalises</em> much better than any single tree. In the lab, one tree scores 0.729 on new files and the forest 0.844.",
     },
     {
-        "q": "You set <code>oob_score=True</code> and get OOB accuracy = 0.94. Your test set accuracy is 0.95. What does this tell you?",
+        "q": "You set <code>oob_score=True</code> and get OOB accuracy = 0.837. Your test set accuracy is 0.844. What does this tell you?",
         "options": [
             "OOB and test scores should never match",
-            "The model is generalising well &mdash; OOB acts as built-in cross-validation, and the close match confirms no overfitting",
+            "The model is generalising well &mdash; OOB acts as built-in cross-validation, and the close match shows the estimate can be trusted",
             "The model is overfitting",
             "OOB is broken when it matches the test score",
         ],
@@ -65,18 +65,18 @@ QUIZ = [
             "They violate GDPR",
         ],
         "answer": 1,
-        "explanation": "If your malware classifier puts most weight on <code>file_entropy</code>, an attacker can <strong>pad the binary</strong> to lower entropy and bypass detection. Feature importances are useful internally for debugging, but they're an attack surface when exposed externally.",
+        "explanation": "If your malware classifier puts a lot of weight on <code>file_entropy</code>, an attacker can <strong>pad the binary</strong> to lower entropy and bypass detection. Feature importances are useful internally for debugging, but they're an attack surface when exposed externally.",
     },
     {
-        "q": "You sweep <code>n_estimators</code> from 10 to 500 and find accuracy plateaus at 100 trees but training time keeps climbing. What do you recommend?",
+        "q": "You sweep <code>n_estimators</code> from 1 to 500. Accuracy is within 0.5% of its best from 50 trees on, but training time keeps climbing. What do you recommend?",
         "options": [
             "Use 500 trees &mdash; more is always better",
-            "Use 100 trees &mdash; that's the elbow of the learning curve; extra trees add cost without improving accuracy",
+            "At least 50 trees, the elbow of the learning curve, and 100 as a safe default; many more add cost for almost no accuracy",
             "Use 10 trees &mdash; fastest is best",
             "It doesn't matter",
         ],
         "answer": 1,
-        "explanation": "Pick the <strong>elbow</strong> of the curve. Beyond 100 trees you're paying CPU and memory for less than 0.1% accuracy gain &mdash; in a security pipeline processing millions of events/day, that 5x slowdown matters and the accuracy gain doesn't.",
+        "explanation": "The <strong>elbow</strong> of the curve is the minimum. In the lab, 50 trees score 0.842, 100 trees 0.844 and 500 trees 0.845. Going from 100 to 500 trees costs about 5x the CPU and memory for 0.1 points &mdash; in a security pipeline processing millions of events/day, that slowdown matters and the accuracy gain doesn't.",
     },
     {
         "q": "A single deep decision tree gets 100% training accuracy on a malware dataset. Should you ship it?",
@@ -87,7 +87,7 @@ QUIZ = [
             "Only after retraining 5 more times",
         ],
         "answer": 1,
-        "explanation": "100% training accuracy with an unbounded tree means it has <strong>memorised</strong> every sample, including noise. The test accuracy will be much lower, and the production accuracy on new malware variants will be lower still. This is precisely the gap a Random Forest is designed to close.",
+        "explanation": "100% training accuracy with an unbounded tree means it has <strong>memorised</strong> every sample, including noise. The test accuracy will be much lower (0.729 in the lab), and the production accuracy on new malware variants will be lower still. This is precisely the gap a Random Forest is designed to close.",
     },
 ]
 
@@ -98,16 +98,16 @@ CHALLENGES = {
         "a": "No -- it is a <strong>red flag</strong>. 100% training accuracy with an unbounded tree means the tree has memorised every training sample, including noise and outliers. On new malware samples it has never seen, accuracy drops significantly. This is <strong>overfitting</strong>. Bagging (Random Forest) fixes this by averaging many trees, each trained on a different bootstrap sample, which cancels out the individual trees' memorised noise.",
     },
     1: {
-        "q": "You train a Random Forest with oob_score=True and get OOB accuracy of 0.94. Your test accuracy is 0.95. What does the close match tell you?",
-        "a": "The close match between OOB and test accuracy is a <strong>good sign</strong>. OOB samples are data points each tree never saw during training (~37% per tree), so OOB accuracy is a built-in cross-validation estimate. When it closely matches the held-out test score, it confirms the model is <strong>generalising well</strong> and not overfitting. In a SOC context, this means your malware classifier should perform reliably on new samples arriving in production.",
+        "q": "You train a Random Forest with oob_score=True and get OOB accuracy of 0.837. Your test accuracy is 0.844. What does the close match tell you?",
+        "a": "The close match between OOB and test accuracy is a <strong>good sign</strong>. OOB samples are data points each tree never saw during training (~37% per tree), so OOB accuracy is a built-in cross-validation estimate. When it closely matches the held-out test score, it shows that the estimate can be trusted: expect about 84% on new files that resemble the training data. In a SOC context, new malware families can still look different, so keep measuring in production.",
     },
     2: {
-        "q": "Your random forest says file_entropy is the most important feature for malware detection. An attacker learns this. What could they do?",
+        "q": "Your random forest ranks file_entropy among its most important features for malware detection. An attacker learns this. What could they do?",
         "a": "The attacker could craft malware with <strong>artificially lowered entropy</strong> -- for example, by padding the binary with structured data or using a custom packer that produces output with entropy similar to benign files. This is <strong>adversarial evasion</strong>: once attackers know which features the model relies on, they can manipulate those exact features. This is why security teams should <strong>not publicise model feature importances</strong> and should use diverse, hard-to-manipulate features.",
     },
     3: {
-        "q": "You sweep n_estimators from 10 to 500. Accuracy plateaus at 100 trees but training time keeps climbing. What do you recommend?",
-        "a": "Recommend <strong>100 trees</strong> (the elbow of the learning curve). Beyond this point, each additional tree costs CPU time but adds less than 0.1% accuracy. In a security pipeline processing thousands of PE files per hour, <strong>inference speed matters</strong>. A 500-tree forest takes 5x longer to predict with negligible accuracy gain. Always pick the <strong>most cost-effective</strong> configuration -- especially when the model runs in a real-time detection pipeline.",
+        "q": "You sweep n_estimators from 1 to 500. Accuracy is within 0.5% of its best from 50 trees on, but training time keeps climbing. What do you recommend?",
+        "a": "Recommend <strong>at least 50 trees</strong> (the elbow of the learning curve) and 100 as a safe default. In the lab, 50 trees score 0.842, 100 trees 0.844 and 500 trees 0.845. In a security pipeline processing thousands of PE files per hour, <strong>inference speed matters</strong>. A 500-tree forest does 5x the work of a 100-tree forest with negligible accuracy gain. Always pick the <strong>most cost-effective</strong> configuration -- especially when the model runs in a real-time detection pipeline.",
     },
 }
 

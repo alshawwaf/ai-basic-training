@@ -6,6 +6,9 @@
 #
 # Prerequisite: pip install tensorflow scikit-learn matplotlib
 
+import os
+os.environ['TF_ENABLE_ONEDNN_OPTS'] = '0'   # set before importing tensorflow: fewer differences between PCs
+
 import numpy as np
 import matplotlib.pyplot as plt
 import tensorflow as tf
@@ -18,13 +21,13 @@ print("=" * 60)
 print("EXERCISE 3 — Compile and Train")
 print("=" * 60)
 
-np.random.seed(42)
-tf.random.set_seed(42)
+keras.utils.set_random_seed(42)                  # Python, NumPy and TensorFlow seeds
+tf.config.experimental.enable_op_determinism()   # same run, same numbers
 
 # ── Dataset setup (same as exercise 2) ───────────────────────────────────────────
 X, y = make_classification(
-    n_samples=2000, n_features=10, n_informative=7, n_redundant=2,
-    weights=[0.88, 0.12], flip_y=0.03, random_state=42
+    n_samples=2000, n_features=10, n_informative=6,
+    weights=[0.9, 0.1], flip_y=0.05, random_state=42
 )
 X_train, X_test, y_train, y_test = train_test_split(
     X, y, test_size=0.2, random_state=42, stratify=y
@@ -36,6 +39,7 @@ X_test_s  = scaler.transform(X_test)
 print(f"Training samples: {len(X_train)} | Test samples: {len(X_test)}")
 
 # ── Build and compile the model (same architecture as exercise 2) ────────────────
+keras.utils.set_random_seed(42)
 model = keras.Sequential([
     keras.layers.Dense(64, activation='relu', input_shape=(X_train_s.shape[1],)),
     keras.layers.Dense(32, activation='relu'),
@@ -110,9 +114,9 @@ axes[1].set_title('Training & Validation Accuracy')
 axes[1].legend()
 
 plt.tight_layout()
-plt.savefig('lesson9_ex3_training_curves.png')
+plt.savefig('lesson3_1_ex3_training_curves.png')
 plt.show()
-print("Plot saved to lesson9_ex3_training_curves.png")
+print("Plot saved to lesson3_1_ex3_training_curves.png")
 
 # ── TASK 4 (BONUS) — Train Longer and Find the Peak ─────────────────────────────
 # Training for 100 epochs to see if val accuracy peaks before epoch 100.
@@ -123,8 +127,7 @@ print("TASK 4 (BONUS) — Train Longer and Find the Peak")
 print("=" * 60)
 
 # Build a fresh model (reusing a trained model would continue from where it left off)
-np.random.seed(42)
-tf.random.set_seed(42)
+keras.utils.set_random_seed(42)
 
 model_long = keras.Sequential([
     keras.layers.Dense(64, activation='relu', input_shape=(X_train_s.shape[1],)),
@@ -142,13 +145,17 @@ history_long = model_long.fit(
 )
 
 val_accs = history_long.history['val_accuracy']
+val_losses = history_long.history['val_loss']
 best_epoch = int(np.argmax(val_accs)) + 1   # +1 because epochs are 1-indexed
+best_loss_epoch = int(np.argmin(val_losses)) + 1
 best_val   = val_accs[best_epoch - 1]
 final_val  = val_accs[-1]
 
 print(f"Best val accuracy:  {best_val:.4f} at epoch {best_epoch}")
 print(f"Final val accuracy: {final_val:.4f} at epoch 100")
 print(f"Overtraining cost:  {best_val - final_val:.4f}")
-print("(Training beyond the peak epoch gradually overfits.)")
+print(f"Lowest val loss:    {min(val_losses):.4f} at epoch {best_loss_epoch}")
+print(f"Final val loss:     {val_losses[-1]:.4f}")
+print("(After the lowest val loss, more training only overfits.)")
 
 print("\n--- Exercise 3 complete. Move to ../4_evaluate_and_improve/solution_evaluate_and_improve.py ---")

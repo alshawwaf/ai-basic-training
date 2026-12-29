@@ -4,7 +4,7 @@
 # it in a common interface so all Stage 4 scripts work regardless of provider.
 #
 # Supported providers (in priority order), and the variable that switches each one on:
-#   Claude  → ANTHROPIC_API_KEY   (https://console.anthropic.com)
+#   Claude  → ANTHROPIC_API_KEY   (https://platform.claude.com)
 #   OpenAI  → OPENAI_API_KEY      (https://platform.openai.com)
 #   Gemini  → GOOGLE_API_KEY      (https://aistudio.google.com)
 #   Ollama  → OLLAMA_MODEL        (local, no key needed — https://ollama.com)
@@ -18,6 +18,9 @@
 #   from llm_client import get_client
 #   provider, client = get_client()
 #   response = client.chat(system="You are...", messages=[{"role": "user", "content": "..."}])
+#
+# chat() always returns a string. If the model sends no text (it declined, or the
+# token limit was used up first), the string says so in square brackets.
 
 import os
 
@@ -25,8 +28,8 @@ import os
 def get_client():
     """
     Auto-detect available API key and return (provider_name, client).
-    Priority: Claude → OpenAI → Gemini
-    Returns ("none", None) if no key is found.
+    Priority: Claude → OpenAI → Gemini → Ollama
+    Returns ("none", None) if nothing is configured.
     """
     if os.environ.get("ANTHROPIC_API_KEY"):
         print("Provider: Claude (Anthropic)")
@@ -61,6 +64,11 @@ def get_client():
 
 # ── Provider implementations ───────────────────────────────────────────────────
 
+def _text_or_reason(text, reason) -> str:
+    """Return the reply, or a note in brackets that says why there is no text."""
+    return text or f"[no text in the reply, stop reason: {reason}]"
+
+
 class _ClaudeClient:
     """Anthropic Claude — claude-sonnet-4-6"""
 
@@ -79,7 +87,9 @@ class _ClaudeClient:
             system=system,
             messages=messages,
         )
-        return response.content[0].text
+        # The reply is a list of blocks, and it can be empty
+        text = "".join(block.text for block in response.content if block.type == "text")
+        return _text_or_reason(text, response.stop_reason)
 
     def stream(self, system: str, messages: list, max_tokens: int = 600):
         """Yield text chunks as they arrive."""
@@ -116,7 +126,8 @@ class _OpenAIClient:
             max_completion_tokens=max_tokens,
             reasoning_effort="none",
         )
-        return response.choices[0].message.content
+        choice = response.choices[0]
+        return _text_or_reason(choice.message.content or choice.message.refusal, choice.finish_reason)
 
     def stream(self, system: str, messages: list, max_tokens: int = 600):
         """Yield text chunks as they arrive."""
@@ -129,9 +140,9 @@ class _OpenAIClient:
             stream=True,
         )
         for chunk in stream:
-            delta = chunk.choices[0].delta.content
-            if delta:
-                yield delta
+            # The last chunk can arrive with no choices in it
+            if chunk.choices and chunk.choices[0].delta.content:
+                yield chunk.choices[0].delta.content
 
 
 class _GeminiClient:
@@ -164,7 +175,12 @@ class _GeminiClient:
             contents=self._build_prompt(system, messages),
             config={"max_output_tokens": max_tokens},
         )
-        return response.text or ""  # text is None when the limit left no room for an answer
+        # text is None when the limit left no room for an answer, or the prompt was blocked
+        if response.candidates:
+            reason = response.candidates[0].finish_reason
+        else:
+            reason = getattr(response.prompt_feedback, "block_reason", None)
+        return _text_or_reason(response.text, reason)
 
     def stream(self, system: str, messages: list, max_tokens: int = 600):
         """Yield text chunks as they arrive."""
@@ -203,7 +219,7 @@ class _OllamaClient:
             messages=self._build_messages(system, messages),
             options={"num_predict": max_tokens},
         )
-        return response["message"]["content"]
+        return _text_or_reason(response["message"]["content"], response.get("done_reason"))
 
     def stream(self, system: str, messages: list, max_tokens: int = 600):
         """Yield text chunks as they arrive."""

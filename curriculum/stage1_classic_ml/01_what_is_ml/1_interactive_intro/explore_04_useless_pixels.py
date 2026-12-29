@@ -6,12 +6,12 @@ value, no matter which digit was drawn. A model that uses them is just
 wasting capacity.
 
 Drag the slider to set a *variance threshold*. Pixels with variance
-**below** that threshold get marked as "useless" — the model could
-literally drop them with no loss in accuracy.
+**at or below** that threshold get marked as "useless". With a low
+threshold the model can drop them with no real loss in accuracy.
 
 CHALLENGES:
 1. At threshold 0, how many pixels are "useless"? (Watch the counter.)
-   What does that say about the corners of the image?
+   What does that say about the edges of the image?
 2. Push the slider to 8. How many pixels survive? Could you still
    recognise digits with that few?
 3. The dropped pixels concentrate in one region. Where? Why?
@@ -22,7 +22,7 @@ import matplotlib.pyplot as plt
 from matplotlib.widgets import Slider
 from sklearn.datasets import load_digits
 
-if "agg" in plt.get_backend().lower():
+if plt.get_backend().lower() == "agg":
     print("ERROR: Non-interactive matplotlib backend detected.")
     print("Run from a normal terminal: python explore_04_useless_pixels.py")
     sys.exit(1)
@@ -54,7 +54,7 @@ ax_avg.set_title("Average digit\n(reference)")
 ax_avg.axis("off")
 
 im_var = ax_var.imshow(pixel_variance, cmap="viridis")
-ax_var.set_title("Pixel variance\n(brighter = more useful)")
+ax_var.set_title("Pixel variance\n(brighter = varies more)")
 ax_var.axis("off")
 fig.colorbar(im_var, ax=ax_var, fraction=0.046, pad=0.04)
 
@@ -64,7 +64,7 @@ threshold_slider = Slider(ax_slider, "variance threshold",
 
 
 def redraw(threshold):
-    keep_mask = (pixel_variance >= threshold).astype(float)
+    keep_mask = (pixel_variance > threshold).astype(float)
     n_keep = int(keep_mask.sum())
     n_drop = 64 - n_keep
 

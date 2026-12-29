@@ -2,17 +2,17 @@
 {% block content %}
 <div class="card">
     <h3>Why Documents Must Be Chunked</h3>
-    <p>Sentence embedding models have a maximum input length (typically 128-512 tokens). A CVE advisory or incident report can be thousands of words. You must split documents into chunks before embedding.</p>
+    <p>Sentence embedding models have a maximum input length. The model in this lesson, <code>all-MiniLM-L6-v2</code>, reads 256 tokens and ignores the rest without a warning. In security text that is only about 115 to 185 words. A CVE advisory or incident report can be much longer. You must split documents into chunks before embedding.</p>
     <p>But chunking is not just a technical constraint -- it determines retrieval quality:</p>
     <table class="info-table">
         <thead><tr><th>Problem</th><th>Chunks too large</th><th>Chunks too small</th></tr></thead>
         <tbody>
-            <tr><td>Embedding quality</td><td>Averages too much content -- embeddings become vague</td><td>Loses cross-sentence context -- embeddings are narrow</td></tr>
+            <tr><td>Embedding quality</td><td>One vector stands for several topics, and text past the token limit is not in it at all</td><td>Loses cross-sentence context -- embeddings are narrow</td></tr>
             <tr><td>Retrieval precision</td><td>Retrieved chunks contain irrelevant information</td><td>Answers split across multiple chunks</td></tr>
             <tr><td>Attribution</td><td>Hard to pinpoint which part of a chunk is relevant</td><td>Many more chunks to search through</td></tr>
         </tbody>
     </table>
-    <p><strong>Rule of thumb:</strong> 100-300 words per chunk, with 20-50 word overlap.</p>
+    <p><strong>Rule of thumb for this model:</strong> about 100 words per chunk, with 20 words of overlap.</p>
 </div>
 
 <div class="card">
@@ -29,7 +29,7 @@
 
 <div class="card">
     <h3>Fixed-Size Chunking with Overlap</h3>
-    <pre><code class="language-python">def chunk_text(text, chunk_size=200, overlap=50):
+    <pre><code class="language-python">def chunk_text(text, chunk_size=100, overlap=20):
     """Split text into overlapping word-level chunks."""
     words = text.split()
     chunks = []
@@ -42,26 +42,26 @@
     return chunks
 
 # Example: 1000-word document
-doc = open("cve_advisory.txt").read()
-chunks = chunk_text(doc, chunk_size=200, overlap=50)
+doc = open("cve_advisory.txt", encoding="utf-8").read()
+chunks = chunk_text(doc, chunk_size=100, overlap=20)
 print(f"Document: {len(doc.split())} words")
 print(f"Chunks:   {len(chunks)}")
 print(f"Chunk 1:  {len(chunks[0].split())} words")</code></pre>
-    <p>Overlap ensures that a sentence spanning a chunk boundary appears in both chunks. Without overlap, a question about that sentence might fail to retrieve either chunk.</p>
+    <p>With an overlap of 20 words, a passage of up to 21 words is always whole in at least one chunk. Without overlap, a sentence on a boundary is cut in two, and neither chunk holds the whole fact.</p>
 </div>
 
 <div class="card">
     <h3>Chunk Size vs Retrieval Quality</h3>
-    <p>Choosing the right chunk size is an empirical decision. Here is a practical starting point for security documents:</p>
+    <p>Choosing the right chunk size is an empirical decision: collect real questions, note the right document for each, and measure. This is lab 2 with four questions and three chunk sizes. MRR is 1.0 when the right document always comes first:</p>
     <table class="info-table">
-        <thead><tr><th>Document type</th><th>Recommended chunk size</th><th>Overlap</th><th>Reasoning</th></tr></thead>
+        <thead><tr><th>Chunk size, overlap</th><th>Chunks</th><th>Rank of the right document, per question</th><th>MRR</th></tr></thead>
         <tbody>
-            <tr><td>CVE advisories</td><td>150-200 words</td><td>30 words</td><td>Vulnerability + mitigation often in adjacent paragraphs</td></tr>
-            <tr><td>Incident reports</td><td>200-300 words</td><td>50 words</td><td>Timeline entries are longer and interconnected</td></tr>
-            <tr><td>Policy documents</td><td>100-150 words</td><td>20 words</td><td>Short, self-contained sections</td></tr>
-            <tr><td>Threat intel feeds</td><td>100-200 words</td><td>30 words</td><td>IOCs and descriptions are compact</td></tr>
+            <tr><td>60, 15 words</td><td>12</td><td>1, 1, 1, not in the top 5</td><td>0.75</td></tr>
+            <tr><td>30, 10 words</td><td>21</td><td>1, 1, 1, 1</td><td>1.00</td></tr>
+            <tr><td>20, 5 words</td><td>27</td><td>1, 1, 2, 1</td><td>0.88</td></tr>
         </tbody>
     </table>
+    <p>Smaller is not always better, and four questions are too few to decide. Commands, paths and tables use the most tokens per word, so make chunks full of them shorter.</p>
 </div>
 {% endblock %}
 

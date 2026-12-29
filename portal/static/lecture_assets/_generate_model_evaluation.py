@@ -47,18 +47,15 @@ benign_data = np.column_stack([
     np.random.poisson(3, n_benign),
 ])
 attack_data = np.column_stack([
-    np.random.normal(80, 30, n_attack),
-    np.random.normal(500, 300, n_attack),
-    np.random.poisson(30, n_attack),
+    np.random.normal(18, 6, n_attack),
+    np.random.normal(2800, 1200, n_attack),
+    np.random.poisson(8, n_attack),
 ])
 X = np.vstack([benign_data, attack_data])
 y = np.array([0] * n_benign + [1] * n_attack)
-# Add per-feature Gaussian noise so classes overlap a bit — without it the
-# synthetic distributions are perfectly separable and the precision-recall
-# story has no tradeoff to teach.
-rng = np.random.default_rng(7)
-noise_scale = X.std(axis=0) * 1.9
-X = X + rng.normal(0, noise_scale, X.shape)
+# 20 labels are wrong, as in real alert data: 10 benign events logged as attack, 10 attacks as benign
+y[:10] = 1
+y[-10:] = 0
 idx = np.random.permutation(len(y))
 X, y = X[idx], y[idx]
 X_train, X_test, y_train, y_test = train_test_split(
@@ -125,7 +122,7 @@ b2 = ax.bar(xpos + w/2, [rec_dummy, rec_lr], w, label="Attack-class recall",
             color=RED, edgecolor="white", linewidth=1.5)
 ax.set_xticks(xpos)
 ax.set_xticklabels(labels)
-ax.set_ylim(0, 1.1)
+ax.set_ylim(0, 1.3)
 ax.set_ylabel("Score")
 ax.set_title("Same accuracy story, very different security stories")
 for bars in (b1, b2):
@@ -176,7 +173,7 @@ plt.close()
 # ── me_metric_zones.png ──────────────────────────────────────────────────────
 fig, ax = plt.subplots(figsize=(8.4, 5.2))
 ax.set_xlim(0, 4)
-ax.set_ylim(0, 3)
+ax.set_ylim(-0.04, 2.75)
 ax.set_aspect("equal")
 ax.axis("off")
 # 2x2 cells (centered on 1.5,1.5 / 2.5,1.5 / 1.5,0.5 / 2.5,0.5)
@@ -241,7 +238,7 @@ ax.plot(thr_curve, f1_curve,   color=ACCENT, lw=2.0, ls="--", label="F1")
 ax.axvline(0.5, color=GREY, lw=1, ls=":", alpha=0.7)
 ax.text(0.51, 0.04, "default\nthreshold = 0.5", color=GREY, fontsize=9)
 ax.axvline(best_thr, color=ORANGE, lw=1.4, ls="-", alpha=0.8)
-ax.text(best_thr + 0.01, 0.92, f"max F1 @ {best_thr:.2f}", color=ORANGE, fontsize=9)
+ax.text(best_thr - 0.01, 0.3, f"max F1 @ {best_thr:.3f}", color=ORANGE, fontsize=9, ha="right")
 ax.set_xlim(0.05, 0.95)
 ax.set_ylim(0, 1.05)
 ax.set_xlabel("Decision threshold (LogisticRegression P(attack))")
@@ -295,20 +292,20 @@ plt.close()
 # ── me_roc_single.png ────────────────────────────────────────────────────────
 fpr, tpr, thr = roc_curve(y_test, lr_proba)
 auc_lr = roc_auc_score(y_test, lr_proba)
-idx_05 = int(np.argmin(np.abs(thr - 0.5)))
+fpr_05, tpr_05 = FP / (FP + TN), TP / (TP + FN)   # the default threshold, 0.5
 
 fig, ax = plt.subplots(figsize=(7.0, 6.0))
 ax.fill_between(fpr, tpr, color=ACCENT, alpha=0.18,
                 label=f"AUC = {auc_lr:.3f}")
 ax.plot(fpr, tpr, color=ACCENT, lw=2.5, label="LogisticRegression")
 ax.plot([0, 1], [0, 1], "--", color=GREY, lw=1.4, label="Random  (AUC = 0.50)")
-ax.scatter([fpr[idx_05]], [tpr[idx_05]], s=90, color=RED, zorder=5,
+ax.scatter([fpr_05], [tpr_05], s=90, color=RED, zorder=5,
            edgecolor="white", linewidth=1.5)
-ax.annotate(f"threshold = 0.5\nFPR={fpr[idx_05]:.03f}  TPR={tpr[idx_05]:.03f}",
-            xy=(fpr[idx_05], tpr[idx_05]), xytext=(0.32, 0.55),
+ax.annotate(f"threshold = 0.5\nFPR={fpr_05:.03f}  TPR={tpr_05:.03f}",
+            xy=(fpr_05, tpr_05), xytext=(0.1, 0.55),
             fontsize=9, color=RED,
             arrowprops=dict(arrowstyle="->", color=RED, lw=1.2))
-ax.text(0.02, 0.97, "(0,1) perfect classifier\n— catches every attack,\n   zero false alarms",
+ax.text(0.14, 0.92, "(0,1) perfect classifier\n— catches every attack,\n   zero false alarms",
         fontsize=8.5, color="#0f172a", va="top")
 ax.set_xlim(-0.02, 1.02)
 ax.set_ylim(-0.02, 1.02)
@@ -353,7 +350,7 @@ plt.close()
 
 # ── me_threshold_table.png ───────────────────────────────────────────────────
 # Sample a few thresholds and compute alert volume / TP / FP
-sample_thr = [0.20, 0.30, 0.50, 0.70, 0.90]
+sample_thr = [0.05, 0.20, 0.30, 0.50, 0.70, 0.90]
 totals = {"alerts": [], "caught": [], "false_alarms": []}
 n_test_attacks = int((y_test == 1).sum())
 for t in sample_thr:
@@ -374,14 +371,14 @@ b2 = ax.bar(xpos,     totals["caught"], w, label="True attacks caught",
 b3 = ax.bar(xpos + w, totals["false_alarms"], w, label="False alarms",
             color=ORANGE, edgecolor="white", linewidth=1.2)
 ax.axhline(n_test_attacks, color=RED, ls="--", lw=1.2, alpha=0.7)
-ax.text(len(sample_thr) - 0.6, n_test_attacks + 4,
+ax.text(len(sample_thr) - 0.45, n_test_attacks + 4,
         f"{n_test_attacks} actual attacks in test set",
-        color=RED, fontsize=9)
+        color=RED, fontsize=9, ha="right")
 ax.set_xticks(xpos)
 ax.set_xticklabels([f"{t:.2f}" for t in sample_thr])
 ax.set_xlabel("Decision threshold")
 ax.set_ylabel("Count (test set, 2 000 events)")
-ax.set_title("Sliding the threshold reshapes the SOC's daily alert load")
+ax.set_title("Sliding the threshold reshapes the alert load")
 for bars in (b1, b2, b3):
     for bar in bars:
         h = bar.get_height()
@@ -441,7 +438,7 @@ for ax, m, t, title, col in [
     ax.set_ylim(0, max(ma["alerts"], mb["alerts"]) * 1.25)
     ax.set_title(title, color=col, fontsize=12, weight="bold")
     ax.text(0.5, -0.22,
-            f"precision = {m['precision']:.2f}   ·   recall = {m['recall']:.2f}",
+            f"precision = {m['precision']:.3f}   ·   recall = {m['recall']:.3f}",
             transform=ax.transAxes, ha="center", fontsize=10, color="#334155")
     ax.spines[["top", "right"]].set_visible(False)
     ax.grid(axis="y", alpha=0.25)

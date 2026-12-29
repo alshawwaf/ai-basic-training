@@ -17,7 +17,7 @@
         <tbody>
             <tr><td>What it is</td><td>A procedure (a recipe)</td><td>A bag of tuned numbers (the cake)</td></tr>
             <tr><td>When it runs</td><td>Once, during training</td><td>Every time you call <code>.predict()</code></td></tr>
-            <tr><td>Linear regression example</td><td>"Find <code>w</code> and <code>b</code> that minimise squared error"</td><td><code>w = 1.82</code>, <code>b = 29.5</code></td></tr>
+            <tr><td>Linear regression example</td><td>"Find <code>w</code> and <code>b</code> that minimise squared error"</td><td><code>w = 1.82</code>, <code>b = 28.1</code></td></tr>
             <tr><td>What you ship to prod</td><td>Nothing</td><td>The numbers</td></tr>
         </tbody>
     </table>
@@ -31,12 +31,12 @@
         <thead><tr><th>Model</th><th>Parameter count</th><th>What they represent</th></tr></thead>
         <tbody>
             <tr><td>Linear regression (this lesson)</td><td><strong>2</strong></td><td>1 weight + 1 bias</td></tr>
-            <tr><td>Digits classifier (Lesson 1.1)</td><td><strong>~640</strong></td><td>64 pixels &times; 10 digit classes</td></tr>
+            <tr><td>Digits classifier (Lesson 1.1)</td><td><strong>650</strong></td><td>64 pixels &times; 10 digit classes + 10 biases</td></tr>
             <tr><td>ResNet-50 (image classifier)</td><td><strong>~25 million</strong></td><td>Convolutional filter weights</td></tr>
-            <tr><td>GPT-4 (LLM)</td><td><strong>~1.7 trillion</strong></td><td>Transformer attention + feed-forward weights</td></tr>
+            <tr><td>GPT-3 (LLM)</td><td><strong>175 billion</strong></td><td>Transformer attention + feed-forward weights</td></tr>
         </tbody>
     </table>
-    <p>Same idea, twelve orders of magnitude apart. The bag of numbers gets bigger; what it <em>is</em> doesn't change.</p>
+    <p>Same idea, almost eleven orders of magnitude apart. The bag of numbers gets bigger; what it <em>is</em> doesn't change.</p>
 </div>
 
 <div class="card">

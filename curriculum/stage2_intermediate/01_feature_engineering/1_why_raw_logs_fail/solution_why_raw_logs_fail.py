@@ -3,11 +3,14 @@
 # Goal: See why raw firewall/NetFlow logs cannot be fed directly to sklearn,
 #       what errors you get, and why feature engineering is necessary.
 
+import sys
 import numpy as np
 import pandas as pd
 from sklearn.linear_model import LogisticRegression
 
-np.random.seed(42)
+# A Windows pipe cannot write "→" in its default encoding, so print UTF-8
+if hasattr(sys.stdout, "reconfigure"):
+    sys.stdout.reconfigure(encoding="utf-8")
 
 # ============================================================
 # TASK 1 — Generate and display the raw log
@@ -18,32 +21,54 @@ print("=" * 60)
 print("TASK 1 — Generate and display the raw log")
 print("=" * 60)
 
-n = 200
+# The same 2,000 connections are used in all four exercises of this lesson
+np.random.seed(42)
+n = 2000
+timestamps = pd.date_range('2024-01-15 08:00', periods=n, freq='45min')
+off_hours = (timestamps.hour < 9) | (timestamps.hour > 17) | (timestamps.dayofweek > 4)
+# Some connections are hostile, and a larger share of them arrive off hours
+hostile = np.random.rand(n) < np.where(off_hours, 0.35, 0.15)
 
-# Build a raw log DataFrame that mimics a real firewall export
+def pick(values, p_normal, p_hostile):
+    return np.where(hostile, np.random.choice(values, n, p=p_hostile),
+                             np.random.choice(values, n, p=p_normal))
+
+protocols = pick(['TCP', 'UDP', 'ICMP'], [0.88, 0.08, 0.04], [0.25, 0.40, 0.35])
+dst_ports = pick([80, 443, 22, 3389, 8080, 53], [0.30, 0.40, 0.05, 0.03, 0.10, 0.12],
+                                                [0.10, 0.15, 0.25, 0.25, 0.10, 0.15])
+durations = np.random.exponential(2, n).round(2)
+# Hostile traffic moves faster and sends more than it receives
+bytes_sent = (60 + durations * np.random.lognormal(np.where(hostile, 8.7, 8.0), 0.8)).astype(int)
+bytes_received = (bytes_sent * np.random.lognormal(np.where(hostile, -0.4, 0.4), 0.8)).astype(int)
+packets = 1 + np.random.poisson(durations * np.random.lognormal(np.where(hostile, 2.8, 2.0), 0.6))
+# The firewall blocks hostile traffic and gets 5% of its decisions wrong
+actions = np.where(hostile ^ (np.random.rand(n) < 0.05), 'BLOCK', 'ALLOW')
+
+src_ips = [f"192.168.{np.random.randint(0,5)}.{np.random.randint(1,254)}"
+              if np.random.rand() < 0.7 else
+              f"{np.random.randint(1,223)}.{np.random.randint(0,255)}.{np.random.randint(0,255)}.{np.random.randint(1,254)}"
+              for _ in range(n)]
+dst_ips = [f"{np.random.randint(1,223)}.{np.random.randint(0,255)}.0.{np.random.randint(1,254)}"
+              for _ in range(n)]
+
 raw_df = pd.DataFrame({
-    'timestamp':    pd.date_range('2024-01-15 08:00', periods=n, freq='2min').astype(str),
-    'src_ip':       [f"192.168.{np.random.randint(0,10)}.{np.random.randint(1,255)}"
-                     for _ in range(n)],
-    'dst_ip':       [f"{np.random.randint(1,223)}.{np.random.randint(0,255)}."
-                     f"{np.random.randint(0,255)}.{np.random.randint(1,255)}"
-                     for _ in range(n)],
-    'src_port':     np.random.randint(49152, 65535, n),
-    'dst_port':     np.random.choice([80, 443, 22, 53, 3389, 21, 8080], n,
-                                     p=[0.30, 0.30, 0.10, 0.10, 0.05, 0.05, 0.10]),
-    'protocol':     np.random.choice(['TCP', 'UDP', 'ICMP'], n, p=[0.7, 0.25, 0.05]),
-    'bytes_sent':   np.random.lognormal(7, 1.2, n).astype(int).clip(100, 100000),
-    'bytes_recv':   np.random.lognormal(8, 1.5, n).astype(int).clip(100, 500000),
-    'packets':      np.random.poisson(40, n).clip(1, 200),
-    # Duration stored as a string with "s" suffix — common in log exports
-    'duration_str': [f"{d:.2f}s" for d in np.random.exponential(15, n).clip(0.05, 300)],
-    'action':       np.random.choice(['ALLOW', 'BLOCK'], n, p=[0.85, 0.15]),
+    'timestamp': timestamps.astype(str),
+    'src_ip': src_ips,
+    'dst_ip': dst_ips,
+    'src_port': np.random.randint(1024, 65535, n),
+    'dst_port': dst_ports,
+    'protocol': protocols,
+    'bytes_sent': bytes_sent,
+    'bytes_received': bytes_received,
+    'packets': packets,
+    'duration_str': [f"{d}s" for d in durations],
+    'action': actions
 })
 
 print("First 5 rows of the raw log:")
 print(raw_df.head().to_string())
 print(f"\nDtypes:\n{raw_df.dtypes}")
-print("\nUsable as-is (numeric): src_port, dst_port, bytes_sent, bytes_recv, packets")
+print("\nUsable as-is (numeric): src_port, dst_port, bytes_sent, bytes_received, packets")
 print("NOT usable (strings):  timestamp, src_ip, dst_ip, protocol, duration_str, action")
 
 # ============================================================
@@ -54,11 +79,11 @@ print("\n" + "=" * 60)
 print("TASK 2 — Try to fit a model on raw data")
 print("=" * 60)
 
-# Create a dummy binary label for demonstration
-y = np.random.binomial(1, 0.1, n)
+# Binary label: 1 = the firewall blocked the connection
+y = (raw_df['action'] == 'BLOCK').astype(int)
 
 # Select columns including a string column (protocol) to trigger the error
-raw_features = raw_df[['bytes_sent', 'bytes_recv', 'protocol', 'packets']]
+raw_features = raw_df[['bytes_sent', 'bytes_received', 'protocol', 'packets']]
 
 try:
     model = LogisticRegression(max_iter=200)
@@ -87,7 +112,7 @@ print(f"Non-numeric columns ({len(non_numeric_cols)}): {non_numeric_cols}")
 # A transformation plan encodes domain knowledge about how to handle each column
 transformation_plan = {
     'bytes_sent':    'use directly',
-    'bytes_recv':    'use directly',
+    'bytes_received': 'use directly',
     'packets':       'use directly',
     'src_port':      'use directly (or drop — ephemeral ports have little signal)',
     'dst_port':      'map to port_risk_score (encode security knowledge)',

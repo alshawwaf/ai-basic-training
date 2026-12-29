@@ -70,7 +70,7 @@ A phishing detection system has the following confusion matrix:
 Calculate the **precision** for the phishing class (Predicted: Phish).
 
 - A) 80%
-- B) 89%
+- B) 97.8%
 - C) 88.9%
 - D) 90%
 
@@ -220,26 +220,26 @@ Write a Python script that:
 ```
 Dataset shape: (2000, 11)
 Class distribution:
-  0 (normal): 1700
-  1 (attack):  300
+  0 (normal): 1695
+  1 (attack):  305
 
 Confusion matrix:
-[[330  10]
- [ 12  48]]
+[[325  19]
+ [ 17  39]]
 
 Attack class metrics:
-  Precision: 0.83
-  Recall:    0.80
-  F1 Score:  0.81
+  Precision: 0.67
+  Recall:    0.70
+  F1 Score:  0.68
 
 Analysis:
 - The dataset is imbalanced (85% normal, 15% attack)
 - Accuracy would be misleading because a model predicting all-normal gets 85%
-- Recall for attack = 0.80 means 20% of attacks are missed (false negatives),
+- Recall for attack = 0.70 means 30% of attacks are missed (false negatives),
   which in security could mean undetected breaches
 ```
 
-*Exact numbers will vary based on random_state and model. The reasoning matters more than the precise values.*
+*This output comes from a split and a tree with `random_state=42`. Exact numbers will vary with random_state, `stratify` and the tree settings. The reasoning matters more than the precise values.*
 
 ---
 

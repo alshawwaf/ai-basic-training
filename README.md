@@ -118,7 +118,7 @@ Five stages, ordered by difficulty and tier. Each ends with a capstone project.
 |---|---|---|
 | 5.1 | [Workforce AI Security](curriculum/stage5_cp_ai_security/01_workforce_ai_security/README.md) | Dashboard exploration, policy design |
 | 5.2 | [AI Agent Security + MCP](curriculum/stage5_cp_ai_security/02_ai_agent_security/README.md) | [cp-agentic-mcp-playground](https://github.com/alshawwaf/cp-agentic-mcp-playground) |
-| 5.3 | [AI Guardrails](curriculum/stage5_cp_ai_security/03_ai_guardrails/README.md) | [Lakera-Demo](https://github.com/alshawwaf/Lakera-Demo) |
+| 5.3 | [AI Guardrails](curriculum/stage5_cp_ai_security/03_ai_guardrails/README.md) | [ai-guardrails-demo](https://github.com/alshawwaf/ai-guardrails-demo) |
 | 5.4 | [Positioning Check Point AI Security](curriculum/stage5_cp_ai_security/04_positioning_cp_ai/README.md) | Customer demo rehearsal |
 
 </details>
@@ -169,6 +169,7 @@ All configuration is via environment variables — none are required to run loca
 | `PORTAL_DB_PATH` | `portal/portal.db` | SQLite file for per-user progress. Compose points this at the `/data` volume. |
 | `PORTAL_SETTINGS_PATH` | `portal/site_settings.json` | JSON store for per-deployment settings (e.g. home-page layout). |
 | `PORTAL_FRAME_ANCESTORS` | auto-derived from host | CSP `frame-ancestors` override controlling who may iframe the portal. |
+| `PORTAL_ASK_NAME` | off | Set to `1` to ask first-time visitors for a display name. Off, learners go straight to the training and progress stays in their browser; the `/admin` console then lists no new learners. |
 | `MPLBACKEND` | `Agg` | Matplotlib backend — headless figure rendering. |
 | `AI_GUIDES_DIR` | Windows lab path | Directory of Stage-5 lab-guide PDFs served via `/api/pdf-guide`. Override per host. |
 

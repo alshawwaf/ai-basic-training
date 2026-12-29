@@ -26,6 +26,8 @@ from sklearn.metrics import roc_auc_score, classification_report
 import tensorflow as tf
 from tensorflow import keras
 
+tf.config.experimental.enable_op_determinism()   # same run, same numbers
+
 OUT = Path(__file__).resolve().parent
 
 DPI  = 140
@@ -56,12 +58,11 @@ def save(fig, name):
 
 
 # ── Reproduce the lab dataset (same as solution_compile_and_train.py) ─────────
-np.random.seed(42)
-tf.random.set_seed(42)
+keras.utils.set_random_seed(42)
 
 X, y = make_classification(
-    n_samples=2000, n_features=10, n_informative=7, n_redundant=2,
-    weights=[0.88, 0.12], flip_y=0.03, random_state=42)
+    n_samples=2000, n_features=10, n_informative=6,
+    weights=[0.9, 0.1], flip_y=0.05, random_state=42)
 X_train, X_test, y_train, y_test = train_test_split(
     X, y, test_size=0.2, random_state=42, stratify=y)
 scaler = StandardScaler()
@@ -378,9 +379,10 @@ ax.set_xlim(0, 14); ax.set_ylim(0, 6); ax.axis('off')
 # Forward pass row (top)
 boxes_fwd = [
     ("Batch input\n(32 × 10)", 1.0, ACCENT),
-    ("Dense(64)\nrelu", 4.0, ACCENT),
-    ("Dense(1)\nsigmoid", 7.0, ACCENT),
-    ("Loss\n(BCE)", 10.0, RED),
+    ("Dense(64)\nrelu", 3.5, ACCENT),
+    ("Dense(32)\nrelu", 6.0, ACCENT),
+    ("Dense(1)\nsigmoid", 8.5, ACCENT),
+    ("Loss\n(BCE)", 11.0, RED),
 ]
 for label, x_, col in boxes_fwd:
     ax.add_patch(FancyBboxPatch((x_ - 0.85, 4.2), 1.7, 1.2,
@@ -389,21 +391,22 @@ for label, x_, col in boxes_fwd:
     ax.text(x_, 4.8, label, ha='center', va='center', color='white',
             fontsize=10, fontweight='bold')
 
-for i in range(3):
+for i in range(4):
     x_a = boxes_fwd[i][1] + 0.85
     x_b = boxes_fwd[i + 1][1] - 0.85
     ax.annotate('', xy=(x_b, 4.8), xytext=(x_a, 4.8),
                 arrowprops=dict(arrowstyle='->', color=DARK, lw=2))
 
-ax.text(5.5, 5.7, 'FORWARD PASS — predict → compute loss', ha='center',
+ax.text(6.0, 5.7, 'FORWARD PASS — predict → compute loss', ha='center',
         fontsize=11, color=DARK, fontweight='bold')
 
 # Backward pass row (bottom)
 boxes_bwd = [
-    ("Update W₁", 1.0, ORANGE),
-    ("Grad W₁", 4.0, VIOLET),
-    ("Grad W₂", 7.0, VIOLET),
-    ("∂L/∂output", 10.0, RED),
+    ("Update\nall W", 1.0, ORANGE),
+    ("Grad W₁", 3.5, VIOLET),
+    ("Grad W₂", 6.0, VIOLET),
+    ("Grad W₃", 8.5, VIOLET),
+    ("∂L/∂output", 11.0, RED),
 ]
 for label, x_, col in boxes_bwd:
     ax.add_patch(FancyBboxPatch((x_ - 0.85, 1.4), 1.7, 1.2,
@@ -413,27 +416,27 @@ for label, x_, col in boxes_bwd:
             fontsize=10, fontweight='bold')
 
 # Backward arrows go right-to-left
-for i in range(3):
+for i in range(4):
     x_a = boxes_bwd[i + 1][1] - 0.85
     x_b = boxes_bwd[i][1] + 0.85
     ax.annotate('', xy=(x_b, 2.0), xytext=(x_a, 2.0),
                 arrowprops=dict(arrowstyle='->', color=DARK, lw=2))
 
-ax.text(5.5, 0.7, 'BACKWARD PASS — propagate gradients → update weights',
+ax.text(6.0, 0.7, 'BACKWARD PASS — propagate gradients → update weights',
         ha='center', fontsize=11, color=DARK, fontweight='bold')
 
 # Vertical arrow loss → grad
-ax.annotate('', xy=(10.0, 2.6), xytext=(10.0, 4.2),
+ax.annotate('', xy=(11.0, 2.6), xytext=(11.0, 4.2),
             arrowprops=dict(arrowstyle='->', color=DARK, lw=2))
 
 # Loop annotation on the right
 ax.add_patch(FancyBboxPatch((12.3, 1.4), 1.5, 4.0,
                             boxstyle="round,pad=0.05",
                             facecolor=LIGHT, edgecolor=GREEN, lw=2))
-ax.text(13.05, 4.6, 'one\nbatch', ha='center', va='center', fontsize=10,
+ax.text(13.05, 4.5, 'repeat for\nevery\nbatch', ha='center', va='center', fontsize=10,
         color=GREEN, fontweight='bold')
-ax.text(13.05, 3.0, '×', ha='center', va='center', fontsize=20, color=GREEN)
-ax.text(13.05, 2.0, 'one\nepoch', ha='center', va='center', fontsize=10,
+ax.text(13.05, 3.4, '↓', ha='center', va='center', fontsize=20, color=GREEN)
+ax.text(13.05, 2.3, '40 steps =\none\nepoch', ha='center', va='center', fontsize=10,
         color=GREEN, fontweight='bold')
 
 ax.set_title('One mini-batch step inside model.fit(): forward, then backward')
@@ -442,8 +445,7 @@ save(fig, "nn_training_loop.png")
 
 # 7. nn_training_curves.png — REAL training curves from solution 3 model
 print("\n  → training the lecture-3 model for real curves (this takes ~30s)...")
-np.random.seed(42)
-tf.random.set_seed(42)
+keras.utils.set_random_seed(42)
 
 model = keras.Sequential([
     keras.layers.Dense(64, activation='relu', input_shape=(X_train_s.shape[1],)),
@@ -462,6 +464,7 @@ best_epoch = int(np.argmax(val_acc)) + 1
 best_val   = max(val_acc)
 final_val  = val_acc[-1]
 final_train = train_acc[-1]
+low_epoch  = int(np.argmin(val_loss)) + 1
 
 fig, axes = plt.subplots(1, 2, figsize=(13, 4.8))
 epochs_range = range(1, len(train_loss) + 1)
@@ -471,22 +474,22 @@ axes[0].plot(epochs_range, train_loss, '-', color=ACCENT, lw=2.4, label='Train l
 axes[0].plot(epochs_range, val_loss,   '-', color=RED,    lw=2.4, label='Val loss')
 axes[0].set_xlabel('Epoch')
 axes[0].set_ylabel('Loss (binary cross-entropy)')
-axes[0].set_title('Loss curves — both fall together')
+axes[0].axvline(low_epoch, color=GREEN, linestyle='--', lw=1.6,
+                label=f'Lowest val loss @ epoch {low_epoch}')
+axes[0].set_title('Loss: train keeps falling, val turns upward')
 axes[0].legend(loc='upper right')
 axes[0].grid(True, alpha=0.3)
 
 # Accuracy
 axes[1].plot(epochs_range, train_acc, '-', color=ACCENT, lw=2.4, label='Train accuracy')
 axes[1].plot(epochs_range, val_acc,   '-', color=RED,    lw=2.4, label='Val accuracy')
-axes[1].axvline(best_epoch, color=GREEN, linestyle='--', lw=1.6,
-                label=f'Peak val @ epoch {best_epoch}')
 axes[1].set_xlabel('Epoch')
 axes[1].set_ylabel('Accuracy')
-axes[1].set_title('Accuracy curves — train climbs slightly above val')
+axes[1].set_title('Accuracy: train climbs, val stays at about 0.93')
 axes[1].legend(loc='lower right')
 axes[1].grid(True, alpha=0.3)
 
-fig.suptitle(f'Real model.fit() history — 100 epochs, val peak={best_val:.3f} at epoch {best_epoch}',
+fig.suptitle(f'Real model.fit() history: 100 epochs, lowest val loss {min(val_loss):.3f} at epoch {low_epoch}',
              y=1.02)
 fig.tight_layout()
 save(fig, "nn_training_curves.png")
@@ -586,46 +589,35 @@ ax.set_title('From raw sigmoid probability to a class label', pad=10)
 save(fig, "nn_threshold_pipeline.png")
 
 
-# 10. nn_nn_vs_lr_auc.png — REAL AUC comparison from lecture-4 dataset
+# 10. nn_nn_vs_lr_auc.png — REAL AUC comparison, same data as above
 print("\n  → training the lecture-4 NN + LR for AUC comparison...")
-np.random.seed(42)
-tf.random.set_seed(42)
-
-X4, y4 = make_classification(
-    n_samples=5000, n_features=12, n_informative=8, n_redundant=2,
-    weights=[0.88, 0.12], flip_y=0.03, random_state=42)
-X4_tr, X4_te, y4_tr, y4_te = train_test_split(
-    X4, y4, test_size=0.2, random_state=42, stratify=y4)
-sc4 = StandardScaler()
-X4_trs = sc4.fit_transform(X4_tr)
-X4_tes = sc4.transform(X4_te)
+keras.utils.set_random_seed(42)
 
 nn = keras.Sequential([
-    keras.layers.Dense(32, activation='relu', input_shape=(X4_trs.shape[1],)),
-    keras.layers.Dense(16, activation='relu'),
+    keras.layers.Dense(64, activation='relu', input_shape=(X_train_s.shape[1],)),
+    keras.layers.Dense(32, activation='relu'),
     keras.layers.Dense(1,  activation='sigmoid'),
 ])
 nn.compile(optimizer='adam', loss='binary_crossentropy', metrics=['accuracy'])
-nn.fit(X4_trs, y4_tr, epochs=60, batch_size=64, validation_split=0.15, verbose=0)
-nn_proba = nn.predict(X4_tes, verbose=0).flatten()
-nn_auc = roc_auc_score(y4_te, nn_proba)
+nn.fit(X_train_s, y_train, epochs=20, batch_size=32, validation_split=0.2, verbose=0)
+nn_proba = nn.predict(X_test_s, verbose=0).flatten()
+nn_auc = roc_auc_score(y_test, nn_proba)
 
-np.random.seed(42)
-tf.random.set_seed(42)
+keras.utils.set_random_seed(42)
 nn_deep = keras.Sequential([
-    keras.layers.Dense(64, activation='relu', input_shape=(X4_trs.shape[1],)),
+    keras.layers.Dense(64, activation='relu', input_shape=(X_train_s.shape[1],)),
+    keras.layers.Dense(64, activation='relu'),
     keras.layers.Dense(32, activation='relu'),
-    keras.layers.Dense(16, activation='relu'),
     keras.layers.Dense(1,  activation='sigmoid'),
 ])
 nn_deep.compile(optimizer='adam', loss='binary_crossentropy', metrics=['accuracy'])
-nn_deep.fit(X4_trs, y4_tr, epochs=60, batch_size=64, validation_split=0.15, verbose=0)
-nn_deep_proba = nn_deep.predict(X4_tes, verbose=0).flatten()
-nn_deep_auc = roc_auc_score(y4_te, nn_deep_proba)
+nn_deep.fit(X_train_s, y_train, epochs=20, batch_size=32, validation_split=0.2, verbose=0)
+nn_deep_proba = nn_deep.predict(X_test_s, verbose=0).flatten()
+nn_deep_auc = roc_auc_score(y_test, nn_deep_proba)
 
-lr = LogisticRegression(max_iter=1000, random_state=42).fit(X4_trs, y4_tr)
-lr_proba = lr.predict_proba(X4_tes)[:, 1]
-lr_auc   = roc_auc_score(y4_te, lr_proba)
+lr = LogisticRegression(max_iter=1000, random_state=42).fit(X_train_s, y_train)
+lr_proba = lr.predict_proba(X_test_s)[:, 1]
+lr_auc   = roc_auc_score(y_test, lr_proba)
 
 names  = ['Logistic\nRegression', '2-layer\nNN', '3-layer\nNN']
 aucs   = [lr_auc, nn_auc, nn_deep_auc]

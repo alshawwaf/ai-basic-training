@@ -28,17 +28,17 @@ scores = cross_val_score(model, X, y, cv=5, scoring='accuracy')
 print(f"Fold scores: {scores}")
 print(f"Mean:  {scores.mean():.4f}")
 print(f"Std:   {scores.std():.4f}")
-# With the data of this lesson: Mean 0.8225, Std 0.0178</code></pre>
+# With the data of this lesson: Mean 0.8460, Std 0.0096</code></pre>
     <p>A low standard deviation means the model performs consistently across different data splits &mdash; it is <strong>stable and trustworthy</strong>.</p>
 </div>
 
 <div class="card">
     <h3>5-Fold vs 10-Fold</h3>
     <table class="info-table">
-        <thead><tr><th>Setting</th><th>Training size</th><th>Bias</th><th>Variance</th><th>Compute cost</th></tr></thead>
+        <thead><tr><th>Setting</th><th>Training size</th><th>Bias</th><th>Spread between folds</th><th>Compute cost</th></tr></thead>
         <tbody>
-            <tr><td>5-fold</td><td>80% per fold</td><td>Slightly higher</td><td>Lower</td><td>Fast</td></tr>
-            <tr><td>10-fold</td><td>90% per fold</td><td>Lower</td><td>Higher</td><td>2x slower</td></tr>
+            <tr><td>5-fold</td><td>80% per fold</td><td>Slightly higher</td><td>Usually smaller (larger folds)</td><td>Fast</td></tr>
+            <tr><td>10-fold</td><td>90% per fold</td><td>Lower</td><td>Usually larger (smaller folds)</td><td>2x slower</td></tr>
         </tbody>
     </table>
     <p>For datasets with 2000+ samples, 5-fold is usually sufficient. Use 10-fold when data is scarce.</p>
@@ -47,7 +47,9 @@ scores_5 = cross_val_score(model, X, y, cv=5, scoring='accuracy')
 scores_10 = cross_val_score(model, X, y, cv=10, scoring='accuracy')
 
 print(f"5-fold:  {scores_5.mean():.4f} +/- {scores_5.std():.4f}")
-print(f"10-fold: {scores_10.mean():.4f} +/- {scores_10.std():.4f}")</code></pre>
+print(f"10-fold: {scores_10.mean():.4f} +/- {scores_10.std():.4f}")
+# With the data of this lesson: 0.8460 +/- 0.0096 and 0.8495 +/- 0.0111</code></pre>
+    <p>The two means agree closely. A larger 10-fold spread is not a worse estimate: each fold is smaller, so each single score is noisier, but twice as many are averaged.</p>
 </div>
 
 <div class="card">

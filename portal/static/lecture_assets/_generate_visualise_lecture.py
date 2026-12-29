@@ -144,10 +144,22 @@ _make_collision_fig(False, "tight_layout_off.png")
 _make_collision_fig(True, "tight_layout_on.png")
 
 
-# ── 7. plt.show() vs plt.savefig() — schematic of the workflow ─────────────
+# ── 7. Average image per digit class ───────────────────────────────────────
+fig, axes = plt.subplots(1, 10, figsize=(12, 1.9))
+for d, ax in enumerate(axes):
+    ax.imshow(digits.images[digits.target == d].mean(axis=0), cmap="gray_r")
+    ax.set_title(str(d), fontsize=11, family="monospace")
+    ax.axis("off")
+fig.suptitle("Average image per digit class", fontsize=12, family="monospace")
+plt.tight_layout()
+plt.savefig(OUT / "average_digits_per_class.png", **SAVE)
+plt.close(fig)
+
+
+# ── 8. plt.show() vs plt.savefig() — schematic of the workflow ─────────────
 # (skipped — savefig/show are pure I/O, no useful visual)
 
 
-print(f"Wrote 8 images to {OUT}")
+print(f"Wrote 10 images to {OUT}")
 for p in sorted(OUT.glob("*.png")):
     print("  -", p.name)

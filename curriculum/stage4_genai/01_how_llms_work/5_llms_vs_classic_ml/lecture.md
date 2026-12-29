@@ -8,36 +8,34 @@ You spent Stages 1&ndash;3 building classic ML systems &mdash; logistic regressi
 
 | Classic ML (Stages 1&ndash;3) | LLMs (Stage 4) |
 |---|---|
-| Trained from scratch on your data | **Pre-trained on ~1 trillion tokens** before you ever touch it |
-| Needs labelled data | No labels needed for pre-training |
+| Trained from scratch on your data | **Pre-trained on trillions of tokens** before you ever touch it |
+| Mostly needs labelled data | No labels needed for pre-training |
 | Solves one specific task | General purpose &mdash; one model, many tasks |
-| Hundreds to millions of parameters | **Billions** of parameters |
-| Inference: microseconds | **Inference: seconds** |
-| Runs on a laptop | Usually requires a GPU or an API call |
+| From a handful to a few hundred thousand parameters | **Billions** of parameters |
+| Inference: microseconds to milliseconds | **Inference: one model run per new token, so seconds per answer** |
+| Runs on a laptop | Usually needs a GPU or an API call. Only small models run on a laptop |
 
 Two of those rows deserve unpacking &mdash; they are the rows that *change how you architect a system around an LLM*.
 
 ---
 
-## ① Pre-trained on ~1 trillion tokens
+## ① Pre-trained on trillions of tokens
 
 **What "pre-trained" means.** The model has *already* learned general language patterns from a massive text corpus **before you ever touch it**. You don't train it from scratch like a logistic regression &mdash; you download the finished weights and just *use* them.
 
-**What "1 trillion tokens" means.** Tokens, not words &mdash; recall ~1 token &asymp; 0.75 words from the tokenisation step. So 1T tokens &asymp; **750 billion words**. To put that in scale:
+**What "trillions of tokens" means.** Tokens, not words &mdash; recall ~1 token &asymp; 0.75 words from the tokenisation step. So 1 trillion tokens &asymp; **750 billion words**. To put that in scale (rounded numbers):
 
 | Corpus | Approximate token count |
 |---|---|
-| All of English Wikipedia | ~4 billion |
-| Every book on Project Gutenberg | ~10 billion |
-| GPT-3 training set (2020) | ~300 billion |
-| **A "1 trillion token" round number** | **1,000 billion** |
-| LLaMA 3 (2024) | ~15 trillion |
-| Modern frontier models (2025) | 10&ndash;20 trillion |
+| [English Wikipedia](https://en.wikipedia.org/wiki/Wikipedia:Size_of_Wikipedia), all articles (5.3 billion words) | ~7 billion |
+| GPT-3 training run ([2020](https://arxiv.org/abs/2005.14165)) | 300 billion |
+| **1 trillion tokens** | **1,000 billion** |
+| Llama 3, largest model (2024) | [15.6 trillion](https://arxiv.org/abs/2407.21783) |
 
-That is more text than any human could read in a thousand lifetimes. *That* is where reasoning, world knowledge, and coding ability come from &mdash; emergent side-effects of compressing this much language into the weights.
+At 250 words a minute, day and night, one person would need about 5,700 years to read 1 trillion tokens. *That* is where reasoning, world knowledge, and coding ability come from &mdash; emergent side-effects of compressing this much language into the weights.
 
 <div class="md-callout md-callout-violet">
-  <strong>Why this matters for you.</strong> You will never reproduce this. Pre-training a frontier LLM costs ~$50M&ndash;$200M of GPU compute and weeks on thousands of H100s. In practice, you consume pre-trained models via API (Claude, GPT-4, Gemini) or by downloading open-weight checkpoints (LLaMA, Mistral, Qwen).
+  <strong>Why this matters for you.</strong> You will never reproduce this. Pre-training the largest Llama 3 model took about 90 days on up to 16,000 H100 GPUs and cost an estimated $170 million ([AI Index Report 2025](https://hai.stanford.edu/ai-index/2025-ai-index-report)). In practice, you consume pre-trained models via API (Claude, GPT, Gemini) or by downloading open-weight checkpoints (LLaMA, Mistral, Qwen).
 </div>
 
 ---
@@ -46,17 +44,17 @@ That is more text than any human could read in a thousand lifetimes. *That* is w
 
 **What "inference" means.** Running the model forward to get an answer &mdash; predicting the next token, then the next, then the next. This is what happens **every time** you send a prompt.
 
-**Why classic ML inference is microseconds.** A logistic regression on the 64-pixel digit dataset is one matrix multiply on a 64-element vector &mdash; about 64 multiplications. A modern CPU does that in **under 10 microseconds**, faster than the network round-trip to even ask for it.
+**Why classic ML inference is so fast.** A logistic regression on the 64-pixel digit dataset is one matrix multiply: 64 pixels times 10 classes, 640 multiplications. A modern CPU does that in **under 10 microseconds**, faster than the network round-trip to even ask for it.
 
 **Why LLM inference is seconds.** Three compounding reasons:
 
 | Reason | Impact |
 |---|---|
-| **Model size** | A 70B-parameter model holds ~140&nbsp;GB in memory. Every token prediction touches a large fraction of those weights &mdash; gigabytes of memory bandwidth per token. |
+| **Model size** | A 70B-parameter model holds ~140&nbsp;GB in memory. Every new token needs those weights again &mdash; many gigabytes of memory traffic per token. |
 | **Autoregressive generation** | The model produces **one token at a time**, then re-runs the whole forward pass to get the next one. A 200-token answer = 200 forward passes. |
-| **Full transformer stack per token** | Each forward pass walks through dozens of attention layers, then scores all ~100,000 vocabulary tokens via softmax to pick the next one. |
+| **Full transformer stack per token** | Each forward pass walks through dozens of attention layers, then scores all 100,000 to 200,000 vocabulary tokens via softmax to pick the next one. |
 
-**What this looks like in practice:**
+**What this looks like in practice** (rough values, they depend on the model and the hardware):
 
 | Model class | Tokens per second | A 200-token answer |
 |---|---|---|
@@ -89,7 +87,7 @@ A simple rule of thumb that will keep you out of trouble:
 | Triage, summarisation, report drafting on already-filtered events | **LLM** &mdash; the slow, expensive path is fine here |
 | A mix: high volume in, low volume needs deep analysis | **Both** &mdash; cheap classifier filters, LLM handles the survivors |
 
-The mistake to avoid is using GPT-4 to classify CSV rows. It is technically possible, absurdly expensive, and a Random Forest would beat it on accuracy. Right tool, right job.
+The mistake to avoid is using a large LLM to classify CSV rows. It is technically possible, absurdly expensive, and with labelled data a Random Forest is usually more accurate. Right tool, right job.
 
 ---
 

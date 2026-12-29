@@ -1,12 +1,17 @@
+import sys
 import numpy as np
 import pandas as pd
 import matplotlib.pyplot as plt
 from sklearn.linear_model import LinearRegression, LogisticRegression
 
-# Generate synthetic URL-length data: legit URLs cluster around 40 chars, phishing around 90
+# A Windows pipe cannot write "σ" in its default encoding, so print UTF-8
+if hasattr(sys.stdout, "reconfigure"):
+    sys.stdout.reconfigure(encoding="utf-8")
+
+# Generate synthetic URL-length data: legit URLs cluster around 50 chars, phishing around 80
 np.random.seed(42)
-url_lengths_legit   = np.random.normal(40, 10, 50).clip(10, 80)
-url_lengths_phish   = np.random.normal(90, 20, 50).clip(40, 250)
+url_lengths_legit   = np.random.normal(50, 15, 50).clip(10, 100)
+url_lengths_phish   = np.random.normal(80, 25, 50).clip(30, 250)
 url_lengths = np.concatenate([url_lengths_legit, url_lengths_phish])
 labels = np.array([0]*50 + [1]*50)   # 0=legitimate, 1=phishing
 demo_df = pd.DataFrame({"url_length": url_lengths, "is_phishing": labels})

@@ -2,7 +2,7 @@
 {% block content %}
 <div class="card step2-compact">
     <h3>Compare two digit prototypes</h3>
-    <p class="step2-intro">Each image is the <em>average</em> of all samples for that digit. <strong>The Difference panel is the one that matters</strong> &mdash; it shows where the two digits disagree, and those are the <em>only</em> pixels a model can use. Fewer bright cells = harder job.</p>
+    <p class="step2-intro">Each image is the <em>average</em> of all samples for that digit. <strong>The Difference panel is the one that matters</strong> &mdash; it shows where the two digits disagree, and those pixels help a model most to tell them apart. Fewer bright cells = harder job.</p>
 
     <div class="controls">
         <label>Digit A:
@@ -12,7 +12,7 @@
         </label>
         <label>Digit B:
             <select id="sel-b" onchange="updateComparison()">
-                {% for d in range(10) %}<option value="{{ d }}" {{ 'selected' if d == 8 }}>{{ d }}</option>{% endfor %}
+                {% for d in range(10) %}<option value="{{ d }}" {{ 'selected' if d == 9 }}>{{ d }}</option>{% endfor %}
             </select>
         </label>
         <button class="btn btn-primary btn-cta-pulse" onclick="randomPair()">
@@ -22,17 +22,17 @@
 
     <!-- Quick preset buttons -->
     <div class="btn-group preset-row">
-        <button class="btn btn-sm btn-preset preset-hard" data-pair="3,8" onclick="setPair(3,8)">
-            <span class="preset-dot"></span>Most similar <span class="preset-meta">(3 vs 8)</span>
+        <button class="btn btn-sm btn-preset preset-hard" data-pair="3,9" onclick="setPair(3,9)">
+            <span class="preset-dot"></span>Most similar <span class="preset-meta">(3 vs 9)</span>
         </button>
-        <button class="btn btn-sm btn-preset preset-extreme" data-pair="0,1" onclick="setPair(0,1)">
-            <span class="preset-dot"></span>Least similar <span class="preset-meta">(0 vs 1)</span>
+        <button class="btn btn-sm btn-preset preset-extreme" data-pair="3,4" onclick="setPair(3,4)">
+            <span class="preset-dot"></span>Least similar <span class="preset-meta">(3 vs 4)</span>
         </button>
-        <button class="btn btn-sm btn-preset preset-mid" data-pair="4,9" onclick="setPair(4,9)">
-            <span class="preset-dot"></span>Tricky <span class="preset-meta">(4 vs 9)</span>
+        <button class="btn btn-sm btn-preset preset-mid" data-pair="1,8" onclick="setPair(1,8)">
+            <span class="preset-dot"></span>Tricky <span class="preset-meta">(1 vs 8)</span>
         </button>
-        <button class="btn btn-sm btn-preset preset-easy" data-pair="1,7" onclick="setPair(1,7)">
-            <span class="preset-dot"></span>Easy <span class="preset-meta">(1 vs 7)</span>
+        <button class="btn btn-sm btn-preset preset-easy" data-pair="6,7" onclick="setPair(6,7)">
+            <span class="preset-dot"></span>Easy <span class="preset-meta">(6 vs 7)</span>
         </button>
     </div>
 
@@ -43,7 +43,7 @@
                 <div class="digit-grid medium" id="grid-a"></div>
             </div>
             <div class="grid-container">
-                <div class="label" id="label-b">Average 8</div>
+                <div class="label" id="label-b">Average 9</div>
                 <div class="digit-grid medium" id="grid-b"></div>
             </div>
             <div class="grid-container diff-highlight">
@@ -119,18 +119,18 @@
         if (sim > 0.85) {
             color = 'var(--red)';
             tag = 'Hard pair';
-            headline = `${a} and ${b} share ${simPct}% of their shape — only ${strongCells} of 64 pixels stand out.`;
-            body = `A simple classifier will mix these up frequently. Expect <strong>${a}↔${b}</strong> to be one of the brightest cells in the model&#39;s confusion matrix.`;
-        } else if (sim > 0.7) {
+            headline = `${a} and ${b} are ${simPct}% similar — only ${strongCells} of 64 pixels stand out.`;
+            body = `Pairs like <strong>${a}↔${b}</strong> are the ones a simple classifier tends to mix up. It is a tendency, not a rule: check it in the model&#39;s confusion matrix.`;
+        } else if (sim > 0.8) {
             color = 'var(--orange)';
             tag = 'Moderate pair';
-            headline = `${a} and ${b} overlap ${simPct}% — ${strongCells} of 64 pixels carry a clear signal.`;
+            headline = `${a} and ${b} are ${simPct}% similar — ${strongCells} of 64 pixels carry a clear signal.`;
             body = `Enough discriminating pixels exist to separate these most of the time, but errors will still appear on noisy or unusual handwriting.`;
         } else {
             color = 'var(--green)';
             tag = 'Easy pair';
-            headline = `${a} and ${b} only overlap ${simPct}% — ${strongCells} of 64 pixels diverge sharply.`;
-            body = `Plenty of signal for the model to keep these apart. Confusion between <strong>${a}</strong> and <strong>${b}</strong> will be rare.`;
+            headline = `${a} and ${b} are only ${simPct}% similar — ${strongCells} of 64 pixels diverge sharply.`;
+            body = `Plenty of signal for the model to keep these apart. Confusion between <strong>${a}</strong> and <strong>${b}</strong> should be rare.`;
         }
 
         document.getElementById('verdict-card').innerHTML = `

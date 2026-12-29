@@ -1,8 +1,8 @@
 # Exercise 2 — Sentence Embeddings
 #
 # Encodes entire sentences as dense vectors using sentence-transformers.
-# Demonstrates cosine similarity for semantic comparison -- the foundation
-# technology behind every modern RAG system.
+# Demonstrates cosine similarity for semantic comparison -- the search step
+# of the RAG system you build in Lesson 4.4.
 #
 # pip install sentence-transformers
 
@@ -18,19 +18,19 @@ print("=" * 60)
 print("  TASK 1: Load Model and Encode Sentences")
 print("=" * 60)
 
-# all-MiniLM-L6-v2: 80MB model trained on 1 billion sentence pairs.
-# Outputs 384-dimensional vectors. Excellent quality/speed tradeoff.
-print("\nLoading all-MiniLM-L6-v2 (downloads ~80MB on first run)...")
+# all-MiniLM-L6-v2: 91 MB model trained on more than 1 billion sentence pairs.
+# Outputs 384-dimensional vectors. Small and fast enough for a laptop CPU.
+print("\nLoading all-MiniLM-L6-v2 (downloads 91 MB on first run)...")
 model = SentenceTransformer("all-MiniLM-L6-v2")
 
 # 6 security sentences: 3 attack-related, 3 benign/operational
 sentences = [
-    "Outbound connection to C2 server after PowerShell one-liner",          # attack
-    "Scheduled backup completed successfully at 02:00",                      # benign
-    "Lateral movement detected: SMB login from WORKSTATION-042 to DC01",    # attack
-    "Weekly patch cycle applied to all production servers",                   # benign
-    "Credential dumping via Mimikatz on domain controller",                  # attack
-    "Normal user login from corporate VPN at 09:15",                        # benign
+    "Outbound connection to C2 server after PowerShell one-liner execution",  # attack
+    "User authenticated with valid credentials during business hours",        # benign
+    "Lateral movement detected: SMB login from WORKSTATION-042 to DC-01",     # attack
+    "Scheduled backup job completed successfully at 02:00",                   # benign
+    "Ransomware encryption activity detected on file server shares",          # attack
+    "Software update deployed to 150 endpoints via SCCM at 03:00",            # benign
 ]
 
 # Encode all sentences into vectors in one batch
@@ -48,7 +48,7 @@ print("\n" + "=" * 60)
 print("  TASK 2: Similarity Matrix")
 print("=" * 60)
 
-# Cosine similarity: 1.0 = identical meaning, 0.0 = completely unrelated
+# Cosine similarity: 1.0 = same direction, about 0.0 = unrelated
 sim_matrix = cosine_similarity(embeddings)
 
 print(f"\nSimilarity matrix ({sim_matrix.shape[0]}x{sim_matrix.shape[1]}):")
@@ -64,13 +64,18 @@ print()
 for i in range(len(sentences)):
     print(f"  [{i}] ", end="")
     for j in range(len(sentences)):
-        print(f" {sim_matrix[i][j]:.2f}", end="")
+        print(f"  {sim_matrix[i][j]:.2f}", end="")
     print()
 
-# Highlight the pattern: attack sentences (0, 2, 4) cluster together,
-# benign sentences (1, 3, 5) cluster together
-print("\nObservation: attack sentences (rows 0, 2, 4) are more similar to")
-print("each other than to benign sentences (rows 1, 3, 5).")
+# There is no attack cluster (rows 0, 2, 4) and no benign cluster (rows 1, 3, 5).
+# The model places a sentence by its topic, and these are six different topics.
+attack_pairs = [sim_matrix[0][2], sim_matrix[0][4], sim_matrix[2][4]]
+benign_pairs = [sim_matrix[1][3], sim_matrix[1][5], sim_matrix[3][5]]
+mixed_pairs = [sim_matrix[i][j] for i in (0, 2, 4) for j in (1, 3, 5)]
+print(f"\nMean similarity: attack pairs {np.mean(attack_pairs):.2f}, "
+      f"benign pairs {np.mean(benign_pairs):.2f}, mixed pairs {np.mean(mixed_pairs):.2f}")
+print("Observation: attack sentences are hardly more similar to each other than")
+print("to benign ones. Similar vectors mean a similar topic, not the same verdict.")
 
 
 # ============================================================
@@ -83,8 +88,7 @@ print("=" * 60)
 # Encode a new query and find the closest match in our sentence set
 queries = [
     "Suspicious outbound connection after script execution",
-    "Routine server maintenance completed overnight",
-    "Attacker dumped NTLM hashes from memory",
+    "patches rolled out to all laptops",
 ]
 
 for query in queries:

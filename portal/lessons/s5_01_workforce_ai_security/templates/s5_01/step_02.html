@@ -2,12 +2,12 @@
 {% block content %}
 <div class="card">
     <h3>The six policy actions</h3>
-    <p>Workforce AI Security gives you six actions to apply to any AI interaction. Select an action to see what happens to a sample prompt.</p>
+    <p>Workforce AI Security has six policy actions. Data protection rules, for what people type, paste or upload, offer all six. Access rules offer Allow, Ask and Block. Security rules offer Prevent and Detect. Select an action to see what happens to a sample prompt.</p>
 
     <div class="info-box blue" style="margin-bottom:16px;">
         <strong>Sample prompt:</strong>
         <span style="font-family:'Space Mono',monospace; font-size:13px;" id="sample-prompt">
-            "Hi Claude, please review this code: def auth(user, pwd='Str0ng!Pass123'): api_key = 'sk-prod-a8f2e1b9c4d7'"
+            "Hi Claude, please review this code: def auth(user, pwd='EXAMPLE-PASSWORD'): api_key = 'sk-EXAMPLE-NOT-A-KEY'"
         </span>
     </div>
 
@@ -29,9 +29,9 @@
             <tbody>
                 <tr><td style="color:var(--green); font-weight:600;">Allow</td><td>Yes</td><td>No</td><td>No</td><td>Yes</td></tr>
                 <tr><td style="color:var(--red); font-weight:600;">Prevent</td><td>No</td><td>N/A</td><td>Yes (blocked)</td><td>Yes</td></tr>
-                <tr><td style="color:var(--orange); font-weight:600;">Redact</td><td>Yes (modified)</td><td>Sensitive parts removed</td><td>Yes (redacted)</td><td>Yes</td></tr>
-                <tr><td style="color:var(--cyan); font-weight:600;">Detect</td><td>Yes</td><td>No</td><td>No</td><td>Yes + alert</td></tr>
-                <tr><td style="color:var(--violet); font-weight:600;">Block</td><td>No (app blocked)</td><td>N/A</td><td>Yes (app blocked)</td><td>Yes</td></tr>
+                <tr><td style="color:var(--orange); font-weight:600;">Redact</td><td>Yes (modified). Not for files</td><td>Sensitive parts removed or masked</td><td>Yes (redacted)</td><td>Yes</td></tr>
+                <tr><td style="color:var(--cyan); font-weight:600;">Detect</td><td>Yes</td><td>No</td><td>No</td><td>Yes (an alert is a separate setting)</td></tr>
+                <tr><td style="color:var(--violet); font-weight:600;">Block</td><td>No (in an access rule: no use of the app)</td><td>N/A</td><td>Yes (blocked)</td><td>Yes</td></tr>
                 <tr><td style="color:#6366f1; font-weight:600;">Ask</td><td>If justified</td><td>No</td><td>Yes (justification prompt)</td><td>Yes + reason</td></tr>
             </tbody>
         </table>
@@ -49,7 +49,7 @@
 
 {% block scripts %}
 <script>
-    const originalPrompt = "Hi Claude, please review this code: def auth(user, pwd='Str0ng!Pass123'): api_key = 'sk-prod-a8f2e1b9c4d7'";
+    const originalPrompt = "Hi Claude, please review this code: def auth(user, pwd='EXAMPLE-PASSWORD'): api_key = 'sk-EXAMPLE-NOT-A-KEY'";
 
     const actions = {
         allow: {
@@ -70,7 +70,7 @@
                 <div style="font-weight:600; color:var(--red); margin:8px 0;">This interaction has been blocked</div>
                 <div style="font-size:13px; color:var(--text-dim);">Reason: Credentials detected (API key, password)<br>Policy: Prevent — no sensitive credentials may be sent to external AI services</div>
             </div>
-            <div style="color:var(--text-dim); font-size:13px;">The user sees a block notification. No data leaves the organisation. The event is logged for security review.</div>`,
+            <div style="color:var(--text-dim); font-size:13px;">The user sees a block notification. The submit option may be disabled too. The data does not reach the AI service. The event is logged for security review.</div>`,
         },
         redact: {
             color: 'var(--orange)',
@@ -79,7 +79,7 @@
             body: `<div style="font-family:'Space Mono',monospace; font-size:13px; padding:12px; background:var(--grid-bg); border-radius:6px; margin:8px 0;">
                 Hi Claude, please review this code: def auth(user, pwd='<span style="background:var(--orange); color:#fff; padding:1px 4px; border-radius:3px;">[REDACTED]</span>'): api_key = '<span style="background:var(--orange); color:#fff; padding:1px 4px; border-radius:3px;">[REDACTED]</span>'
             </div>
-            <div style="color:var(--text-dim); font-size:13px;">The prompt is sent, but credentials are replaced with [REDACTED] tokens. The user can still get a code review — just without exposing secrets. The AI receives the structure but not the sensitive values.</div>`,
+            <div style="color:var(--text-dim); font-size:13px;">The prompt is sent, but credentials are removed or masked, shown here as [REDACTED]. The user can still get a code review — just without exposing secrets. The AI receives the structure but not the sensitive values.</div>`,
         },
         detect: {
             color: 'var(--cyan)',
@@ -89,21 +89,21 @@
                 ${originalPrompt}
             </div>
             <div style="padding:10px; background:rgba(6,182,212,0.08); border-left:4px solid var(--cyan); border-radius:4px; margin:8px 0;">
-                <strong>&#128276; Alert generated:</strong> Credentials detected in AI prompt<br>
-                <span style="font-size:12px; color:var(--text-dim);">User: j.smith@corp.com | App: Claude | Types: API key, password | Severity: Critical</span>
+                <strong>&#128221; Event logged:</strong> Credentials detected in AI prompt<br>
+                <span style="font-size:12px; color:var(--text-dim);">User: j.smith@example.com | App: Claude | Types: API key, password | Severity: Critical</span>
             </div>
-            <div style="color:var(--text-dim); font-size:13px;">The prompt is sent unchanged, but the security team is alerted. Useful during initial deployment to understand usage patterns before enforcing restrictions.</div>`,
+            <div style="color:var(--text-dim); font-size:13px;">The prompt is sent unchanged and the event is logged. Alerts to the security team are a separate setting in the rule. Useful during initial deployment to understand usage patterns before enforcing restrictions.</div>`,
         },
         block: {
             color: 'var(--violet)',
             icon: '&#128683;',
-            title: 'BLOCKED — Application blocked entirely',
+            title: 'BLOCKED — An access rule keeps the user out',
             body: `<div style="padding:16px; background:rgba(124,58,237,0.08); border:2px solid var(--violet); border-radius:8px; text-align:center; margin:8px 0;">
                 <div style="font-size:24px;">&#128683;</div>
                 <div style="font-weight:600; color:var(--violet); margin:8px 0;">Access to Claude is blocked</div>
                 <div style="font-size:13px; color:var(--text-dim);">This AI application is not approved for use.<br>Contact IT Security for approved alternatives.</div>
             </div>
-            <div style="color:var(--text-dim); font-size:13px;">Unlike Prevent (which blocks specific interactions), Block prevents access to the entire application. No prompt analysis needed — the app itself is disallowed.</div>`,
+            <div style="color:var(--text-dim); font-size:13px;">This is Block in an access rule: the user cannot use the application at all, so no prompt analysis is needed. In a data rule, Block rejects the data and stops the action, much like Prevent.</div>`,
         },
         ask: {
             color: '#6366f1',

@@ -2,7 +2,7 @@
 {% block content %}
 <div class="card">
     <h3>Risk scoring: anomaly detection for AI usage</h3>
-    <p>Each user gets a <strong>risk score</strong> based on their AI usage patterns. Adjust the sliders to simulate a user's behaviour and watch the risk score change in real time.</p>
+    <p>A teaching model, not a product screen: a <strong>risk score</strong> for one user, built from AI usage events that you export, for example to a SIEM. Adjust the sliders to simulate a user's behaviour and watch the risk score change in real time.</p>
 
     <div style="display:grid; grid-template-columns:1fr 1fr; gap:20px;">
         <div>
@@ -62,12 +62,12 @@
     </div>
 
     <div class="card" style="margin-top:16px;">
-        <h3>How risk scoring works</h3>
+        <h3>How this score works</h3>
         <div style="display:grid; grid-template-columns:1fr 1fr; gap:16px;">
             <div class="info-box green">
-                <strong>Baseline (learned):</strong> Average usage patterns across the organisation.
+                <strong>Baseline:</strong> Average usage patterns across the organisation.
                 15 prompts/day, 3% sensitive content, 1-2 apps, minimal after-hours usage.
-                This is the "normal" the model learns.
+                This demo uses fixed values. A real model learns this "normal" from your events.
             </div>
             <div class="info-box" style="background:rgba(244,63,94,0.08); border-left:4px solid var(--red);">
                 <strong>Anomaly (flagged):</strong> Deviations from baseline trigger risk score increases.
@@ -75,13 +75,18 @@
                 but applied to AI usage instead of network traffic.
             </div>
         </div>
+        <div class="info-box blue" style="margin-top:12px;">
+            <strong>What the product does:</strong> Workforce AI Security shows <strong>Top-Risk Users</strong> (most sessions on high-risk applications or agents)
+            and a trend marker for each application. The risk level describes the application, not the user. The administration guide
+            describes no automatic alert for unusual hours or a sudden spike in uploads, so do not promise one.
+        </div>
     </div>
 </div>
 {% endblock %}
 
 {% block security %}
 <div class="security-callout">
-    <strong>Cybersecurity tie-in:</strong> Risk scoring is <strong>UEBA (User and Entity Behaviour Analytics)</strong>
+    <strong>Cybersecurity tie-in:</strong> This kind of score is <strong>UEBA (User and Entity Behaviour Analytics)</strong>
     applied to AI usage. The same principle you learned in Stage 2 for detecting anomalous network
     connections — now detecting anomalous AI interactions. The math is the same; the data source is new.
 </div>

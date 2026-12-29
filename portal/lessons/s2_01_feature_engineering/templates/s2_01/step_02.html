@@ -2,7 +2,7 @@
 {% block content %}
 <div class="card">
     <h3>Parse the hidden numbers</h3>
-    <p>The <code>duration_str</code> column looks like <code>"2.34s"</code> — a string with a unit suffix.
+    <p>The <code>duration_str</code> column looks like <code>"0.94s"</code> — a string with a unit suffix.
        Strip the "s", convert to float, then derive <strong>bytes_per_second</strong>.</p>
 
     <div class="controls">
@@ -43,7 +43,7 @@
                 <thead><tr><th>Feature</th><th>Formula</th><th>Value</th></tr></thead>
                 <tbody>
                     <tr><td>packet_rate</td><td>packets / duration</td><td id="d-pr">—</td></tr>
-                    <tr><td>bytes_ratio</td><td>sent / (recv + 1)</td><td id="d-br">—</td></tr>
+                    <tr><td>bytes_ratio</td><td>sent / (received + 1)</td><td id="d-br">—</td></tr>
                 </tbody>
             </table>
         </div>

@@ -9145,3 +9145,15 @@ a, button, .btn, .card, .step-card, .lesson-card, .stage-card {
         inset 0 0 20px rgba(255,255,255,0.08);
 }
 
+
+/* ── Lesson pages on narrow screens ── */
+/* On narrow screens the lesson text had no height of its own, so the step buttons lay on top of it. */
+@media (max-width: 900px) {
+    body.lesson-page .content-layout .content-main { flex: 1 0 auto; }
+    /* The button for the list of steps was hidden behind the top bar. */
+    body.lesson-page .mobile-toggle { z-index: 301; top: 5px; left: 72px; width: 38px; height: 36px; }
+}
+/* A wide table or picture made the whole page wider than the window and pushed the "Next" button out of
+   sight. Now the page keeps its width and the wide part scrolls inside its own card. */
+body.lesson-page main, body.lesson-page .content-layout, body.lesson-page .content-main { min-width: 0; }
+body.lesson-page .content-main .card { overflow-x: auto; }

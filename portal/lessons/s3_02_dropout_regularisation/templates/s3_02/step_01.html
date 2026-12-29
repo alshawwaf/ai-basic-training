@@ -2,14 +2,14 @@
 {% block content %}
 <div class="card">
     <h3>What Dropout does</h3>
-    <p>During each training step, <code>Dropout(rate)</code> randomly sets a fraction of neuron outputs to zero. With <code>rate=0.3</code>, 30% of neurons are silenced each batch -- different neurons each time. This forces the network to build redundant representations instead of relying on any single neuron.</p>
+    <p>During each training step, <code>Dropout(rate)</code> randomly sets a fraction of neuron outputs to zero. With <code>rate=0.3</code>, each neuron has a 30% chance of being silenced, and every sample gets its own random selection. This forces the network to build redundant representations instead of relying on any single neuron.</p>
 
     <table class="info-table">
         <thead><tr><th>Property</th><th>Detail</th></tr></thead>
         <tbody>
-            <tr><td>Training behaviour</td><td>Randomly zero out <code>rate</code> fraction of outputs per batch</td></tr>
+            <tr><td>Training behaviour</td><td>Randomly zero out about a <code>rate</code> fraction of outputs, chosen anew for every sample</td></tr>
             <tr><td>Inference behaviour</td><td>All neurons active (no dropout)</td></tr>
-            <tr><td>Output scaling</td><td>Remaining outputs scaled by <code>1/(1 - rate)</code> to preserve expected magnitude</td></tr>
+            <tr><td>Output scaling</td><td>During training, remaining outputs scaled by <code>1/(1 - rate)</code> to preserve expected magnitude</td></tr>
             <tr><td>Typical values</td><td>0.2 -- 0.5 (higher = stronger regularisation)</td></tr>
         </tbody>
     </table>

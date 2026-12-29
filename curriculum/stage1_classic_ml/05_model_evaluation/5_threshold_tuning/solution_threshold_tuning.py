@@ -1,3 +1,4 @@
+import sys
 import numpy as np
 import pandas as pd
 import matplotlib.pyplot as plt
@@ -5,6 +6,10 @@ from sklearn.linear_model import LogisticRegression
 from sklearn.model_selection import train_test_split
 from sklearn.preprocessing import StandardScaler
 from sklearn.metrics import precision_score, recall_score, f1_score
+
+# A Windows pipe cannot write "←" in its default encoding, so print UTF-8
+if hasattr(sys.stdout, "reconfigure"):
+    sys.stdout.reconfigure(encoding="utf-8")
 
 # Same imbalanced dataset (95% benign, 5% attack)
 np.random.seed(42)
@@ -15,15 +20,15 @@ benign_data = np.column_stack([
     np.random.poisson(3, n_benign)
 ])
 attack_data = np.column_stack([
-    np.random.normal(80, 30, n_attack),
-    np.random.normal(500, 300, n_attack),
-    np.random.poisson(30, n_attack)
+    np.random.normal(18, 6, n_attack),
+    np.random.normal(2800, 1200, n_attack),
+    np.random.poisson(8, n_attack)
 ])
 X = np.vstack([benign_data, attack_data])
 y = np.array([0]*n_benign + [1]*n_attack)
-# Add per-feature Gaussian noise so classes overlap the way real captures do.
-rng = np.random.default_rng(7)
-X = X + rng.normal(0, X.std(axis=0) * 1.9, X.shape)
+# 20 labels are wrong, as in real alert data: 10 benign events logged as attack, 10 attacks as benign
+y[:10] = 1
+y[-10:] = 0
 idx = np.random.permutation(len(y))
 X, y = X[idx], y[idx]
 X_train, X_test, y_train, y_test = train_test_split(
@@ -58,12 +63,13 @@ print("-" * 45)
 for i, row in results_df.iterrows():
     marker = " ← max F1" if i == best_f1_idx else ""
     print(f"{row['threshold']:>6.2f} {row['precision']:>9.3f} {row['recall']:>7.3f} "
-          f"{row['f1']:>7.3f} {row['alerts']:>7}{marker}")
+          f"{row['f1']:>7.3f} {int(row['alerts']):>7}{marker}")
 
 print("\n" + "=" * 60)
 print("TASK 2 — Scenario A: Catch all attacks (recall >= 0.95)")
 print("=" * 60)
 # Start from a high threshold and lower it until we catch >=95% of attacks
+scenario_a_thresh = scenario_a_p = scenario_a_r = None   # stay None if no threshold reaches the target
 for t in np.arange(0.9, 0.0, -0.01):
     y_pred = (probs >= t).astype(int)
     r = recall_score(y_test, y_pred)
@@ -79,11 +85,14 @@ for t in np.arange(0.9, 0.0, -0.01):
         scenario_a_thresh = t
         scenario_a_p, scenario_a_r = p, r
         break
+if scenario_a_thresh is None:
+    print("No threshold reaches a recall of 0.95 on this data. Lower the target, for example to 0.90.")
 
 print("\n" + "=" * 60)
 print("TASK 3 — Scenario B: Trusted alerts only (precision >= 0.95)")
 print("=" * 60)
 # Start from a low threshold and raise it until >=95% of alerts are real attacks
+scenario_b_thresh = scenario_b_p = scenario_b_r = None   # stay None if no threshold reaches the target
 for t in np.arange(0.0, 0.95, 0.01):
     y_pred = (probs >= t).astype(int)
     p = precision_score(y_test, y_pred, zero_division=0)
@@ -99,6 +108,8 @@ for t in np.arange(0.0, 0.95, 0.01):
         scenario_b_thresh = t
         scenario_b_p, scenario_b_r = p, r
         break
+if scenario_b_thresh is None:
+    print("No threshold reaches a precision of 0.95 on this data. Lower the target, for example to 0.90.")
 
 print("\n" + "=" * 60)
 print("TASK 4 (BONUS) — Stakeholder report")
@@ -112,9 +123,12 @@ for label, thresh, p, r in [
     ("Scenario A (Catch All)", scenario_a_thresh, scenario_a_p, scenario_a_r),
     ("Scenario B (Trusted Alerts)", scenario_b_thresh, scenario_b_p, scenario_b_r),
 ]:
-    caught_per_day     = int(r * daily_attacks)
+    if thresh is None:
+        print(f"\n{label}: no threshold reached the target, nothing to report.")
+        continue
+    caught_per_day     = round(r * daily_attacks)
     missed_per_day     = daily_attacks - caught_per_day
-    alerts_per_day     = int(caught_per_day / p) if p > 0 else 0
+    alerts_per_day     = round(caught_per_day / p) if p > 0 else 0
     false_alarms_day   = alerts_per_day - caught_per_day
     analyst_hours_day  = alerts_per_day * mins_per_alert / 60
     print(f"\n{label} (threshold={thresh:.2f}):")

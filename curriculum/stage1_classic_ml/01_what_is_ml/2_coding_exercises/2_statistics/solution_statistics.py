@@ -18,7 +18,7 @@ print("(0 = white background, 16 = maximum ink density)")
 
 print("##SECTION:Summary statistics (.describe)##")
 # Use .describe() to spot outliers, skew, or features with near-zero variance
-subset = df[["pixel_0", "pixel_10", "pixel_32", "pixel_63", "target"]]
+subset = df[["pixel_0", "pixel_10", "pixel_36", "pixel_63", "target"]]
 print("\nSummary statistics:")
 print(subset.describe().round(2))
 

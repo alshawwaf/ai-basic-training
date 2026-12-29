@@ -22,11 +22,11 @@
         <thead><tr><th></th><th>Classic ML (Stages 1-3)</th><th>LLMs (Stage 4)</th></tr></thead>
         <tbody>
             <tr><td><strong>Training</strong></td><td>Train from scratch on your data</td><td>Pre-trained on trillions of tokens</td></tr>
-            <tr><td><strong>Data needed</strong></td><td>Hundreds to thousands of labelled samples</td><td>Zero-shot or few-shot (no labels!)</td></tr>
+            <tr><td><strong>Data needed</strong></td><td>Mostly labelled samples, hundreds or more</td><td>No labels for pre-training. You can start without examples, but you need labelled ones to check the answers</td></tr>
             <tr><td><strong>Input</strong></td><td>Structured features (numbers)</td><td>Raw text</td></tr>
-            <tr><td><strong>Parameters</strong></td><td>Hundreds to thousands</td><td>Billions</td></tr>
-            <tr><td><strong>Inference</strong></td><td>Microseconds</td><td>Seconds</td></tr>
-            <tr><td><strong>Cost</strong></td><td>Free (runs locally)</td><td>Pay per token (API)</td></tr>
+            <tr><td><strong>Parameters</strong></td><td>From a handful to a few hundred thousand</td><td>Billions</td></tr>
+            <tr><td><strong>Inference</strong></td><td>Microseconds to milliseconds</td><td>One model run per new token, so seconds per answer</td></tr>
+            <tr><td><strong>Cost</strong></td><td>Free (runs locally)</td><td>Pay per token (API), or run a small model on your own hardware</td></tr>
             <tr><td><strong>Explainability</strong></td><td>Feature importance, decision paths</td><td>Black box</td></tr>
         </tbody>
     </table>
@@ -44,6 +44,7 @@
                 <tr><td>5</td><td>Cosine similarity</td><td>Similar meanings &rarr; similar vectors &rarr; measurable distance</td></tr>
                 <tr><td>6</td><td>Attention</td><td>Each word selectively focuses on relevant context</td></tr>
                 <tr><td>7</td><td>Context vectors</td><td>Attention creates context-aware representations</td></tr>
+                <tr><td>8</td><td>Pretraining</td><td>The weights come from predicting the next token, trillions of times</td></tr>
             </tbody>
         </table>
     </div>

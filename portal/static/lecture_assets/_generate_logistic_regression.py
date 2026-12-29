@@ -31,25 +31,25 @@ n = 1000
 half = n // 2
 
 legit = pd.DataFrame({
-    'url_length':     np.random.normal(45, 12, half).clip(10, 100).astype(int),
+    'url_length':     np.random.normal(50, 15, half).clip(10, 100).astype(int),
     'num_dots':       np.random.poisson(2.1, half),
     'has_at_symbol':  (np.random.rand(half) < 0.05).astype(int),
     'uses_https':     (np.random.rand(half) < 0.82).astype(int),
     'num_subdomains': np.random.poisson(0.8, half),
     'has_ip_address': (np.random.rand(half) < 0.02).astype(int),
-    'num_hyphens':    np.random.poisson(0.3, half),
-    'path_length':    np.random.normal(15, 8, half).clip(0, 60).astype(int),
+    'num_hyphens':    np.random.poisson(0.4, half),
+    'path_length':    np.random.normal(18, 10, half).clip(0, 60).astype(int),
     'is_phishing':    0,
 })
 phish = pd.DataFrame({
-    'url_length':     np.random.normal(98, 25, half).clip(30, 250).astype(int),
-    'num_dots':       np.random.poisson(4.8, half),
-    'has_at_symbol':  (np.random.rand(half) < 0.31).astype(int),
+    'url_length':     np.random.normal(80, 25, half).clip(30, 250).astype(int),
+    'num_dots':       np.random.poisson(3.8, half),
+    'has_at_symbol':  (np.random.rand(half) < 0.20).astype(int),
     'uses_https':     (np.random.rand(half) < 0.61).astype(int),
-    'num_subdomains': np.random.poisson(2.5, half),
-    'has_ip_address': (np.random.rand(half) < 0.21).astype(int),
-    'num_hyphens':    np.random.poisson(2.1, half),
-    'path_length':    np.random.normal(48, 18, half).clip(0, 150).astype(int),
+    'num_subdomains': np.random.poisson(1.8, half),
+    'has_ip_address': (np.random.rand(half) < 0.12).astype(int),
+    'num_hyphens':    np.random.poisson(1.4, half),
+    'path_length':    np.random.normal(35, 18, half).clip(0, 150).astype(int),
     'is_phishing':    1,
 })
 df = pd.concat([legit, phish], ignore_index=True).sample(frac=1, random_state=42)
@@ -60,7 +60,7 @@ X = df[FEATURES].values
 y = df['is_phishing'].values
 
 X_train, X_test, y_train, y_test = train_test_split(
-    X, y, test_size=0.2, random_state=42)
+    X, y, test_size=0.2, random_state=42, stratify=y)
 
 scaler = StandardScaler().fit(X_train)
 X_train_s = scaler.transform(X_train)
@@ -71,21 +71,22 @@ model = LogisticRegression(max_iter=1000).fit(X_train_s, y_train)
 
 # ── 1. Linear regression fails for classification ─────────────────────────
 fig, ax = plt.subplots(figsize=(8, 4.4))
-np.random.seed(11)
-short_lengths = np.random.uniform(15, 60, 10)
-long_lengths = np.random.uniform(80, 220, 10)
-labels = np.array([0] * 10 + [1] * 10)
+# Same data as lab 1 (solution_from_regression_to_classification.py)
+np.random.seed(42)
+short_lengths = np.random.normal(50, 15, 50).clip(10, 100)
+long_lengths = np.random.normal(80, 25, 50).clip(30, 250)
+labels = np.array([0] * 50 + [1] * 50)
 xs = np.concatenate([short_lengths, long_lengths]).reshape(-1, 1)
 
 linreg = LinearRegression().fit(xs, labels)
-xline = np.linspace(0, 250, 200).reshape(-1, 1)
+xline = np.linspace(0, 150, 200).reshape(-1, 1)
 yline = linreg.predict(xline)
 
 ax.scatter(xs[labels == 0], labels[labels == 0],
-           color=ACCENT, s=80, edgecolor="#055e76", linewidth=1.2,
+           color=ACCENT, s=60, alpha=0.7, edgecolor="#055e76", linewidth=1.2,
            label="legitimate (0)", zorder=4)
 ax.scatter(xs[labels == 1], labels[labels == 1],
-           color=RED, s=80, edgecolor="#7f1d1d", linewidth=1.2,
+           color=RED, s=60, alpha=0.7, edgecolor="#7f1d1d", linewidth=1.2,
            label="phishing (1)", zorder=4)
 ax.plot(xline, yline, color=VIOLET, linewidth=2.5,
         label="LinearRegression fit")
@@ -96,17 +97,17 @@ ax.fill_between(xline.flatten(), yline.flatten(), 0,
 ax.fill_between(xline.flatten(), yline.flatten(), 1,
                 where=(yline.flatten() > 1), color=RED, alpha=0.15)
 # Annotate the bad regions
-ax.annotate("predicts < 0\n(invalid!)", xy=(10, -0.15), xytext=(20, -0.45),
+ax.annotate("predicts < 0\n(invalid!)", xy=(8, -0.18), xytext=(34, -0.5),
             ha="center", fontsize=9, color=RED, family="monospace", weight="bold",
             arrowprops=dict(arrowstyle="->", color=RED, lw=1.2))
-ax.annotate("predicts > 1\n(invalid!)", xy=(230, 1.15), xytext=(220, 1.45),
+ax.annotate("predicts > 1\n(invalid!)", xy=(126, 1.2), xytext=(104, 1.6),
             ha="center", fontsize=9, color=RED, family="monospace", weight="bold",
             arrowprops=dict(arrowstyle="->", color=RED, lw=1.2))
 ax.set_xlabel("url_length", family="monospace")
 ax.set_ylabel("predicted label", family="monospace")
 ax.set_title("LinearRegression on a binary target — output escapes [0, 1]",
              fontsize=11, family="monospace")
-ax.set_ylim(-0.7, 1.7)
+ax.set_ylim(-0.8, 1.9)
 ax.legend(loc="upper left", fontsize=9, framealpha=0.95)
 ax.grid(alpha=0.3)
 plt.tight_layout()
@@ -181,7 +182,7 @@ for ax, feat in zip(axes.flat, plot_features):
     ax.set_title(feat, fontsize=10, family="monospace")
     ax.legend(fontsize=8, framealpha=0.9)
     ax.grid(alpha=0.3)
-fig.suptitle("Feature distributions split by class — well-separated = predictive",
+fig.suptitle("Feature distributions split by class: more separation = more predictive",
              fontsize=11, family="monospace")
 plt.tight_layout()
 plt.savefig(OUT / "logreg_feature_distributions.png", **SAVE)
@@ -215,7 +216,7 @@ for i in range(2):
         ax.text(j, i, labels[i][j], ha="center", va="center",
                 fontsize=14, color=label_color, family="monospace", weight="bold")
 ax.set_title(f"Logistic regression confusion matrix\n"
-             f"acc={(TP+TN)/cm.sum():.2f}   "
+             f"acc={(TP+TN)/cm.sum():.3f}   "
              f"recall={TP/(TP+FN):.2f}   "
              f"precision={TP/(TP+FP):.2f}",
              fontsize=10, family="monospace")
@@ -302,8 +303,8 @@ plt.close(fig)
 
 # ── 9. Precision-Recall curve with operating point ───────────────────────
 prec_curve, rec_curve, thr_curve = precision_recall_curve(y_test, probs)
-# find idx closest to threshold 0.5
-idx_05 = np.argmin(np.abs(thr_curve - 0.5))
+# first curve point whose threshold is at least 0.5 = the default rule
+idx_05 = int(np.argmax(thr_curve >= 0.5))
 fig, ax = plt.subplots(figsize=(7, 5))
 ax.plot(rec_curve, prec_curve, color=ACCENT, linewidth=2.5)
 ax.fill_between(rec_curve, 0, prec_curve, color=ACCENT, alpha=0.10)

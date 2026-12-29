@@ -17,7 +17,7 @@ There is no separate "answer module", no "summariser", no "code generator". The 
 
 ## The Loop in Action
 
-**Step 1 &mdash; break the input into tokens:**
+**Step 1 &mdash; break the input into tokens** (one token per word here, to keep it simple; Step 2 shows how real tokenisers split text):
 
 | Position | 1 | 2 | 3 | 4 | 5 | 6 | 7 |
 |---|---|---|---|---|---|---|---|
@@ -45,15 +45,15 @@ The token added on this turn becomes part of the input on the next turn, and the
 
 ## Why This One Trick Gives You Everything Else
 
-Predicting the next token is a deceptively narrow task. But the model is doing it from billions of examples of real human text &mdash; code, novels, manuals, advisories, research papers. To predict the next token *well* across all of that, the model has to implicitly know who Marie Curie was, what TCP port 443 is for, how a Python `for` loop works, and that a sentence about ransomware is unlikely to end with "and they all lived happily ever after".
+Predicting the next token is a deceptively narrow task. But the model learns it from trillions of tokens of real human text &mdash; code, novels, manuals, advisories, research papers. To predict the next token *well* across all of that, the model has to implicitly know who Marie Curie was, what TCP port 443 is for, how a Python `for` loop works, and that a sentence about ransomware is unlikely to end with "and they all lived happily ever after".
 
 None of this is programmed in. None of it is hand-labelled. It is all an emergent side effect of making the prediction more accurate.
 
 <div class="md-callout md-callout-red">
-  <strong>The loop:</strong> predict &rarr; append &rarr; predict &rarr; append. During training, this loop runs billions of times across trillions of words scraped from the internet. Each time the model guesses the next token wrong, the error is used to slightly adjust its billions of internal weights &mdash; nudging it toward better predictions. After enough repetitions, reasoning, coding, and summarisation emerge as side effects &mdash; <strong>all from this one task</strong>.
+  <strong>The loop:</strong> predict &rarr; append &rarr; predict &rarr; append. That is how the model writes. During training it only makes the prediction and compares it with the real next token, trillions of times. The error is used to adjust its billions of internal weights a little &mdash; nudging it toward better predictions. After enough repetitions, reasoning, coding, and summarisation emerge as side effects &mdash; <strong>all from this one task</strong>.
 </div>
 
-> **Does bigger always mean better?** More parameters give a model more capacity to learn patterns &mdash; which is why GPT-4 (~1.8 trillion parameters) outperforms GPT-2 (1.5 billion). But size alone is not enough. A huge model trained on too little data will memorise instead of generalise. Research on scaling laws shows diminishing returns: doubling parameters does not double quality. Architecture matters too &mdash; the attention mechanism (Step 7) let transformers outperform much larger older models. And data quality often beats data quantity &mdash; Meta's Llama 3 (70B) matches models 10x its size thanks to better-curated training data. Think of it as a three-legged stool: parameters, data, and architecture. Knock out any leg and the model falls over.
+> **Does bigger always mean better?** More parameters give a model more capacity to learn patterns &mdash; which is one reason why GPT-3 (175 billion parameters) outperforms GPT-2 (1.5 billion). For newer closed models such as GPT-4 the size is [not published](https://cdn.openai.com/papers/gpt-4.pdf). But size alone is not enough. A huge model trained on too little data will memorise instead of generalise. Research on scaling laws shows diminishing returns: doubling parameters does not double quality. Architecture matters too &mdash; the attention mechanism (Step 7) let transformers replace the older recurrent networks. And more and better data can replace size &mdash; Meta's small Llama 3 chat model (8 billion parameters) gets 68.4% of the MMLU exam questions right, the older and much bigger Llama 2 chat model (70 billion) only 52.9% ([model card](https://github.com/meta-llama/llama3/blob/main/MODEL_CARD.md)). Llama 3 had learned from [seven times as much text](https://ai.meta.com/blog/meta-llama-3/). Think of it as a three-legged stool: parameters, data, and architecture. Knock out any leg and the model falls over.
 
 ---
 

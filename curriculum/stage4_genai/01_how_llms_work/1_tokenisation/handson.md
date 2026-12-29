@@ -1,6 +1,6 @@
 # Lab — Exercise 1: Tokenisation: Text as Token IDs
 
-> Follow each step in order. Write the code into your script file as you go. By the final step you will have a complete, runnable Python script.
+> **How to use this page:** Read the [lecture](lecture.md) first. Then follow each step in order and write the code into your script file as you go. By the final step you have a complete, runnable Python script.
 
 ---
 
@@ -43,7 +43,8 @@ for word, id_ in vocab.items():
 ```
 
 Run your file. You should see:
-```
+
+```text
 Vocabulary (20 tokens):
    0: <UNK>
    1: the
@@ -73,8 +74,6 @@ Vocabulary (20 tokens):
 
 The `encode` function splits text on spaces, maps each word to its ID (using 0 for unknowns), and appends the end-of-sequence token.
 
-Add this to your file:
-
 ```python
 def encode(text):
     ids = [vocab.get(word, 0) for word in text.split()]
@@ -84,14 +83,15 @@ def encode(text):
 sentence1 = "the network connection is suspicious"
 sentence2 = "port scan detected on endpoint"
 
-print(f'"{sentence1}" → {encode(sentence1)}')
-print(f'"{sentence2}" → {encode(sentence2)}')
+print(f'"{sentence1}" -> {encode(sentence1)}')
+print(f'"{sentence2}" -> {encode(sentence2)}')
 ```
 
-Run your file. You should see:
-```
-"the network connection is suspicious" → [1, 2, 3, 4, 5, 19]
-"port scan detected on endpoint"       → [8, 9, 16, 0, 15, 19]
+Output:
+
+```text
+"the network connection is suspicious" -> [1, 2, 3, 4, 5, 19]
+"port scan detected on endpoint" -> [8, 9, 16, 0, 15, 19]
 ```
 
 Note: "on" is not in the vocabulary, so it maps to 0 (`<UNK>`).
@@ -102,8 +102,6 @@ Note: "on" is not in the vocabulary, so it maps to 0 (`<UNK>`).
 
 The reverse vocabulary maps IDs back to words. The `decode` function reconstructs the sentence from a list of IDs.
 
-Add this to your file:
-
 ```python
 id_to_word = {id_: word for word, id_ in vocab.items()}
 
@@ -112,49 +110,56 @@ def decode(ids):
 
 encoded = encode(sentence1)
 decoded = decode(encoded)
-print(f"{encoded} → \"{decoded}\"")
+print(f"{encoded} -> \"{decoded}\"")
 print(f"Round-trip successful: {decoded == sentence1 + ' <EOS>'}")
 ```
 
-Run your file. You should see:
-```
-[1, 2, 3, 4, 5, 19] → "the network connection is suspicious <EOS>"
+Output:
+
+```text
+[1, 2, 3, 4, 5, 19] -> "the network connection is suspicious <EOS>"
 Round-trip successful: True
 ```
 
 ---
 
-## Step 6: Observe OOV handling (Bonus Task 4)
+## Step 6: Observe OOV handling (bonus)
 
 Words not in the vocabulary all collapse to the same `<UNK>` token — the model cannot distinguish between them. This is the OOV (out-of-vocabulary) problem.
-
-Add this to your file:
 
 ```python
 oov_sentence = "the ransomware encrypted all files on the endpoint"
 oov_encoded = encode(oov_sentence)
 oov_decoded = decode(oov_encoded)
 print(f"\nOriginal : {oov_sentence}")
-print(f"Encoded  : {oov_encoded}")
-print(f"Decoded  : {oov_decoded}")
-print("Note: ransomware, encrypted, all, files, on → all become <UNK> (ID 0). "
+print(f"Encoded : {oov_encoded}")
+print(f"Decoded : {oov_decoded}")
+print("Note: ransomware, encrypted, all, files, on -> all become <UNK> (ID 0). "
       "The model cannot distinguish between these unknown words.")
 
-print("\n--- Exercise 1 complete. Move to 02_embeddings.py ---")
+print("\n--- Exercise 1 complete. Next: Exercise 2, embeddings ---")
 ```
 
-Run your file. You should see:
-```
+Output:
+
+```text
 Original : the ransomware encrypted all files on the endpoint
-Encoded  : [1, 0, 0, 0, 0, 0, 1, 15, 19]
-Decoded  : the <UNK> <UNK> <UNK> <UNK> <UNK> the endpoint <EOS>
-Note: ransomware, encrypted, all, files, on → all become <UNK> (ID 0). The model cannot distinguish between these unknown words.
+Encoded : [1, 0, 0, 0, 0, 0, 1, 15, 19]
+Decoded : the <UNK> <UNK> <UNK> <UNK> <UNK> the endpoint <EOS>
+Note: ransomware, encrypted, all, files, on -> all become <UNK> (ID 0). The model cannot distinguish between these unknown words.
 
---- Exercise 1 complete. Move to 02_embeddings.py ---
+--- Exercise 1 complete. Next: Exercise 2, embeddings ---
 ```
+
+Real tokenisers rarely need `<UNK>`. They split a word they do not know into smaller pieces that are in the vocabulary, so the word is not lost. GPT-4o's tokeniser (`o200k_base`), for example, splits "ransomware" at the start of a text into `r`, `ansom` and `ware`. Inside this sentence, with a space in front of it, the word is a single token.
 
 ---
 
 ## Your completed script
 
-At this point your file contains all the working code. Compare it against the matching solution file (`solution_tokenisation.py`) if anything looks different.
+At this point your file contains all the working code. If anything looks different, compare it with [solution_tokenisation.py](solution_tokenisation.py). The solution uses the same data and prints the same lines, with a heading above each task.
+
+**Next step**
+
+- [Exercise 2: Embeddings: Tokens as Vectors](../2_embeddings/lecture.md)
+- Back to the [lesson index](../README.md)

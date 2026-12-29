@@ -35,10 +35,10 @@
 
 <div class="card">
     <h3>MaxPooling2D -- downsampling</h3>
-    <p><code>MaxPooling2D((2,2))</code> takes every 2x2 block and keeps only the <strong>maximum value</strong>. This halves each spatial dimension, reducing computation and making the network more robust to small shifts in position.</p>
+    <p><code>MaxPooling2D((2,2))</code> takes every 2x2 block and keeps only the <strong>maximum value</strong>. This halves each spatial dimension (rounded down), reducing computation and making the network more robust to small shifts in position.</p>
 
     <pre><code class="language-python"># MaxPooling2D(2,2) on a 4x4 input:
-# [1, 3, 2, 1]      [3, 2]
+# [1, 3, 2, 1]      [4, 3]
 # [4, 2, 0, 3]  =>  [4, 5]
 # [1, 0, 5, 1]
 # [3, 4, 2, 0]

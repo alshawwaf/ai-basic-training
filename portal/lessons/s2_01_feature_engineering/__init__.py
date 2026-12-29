@@ -22,52 +22,74 @@ LESSON_TITLE = "Feature Engineering"
 
 # ── Generate synthetic firewall log at import time ─────────────────────────
 
+# The same 2,000 connections as in the four labs of this lesson.
 np.random.seed(42)
-N = 200
+N = 2000
+timestamps = pd.date_range('2024-01-15 08:00', periods=N, freq='45min')
+off_hours = (timestamps.hour < 9) | (timestamps.hour > 17) | (timestamps.dayofweek > 4)
+# Some connections are hostile, and a larger share of them arrive off hours
+hostile = np.random.rand(N) < np.where(off_hours, 0.35, 0.15)
+
+def pick(values, p_normal, p_hostile):
+    return np.where(hostile, np.random.choice(values, N, p=p_hostile),
+                             np.random.choice(values, N, p=p_normal))
+
+protocols = pick(['TCP', 'UDP', 'ICMP'], [0.88, 0.08, 0.04], [0.25, 0.40, 0.35])
+dst_ports = pick([80, 443, 22, 3389, 8080, 53], [0.30, 0.40, 0.05, 0.03, 0.10, 0.12],
+                                                [0.10, 0.15, 0.25, 0.25, 0.10, 0.15])
+durations = np.random.exponential(2, N).round(2)
+# Hostile traffic moves faster and sends more than it receives
+bytes_sent = (60 + durations * np.random.lognormal(np.where(hostile, 8.7, 8.0), 0.8)).astype(int)
+bytes_received = (bytes_sent * np.random.lognormal(np.where(hostile, -0.4, 0.4), 0.8)).astype(int)
+packets = 1 + np.random.poisson(durations * np.random.lognormal(np.where(hostile, 2.8, 2.0), 0.6))
+# The firewall blocks hostile traffic and gets 5% of its decisions wrong
+actions = np.where(hostile ^ (np.random.rand(N) < 0.05), 'BLOCK', 'ALLOW')
+
+src_ips = [f"192.168.{np.random.randint(0,5)}.{np.random.randint(1,254)}"
+              if np.random.rand() < 0.7 else
+              f"{np.random.randint(1,223)}.{np.random.randint(0,255)}.{np.random.randint(0,255)}.{np.random.randint(1,254)}"
+              for _ in range(N)]
+dst_ips = [f"{np.random.randint(1,223)}.{np.random.randint(0,255)}.0.{np.random.randint(1,254)}"
+              for _ in range(N)]
 
 raw_df = pd.DataFrame({
-    'timestamp':    pd.date_range('2024-01-15 08:00', periods=N, freq='2min'),
-    'src_ip':       [f"192.168.{np.random.randint(0,10)}.{np.random.randint(1,255)}"
-                     for _ in range(N)],
-    'dst_ip':       [f"{np.random.randint(1,223)}.{np.random.randint(0,255)}."
-                     f"{np.random.randint(0,255)}.{np.random.randint(1,255)}"
-                     for _ in range(N)],
-    'src_port':     np.random.randint(49152, 65535, N),
-    'dst_port':     np.random.choice([80, 443, 22, 53, 3389, 21, 8080], N,
-                                     p=[0.30, 0.30, 0.10, 0.10, 0.05, 0.05, 0.10]),
-    'protocol':     np.random.choice(['TCP', 'UDP', 'ICMP'], N, p=[0.7, 0.25, 0.05]),
-    'bytes_sent':   np.random.lognormal(7, 1.2, N).astype(int).clip(100, 100000),
-    'bytes_recv':   np.random.lognormal(8, 1.5, N).astype(int).clip(100, 500000),
-    'packets':      np.random.poisson(40, N).clip(1, 200),
-    'duration_str': [f"{d:.2f}s" for d in np.random.exponential(15, N).clip(0.05, 300)],
-    'action':       np.random.choice(['ALLOW', 'BLOCK'], N, p=[0.85, 0.15]),
+    'timestamp': timestamps.astype(str),
+    'src_ip': src_ips,
+    'dst_ip': dst_ips,
+    'src_port': np.random.randint(1024, 65535, N),
+    'dst_port': dst_ports,
+    'protocol': protocols,
+    'bytes_sent': bytes_sent,
+    'bytes_received': bytes_received,
+    'packets': packets,
+    'duration_str': [f"{d}s" for d in durations],
+    'action': actions
 })
 
 # ── Derive all features ───────────────────────────────────────────────────
 
-raw_df['duration'] = raw_df['duration_str'].str.rstrip('s').astype(float)
+# Durations below 0.01 s are set to 0.01, as in lab 4, so that no rate divides by zero.
+raw_df['duration'] = raw_df['duration_str'].str.rstrip('s').astype(float).clip(0.01)
 raw_df['bytes_per_second'] = np.where(
     raw_df['duration'] > 0, raw_df['bytes_sent'] / raw_df['duration'], 0
 )
 raw_df['packet_rate'] = np.where(
     raw_df['duration'] > 0, raw_df['packets'] / raw_df['duration'], 0
 )
-raw_df['bytes_ratio'] = raw_df['bytes_sent'] / (raw_df['bytes_recv'] + 1)
-raw_df['hour_of_day'] = raw_df['timestamp'].dt.hour
+raw_df['bytes_ratio'] = raw_df['bytes_sent'] / (raw_df['bytes_received'] + 1)
+raw_df['hour_of_day'] = timestamps.hour
 raw_df['is_business_hours'] = (
-    (raw_df['hour_of_day'] >= 9) & (raw_df['hour_of_day'] <= 17)
+    (raw_df['hour_of_day'] >= 9) & (raw_df['hour_of_day'] <= 17) &
+    (timestamps.dayofweek < 5)    # Monday to Friday
 ).astype(int)
 
-PORT_RISK_MAP = {80: 1, 443: 1, 53: 2, 22: 3, 21: 4, 3389: 5, 8080: 1}
+PORT_RISK_MAP = {80: 1, 443: 1, 53: 2, 8080: 2, 22: 3, 21: 4, 3389: 5}
 raw_df['port_risk_score'] = raw_df['dst_port'].apply(
     lambda p: PORT_RISK_MAP.get(p, 3 if p < 1024 else 1)
 )
 
-# Label: high bytes + short duration = suspicious
-raw_df['label'] = (
-    (raw_df['bytes_sent'] > raw_df['bytes_sent'].quantile(0.85)) &
-    (raw_df['duration'] < raw_df['duration'].quantile(0.30))
-).astype(int)
+# Label: 1 = the firewall blocked the connection
+raw_df['label'] = (raw_df['action'] == 'BLOCK').astype(int)
 
 # ── Pre-compute encodings ─────────────────────────────────────────────────
 
@@ -127,35 +149,40 @@ scaling_comparison = {
 # ── Pre-compute feature impact (train with different feature subsets) ─────
 
 ALL_FEATURES = [
-    'bytes_sent', 'bytes_recv', 'packets', 'duration',
+    'bytes_sent', 'bytes_received', 'packets', 'duration',
     'bytes_per_second', 'packet_rate', 'bytes_ratio',
     'port_risk_score', 'hour_of_day', 'is_business_hours',
 ]
 
+# Lab 4: the raw number columns against the engineered features (which add the protocol columns)
+LAB_RAW = ['bytes_sent', 'bytes_received', 'packets', 'duration', 'dst_port']
+LAB_ENGINEERED = ['bytes_per_second', 'packet_rate', 'bytes_ratio', 'port_risk_score']
+
 feature_impact_cache = {}
 
 
-def train_with_features(feature_list):
-    key = tuple(sorted(feature_list))
+def train_with_features(feature_list, protocol=True):
+    key = (protocol, *sorted(feature_list))
     if key in feature_impact_cache:
         return feature_impact_cache[key]
 
-    X_base = raw_df[list(feature_list)].copy()
-    X = pd.concat([X_base, proto_dummies], axis=1)
+    X = raw_df[list(feature_list)].copy()
+    if protocol:
+        X = pd.concat([X, proto_dummies], axis=1)
     y = raw_df['label']
 
     if y.sum() < 2:
         return {"acc": 0, "prec": 0, "rec": 0, "f1": 0}
 
     X_tr, X_te, y_tr, y_te = train_test_split(
-        X, y, test_size=0.2, random_state=42, stratify=y
+        X, y, test_size=0.2, random_state=42
     )
 
     scaler = StandardScaler()
     X_tr_s = scaler.fit_transform(X_tr)
     X_te_s = scaler.transform(X_te)
 
-    model = LogisticRegression(max_iter=500, random_state=42)
+    model = LogisticRegression(max_iter=1000)
     model.fit(X_tr_s, y_tr)
     y_pred = model.predict(X_te_s)
 
@@ -172,10 +199,10 @@ def train_with_features(feature_list):
 # Pre-warm: train with all features and with subsets
 for combo in [
     ALL_FEATURES,
-    ['bytes_sent', 'bytes_recv', 'packets', 'duration'],
-    ['bytes_sent', 'bytes_recv', 'packets', 'duration', 'bytes_per_second'],
-    ['bytes_sent', 'bytes_recv', 'packets', 'duration', 'bytes_per_second', 'port_risk_score'],
-    ['bytes_per_second', 'packet_rate', 'bytes_ratio', 'port_risk_score'],
+    ['bytes_sent', 'bytes_received', 'packets', 'duration'],
+    ['bytes_sent', 'bytes_received', 'packets', 'duration', 'bytes_per_second'],
+    ['bytes_sent', 'bytes_received', 'packets', 'duration', 'bytes_per_second', 'port_risk_score'],
+    LAB_ENGINEERED,
 ]:
     train_with_features(combo)
 
@@ -184,23 +211,23 @@ for combo in [
 COLUMN_META = [
     {"name": "timestamp",    "dtype": "string",  "example": "2024-01-15 08:00:00", "usable": False,
      "transform": "Extract: hour_of_day, is_business_hours"},
-    {"name": "src_ip",       "dtype": "string",  "example": "192.168.3.42",        "usable": False,
+    {"name": "src_ip",       "dtype": "string",  "example": "192.168.1.191",       "usable": False,
      "transform": "Extract: is_private, subnet"},
-    {"name": "dst_ip",       "dtype": "string",  "example": "185.23.44.102",       "usable": False,
+    {"name": "dst_ip",       "dtype": "string",  "example": "138.230.0.50",        "usable": False,
      "transform": "Extract: is_private, known-bad lookup"},
-    {"name": "src_port",     "dtype": "int",     "example": "52481",               "usable": True,
+    {"name": "src_port",     "dtype": "int",     "example": "53815",               "usable": True,
      "transform": "Use directly (or drop — ephemeral)"},
-    {"name": "dst_port",     "dtype": "int",     "example": "443",                 "usable": True,
+    {"name": "dst_port",     "dtype": "int",     "example": "22",                  "usable": True,
      "transform": "Map to port_risk_score"},
     {"name": "protocol",     "dtype": "string",  "example": "TCP",                 "usable": False,
      "transform": "One-hot encode (TCP/UDP/ICMP)"},
-    {"name": "bytes_sent",   "dtype": "int",     "example": "3421",                "usable": True,
+    {"name": "bytes_sent",   "dtype": "int",     "example": "1758",                "usable": True,
      "transform": "Use directly"},
-    {"name": "bytes_recv",   "dtype": "int",     "example": "15230",               "usable": True,
+    {"name": "bytes_received", "dtype": "int",   "example": "615",                 "usable": True,
      "transform": "Use directly"},
-    {"name": "packets",      "dtype": "int",     "example": "42",                  "usable": True,
+    {"name": "packets",      "dtype": "int",     "example": "7",                   "usable": True,
      "transform": "Use directly"},
-    {"name": "duration_str", "dtype": "string",  "example": "2.34s",               "usable": False,
+    {"name": "duration_str", "dtype": "string",  "example": "0.94s",               "usable": False,
      "transform": "Strip 's' suffix → float"},
     {"name": "action",       "dtype": "string",  "example": "ALLOW",               "usable": False,
      "transform": "Drop — this is the label"},
@@ -231,7 +258,7 @@ QUIZ = [
             "It would violate compliance",
         ],
         "answer": 1,
-        "explanation": "Models only understand numbers. Strings like <code>'TCP'</code>, <code>'2.34s'</code>, or <code>'192.168.1.5'</code> need to be parsed, encoded, or transformed into numeric features. <strong>Feature engineering is where the real intelligence lives</strong> &mdash; it's how you teach the model what 'suspicious' looks like.",
+        "explanation": "Models only understand numbers. Strings like <code>'TCP'</code>, <code>'0.94s'</code>, or <code>'192.168.1.5'</code> need to be parsed, encoded, or transformed into numeric features. <strong>Feature engineering is where the real intelligence lives</strong> &mdash; it's how you teach the model what 'suspicious' looks like.",
     },
     {
         "q": "In a firewall log dataset where you're predicting <code>action = ALLOW/BLOCK</code>, which column should you <strong>never</strong> use as a feature?",
@@ -247,7 +274,7 @@ QUIZ = [
     {
         "q": "Two connections both transferred 50,000 bytes. Connection A took 0.5 seconds, Connection B took 50 seconds. The raw <code>bytes_sent</code> is identical &mdash; what feature would expose the suspicious one?",
         "options": [
-            "bytes_recv",
+            "bytes_received",
             "bytes_per_second (a derived feature)",
             "dst_ip",
             "protocol",
@@ -259,12 +286,12 @@ QUIZ = [
         "q": "You label-encode protocols as <code>ICMP=0, TCP=1, UDP=2</code>. What hidden problem does this create for a linear model?",
         "options": [
             "Nothing &mdash; it's a clean encoding",
-            "It implies UDP is 'twice' TCP and 'between' ICMP and UDP &mdash; a meaningless ordering for nominal categories",
+            "It implies UDP is 'twice' TCP and TCP sits 'between' ICMP and UDP &mdash; a meaningless ordering for nominal categories",
             "It uses too much memory",
             "It only works for two classes",
         ],
         "answer": 1,
-        "explanation": "A linear model multiplies features by weights, so it interprets <code>2</code> (UDP) as twice <code>1</code> (TCP). For nominal categories there is <strong>no real ordering</strong>. Use <strong>one-hot encoding</strong> instead, which gives each category its own independent column.",
+        "explanation": "A linear model multiplies features by weights, so it interprets <code>2</code> (UDP) as twice <code>1</code> (TCP). For nominal categories there is <strong>no real ordering</strong>. Use <strong>one-hot encoding</strong> instead, which gives each category its own independent column. In lab 3 that lifts logistic regression from 0.755 to 0.807.",
     },
     {
         "q": "Your dataset has one extreme outlier: a single connection with bytes_per_second = 10,000,000 while everything else is under 5,000. What happens if you scale with <code>MinMaxScaler</code>?",
@@ -275,15 +302,15 @@ QUIZ = [
             "The outlier is automatically removed",
         ],
         "answer": 1,
-        "explanation": "MinMax maps min&rarr;0 and max&rarr;1 linearly. One huge outlier crushes the entire normal range to near-zero. <strong>StandardScaler</strong> (z-scores) handles this much better &mdash; the outlier gets a high z-score, but normal data stays spread around 0.",
+        "explanation": "MinMax maps min&rarr;0 and max&rarr;1 linearly. One huge outlier crushes the entire normal range to near-zero. <strong>StandardScaler</strong> (z-scores) squeezes the normal rows as well, because the outlier inflates the mean and the standard deviation, but it has no upper limit, so the outlier stays clearly visible. When outliers dominate, use <code>RobustScaler</code> or a log transform.",
     },
 ]
 
 
 CHALLENGES = {
     0: {
-        "q": "Look at the 'duration_str' column. What would happen if you passed '2.34s' to a multiplication operation?",
-        "a": "You'd get a <strong>TypeError</strong> — Python can't multiply a string by a number. The 's' suffix makes it a string, not a float. This is why <strong>parsing</strong> is the first step: strip the suffix, convert to float, then you can compute bytes_per_second.",
+        "q": "Look at the 'duration_str' column. What would happen if you divided bytes_sent by '0.94s'?",
+        "a": "You'd get a <strong>TypeError</strong> — Python can't divide a number by a string. The 's' suffix makes it a string, not a float. This is why <strong>parsing</strong> is the first step: strip the suffix, convert to float, then you can compute bytes_per_second.",
     },
     1: {
         "q": "Which column should you NEVER use as a feature? Why?",
@@ -303,11 +330,11 @@ CHALLENGES = {
     },
     5: {
         "q": "You have one connection that transferred 100,000 bytes/sec while all others are under 5,000. What happens with MinMaxScaler?",
-        "a": "MinMaxScaler maps min→0 and max→1. That one outlier becomes 1.0, and all normal traffic gets compressed into 0.00–0.05. The model can barely distinguish normal connections. <strong>StandardScaler</strong> handles this better — the outlier gets a high z-score, but normal data stays spread around 0.",
+        "a": "MinMaxScaler maps min→0 and max→1. That one outlier becomes 1.0, and all normal traffic gets compressed into 0.00–0.05. The model can barely distinguish normal connections. <strong>StandardScaler</strong> squeezes the normal rows too, because the outlier inflates the mean and the standard deviation, but the outlier keeps a high z-score and stays visible. When outliers dominate, use RobustScaler or a log transform.",
     },
     6: {
         "q": "Remove all engineered features and train with just raw columns. Then add bytes_per_second. What happens?",
-        "a": "Raw columns alone give decent accuracy (they're already numeric), but adding <strong>bytes_per_second</strong> often boosts recall significantly. It captures transfer speed — a <strong>derived signal</strong> that neither bytes_sent nor duration alone express.",
+        "a": "The four raw columns (plus the protocol columns) give an accuracy of 0.820. Adding <strong>bytes_per_second</strong> helps a little: 0.828, and recall goes from 0.683 to 0.699. It captures transfer speed — a <strong>derived signal</strong> that neither bytes_sent nor duration alone express. Turn on all features and accuracy reaches 0.885: several derived features together make the difference.",
     },
     7: {
         "q": "A SOC analyst says 'just dump the logs into the model.' What would you tell them?",
@@ -397,7 +424,7 @@ def step(n):
     if n == 0:
         # Raw log preview (first 10 rows)
         preview_cols = ['timestamp', 'src_ip', 'dst_ip', 'src_port', 'dst_port',
-                        'protocol', 'bytes_sent', 'bytes_recv', 'packets',
+                        'protocol', 'bytes_sent', 'bytes_received', 'packets',
                         'duration_str', 'action']
         rows = []
         for _, r in raw_df[preview_cols].head(10).iterrows():
@@ -424,7 +451,7 @@ def step(n):
                 "bytes_per_second": round(float(r["bytes_per_second"]), 1),
                 "packets": int(r["packets"]),
                 "packet_rate": round(float(r["packet_rate"]), 2),
-                "bytes_recv": int(r["bytes_recv"]),
+                "bytes_received": int(r["bytes_received"]),
                 "bytes_ratio": round(float(r["bytes_ratio"]), 3),
             })
         ctx["samples"] = samples
@@ -443,7 +470,7 @@ def step(n):
         ctx["port_dist"] = {int(k): int(v) for k, v in port_dist.items()}
         risk_dist = raw_df['port_risk_score'].value_counts().sort_index()
         ctx["risk_dist"] = {int(k): int(v) for k, v in risk_dist.items()}
-        risk_labels = {1: 'Standard (HTTP/HTTPS)', 2: 'Watch (DNS)',
+        risk_labels = {1: 'Standard (HTTP/HTTPS)', 2: 'Watch (DNS, 8080)',
                        3: 'Targeted (SSH)', 4: 'Dangerous (FTP)', 5: 'Critical (RDP)'}
         ctx["risk_labels"] = risk_labels
 
@@ -452,9 +479,10 @@ def step(n):
         ctx["label_mapping"] = label_mapping
         ctx["ohe_names"] = ohe_names
         ctx["ohe_dropped"] = ohe_dropped
-        # First 8 rows for display
+        # 8 rows for display: the first six, plus the first row of any protocol they miss
+        first_rows = raw_df['protocol'].drop_duplicates().index
         enc_rows = []
-        for i in range(8):
+        for i in sorted(set(range(6)) | set(first_rows)):
             enc_rows.append({
                 "protocol": raw_df.iloc[i]["protocol"],
                 "label_val": int(raw_df.iloc[i]["protocol_label"]),
@@ -469,10 +497,10 @@ def step(n):
         ctx["all_features"] = ALL_FEATURES
         # Pre-compute some combos for instant display
         combos = {
-            "raw_only": train_with_features(['bytes_sent', 'bytes_recv', 'packets', 'duration']),
-            "plus_bps": train_with_features(['bytes_sent', 'bytes_recv', 'packets', 'duration', 'bytes_per_second']),
-            "plus_risk": train_with_features(['bytes_sent', 'bytes_recv', 'packets', 'duration', 'bytes_per_second', 'port_risk_score']),
-            "derived_only": train_with_features(['bytes_per_second', 'packet_rate', 'bytes_ratio', 'port_risk_score']),
+            "raw_only": train_with_features(['bytes_sent', 'bytes_received', 'packets', 'duration']),
+            "plus_bps": train_with_features(['bytes_sent', 'bytes_received', 'packets', 'duration', 'bytes_per_second']),
+            "plus_risk": train_with_features(['bytes_sent', 'bytes_received', 'packets', 'duration', 'bytes_per_second', 'port_risk_score']),
+            "derived_only": train_with_features(LAB_ENGINEERED),
             "all": train_with_features(ALL_FEATURES),
         }
         ctx["precomputed"] = combos
@@ -480,9 +508,10 @@ def step(n):
     elif n == 7:
         ctx["n_raw_cols"] = len(COLUMN_META)
         ctx["n_string_cols"] = sum(1 for c in COLUMN_META if not c["usable"])
-        ctx["n_final_features"] = len(ALL_FEATURES) + len(ohe_names)
-        ctx["final_metrics"] = train_with_features(ALL_FEATURES)
-        ctx["raw_metrics"] = train_with_features(['bytes_sent', 'bytes_recv', 'packets', 'duration'])
+        ctx["n_final_features"] = len(LAB_ENGINEERED) + len(ohe_names)
+        ctx["n_raw_features"] = len(LAB_RAW)
+        ctx["final_metrics"] = train_with_features(LAB_ENGINEERED)
+        ctx["raw_metrics"] = train_with_features(LAB_RAW, protocol=False)
 
     return render_template(f"s2_01/step_{n:02d}.html", **ctx)
 

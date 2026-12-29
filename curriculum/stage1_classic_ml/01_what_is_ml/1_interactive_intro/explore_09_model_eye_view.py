@@ -86,7 +86,7 @@ def main():
     elif score >= ROUNDS // 2:
         print("Solid. Notice how much harder it is without seeing the image.")
     else:
-        print("Hard, isn't it? A trained model gets this right ~95% of the time")
+        print("Hard, isn't it? A trained model gets this right ~96% of the time")
         print("by spotting tiny statistical patterns across all 64 numbers.")
     print()
     print("Security parallel:")

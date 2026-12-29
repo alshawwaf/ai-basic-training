@@ -2,10 +2,10 @@
 {% block content %}
 <div class="card">
     <h3>The shadow AI problem</h3>
-    <p>Employees are using AI tools across your organisation — many without IT's knowledge. Click <strong>"Scan Network"</strong> to discover what's really happening.</p>
+    <p>Employees are using AI tools across your organisation — many without IT's knowledge. Click <strong>"Run Discovery"</strong> to see a simulated result (invented numbers).</p>
 
     <div style="text-align:center; margin:20px 0;">
-        <button class="btn" id="scan-btn" onclick="runScan()">&#128269; Scan Network</button>
+        <button class="btn" id="scan-btn" onclick="runScan()">&#128269; Run Discovery</button>
         <div id="scan-progress" style="display:none; margin-top:12px;">
             <div style="max-width:400px; margin:0 auto; height:8px; background:var(--grid-bg); border-radius:4px; overflow:hidden;">
                 <div id="scan-bar" style="width:0%; height:100%; background:var(--cyan); border-radius:4px; transition:width 0.3s;"></div>
@@ -32,7 +32,7 @@
 
     <div class="card" style="margin-top:16px;">
         <h3>Department breakdown</h3>
-        <p style="font-size:13px; color:var(--text-dim);">Who is using AI the most? Click a department to see details.</p>
+        <p style="font-size:13px; color:var(--text-dim);">Who is using AI the most?</p>
         <div id="dept-bars" style="margin-top:12px;"></div>
     </div>
 </div>
@@ -42,7 +42,7 @@
 <div class="security-callout">
     <strong>Cybersecurity tie-in:</strong> Shadow AI is the new shadow IT. Just as unapproved SaaS apps
     created blind spots 10 years ago, unapproved AI tools create <strong>data exfiltration paths</strong>
-    that traditional firewalls and DLP cannot see. Discovery is the first step to governance.
+    that firewall logs and classic DLP often do not show. Discovery is the first step to governance.
 </div>
 {% endblock %}
 
@@ -61,10 +61,10 @@
         const status = document.getElementById('scan-status');
         let found = 0;
         const phases = [
-            {pct: 15, msg: 'Analysing DNS queries...'},
-            {pct: 30, msg: 'Inspecting TLS certificates...'},
-            {pct: 50, msg: 'Fingerprinting API endpoints...'},
-            {pct: 70, msg: 'Correlating user sessions...'},
+            {pct: 15, msg: 'Reading browser extension events...'},
+            {pct: 30, msg: 'Reading desktop client events...'},
+            {pct: 50, msg: 'Scanning endpoints for AI tools and agents...'},
+            {pct: 70, msg: 'Asking the connected SaaS platforms...'},
             {pct: 85, msg: 'Classifying applications...'},
             {pct: 100, msg: 'Scan complete.'},
         ];
@@ -110,9 +110,9 @@
         }).join('');
 
         document.getElementById('finding-text').innerHTML =
-            `<strong>${unmanaged} of ${apps.length}</strong> AI applications are unmanaged — no policy, no visibility, no audit trail.
+            `<strong>${unmanaged} of ${apps.length}</strong> AI applications are unmanaged: personal or external tools, without a licence from the organisation.
             These tools are actively being used by <strong>${apps.filter(a=>!a.managed).reduce((s,a)=>s+a.users,0)} employees</strong>.
-            Traditional DLP and firewall rules do not cover these interactions.`;
+            Before discovery, nobody had a list of them.`;
     }
 
     // Department bars

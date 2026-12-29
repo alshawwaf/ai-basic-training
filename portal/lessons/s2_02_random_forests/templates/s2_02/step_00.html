@@ -7,11 +7,11 @@
         <thead><tr><th>Metric</th><th>Single Tree (no limit)</th><th>What it means</th></tr></thead>
         <tbody>
             <tr><td>Training accuracy</td><td>1.000</td><td>Perfect &mdash; but suspicious</td></tr>
-            <tr><td>Test accuracy</td><td>0.867</td><td>13-point drop = overfitting</td></tr>
+            <tr><td>Test accuracy</td><td>0.729</td><td>27-point drop = overfitting</td></tr>
             <tr><td>Stability</td><td>Low</td><td>Small data changes produce very different trees</td></tr>
         </tbody>
     </table>
-    <p>The model has <strong>memorised</strong> the training data rather than learning general patterns. On new malware samples, those memorised details do not apply.</p>
+    <p>These are the numbers of the lab: 8,000 PE files whose classes overlap, with about 15% wrong labels. The model has <strong>memorised</strong> the training data, wrong labels included, rather than learning general patterns. On new malware samples, those memorised details do not apply.</p>
 </div>
 
 <div class="card">
@@ -42,7 +42,7 @@ tree.fit(X_train, y_train)
 
 print(f"Train accuracy: {tree.score(X_train, y_train):.3f}")
 print(f"Test accuracy:  {tree.score(X_test, y_test):.3f}")
-# Expect: Train 1.000, Test 0.867 (overfitting gap)</code></pre>
+# Expect: Train 1.000, Test 0.729 (overfitting gap)</code></pre>
 </div>
 
 <div class="card">

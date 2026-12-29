@@ -6,6 +6,9 @@
 #
 # Prerequisite: pip install tensorflow scikit-learn
 
+import os
+os.environ['TF_ENABLE_ONEDNN_OPTS'] = '0'   # set before importing tensorflow: fewer differences between PCs
+
 import numpy as np
 import tensorflow as tf
 from tensorflow import keras
@@ -17,14 +20,15 @@ print("=" * 60)
 print("EXERCISE 2 — Build the Network")
 print("=" * 60)
 
-np.random.seed(42)
-tf.random.set_seed(42)
+keras.utils.set_random_seed(42)                  # Python, NumPy and TensorFlow seeds
+tf.config.experimental.enable_op_determinism()   # same run, same numbers
 
 # ── Dataset setup ────────────────────────────────────────────────────────────────
-# Binary classification: 10 features, 2000 samples, 12% positive class
+# Binary classification: 10 features, 2000 samples. 10% attacks, plus 5% of
+# the rows get a random label, so 12% end up labelled as attacks.
 X, y = make_classification(
-    n_samples=2000, n_features=10, n_informative=7, n_redundant=2,
-    weights=[0.88, 0.12], flip_y=0.03, random_state=42
+    n_samples=2000, n_features=10, n_informative=6,
+    weights=[0.9, 0.1], flip_y=0.05, random_state=42
 )
 X_train, X_test, y_train, y_test = train_test_split(
     X, y, test_size=0.2, random_state=42, stratify=y
@@ -45,6 +49,7 @@ print("\n" + "=" * 60)
 print("TASK 1 — Build the Binary Classifier")
 print("=" * 60)
 
+keras.utils.set_random_seed(42)
 model = keras.Sequential([
     # First hidden layer: 64 neurons, relu activation
     # input_shape=(10,) tells Keras the input has 10 features
@@ -110,13 +115,14 @@ print("=" * 60)
 
 # Create a 3-class dataset
 X_multi, y_multi = make_classification(
-    n_samples=2000, n_features=10, n_informative=7,
+    n_samples=2000, n_features=10, n_informative=6,
     n_classes=3, n_clusters_per_class=1, random_state=42
 )
 print(f"Classes: {np.unique(y_multi)}  (3 classes)")
 
 # Build a multi-class model
 # Output layer has 3 units (one per class) with softmax activation
+keras.utils.set_random_seed(42)
 model_multi = keras.Sequential([
     keras.layers.Dense(64, activation='relu', input_shape=(10,)),
     keras.layers.Dense(32, activation='relu'),

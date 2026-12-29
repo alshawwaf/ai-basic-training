@@ -6,6 +6,9 @@
 #
 # Prerequisite: pip install tensorflow
 
+import os
+os.environ['TF_ENABLE_ONEDNN_OPTS'] = '0'   # set before importing tensorflow: fewer differences between PCs
+
 import numpy as np
 import tensorflow as tf
 from tensorflow import keras
@@ -14,8 +17,8 @@ print("=" * 60)
 print("EXERCISE 1 — From NumPy to Keras")
 print("=" * 60)
 
-np.random.seed(42)
-tf.random.set_seed(42)
+keras.utils.set_random_seed(42)                  # Python, NumPy and TensorFlow seeds
+tf.config.experimental.enable_op_determinism()   # same run, same numbers
 
 # ── TASK 1 — Build the Model ────────────────────────────────────────────────────
 # A Sequential model chains layers: output of layer N feeds into layer N+1.
@@ -25,6 +28,7 @@ print("\n" + "=" * 60)
 print("TASK 1 — Build the Model")
 print("=" * 60)
 
+keras.utils.set_random_seed(42)
 model = keras.Sequential([
     # input_shape=(4,) tells Keras the first layer receives 4-feature input
     keras.layers.Dense(8, activation='relu', input_shape=(4,)),
@@ -67,12 +71,13 @@ print("=" * 60)
 
 # Create 3 random samples, each with 4 features
 # Input must be 2D: (n_samples, n_features)
+np.random.seed(0)
 X_dummy = np.random.randn(3, 4).astype('float32')
 output = model.predict(X_dummy, verbose=0)
 
 print(f"Input shape:   {X_dummy.shape}")
 print(f"Output shape:  {output.shape}")
-print(f"Output values: {output.flatten()}")
+print(f"Output values: {output.flatten().round(4)}")
 # Because the last layer is sigmoid, all outputs must be between 0 and 1
 print(f"All values between 0 and 1: {bool(np.all((output >= 0) & (output <= 1)))}")
 
@@ -84,15 +89,14 @@ print("TASK 4 (BONUS) — Architecture Comparison")
 print("=" * 60)
 
 architectures = {
-    'Tiny  [4 → 4 → 1]':       [4, 1],
-    'Small [4 → 64 → 32 → 1]': [64, 32, 1],
+    'Tiny  [10 → 4 → 1]':       [4, 1],
+    'Small [10 → 64 → 32 → 1]': [64, 32, 1],
     'Large [10 → 256 → 128 → 64 → 1]': [256, 128, 64, 1],
 }
 
 # Build each model and compare total parameter counts
 for name, units_list in architectures.items():
-    # Use input_shape=(10,) for the large model, (4,) for the others
-    input_dim = 10 if '10' in name else 4
+    input_dim = 10   # every model gets the same 10 input features
     layers = []
     for i, u in enumerate(units_list):
         if i == 0:
@@ -103,6 +107,7 @@ for name, units_list in architectures.items():
             act = 'sigmoid' if u == 1 else 'relu'
             layers.append(keras.layers.Dense(u, activation=act))
 
+    keras.utils.set_random_seed(42)
     m = keras.Sequential(layers)
     print(f"  {name:45s} → {m.count_params():>7,} params")
 

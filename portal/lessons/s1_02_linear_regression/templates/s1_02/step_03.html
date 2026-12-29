@@ -17,11 +17,11 @@
     <table class="info-table">
         <thead><tr><th>Parameter</th><th>Value</th><th>Physical meaning</th></tr></thead>
         <tbody>
-            <tr><td>Intercept</td><td>~29.5 ms</td><td>Baseline response time at 0 rps (network stack overhead)</td></tr>
+            <tr><td>Intercept</td><td>~28.1 ms</td><td>Baseline response time at 0 rps (network stack overhead)</td></tr>
             <tr><td>Slope</td><td>~1.82 ms/rps</td><td>Additional milliseconds per extra request per second</td></tr>
         </tbody>
     </table>
-    <p><strong>Example:</strong> At 100 rps: 1.82 &times; 100 + 29.5 = <strong>211.5 ms</strong> predicted.</p>
+    <p><strong>Example:</strong> At 100 rps: 1.82 &times; 100 + 28.1 = <strong>210.1 ms</strong> predicted. The script prints 209.9 ms, because it uses the unrounded slope.</p>
     <p>This interpretability is why linear regression remains a valuable baseline &mdash; you can explain to a SOC analyst <em>why</em> an alert fired.</p>
 </div>
 
@@ -43,7 +43,13 @@ for load, pred in zip([50, 100, 150], predictions):
     print(f"At {load} rps: {pred:.1f} ms")
 
 # Predict for the full test set
-y_pred = model.predict(X_test)</code></pre>
+y_pred = model.predict(X_test)
+
+# Slope:     1.82 ms per rps
+# Intercept: 28.07 ms
+# At 50 rps: 119.0 ms
+# At 100 rps: 209.9 ms
+# At 150 rps: 300.8 ms</code></pre>
 </div>
 
 <div class="card">

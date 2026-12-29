@@ -122,14 +122,14 @@ fig, ax = plt.subplots(figsize=(12, 4.6))
 ax.set_xlim(0, 12); ax.set_ylim(0, 5)
 ax.axis('off')
 
-word = "unhappiness"
+word = "unhappy"      # the real GPT-4 and GPT-4o split is un + happy
 strategies = [
     ("Character-level",       list(word),               GREY,
      "vocab ~100; long sequences, no semantic units"),
     ("Word-level",            [word],                   ORANGE,
      "vocab 50K+; fails on unseen words (→ <UNK>)"),
-    ("Subword (BPE / GPT-4)", ["un", "happiness"],      ACCENT,
-     "vocab ~100K; compact, handles new words"),
+    ("Subword (BPE / GPT-4)", ["un", "happy"],          ACCENT,
+     "vocab 50K-200K; compact, handles new words"),
 ]
 for si, (name, parts, colour, why) in enumerate(strategies):
     y = 4.2 - si * 1.5
@@ -148,7 +148,7 @@ for si, (name, parts, colour, why) in enumerate(strategies):
                 color='white', fontweight='bold', family='monospace')
         px += w + 0.08
 
-fig.suptitle('Same word "unhappiness", three tokenisation strategies', y=1.0)
+fig.suptitle('Same word "unhappy", three tokenisation strategies', y=1.0)
 save(fig, "gn_subword_split.png")
 
 
@@ -198,11 +198,19 @@ for grp in ["threat", "network", "function", "food"]:
     ax.scatter(W2[mask, 0], W2[mask, 1], s=210, color=group_colour[grp],
                edgecolor='white', linewidth=2, zorder=3, label=grp,
                alpha=0.92)
+# words whose label would run into a neighbour get their own place
+label_pos = {"attack": (-10, 6, 'right'), "coffee": (-10, 4, 'right'),
+             "bread": (8, -12, 'left'), "router": (8, -14, 'left'),
+             "packet": (-2, 12, 'center'), "and": (8, -12, 'left'),
+             "a": (-10, -6, 'right'), "malicious": (-10, 8, 'right')}
 for (x, y), w in zip(W2, words):
-    ax.annotate(w, (x, y), xytext=(8, 5), textcoords='offset points',
-                fontsize=10, color=DARK, fontweight='bold')
-ax.set_title("Real sentence-transformer embeddings — PCA to 2D\n"
-             "semantically related words cluster together")
+    dx, dy, ha = label_pos.get(w, (8, 5, 'left'))
+    ax.annotate(w, (x, y), xytext=(dx, dy), textcoords='offset points',
+                ha=ha, fontsize=10, color=DARK, fontweight='bold')
+kept = pca.explained_variance_ratio_.sum()
+print(f"  → the 2D picture keeps {kept:.0%} of the variance")
+ax.set_title("Real sentence-transformer embeddings, PCA to 2D\n"
+             "words with a related meaning lie close together")
 ax.set_xlabel('PC 1')
 ax.set_ylabel('PC 2')
 ax.legend(loc='best', framealpha=0.95)
@@ -210,36 +218,40 @@ ax.grid(True, alpha=0.3)
 save(fig, "gn_embedding_space.png")
 
 
-# 4. gn_cosine_pairs.png — REAL cosine similarities for security pairs
-pair_words_a = ["malicious", "malicious", "firewall", "the",      "phishing"]
-pair_words_b = ["suspicious", "benign",   "router",   "malicious", "credential theft"]
-print(f"  → computing pairwise cosine for {len(pair_words_a)} pairs ...")
-all_words = list(set(pair_words_a + pair_words_b))
-emb = st_model.encode(all_words)
-sim_lookup = {}
-for i, wi in enumerate(all_words):
-    for j, wj in enumerate(all_words):
-        sim_lookup[(wi, wj)] = float(cosine_similarity([emb[i]], [emb[j]])[0, 0])
+# 4. gn_cosine_pairs.png — REAL cosine similarities for word pairs
+word_pairs = [
+    ("virus", "malware", "related"),
+    ("malware", "ransomware", "related"),
+    ("malware", "malicious", "related"),
+    ("detected", "identified", "related"),
+    ("malicious", "suspicious", "related"),
+    ("malicious", "benign", "opposite"),
+    ("malicious", "the", "unrelated"),
+    ("detected", "pizza", "unrelated"),
+    ("malware", "pizza", "unrelated"),
+]
+print(f"  → computing cosine similarity for {len(word_pairs)} pairs ...")
+scores = [float(cosine_similarity(st_model.encode([a]), st_model.encode([b]))[0, 0])
+          for a, b, _ in word_pairs]
+kind_colour = {"related": GREEN, "opposite": ORANGE, "unrelated": GREY}
 
-scores = [sim_lookup[(a, b)] for a, b in zip(pair_words_a, pair_words_b)]
-labels = [f'"{a}"\nvs\n"{b}"' for a, b in zip(pair_words_a, pair_words_b)]
-
-fig, ax = plt.subplots(figsize=(11, 5.2))
-colours = [GREEN if s > 0.7 else (ORANGE if s > 0.4 else RED) for s in scores]
-bars = ax.bar(range(len(scores)), scores, color=colours, edgecolor='white',
-              linewidth=2, width=0.6)
-ax.set_xticks(range(len(scores)))
-ax.set_xticklabels(labels, fontsize=10)
-for bar, s in zip(bars, scores):
-    ax.text(bar.get_x() + bar.get_width() / 2, s + 0.01, f'{s:.3f}',
-            ha='center', fontsize=11, color=DARK, fontweight='bold')
-ax.set_ylabel('cosine similarity')
-ax.set_ylim(0, max(scores) * 1.15)
-ax.set_title('Real cosine similarities from all-MiniLM-L6-v2 embeddings')
-ax.grid(True, alpha=0.3, axis='y')
-ax.axhline(0.7, color=GREEN, linestyle='--', alpha=0.5, label='≥ 0.70 strong')
-ax.axhline(0.4, color=ORANGE, linestyle='--', alpha=0.5, label='≥ 0.40 weak')
-ax.legend(loc='upper right')
+fig, ax = plt.subplots(figsize=(10, 5.2))
+ypos = np.arange(len(word_pairs))[::-1]
+for kind in ["related", "opposite", "unrelated"]:
+    sel = [i for i, p in enumerate(word_pairs) if p[2] == kind]
+    ax.barh([ypos[i] for i in sel], [scores[i] for i in sel], height=0.65,
+            color=kind_colour[kind], edgecolor='white', linewidth=2, label=kind)
+for y, s in zip(ypos, scores):
+    ax.text(s + 0.012, y, f'{s:.2f}', va='center', fontsize=11, color=DARK,
+            fontweight='bold')
+ax.set_yticks(ypos)
+ax.set_yticklabels([f'{a} / {b}' for a, b, _ in word_pairs], fontsize=11)
+ax.set_xlim(0, 1)
+ax.set_xlabel('cosine similarity  (1 = same direction)')
+ax.set_title('Real cosine similarities from all-MiniLM-L6-v2')
+ax.grid(True, alpha=0.3, axis='x')
+ax.set_axisbelow(True)
+ax.legend(loc='lower right')
 fig.tight_layout()
 save(fig, "gn_cosine_pairs.png")
 
@@ -301,28 +313,31 @@ for i, w in enumerate(words_attn):
     positions.append((xpos + boxw / 2, 3.2))
     xpos += boxw + 0.4
 
-# attention weights from "blocked" (index 2)
+# second row: the words that "blocked" looks at
 blocked_idx = 2
 weights = A[blocked_idx]
 bx, by = positions[blocked_idx]
-arrow_y = 1.2
-
 for i, (px, py) in enumerate(positions):
     if i == blocked_idx:
         continue
     w = weights[i]
-    if w < 0.05:
-        continue
-    arrow = FancyArrowPatch((bx, by - 0.05), (px, arrow_y + 0.4),
-                            arrowstyle='->', mutation_scale=14,
-                            color=ACCENT, linewidth=1 + 6 * w, alpha=0.55 + w)
-    ax.add_patch(arrow)
-    midx = (bx + px) / 2
-    midy = (by + arrow_y + 0.4) / 2
-    ax.text(midx + 0.05, midy, f'{w:.2f}', fontsize=10, color=ACCENT,
-            fontweight='bold')
+    ax.add_patch(FancyBboxPatch((px - 0.8, 0.95), 1.6, 0.6,
+                                boxstyle="round,pad=0.05,rounding_size=0.1",
+                                facecolor='white', edgecolor=ACCENT,
+                                linewidth=1 + 3 * w))
+    ax.text(px, 1.25, words_attn[i], ha='center', va='center', fontsize=11,
+            color=DARK)
+    ax.add_patch(FancyArrowPatch((bx, by - 0.05), (px, 1.65),
+                                 arrowstyle='->', mutation_scale=14,
+                                 color=ACCENT, linewidth=0.8 + 6 * w,
+                                 alpha=0.55 + w))
+    # the number sits on the arrow, on a white background
+    ax.text(bx + 0.62 * (px - bx), by + 0.62 * (1.65 - by), f'{w:.2f}',
+            ha='center', va='center', fontsize=11, color=ACCENT,
+            fontweight='bold',
+            bbox=dict(facecolor='white', edgecolor='none', pad=1.5))
 
-ax.text(5.5, 0.6, 'attention weights from "blocked" to every other word',
+ax.text(5.5, 0.35, 'attention weights from "blocked" to every other word',
         ha='center', fontsize=11, color=GREY, style='italic')
 ax.text(5.5, 4.6, 'When the model processes "blocked", it asks every other word: '
         '"how much do you matter to me?"',
@@ -331,28 +346,26 @@ save(fig, "gn_attention_arrows.png")
 
 
 # 7. gn_pretraining_loss_curve.png — loss vs tokens-seen on log scale
-#    Synthetic but realistic shape: high random-init loss, sharp early drop,
-#    long slow asymptotic tail toward ~1.7 (typical frontier final loss).
-tokens_log = np.linspace(np.log10(1e6), np.log10(1e13), 400)
+#    An illustration, not a measured run. The points are the same ones that
+#    the Pretraining step of the site shows (step_08.html).
+from scipy.interpolate import PchipInterpolator
+loss_points = [(1e6, 7.2), (1e8, 4.6), (1e9, 3.4), (1e11, 2.3), (1e13, 1.7)]
+tokens_log = np.linspace(6, 13, 400)
 tokens = 10 ** tokens_log
-# Smooth curve from ~11 (random over 100k vocab) down to ~1.7 (frontier).
-# Use a shifted log decay that flattens out.
+curve = PchipInterpolator([np.log10(x) for x, _ in loss_points],
+                          [y for _, y in loss_points])(tokens_log)
 final_loss = 1.7
-init_loss  = 10.8
-curve = final_loss + (init_loss - final_loss) * np.exp(
-    -(tokens_log - np.log10(1e6)) * 0.55
-)
 
 fig, ax = plt.subplots(figsize=(11, 5.4))
 ax.plot(tokens, curve, color=VIOLET, linewidth=2.8, zorder=3)
 ax.fill_between(tokens, curve, final_loss - 0.2, color=VIOLET, alpha=0.10, zorder=1)
 ax.set_xscale('log')
 ax.set_xlim(1e6, 2e13)
-ax.set_ylim(0, 12)
+ax.set_ylim(0, 12.8)
 ax.set_xlabel('training tokens seen  (log scale)')
 ax.set_ylabel('cross-entropy loss')
 ax.set_title('How the loss falls during pretraining\n'
-             'one curve = trillions of next-token predictions')
+             'illustration of the shape, not a measured run')
 ax.grid(True, which='both', alpha=0.25, linestyle='--')
 
 # Annotated waypoints
@@ -363,6 +376,7 @@ waypoints = [
     (1e11, None,        'domain coherence',    RED),
     (1e13, None,        'frontier model',      DARK),
 ]
+label_offset = {1e13: (-95, 14)}     # keep the last label inside the axes
 for x, _, label, colour in waypoints:
     # Find loss at that x
     y = float(np.interp(np.log10(x), tokens_log, curve))
@@ -370,7 +384,7 @@ for x, _, label, colour in waypoints:
                edgecolor='white', linewidth=2)
     # Stagger label vertical offset so they don't collide
     ax.annotate(label, xy=(x, y),
-                xytext=(8, 14), textcoords='offset points',
+                xytext=label_offset.get(x, (8, 14)), textcoords='offset points',
                 fontsize=10, color=colour, fontweight='bold',
                 arrowprops=dict(arrowstyle='-', color=colour, alpha=0.5, lw=1))
 
@@ -378,13 +392,13 @@ for x, _, label, colour in waypoints:
 # guess over a 100k vocabulary is -log(1/100000) ≈ 11.5)
 ax.axhline(np.log(100000), color=GREY, linestyle=':', alpha=0.7)
 ax.text(1.2e6, np.log(100000) + 0.18,
-        'random-init loss (uniform over 100k vocab)',
+        'loss of a random guess over 100k tokens: 11.5',
         fontsize=9, color=GREY, style='italic')
 
 # Asymptote line
 ax.axhline(final_loss, color=GREEN, linestyle=':', alpha=0.7)
-ax.text(1.2e6, final_loss + 0.18,
-        'best achievable loss (≈ irreducible language entropy)',
+ax.text(1.2e6, final_loss - 0.55,
+        'lowest loss in this illustration: text is never fully predictable',
         fontsize=9, color=GREEN, style='italic')
 
 fig.tight_layout()
@@ -399,13 +413,13 @@ ax.axis('off')
 
 stages = [
     # (label_top, label_bottom, sub, colour, x_start, width)
-    ("WEB TEXT + BOOKS\n+ CODE",
-     "~10 trillion tokens",
+    ("WEB TEXT,\nBOOKS, CODE",
+     "e.g. 15.6 trillion\ntokens",
      "no labels",
      ACCENT,  0.2, 2.0),
     ("PRETRAINING",
-     "predict next token\nbillions of weight updates",
-     "$100M  ·  2-6 months",
+     "predict next token\nabout a million updates",
+     r"e.g. \$170M, 90 days",
      VIOLET,  2.6, 2.4),
     ("BASE MODEL",
      "knows language\ncompletes any text",
@@ -413,7 +427,7 @@ stages = [
      ORANGE,  5.4, 2.0),
     ("FINE-TUNING\n+ RLHF",
      "instruction-following\nsafety, persona",
-     "$1k - $10M",
+     "far less compute",
      GREEN,   7.8, 2.0),
     ("PRODUCT MODEL",
      "ChatGPT, Claude,\nGemini",
@@ -447,7 +461,7 @@ ax.text(6.25, 3.7,
         'From raw web text to a model you can call from your code',
         ha='center', fontsize=12, color=DARK, fontweight='bold')
 ax.text(6.25, 0.18,
-        'pretraining is the most expensive stage by ~100x — '
+        'pretraining is by far the most expensive stage, '
         'and the only one you will not do yourself',
         ha='center', fontsize=10, color=GREY, style='italic')
 
@@ -470,7 +484,7 @@ input_box = FancyBboxPatch((0.4, 4.0), 4.5, 1.5,
 ax.add_patch(input_box)
 ax.text(2.65, 5.2, "INPUT TEXT", ha='center', fontsize=10, color=GREY,
         fontweight='bold')
-ax.text(2.65, 4.7, '"Outbound connection from\nworkstation to 185.234.219.47\nafter powershell execution"',
+ax.text(2.65, 4.62, '"Brute force SSH attack detected:\n5000 failed logins from\n45.33.32.156 in 2 minutes"',
         ha='center', va='center', fontsize=9, color=DARK, family='monospace')
 
 # Candidate labels
@@ -494,9 +508,9 @@ nli_box = FancyBboxPatch((5.5, 2.0), 2.6, 2.8,
                          boxstyle="round,pad=0.05,rounding_size=0.12",
                          facecolor="#ecfeff", edgecolor=ACCENT, linewidth=2.5)
 ax.add_patch(nli_box)
-ax.text(6.8, 4.5, "BART-large\nMNLI", ha='center', fontsize=11, color=ACCENT,
+ax.text(6.8, 4.15, "BART-large\nMNLI", ha='center', fontsize=11, color=ACCENT,
         fontweight='bold')
-ax.text(6.8, 3.6, "for each label,\nask: does the\ntext entail it?",
+ax.text(6.8, 3.0, "for each label,\nask: does the\ntext entail it?",
         ha='center', fontsize=9, color=DARK, family='monospace')
 ax.text(6.8, 2.4, "(NLI model)", ha='center', fontsize=9, color=GREY,
         style='italic')
@@ -518,14 +532,15 @@ out_box = FancyBboxPatch((8.7, 1.5), 3.1, 3.6,
 ax.add_patch(out_box)
 ax.text(10.25, 4.8, "RANKED RESULT", ha='center', fontsize=10, color=GREEN,
         fontweight='bold')
-results = [("malicious activity", 0.87, GREEN),
-           ("normal traffic",     0.09, GREY),
-           ("configuration change", 0.04, GREY)]
+# real scores of facebook/bart-large-mnli for this text and these labels
+results = [("malicious activity", 0.9868, GREEN),
+           ("configuration change", 0.0088, GREY),
+           ("normal traffic",     0.0045, GREY)]
 for i, (lbl, score, col) in enumerate(results):
     y = 4.2 - i * 0.7
-    ax.text(8.95, y, lbl, fontsize=10, color=col,
+    ax.text(8.8, y, lbl, fontsize=9.5, color=col,
             fontweight='bold' if i == 0 else 'normal')
-    ax.text(11.55, y, f'{score:.2f}', ha='right', fontsize=10, color=col,
+    ax.text(11.75, y, f'{score:.4f}', ha='right', fontsize=9.5, color=col,
             fontweight='bold' if i == 0 else 'normal', family='monospace')
 
 # Arrow from NLI to output
@@ -534,7 +549,7 @@ arrow3 = FancyArrowPatch((8.15, 3.4), (8.65, 3.4),
                          linewidth=2)
 ax.add_patch(arrow3)
 
-ax.text(6, 0.6, 'no training required — labels are invented at inference time',
+ax.text(6, 0.6, 'no training required, but check the answers on logs you have labelled yourself',
         ha='center', fontsize=11, color=GREY, style='italic')
 fig.suptitle('Zero-shot classification pipeline', y=1.02)
 save(fig, "gn_zeroshot_pipeline.png")
@@ -665,48 +680,50 @@ ax.text(5.5, 5.5, 'Query: "how to stop credential theft"',
         ha='center', fontsize=12, color=DARK, fontweight='bold',
         family='monospace')
 
+# The six documents of the lab (3_semantic_search) and the real scores of
+# all-MiniLM-L6-v2 for this query. No document text has both words.
+search_hits = [
+    ("Mimikatz Credential Theft",  0.4074),
+    ("Phishing Email Analysis",    0.1931),
+    ("Lateral Movement Detection", 0.1570),
+]
+
 # Left — Keyword
-left_box = FancyBboxPatch((0.3, 0.4), 5.0, 4.5,
+left_box = FancyBboxPatch((0.3, 0.6), 5.0, 4.3,
                           boxstyle="round,pad=0.05,rounding_size=0.12",
                           facecolor='#fff7ed', edgecolor=RED, linewidth=2.5)
 ax.add_patch(left_box)
-ax.text(2.8, 4.55, "Keyword search", ha='center', fontsize=12, color=RED,
+ax.text(2.8, 4.45, "Keyword search", ha='center', fontsize=12, color=RED,
         fontweight='bold')
-ax.text(2.8, 4.15, '(matches exact tokens)', ha='center', fontsize=9, color=GREY,
-        style='italic')
-keyword_hits = [
-    "✓ contains 'credential'",
-    "✓ contains 'theft'",
-    "✗ Mimikatz writeup (no match)",
-    "✗ DCSync defence (no match)",
-    "✗ LSASS dumping (no match)",
-    "✗ Pass-the-Hash (no match)",
-]
-for i, h in enumerate(keyword_hits):
-    col = GREEN if h.startswith("✓") else RED
-    ax.text(0.6, 3.65 - i * 0.5, h, fontsize=10, color=col, family='monospace')
+ax.text(2.8, 4.05, 'the text must contain "credential" and "theft"',
+        ha='center', fontsize=9, color=GREY, style='italic')
+ax.text(2.8, 2.7, "0 of 6 documents", ha='center', fontsize=15, color=RED,
+        fontweight='bold')
+ax.text(2.8, 1.5, 'The Mimikatz text says "plaintext\npasswords and NTLM hashes".\n'
+        'It never says "theft".', ha='center', va='center', fontsize=10,
+        color=DARK)
 
 # Right — Semantic
-right_box = FancyBboxPatch((5.7, 0.4), 5.0, 4.5,
+right_box = FancyBboxPatch((5.7, 0.6), 5.0, 4.3,
                            boxstyle="round,pad=0.05,rounding_size=0.12",
                            facecolor='#f0fdf4', edgecolor=GREEN, linewidth=2.5)
 ax.add_patch(right_box)
-ax.text(8.2, 4.55, "Semantic search", ha='center', fontsize=12, color=GREEN,
+ax.text(8.2, 4.45, "Semantic search", ha='center', fontsize=12, color=GREEN,
         fontweight='bold')
-ax.text(8.2, 4.15, '(matches meaning)', ha='center', fontsize=9, color=GREY,
-        style='italic')
-semantic_hits = [
-    "✓ Mimikatz detection",
-    "✓ DCSync defence",
-    "✓ LSASS memory dumping",
-    "✓ Pass-the-Hash mitigation",
-    "✓ Credential Guard",
-    "✓ Sysmon Event ID 10",
-]
-for i, h in enumerate(semantic_hits):
-    ax.text(6.0, 3.65 - i * 0.5, h, fontsize=10, color=GREEN, family='monospace')
+ax.text(8.2, 4.05, 'compares the meaning, returns the best 3', ha='center',
+        fontsize=9, color=GREY, style='italic')
+for i, (title, score) in enumerate(search_hits):
+    y = 3.35 - i * 0.6
+    col = GREEN if i == 0 else GREY
+    weight = 'bold' if i == 0 else 'normal'
+    ax.text(5.95, y, f'{i + 1}. {title}', fontsize=11, color=col, fontweight=weight)
+    ax.text(10.5, y, f'{score:.4f}', ha='right', fontsize=11, color=col,
+            fontweight=weight, family='monospace')
+ax.text(8.2, 1.25, 'Places 2 and 3 do not answer the question.\n'
+        'Semantic search always returns something.', ha='center', va='center',
+        fontsize=10, color=DARK)
 
-fig.suptitle('Same query, two retrieval philosophies', y=1.02)
+fig.suptitle('Same query, two kinds of search', y=1.02)
 save(fig, "gn_keyword_vs_semantic.png")
 
 
@@ -749,12 +766,12 @@ server_box = FancyBboxPatch((6.7, 0.5), 4.0, 5.0,
 ax.add_patch(server_box)
 ax.text(8.7, 5.1, "LLM PROVIDER", ha='center', fontsize=11, color=ORANGE,
         fontweight='bold')
-ax.text(8.7, 4.4, "Receives JSON payload", ha='center', fontsize=10, color=DARK)
-ax.text(8.7, 3.95, "Runs the model", ha='center', fontsize=10, color=DARK)
-ax.text(8.7, 3.5, "Generates tokens one\nat a time until <eos>\nor max_tokens",
-        ha='center', fontsize=10, color=DARK)
-ax.text(8.7, 2.4, "Bills you per token", ha='center', fontsize=10, color=DARK)
-ax.text(8.7, 1.7, "Returns JSON response", ha='center', fontsize=10, color=DARK)
+ax.text(8.7, 4.55, "Receives JSON payload", ha='center', fontsize=10, color=DARK)
+ax.text(8.7, 4.05, "Runs the model", ha='center', fontsize=10, color=DARK)
+ax.text(8.7, 3.32, "Generates tokens one\nat a time until <eos>\nor max_tokens",
+        ha='center', va='center', fontsize=10, color=DARK)
+ax.text(8.7, 2.45, "Bills you per token", ha='center', fontsize=10, color=DARK)
+ax.text(8.7, 1.95, "Returns JSON response", ha='center', fontsize=10, color=DARK)
 ax.text(8.7, 0.85, "stateless — no memory\nof previous calls",
         ha='center', fontsize=9, color=GREY, style='italic')
 
@@ -779,13 +796,13 @@ save(fig, "gn_api_anatomy.png")
 
 
 # 12. gn_system_user_assistant.png — three message stack
-fig, ax = plt.subplots(figsize=(11, 5))
-ax.set_xlim(0, 11); ax.set_ylim(0, 5)
+fig, ax = plt.subplots(figsize=(11, 4.6))
+ax.set_xlim(0.3, 9.7); ax.set_ylim(1.2, 5.4)
 ax.axis('off')
 
 roles = [
     ("SYSTEM",    "You are a senior SOC analyst. Be concise.",
-     ACCENT, "no — invisible to end user"),
+     ACCENT, "no, the application does not show it"),
     ("USER",      '"Analyse this log entry: ..."',
      ORANGE, "yes"),
     ("ASSISTANT", "model's reply, shaped by the system prompt above",
@@ -818,8 +835,8 @@ save(fig, "gn_system_user_assistant.png")
 
 
 # 13. gn_json_pipeline.png — log → LLM → JSON → SIEM
-fig, ax = plt.subplots(figsize=(12, 4.4))
-ax.set_xlim(0, 12); ax.set_ylim(0, 5)
+fig, ax = plt.subplots(figsize=(12, 4.0))
+ax.set_xlim(0.2, 12.4); ax.set_ylim(0.3, 4.1)
 ax.axis('off')
 
 stages = [
@@ -850,7 +867,7 @@ for i, (title, body, fill, edge) in enumerate(stages):
                                      color=GREY, linewidth=2))
     xpos += boxw + 0.45
 
-ax.text(6, 0.55, 'every step after the LLM is normal Python on a dict — no scraping prose',
+ax.text(6.3, 0.55, 'every step after the LLM is normal Python on a dict — no scraping prose',
         ha='center', fontsize=10, color=GREY, style='italic')
 fig.suptitle('Structured output pipeline — log entry to actionable record', y=1.0)
 save(fig, "gn_json_pipeline.png")
@@ -877,38 +894,38 @@ axes[0].grid(True, alpha=0.3, axis='y')
 # Right: stacked timeline of evidence accumulation
 evidence = [
     "WORKSTATION-042 unusual outbound",
-    "+ powershell.exe spawned by winword.exe",
+    "+ winword.exe starts powershell.exe",
     "+ connected to 185.219.47.33:443",
 ]
 verdicts = [
     "traffic anomaly\nno attribution",
-    "macro-doc execution\n→ likely spear-phishing",
-    "phishing → execution → C2\nfull kill chain",
+    "malicious document,\nprobably from phishing",
+    "phishing → execution\n→ download or C2",
 ]
 ax2 = axes[1]
-ax2.set_xlim(0, 10); ax2.set_ylim(0, 5)
+ax2.set_xlim(0, 10); ax2.set_ylim(0.8, 5.2)
 ax2.axis('off')
 ax2.set_title('Incident investigation — context builds')
 for i in range(3):
     y = 4.0 - i * 1.4
-    ev_box = FancyBboxPatch((0.2, y), 4.5, 1.0,
+    ev_box = FancyBboxPatch((0.1, y), 5.4, 1.0,
                             boxstyle="round,pad=0.02,rounding_size=0.08",
                             facecolor=LIGHT, edgecolor=GREY, linewidth=1.5)
     ax2.add_patch(ev_box)
-    ax2.text(0.35, y + 0.55, f"turn {i+1}", fontsize=9, color=GREY,
+    ax2.text(0.25, y + 0.58, f"turn {i+1}", fontsize=9, color=GREY,
              fontweight='bold')
-    ax2.text(0.35, y + 0.2, evidence[i], fontsize=9, color=DARK,
+    ax2.text(0.25, y + 0.2, evidence[i], fontsize=8.5, color=DARK,
              family='monospace')
 
-    ax2.add_patch(FancyArrowPatch((4.75, y + 0.5), (5.25, y + 0.5),
+    ax2.add_patch(FancyArrowPatch((5.55, y + 0.5), (6.0, y + 0.5),
                                   arrowstyle='->', mutation_scale=14,
                                   color=ACCENT, linewidth=1.8))
 
-    vbox = FancyBboxPatch((5.3, y), 4.5, 1.0,
+    vbox = FancyBboxPatch((6.05, y), 3.85, 1.0,
                           boxstyle="round,pad=0.02,rounding_size=0.08",
                           facecolor="#f0fdf4", edgecolor=GREEN, linewidth=1.5)
     ax2.add_patch(vbox)
-    ax2.text(7.55, y + 0.5, verdicts[i], ha='center', va='center', fontsize=9,
+    ax2.text(7.97, y + 0.5, verdicts[i], ha='center', va='center', fontsize=9,
              color=DARK)
 
 fig.tight_layout()
@@ -950,12 +967,11 @@ for i in range(8):
 # Strategy 2 — overlap
 ax.text(6, 3.0, "Overlap (chunk_size=100, overlap=20)", ha='center', fontsize=10,
         color=ACCENT, fontweight='bold')
-overlap_w = chunk_w * 1.25
-shift = chunk_w * 0.8
-for i in range(9):
+overlap_w, shift = 11 * 100 / 800, 11 * 80 / 800      # 100 words, a new chunk every 80
+full_w = overlap_w
+for i in range(10):
     x0 = 0.5 + i * shift
-    if x0 + overlap_w > 11.5:
-        break
+    overlap_w = min(full_w, 11.5 - x0)               # the last chunk holds only 80 words
     box = FancyBboxPatch((x0 + 0.04, 2.05 + 0.04 * (i % 2)),
                          overlap_w - 0.08, 0.5,
                          boxstyle="round,pad=0.01,rounding_size=0.05",
@@ -968,11 +984,9 @@ for i in range(9):
 # Strategy 3 — sentence-based (variable widths)
 ax.text(6, 1.5, "Sentence-based (~3 sentences per chunk, variable size)",
         ha='center', fontsize=10, color=VIOLET, fontweight='bold')
-sentence_widths = [1.6, 0.9, 1.4, 1.1, 1.7, 0.8, 1.3, 1.5, 1.0]
+sentence_widths = [1.7, 1.0, 1.5, 1.2, 1.8, 0.9, 1.4, 1.5]      # together the full 11 units
 xpos = 0.5
 for i, w in enumerate(sentence_widths):
-    if xpos + w > 11.5:
-        break
     box = FancyBboxPatch((xpos + 0.04, 0.55), w - 0.08, 0.5,
                          boxstyle="round,pad=0.01,rounding_size=0.05",
                          facecolor=VIOLET, edgecolor='white', linewidth=1.2,
@@ -980,7 +994,7 @@ for i, w in enumerate(sentence_widths):
     ax.add_patch(box)
     ax.text(xpos + w / 2, 0.8, f'C{i+1}', ha='center', va='center', fontsize=9,
             color='white', fontweight='bold')
-    xpos += w + 0.04
+    xpos += w
 
 fig.suptitle('Three chunking strategies on the same document', y=1.02)
 save(fig, "gn_chunking_strategies.png")
@@ -998,8 +1012,8 @@ c1 = FancyBboxPatch((0.4, 2.5), 6.0, 1.2,
 ax.add_patch(c1)
 ax.text(0.6, 3.4, "Chunk 1  (words 1 – 100)", fontsize=10, color='white',
         fontweight='bold')
-ax.text(3.4, 2.85, "... detection of LSASS access ...", ha='center',
-        fontsize=10, color='white', family='monospace')
+ax.text(5.5, 2.87, "detection of\nLSASS access", ha='center',
+        fontsize=9.5, color='white', family='monospace')
 
 # Chunk 2: words 81-180
 c2 = FancyBboxPatch((4.6, 0.8), 6.0, 1.2,
@@ -1008,8 +1022,8 @@ c2 = FancyBboxPatch((4.6, 0.8), 6.0, 1.2,
 ax.add_patch(c2)
 ax.text(4.8, 1.7, "Chunk 2  (words 81 – 180)", fontsize=10, color='white',
         fontweight='bold')
-ax.text(7.6, 1.15, "... relies on Sysmon Event ID 10 ...", ha='center',
-        fontsize=10, color='white', family='monospace')
+ax.text(4.8, 1.0, "detection of LSASS access\nrelies on Sysmon Event ID 10 ...",
+        ha='left', fontsize=9.5, color='white', family='monospace')
 
 # Highlight the overlap zone (words 81-100)
 overlap_zone = Rectangle((4.6, 2.5), 1.8, 1.2, facecolor=GOLD, alpha=0.55,

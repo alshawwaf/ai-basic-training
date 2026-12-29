@@ -339,11 +339,27 @@ function cancelReset() {
     document.getElementById('cmdConfirm').style.display = 'none';
 }
 
+/* The last step and the quiz answers, for the given lessons or for all. */
+function clearLessonExtras(ids) {
+    try {
+        const lastBy = JSON.parse(localStorage.getItem('portalLastStep') || '{}');
+        ids.forEach(id => { delete lastBy[id]; localStorage.removeItem('quizState_' + id); });
+        localStorage.setItem('portalLastStep', JSON.stringify(lastBy));
+    } catch (e) {}
+}
+
+function clearAllExtras() {
+    try {
+        localStorage.removeItem('portalLastStep');
+        Object.keys(localStorage).filter(k => k.startsWith('quizState_')).forEach(k => localStorage.removeItem(k));
+    } catch (e) {}
+}
+
 function resetAllProgress() {
     localStorage.removeItem('portalProgress');
     localStorage.removeItem('portalLastVisited');
     localStorage.removeItem('portalBookmarks');
-    localStorage.removeItem('visitedSteps');
+    clearAllExtras();
     _apiPost('/api/user/reset', { scope: 'all' });
     closeCommandMenu();
     window.location.reload();
@@ -352,7 +368,7 @@ function resetAllProgress() {
 /* ── Reusable confirm modal ─────────────────────────────────────────────────
    Promise-based replacement for native browser confirm(). Resolves true if
    the user clicks the primary button, false on Cancel / Esc / overlay click.
-   Markup lives in portal_base.html so any page in the portal can call this. */
+   Markup lives in _confirm_modal.html so any page in the portal can call this. */
 
 let _confirmResolver = null;
 
@@ -453,7 +469,7 @@ async function resetLessonProgress(lessonId, event) {
         }
     } catch (e) {}
 
-    localStorage.removeItem('visitedSteps');
+    clearLessonExtras([lessonId]);
     _apiPost('/api/user/reset', { scope: 'lesson', lessonId });
 
     window.location.reload();
@@ -502,6 +518,7 @@ async function resetStageProgress(stageTitle, lessonIdsCsv, event) {
         }
     } catch (e) {}
 
+    clearLessonExtras(lessonIds);
     _apiPost('/api/user/reset', { scope: 'stage', lessonIds });
 
     window.location.reload();
@@ -526,7 +543,7 @@ async function resetAllProgressFromHome(event) {
     localStorage.removeItem('portalProgress');
     localStorage.removeItem('portalLastVisited');
     localStorage.removeItem('portalBookmarks');
-    localStorage.removeItem('visitedSteps');
+    clearAllExtras();
     _apiPost('/api/user/reset', { scope: 'all' });
     window.location.reload();
 }
@@ -704,19 +721,10 @@ function showAnswer() {
 
 /* ── Step completion tracking (localStorage) ─────────────────────────────── */
 
-function markStepVisited(step) {
-    try {
-        const visited = JSON.parse(localStorage.getItem('visitedSteps') || '[]');
-        if (!visited.includes(step)) {
-            visited.push(step);
-            localStorage.setItem('visitedSteps', JSON.stringify(visited));
-        }
-    } catch(e) {}
-}
-
 function getVisitedSteps() {
     try {
-        return JSON.parse(localStorage.getItem('visitedSteps') || '[]');
+        const progress = JSON.parse(localStorage.getItem('portalProgress') || '{}');
+        return (typeof lessonId !== 'undefined' && progress[lessonId]) || [];
     } catch(e) { return []; }
 }
 

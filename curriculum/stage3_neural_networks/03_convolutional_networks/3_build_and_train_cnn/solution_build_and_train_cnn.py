@@ -7,6 +7,9 @@
 #
 # Prerequisite: pip install tensorflow matplotlib
 
+import os
+os.environ['TF_ENABLE_ONEDNN_OPTS'] = '0'   # set before importing tensorflow: fewer differences between PCs
+
 import numpy as np
 import matplotlib.pyplot as plt
 import tensorflow as tf
@@ -16,11 +19,12 @@ print("=" * 60)
 print("EXERCISE 3 — Build and Train a Full CNN on MNIST")
 print("=" * 60)
 
-np.random.seed(42)
-tf.random.set_seed(42)
+keras.utils.set_random_seed(42)                  # Python, NumPy and TensorFlow seeds
+tf.config.experimental.enable_op_determinism()   # same run, same numbers
 
 # ── Load MNIST and reshape for CNN input ──────────────────────────────────────
 (X_train, y_train), (X_test, y_test) = keras.datasets.mnist.load_data()
+X_train, y_train = X_train[:6000], y_train[:6000]   # first 6,000 images keep the run short
 X_train = X_train.astype('float32') / 255.0
 X_test  = X_test.astype('float32')  / 255.0
 
@@ -32,7 +36,7 @@ print(f"Training images: {X_train.shape}")
 print(f"Test images:     {X_test.shape}")
 
 # Dense baseline accuracy from Exercise 1 (for comparison)
-DENSE_BASELINE_ACC = 0.970
+DENSE_BASELINE_ACC = 0.907
 
 # ── TASK 1 — Build and compile the CNN ────────────────────────────────────────
 # Architecture:
@@ -43,6 +47,7 @@ print("\n" + "=" * 60)
 print("TASK 1 — Build and compile the CNN")
 print("=" * 60)
 
+keras.utils.set_random_seed(42)
 model = keras.Sequential([
     keras.layers.Conv2D(32, (3,3), activation='relu', input_shape=(28,28,1)),
     keras.layers.MaxPooling2D((2,2)),
@@ -59,8 +64,8 @@ model.compile(optimizer='adam',
 model.summary()
 
 # ── TASK 2 — Train and compare to Dense baseline ─────────────────────────────
-# 5 epochs is enough for the CNN to reach ~99% on MNIST.
-# The Dense baseline from Exercise 1 reached ~97% in 3 epochs.
+# 5 epochs on 6,000 images are enough for the CNN to reach ~97% on MNIST.
+# The Dense baseline from Exercise 1 reached ~91% in 3 epochs.
 # CNN wins because it exploits spatial structure (edges, curves, etc.).
 print("\n" + "=" * 60)
 print("TASK 2 — Train and compare to Dense baseline")
@@ -75,7 +80,7 @@ print(f"Dense baseline (3 epochs):      {DENSE_BASELINE_ACC:.4f}")
 print(f"CNN improvement:                {cnn_acc - DENSE_BASELINE_ACC:+.4f}")
 
 # ── TASK 3 — Plot training curves ────────────────────────────────────────────
-# Loss should drop quickly; accuracy should climb toward 99%.
+# Loss should drop quickly; accuracy should climb past 97%.
 # If val curves track train curves closely, the model is not overfitting.
 print("\n" + "=" * 60)
 print("TASK 3 — Plot training curves")
@@ -105,12 +110,13 @@ plt.show()
 
 # ── TASK 4 (BONUS) — 3-conv-layer CNN ────────────────────────────────────────
 # Adding a third Conv2D layer lets the network detect even more complex
-# combinations of features. On MNIST the improvement is marginal because
+# combinations of features. On MNIST there is no improvement because
 # the dataset is already easy, but on harder tasks deeper CNNs help a lot.
 print("\n" + "=" * 60)
 print("TASK 4 (BONUS) — 3-conv-layer CNN")
 print("=" * 60)
 
+keras.utils.set_random_seed(42)
 model_deep = keras.Sequential([
     keras.layers.Conv2D(32, (3,3), activation='relu', input_shape=(28,28,1)),
     keras.layers.MaxPooling2D((2,2)),

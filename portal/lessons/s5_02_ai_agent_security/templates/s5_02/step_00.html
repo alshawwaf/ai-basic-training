@@ -25,13 +25,13 @@
             <tr><td><strong>4. Evaluate</strong></td><td>Checks result, decides next step</td><td>Does it know when to stop?</td></tr>
         </tbody>
     </table>
-    <p>Each cycle is an <strong>invocation</strong>. AI Agent Security tracks these across your organisation.</p>
+    <p>Each tool call in step 3 is an <strong>invocation</strong>. One pass through the loop can hold several, or none. Workforce AI Security counts them for the MCP servers your users connect.</p>
 </div>
 {% endblock %}
 
 {% block security %}
 <div class="security-callout">
     <strong>Key insight:</strong> Agents are not chatbots. They act autonomously, which means security must be
-    automated too. You can't review every agent decision manually &mdash; you need visibility, policy, and anomaly detection.
+    automated too. You can't review every agent decision manually &mdash; you need visibility, policy, and checks while the agent runs.
 </div>
 {% endblock %}

@@ -2,8 +2,8 @@
 {% block content %}
 <div class="card">
     <h3>The scaling problem</h3>
-    <p><code>bytes_per_second</code> ranges from 0 to 100,000+. <code>port_risk_score</code> ranges from 1 to 5.
-       Without scaling, the model thinks bytes_per_second is 20,000x more important.</p>
+    <p><code>bytes_per_second</code> runs up to about 90,000. <code>port_risk_score</code> ranges from 1 to 5.
+       Without scaling, a model that compares distances sees almost only bytes_per_second. In lab 4, KNN scores 0.677 unscaled and 0.863 scaled.</p>
 
     <div class="controls">
         <div class="slider-group">
@@ -34,8 +34,9 @@
 {% block security %}
 <div class="security-callout">
     <strong>Cybersecurity tie-in:</strong> Network data has extreme outliers — one data exfiltration event
-    can transfer millions of bytes while normal traffic stays under 10KB. <strong>StandardScaler</strong> handles
-    this gracefully; MinMaxScaler gets crushed by the outlier.
+    can transfer millions of bytes while normal traffic stays small. One such value squeezes the normal rows with
+    either scaler. <strong>StandardScaler</strong> keeps the outlier visible; MinMaxScaler caps it at 1.0. When outliers
+    dominate, use <strong>RobustScaler</strong> or a log transform.
 </div>
 {% endblock %}
 
@@ -123,13 +124,13 @@
         const verdict = document.getElementById('scale-verdict');
         if (mult <= 1) {
             verdict.className = 'info-box blue';
-            verdict.innerHTML = 'No outlier. Both scalers produce reasonable distributions.';
+            verdict.innerHTML = 'No extra outlier. Both scalers keep the shape of the data and change only the axis.';
         } else if (mult <= 5) {
             verdict.className = 'info-box orange';
-            verdict.innerHTML = `<strong>${mult}x outlier:</strong> MinMaxScaler starts compressing normal data toward 0. StandardScaler barely changes.`;
+            verdict.innerHTML = `<strong>${mult}x outlier:</strong> both scalers start to squeeze the normal rows. MinMaxScaler pushes them toward 0, StandardScaler pulls them together just below its mean.`;
         } else {
             verdict.className = 'info-box red';
-            verdict.innerHTML = `<strong>${mult}x outlier:</strong> MinMaxScaler is crushed — median is near 0. All normal traffic looks identical. <strong>StandardScaler wins</strong> for network data with extreme outliers.`;
+            verdict.innerHTML = `<strong>${mult}x outlier:</strong> the normal rows sit close together with either scaler. MinMaxScaler caps the outlier at 1.0; StandardScaler leaves it far outside the usual range, so it stays visible. When outliers dominate, use <strong>RobustScaler</strong> or a log transform.`;
         }
     }
 

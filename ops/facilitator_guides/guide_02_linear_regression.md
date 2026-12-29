@@ -6,7 +6,7 @@
 
 ## Pre-Session Checklist
 
-- [ ] Reviewed the lecture slides (21 slides) and all 4 exercise guides
+- [ ] Reviewed the lecture slides (22 slides) and all 4 exercise guides
 - [ ] Run through the train/test split and fitting exercises yourself — confirmed outputs match expected results
 - [ ] Prepared a whiteboard-friendly example of y = mx + b (e.g., "more firewall rules → longer processing time")
 - [ ] Checked that participants completed Session 1.1 exercises successfully

@@ -2,11 +2,11 @@
 {% block content %}
 <div class="card">
     <h3>Redaction in action</h3>
-    <p>Type or paste a prompt below. The real-time scanner highlights sensitive content and shows what gets redacted before it reaches the AI service.</p>
+    <p>Type or paste a prompt below. This demo scanner highlights sensitive content and shows what gets redacted before it reaches the AI service.</p>
 
     <textarea id="prompt-input" rows="5" style="width:100%; background:var(--input-bg); border:1px solid var(--border); border-radius:8px; padding:12px; font-size:14px; font-family:'Space Mono',monospace; color:var(--text); resize:vertical;"
-        placeholder="Try: My name is John Smith, SSN 412-55-8901. Our API key is sk-prod-a8f2e1b9c4d7..."
-    >My name is John Smith, SSN 412-55-8901. Please review this code: api_key = 'sk-prod-a8f2e1b9c4d7' and connect to 10.0.5.23:4444</textarea>
+        placeholder="Try: My name is John Smith, SSN 000-12-3456. Our API key is sk-EXAMPLE-NOT-A-KEY..."
+    >My name is John Smith, SSN 000-12-3456. Please review this code: api_key = 'sk-EXAMPLE-NOT-A-KEY' and connect to 10.0.5.23:4444</textarea>
 
     <button class="btn" onclick="scanPrompt()" style="margin-top:10px;">&#128270; Scan &amp; Redact</button>
 
@@ -17,17 +17,17 @@
         <table class="log-table" style="font-size:12px;">
             <thead><tr><th>Pattern</th><th>Category</th><th>Regex</th><th>Example match</th></tr></thead>
             <tbody>
-                <tr><td>SSN</td><td style="color:var(--red);">PII</td><td><code>\d{3}-\d{2}-\d{4}</code></td><td>412-55-8901</td></tr>
-                <tr><td>API Key</td><td style="color:var(--orange);">Credentials</td><td><code>sk-[a-zA-Z0-9-]+</code></td><td>sk-prod-a8f2e1b9</td></tr>
-                <tr><td>AWS Key</td><td style="color:var(--orange);">Credentials</td><td><code>AKIA[A-Z0-9]{12,}</code></td><td>AKIA3EXAMPLE7KEY</td></tr>
+                <tr><td>SSN</td><td style="color:var(--red);">PII</td><td><code>\d{3}-\d{2}-\d{4}</code></td><td>000-12-3456</td></tr>
+                <tr><td>API Key</td><td style="color:var(--orange);">Credentials</td><td><code>sk-[a-zA-Z0-9-]+</code></td><td>sk-EXAMPLE-NOT-A-KEY</td></tr>
+                <tr><td>AWS Key</td><td style="color:var(--orange);">Credentials</td><td><code>AKIA[A-Z0-9]{12,}</code></td><td>AKIAEXAMPLEEXAMPLE</td></tr>
                 <tr><td>IP:Port</td><td style="color:var(--violet);">Network</td><td><code>\d+\.\d+\.\d+\.\d+:\d+</code></td><td>10.0.5.23:4444</td></tr>
-                <tr><td>Email</td><td style="color:var(--red);">PII</td><td><code>[a-z.]+@[a-z]+\.[a-z]+</code></td><td>j.smith@corp.com</td></tr>
-                <tr><td>Person name</td><td style="color:var(--red);">PII</td><td>NLP entity recognition</td><td>John Smith</td></tr>
+                <tr><td>Email</td><td style="color:var(--red);">PII</td><td><code>[a-z.]+@[a-z]+\.[a-z]+</code></td><td>j.smith@example.com</td></tr>
+                <tr><td>Person name</td><td style="color:var(--red);">PII</td><td>Phrase rule in this demo, e.g. "my name is ..."</td><td>John Smith</td></tr>
             </tbody>
         </table>
         <div class="info-box blue" style="margin-top:8px;">
-            Real Workforce AI Security uses ML-based NER (Named Entity Recognition) — far more sophisticated than regex.
-            These patterns are a simplified demo of the same principle.
+            This is a simplified demo. The data types in Workforce AI Security also match patterns, keywords, dictionaries or templates.
+            Context data types go further: they use AI to judge the meaning of typed or pasted text (not of files).
         </div>
     </div>
 </div>
@@ -48,14 +48,14 @@
         {regex: /\bsk-[a-zA-Z0-9_-]{8,}\b/g, label: 'API Key', cat: 'Credentials', color: 'var(--orange)'},
         {regex: /\bAKIA[A-Z0-9]{12,}\b/g, label: 'AWS Key', cat: 'Credentials', color: 'var(--orange)'},
         {regex: /\b\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}:\d{1,5}\b/g, label: 'IP:Port', cat: 'Network', color: 'var(--violet)'},
-        {regex: /\b\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}\b/g, label: 'IP Address', cat: 'Network', color: 'var(--violet)'},
+        {regex: /\b\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}\b(?!:\d)/g, label: 'IP Address', cat: 'Network', color: 'var(--violet)'},
         {regex: /\b[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}\b/g, label: 'Email', cat: 'PII', color: 'var(--red)'},
         {regex: /\b(?:password|pwd|passwd)\s*[=:]\s*['"][^'"]+['"]/gi, label: 'Password', cat: 'Credentials', color: 'var(--orange)'},
     ];
 
     // Simple name detection (common patterns after "My name is", "I am", etc.)
     const namePatterns = [
-        {regex: /(?:my name is|I am|I'm|name:\s*|patient:?\s*)\s*([A-Z][a-z]+ [A-Z][a-z]+)/gi, label: 'Person Name', cat: 'PII', color: 'var(--red)', group: 1},
+        {regex: /(?:[Mm]y name is|I am|I'm|[Nn]ame:\s*|[Pp]atient:?\s*)\s*([A-Z][a-z]+ [A-Z][a-z]+)/g, label: 'Person Name', cat: 'PII', color: 'var(--red)', group: 1},
     ];
 
     function scanPrompt() {

@@ -52,9 +52,9 @@ docs = [
 
     # network cluster (right half, upper)
     ("Firewall rule allows port 443",          "network",  3.0,  2.4,  10,  6,  "left"),
-    ("Router BGP session reconverged",         "network",  3.6,  1.0,  10,  6,  "left"),
+    ("Router BGP session reconverged",         "network",  2.9,  1.3,  10,  6,  "left"),
     ("VPN tunnel renegotiated keys",           "network",  2.4,  0.4,  10,  6,  "left"),
-    ("Switch spanning-tree change",            "network",  3.4, -0.7,  10,  6,  "left"),
+    ("Switch spanning-tree change",            "network",  3.1, -0.7,  10,  6,  "left"),
 
     # unrelated cluster (lower middle)
     ("Recipe for chocolate cake",              "other",   -1.2, -2.6,  10,  6,  "left"),
@@ -155,9 +155,9 @@ for idx in topk_idx:
 RANK_LABEL_OFFSETS = [
     (14, 14),    # #1 — up-right
     (14, -22),   # #2 — down-right
-    (-14, 14),   # #3 — up-left
+    (24, -4),    # #3 — right
 ]
-RANK_LABEL_HA = ['left', 'left', 'right']
+RANK_LABEL_HA = ['left', 'left', 'left']
 
 for rank, idx in enumerate(topk_idx):
     x, y = V2[idx]
@@ -182,7 +182,7 @@ ax.scatter([q2[0]], [q2[1]], s=820, marker='*', color=VIOLET,
 # so it never overlaps any of the top-K rings.
 ax.annotate(f'query:\n"{query_text}"',
             (q2[0], q2[1]),
-            xytext=(60, -90), textcoords='offset points',
+            xytext=(70, -105), textcoords='offset points',
             fontsize=11, color=VIOLET, fontweight='bold',
             ha='left',
             bbox=dict(boxstyle="round,pad=0.4",

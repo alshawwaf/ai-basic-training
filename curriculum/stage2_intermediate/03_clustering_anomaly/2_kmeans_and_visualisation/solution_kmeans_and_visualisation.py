@@ -11,46 +11,72 @@ from sklearn.cluster import KMeans
 from sklearn.decomposition import PCA
 from sklearn.preprocessing import StandardScaler
 
-np.random.seed(42)
-
 # ── Generate network traffic dataset (self-contained) ────────────────────────
-# Four traffic types: benign, port_scan, exfil, DoS — 750 samples each.
-n_per = 750
-
+np.random.seed(42)
+# 4 normal behaviours = 2910 rows (97%), 3 attack types x 30 = 90 rows (3%)
+n_web, n_dns, n_admin, n_files, n_attack = 900, 800, 650, 560, 30
 def make_full_dataset():
-    benign = pd.DataFrame({
-        'connection_rate': np.random.normal(10, 3, n_per).clip(1, 25),
-        'bytes_sent': np.random.normal(5000, 1500, n_per).clip(100, 15000),
-        'bytes_received': np.random.normal(8000, 2000, n_per).clip(100, 20000),
-        'unique_dest_ports': np.random.poisson(3, n_per).clip(1, 10),
-        'duration_seconds': np.random.normal(30, 10, n_per).clip(1, 120),
-        'failed_connections': np.random.poisson(0.5, n_per),
-        'true_label': 0, 'true_class': 'benign'})
-    port_scan = pd.DataFrame({
-        'connection_rate': np.random.normal(25, 8, n_per).clip(5, 60),
-        'bytes_sent': np.random.normal(500, 200, n_per).clip(50, 2000),
-        'bytes_received': np.random.normal(300, 100, n_per).clip(0, 1000),
-        'unique_dest_ports': np.random.normal(45, 10, n_per).clip(20, 100).astype(int),
-        'duration_seconds': np.random.normal(5, 2, n_per).clip(1, 20),
-        'failed_connections': np.random.poisson(8, n_per),
+    web = pd.DataFrame({
+        'connection_rate': np.random.normal(12, 3, n_web).clip(1, None),
+        'bytes_sent': np.random.normal(8000, 2500, n_web).clip(100, None),
+        'bytes_received': np.random.normal(40000, 9000, n_web).clip(100, None),
+        'unique_dest_ports': np.random.poisson(4, n_web).clip(1, None),
+        'duration_seconds': np.random.normal(40, 15, n_web).clip(1, None),
+        'failed_connections': np.random.poisson(0.5, n_web),
+        'true_label': 0, 'true_class': 'web'})
+    dns = pd.DataFrame({
+        'connection_rate': np.random.normal(35, 7, n_dns).clip(1, None),
+        'bytes_sent': np.random.normal(900, 300, n_dns).clip(40, None),
+        'bytes_received': np.random.normal(2000, 700, n_dns).clip(40, None),
+        'unique_dest_ports': np.random.poisson(1, n_dns).clip(1, None),
+        'duration_seconds': np.random.normal(2, 1, n_dns).clip(0.1, None),
+        'failed_connections': np.random.poisson(0.5, n_dns),
+        'true_label': 0, 'true_class': 'dns'})
+    remote_admin = pd.DataFrame({
+        'connection_rate': np.random.normal(4, 1.5, n_admin).clip(1, None),
+        'bytes_sent': np.random.normal(12000, 4000, n_admin).clip(100, None),
+        'bytes_received': np.random.normal(15000, 5000, n_admin).clip(100, None),
+        'unique_dest_ports': np.random.poisson(2, n_admin).clip(1, None),
+        'duration_seconds': np.random.normal(260, 60, n_admin).clip(10, None),
+        'failed_connections': np.random.poisson(0.7, n_admin),
+        'true_label': 0, 'true_class': 'remote_admin'})
+    file_transfer = pd.DataFrame({
+        'connection_rate': np.random.normal(5, 2, n_files).clip(1, None),
+        'bytes_sent': np.random.normal(65000, 14000, n_files).clip(100, None),
+        'bytes_received': np.random.normal(6000, 2000, n_files).clip(100, None),
+        'unique_dest_ports': np.random.poisson(2, n_files).clip(1, None),
+        'duration_seconds': np.random.normal(110, 30, n_files).clip(5, None),
+        'failed_connections': np.random.poisson(0.5, n_files),
+        'true_label': 0, 'true_class': 'file_transfer'})
+    # Each attack starts from a normal behaviour and adds a random push per
+    # feature: near 0 it hides in normal traffic, near 1 it is loud.
+    def push():
+        return np.random.uniform(0, 1, n_attack)
+    port_scan = pd.DataFrame({   # starts from web
+        'connection_rate': np.random.normal(12, 3, n_attack).clip(1, None) + 15 * push(),
+        'bytes_sent': np.random.normal(8000, 2500, n_attack).clip(100, None) * (1 - 0.9 * push()),
+        'bytes_received': np.random.normal(40000, 9000, n_attack).clip(100, None) * (1 - 0.9 * push()),
+        'unique_dest_ports': np.random.poisson(4 + 10 * push()).clip(1, None),
+        'duration_seconds': np.random.normal(40, 15, n_attack).clip(1, None) * (1 - 0.9 * push()),
+        'failed_connections': np.random.poisson(0.5 + 3 * push()),
         'true_label': 1, 'true_class': 'port_scan'})
-    exfil = pd.DataFrame({
-        'connection_rate': np.random.normal(8, 2, n_per).clip(1, 20),
-        'bytes_sent': np.random.normal(80000, 25000, n_per).clip(20000, 250000),
-        'bytes_received': np.random.normal(1000, 300, n_per).clip(100, 5000),
-        'unique_dest_ports': np.random.poisson(2, n_per).clip(1, 5),
-        'duration_seconds': np.random.normal(180, 60, n_per).clip(60, 600),
-        'failed_connections': np.random.poisson(0.2, n_per),
+    exfil = pd.DataFrame({       # starts from file_transfer
+        'connection_rate': np.random.normal(5, 2, n_attack).clip(1, None),
+        'bytes_sent': np.random.normal(65000, 14000, n_attack).clip(100, None) + 160000 * push(),
+        'bytes_received': np.random.normal(6000, 2000, n_attack).clip(100, None),
+        'unique_dest_ports': np.random.poisson(2, n_attack).clip(1, None),
+        'duration_seconds': np.random.normal(110, 30, n_attack).clip(5, None) + 400 * push(),
+        'failed_connections': np.random.poisson(0.5, n_attack),
         'true_label': 2, 'true_class': 'exfil'})
-    dos = pd.DataFrame({
-        'connection_rate': np.random.normal(200, 40, n_per).clip(80, 500),
-        'bytes_sent': np.random.normal(200, 80, n_per).clip(40, 600),
-        'bytes_received': np.random.normal(100, 40, n_per).clip(0, 400),
-        'unique_dest_ports': np.random.poisson(2, n_per).clip(1, 5),
-        'duration_seconds': np.random.normal(0.5, 0.2, n_per).clip(0.1, 2),
-        'failed_connections': np.random.poisson(3, n_per),
+    dos = pd.DataFrame({         # starts from dns
+        'connection_rate': np.random.normal(35, 7, n_attack).clip(1, None) + 100 * push(),
+        'bytes_sent': np.random.normal(900, 300, n_attack).clip(40, None),
+        'bytes_received': np.random.normal(2000, 700, n_attack).clip(40, None) * (1 - 0.9 * push()),
+        'unique_dest_ports': np.random.poisson(1, n_attack).clip(1, None),
+        'duration_seconds': np.random.normal(2, 1, n_attack).clip(0.1, None),
+        'failed_connections': np.random.poisson(0.5 + 3 * push()),
         'true_label': 3, 'true_class': 'DoS'})
-    return pd.concat([benign, port_scan, exfil, dos],
+    return pd.concat([web, dns, remote_admin, file_transfer, port_scan, exfil, dos],
                      ignore_index=True).sample(frac=1, random_state=42)
 
 df_full = make_full_dataset()
@@ -65,18 +91,13 @@ true_classes = df_full['true_class'].values
 # TASK 1 — K-Means clustering (k=4)
 # ============================================================
 # Scale features (critical for distance-based algorithms) then
-# fit K-Means with 4 clusters — one per expected traffic type.
+# fit K-Means with 4 clusters — one per expected normal behaviour.
 print("=" * 60)
 print("TASK 1 — K-Means clustering (k=4)")
 print("=" * 60)
 
 scaler = StandardScaler()
 X_scaled = scaler.fit_transform(X)
-
-# Add Gaussian noise to scaled features so the four traffic classes overlap.
-# Without this, every cluster has 100% purity and there is no teaching story.
-rng = np.random.default_rng(13)
-X_scaled = X_scaled + rng.normal(0, 0.8, X_scaled.shape)
 
 kmeans = KMeans(n_clusters=4, random_state=42, n_init=10)
 cluster_labels = kmeans.fit_predict(X_scaled)
@@ -99,9 +120,8 @@ pca = PCA(n_components=2, random_state=42)
 X_2d = pca.fit_transform(X_scaled)
 print(f"PCA explained variance: {pca.explained_variance_ratio_}")
 
-# The same colours as in TASK 3, so that the two pictures can be compared:
-# cluster 0 is mostly benign, 1 exfil, 2 port_scan, 3 DoS.
-colours = ['steelblue', 'green', 'orange', 'red']
+# The next picture uses the same colours for web, dns, remote_admin and file_transfer
+colours = ['steelblue', 'purple', 'grey', 'brown']
 plt.figure(figsize=(9, 7))
 for c in range(4):
     mask = cluster_labels == c
@@ -117,7 +137,7 @@ plt.ylabel('PC2')
 plt.title('K-Means Clusters in PCA Space')
 plt.legend()
 plt.tight_layout()
-plt.savefig('lesson3_ex2_clusters.png')
+plt.savefig('lesson2_3_ex2_clusters.png')
 plt.show()
 print("Cluster scatter plot saved.")
 
@@ -130,19 +150,21 @@ print("\n" + "=" * 60)
 print("TASK 3 — Reveal true labels for comparison")
 print("=" * 60)
 
-class_colours = {'benign': 'steelblue', 'port_scan': 'orange',
-                 'exfil': 'green', 'DoS': 'red'}
+class_colours = {'web': 'steelblue', 'dns': 'purple', 'remote_admin': 'grey',
+                 'file_transfer': 'brown', 'port_scan': 'orange', 'exfil': 'green', 'DoS': 'red'}
 plt.figure(figsize=(9, 7))
-for cls in ['benign', 'port_scan', 'exfil', 'DoS']:
+for cls in class_colours:
     mask = true_classes == cls
-    plt.scatter(X_2d[mask, 0], X_2d[mask, 1], alpha=0.2, s=8,
+    attack = cls in ['port_scan', 'exfil', 'DoS']   # few rows: draw them larger
+    plt.scatter(X_2d[mask, 0], X_2d[mask, 1],
+                alpha=0.8 if attack else 0.2, s=30 if attack else 8,
                 color=class_colours[cls], label=cls)
 plt.xlabel('PC1')
 plt.ylabel('PC2')
 plt.title('True Class Labels in PCA Space')
 plt.legend()
 plt.tight_layout()
-plt.savefig('lesson3_ex2_true_labels.png')
+plt.savefig('lesson2_3_ex2_true_labels.png')
 plt.show()
 print("True label scatter plot saved.")
 
@@ -151,7 +173,8 @@ print("True label scatter plot saved.")
 # ============================================================
 # For each cluster, find the dominant true class and compute purity
 # (= majority_class_count / cluster_size). High purity means K-Means
-# successfully separated the traffic types.
+# separated the normal behaviours. The rare attacks have no cluster
+# of their own: they show up as the few percent that are not pure.
 print("\n" + "=" * 60)
 print("TASK 4 (BONUS) — Cluster purity analysis")
 print("=" * 60)

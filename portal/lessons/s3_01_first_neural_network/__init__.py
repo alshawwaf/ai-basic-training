@@ -27,8 +27,8 @@ LESSON_TITLE = "First Neural Network in Keras"
 np.random.seed(42)
 
 X, y = make_classification(
-    n_samples=2000, n_features=10, n_informative=7, n_redundant=2,
-    weights=[0.88, 0.12], flip_y=0.03, random_state=42
+    n_samples=2000, n_features=10, n_informative=6,
+    weights=[0.9, 0.1], flip_y=0.05, random_state=42
 )
 X_train, X_test, y_train, y_test = train_test_split(
     X, y, test_size=0.2, random_state=42, stratify=y
@@ -173,7 +173,7 @@ QUIZ = [
             "scikit-learn will throw an error",
         ],
         "answer": 1,
-        "explanation": "Rule of thumb: keep parameters well <strong>below ~10x your training samples</strong>. With 22 parameters per sample, the network can essentially memorise every example. Either use a smaller architecture or get more data.",
+        "explanation": "Warning sign: <strong>far more parameters than training samples</strong>. With 22 parameters per sample, the network can essentially memorise every example. Either use a smaller architecture, get more data, or add regularisation such as dropout and early stopping.",
     },
     {
         "q": "During training, the loss curve sometimes <strong>goes up</strong> for a few batches. Is this a problem?",
@@ -203,7 +203,7 @@ QUIZ = [
 CHALLENGES = {
     0: {
         "q": "Set all weights to 0. What does the neuron output for any input? Why is this a problem?",
-        "a": "With all weights at 0, the dot product is always 0, so the output is just bias + activation(0). The neuron learns <strong>nothing</strong> from the input. This is called the <strong>dead neuron problem</strong> — why weight initialisation matters.",
+        "a": "With all weights at 0, the weighted sum is always 0, so the output is just <strong>activation(bias)</strong>, whatever the input is. If every weight in a layer starts at 0, all its neurons also get the same update and stay copies of each other. This is why weights start at <strong>small random values</strong>.",
     },
     1: {
         "q": "ReLU outputs 0 for all negative inputs. What happens if a neuron's weights cause it to always receive negative values?",
@@ -211,7 +211,7 @@ CHALLENGES = {
     },
     2: {
         "q": "A network with 10 inputs and layers [256, 128, 64, 1] has 44,000+ parameters but only 2,000 training samples. What happens?",
-        "a": "More parameters than samples = <strong>overfitting guaranteed</strong>. The network memorises training data instead of learning patterns. Rule of thumb: keep parameters well below 10x your training samples.",
+        "a": "Far more parameters than samples = <strong>high risk of overfitting</strong>. The network can memorise training data instead of learning patterns. Use a smaller network, more data, or regularisation such as dropout and early stopping.",
     },
     3: {
         "q": "Click 'New random weights' several times. Does the same input always produce the same output?",
@@ -219,14 +219,14 @@ CHALLENGES = {
     },
     4: {
         "q": "Watch the loss curve. Does it ever go UP during training? Why?",
-        "a": "Yes — individual batches can increase loss (noise from random batch selection). But the <strong>trend</strong> should be downward. If the overall trend goes up, the learning rate is too high.",
+        "a": "Not here: each point on the chart is the average of a whole epoch, and it falls every time. Individual <strong>batches</strong> can still increase the loss (noise from random batch selection), so a small bump is normal. The <strong>trend</strong> should be downward. If the overall trend goes up, the learning rate is too high.",
     },
     5: {
         "q": "At what epoch does the validation accuracy peak for the medium network? What should you do about it?",
-        "a": "Check the chart — val accuracy typically peaks around epoch 20-30 then plateaus or drops. You should <strong>stop training at the peak</strong>. This is called <strong>early stopping</strong> — a key regularisation technique.",
+        "a": "Check the chart — val accuracy peaks at about epoch 18, then plateaus and drops a little. You should <strong>stop training at the peak</strong>. This is called <strong>early stopping</strong> — a key regularisation technique.",
     },
     6: {
-        "q": "The neural network and logistic regression have similar AUC. Which would you deploy in a production SOC?",
+        "q": "Suppose the neural network and logistic regression reach a similar AUC on your own data. Which would you deploy in a production SOC?",
         "a": "Deploy <strong>LogisticRegression</strong>. Same performance, but simpler: faster inference, easier to explain to analysts, fewer things to break. Only use neural nets when they clearly outperform the baseline.",
     },
     7: {

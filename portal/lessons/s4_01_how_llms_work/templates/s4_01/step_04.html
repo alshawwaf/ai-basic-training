@@ -3,7 +3,7 @@
 <!-- ── Comparison view ──────────────────────────────────────────── -->
 <div class="card">
     <h3>Compare two fingerprints</h3>
-    <p>Pick two words. If their bars look the same, the model treats them as related. If they mirror each other, they are opposites. Try the preset buttons first, then pick your own pairs.</p>
+    <p>Pick two words. If their bars look the same, the words are related. If they mirror each other, they are opposites in this toy matrix. Try the preset buttons first, then pick your own pairs.</p>
 
     <div class="controls">
         <label>Word A:
@@ -275,7 +275,7 @@
         if (sim >  0.85) return { color: 'var(--green)',    title: 'Near-identical fingerprints',   body: 'The model treats these two words as nearly the same concept.' };
         if (sim >  0.50) return { color: 'var(--cyan)',     title: 'Similar fingerprints',          body: 'These words share several dimensions of meaning.' };
         if (sim > -0.20) return { color: 'var(--text-dim)', title: 'Different fingerprints',        body: 'The model sees these as covering different ideas.' };
-        return                  { color: 'var(--red)',      title: 'Mirror fingerprints &mdash; opposites', body: 'The bars point opposite directions on most dimensions. The model knows these are antonyms.' };
+        return                  { color: 'var(--red)',      title: 'Mirror fingerprints &mdash; opposites', body: 'The bars point opposite directions on most dimensions. The toy values were written that way. In a real model opposites still score above 0, because they appear in similar sentences.' };
     }
 
     function renderCompare() {

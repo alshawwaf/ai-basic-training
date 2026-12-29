@@ -51,7 +51,8 @@
 
     {% include "_confirm_modal.html" %}
 
-    <!-- Welcome modal — first-visit identity. -->
+    {% if ask_name %}
+    <!-- Welcome modal — first-visit identity. Only with PORTAL_ASK_NAME=1; without it app.js finds no modal and shows nothing. -->
     <div class="confirm-modal-overlay" id="welcomeOverlay"></div>
     <div class="confirm-modal" id="welcomeModal" role="dialog" aria-modal="true" aria-labelledby="welcomeTitle" style="max-width:380px">
         <h2 class="confirm-modal-title" id="welcomeTitle">Welcome</h2>
@@ -64,6 +65,7 @@
             <button class="confirm-modal-btn confirm-modal-ok" id="welcomeSubmit" type="button" onclick="submitWelcome()">Start</button>
         </div>
     </div>
+    {% endif %}
 
     {% block body %}{% endblock %}
     <script src="/static/app.js"></script>

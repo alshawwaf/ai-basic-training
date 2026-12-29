@@ -169,6 +169,7 @@ All configuration is via environment variables — none are required to run loca
 | `PORTAL_DB_PATH` | `portal/portal.db` | SQLite file for per-user progress. Compose points this at the `/data` volume. |
 | `PORTAL_SETTINGS_PATH` | `portal/site_settings.json` | JSON store for per-deployment settings (e.g. home-page layout). |
 | `PORTAL_FRAME_ANCESTORS` | auto-derived from host | CSP `frame-ancestors` override controlling who may iframe the portal. |
+| `PORTAL_ASK_NAME` | off | Set to `1` to ask first-time visitors for a display name. Off, learners go straight to the training and progress stays in their browser; the `/admin` console then lists no new learners. |
 | `MPLBACKEND` | `Agg` | Matplotlib backend — headless figure rendering. |
 | `AI_GUIDES_DIR` | Windows lab path | Directory of Stage-5 lab-guide PDFs served via `/api/pdf-guide`. Override per host. |
 

@@ -113,12 +113,19 @@ for _stage in STAGES:
         }
 
 
+# Ask a first-time visitor for a display name? Off by default, so learners
+# go straight to the training; their progress is then kept in the browser
+# only. Set PORTAL_ASK_NAME=1 to bring the question back, which also lets
+# the admin console list each learner's progress.
+ASK_NAME = os.environ.get("PORTAL_ASK_NAME", "").strip().lower() in ("1", "true", "yes", "on")
+
+
 @app.context_processor
 def _inject_lesson_breadcrumb():
-    """Expose `get_lesson_crumbs(lesson_id)` to every template."""
+    """Expose `get_lesson_crumbs(lesson_id)` and `ask_name` to every template."""
     def get_lesson_crumbs(lesson_id):
         return _LESSON_STAGE_INDEX.get(lesson_id)
-    return {"get_lesson_crumbs": get_lesson_crumbs}
+    return {"get_lesson_crumbs": get_lesson_crumbs, "ask_name": ASK_NAME}
 
 
 # ── Portal routes ───────────────────────────────────────────────────────────

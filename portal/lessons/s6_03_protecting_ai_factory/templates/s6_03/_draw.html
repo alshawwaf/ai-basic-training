@@ -1,0 +1,7 @@
+{# Small drawing helpers for lesson 6.3: a labelled box and an arrow tip. #}
+{% macro box(x, y, w, h, title, sub='', id='', cls='', code=False) -%}
+<g class="s63-box {{ cls }}"{% if id %} id="s6_03-{{ id }}"{% endif %}><rect x="{{ x }}" y="{{ y }}" width="{{ w }}" height="{{ h }}" rx="7"/><text x="{{ x + w / 2 }}" y="{{ y + h / 2 + (-2 if sub else 4) }}"{% if code %} class="s63-code"{% endif %}>{{ title }}</text>{% if sub %}<text class="s63-sub" x="{{ x + w / 2 }}" y="{{ y + h / 2 + 12 }}">{{ sub }}</text>{% endif %}</g>
+{%- endmacro %}
+{% macro tip(x, y, d) -%}
+<path class="s63-tip" d="{% if d == 'r' %}M{{ x - 8 }} {{ y - 5 }}L{{ x }} {{ y }}L{{ x - 8 }} {{ y + 5 }}z{% elif d == 'l' %}M{{ x + 8 }} {{ y - 5 }}L{{ x }} {{ y }}L{{ x + 8 }} {{ y + 5 }}z{% elif d == 'd' %}M{{ x - 5 }} {{ y - 8 }}L{{ x }} {{ y }}L{{ x + 5 }} {{ y - 8 }}z{% else %}M{{ x - 5 }} {{ y + 8 }}L{{ x }} {{ y }}L{{ x + 5 }} {{ y + 8 }}z{% endif %}"/>
+{%- endmacro %}

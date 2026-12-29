@@ -1,0 +1,144 @@
+{% extends "lesson_base.html" %}
+{% block content %}
+<link rel="stylesheet" href="/static/lecture_assets/stage6.css">
+<style>
+button.s6k-bar { width: 100%; padding: 8px 10px; border: 1px solid transparent; border-radius: var(--radius-sm, 10px); background: transparent; color: var(--text); font: inherit; font-size: 14px; text-align: left; cursor: pointer; }
+button.s6k-bar:hover { background: var(--card-hover); }
+button.s6k-bar:focus-visible { outline: 2px solid var(--stage-accent); outline-offset: 2px; }
+button.s6k-bar.active { border-color: color-mix(in srgb, var(--stage-accent) 55%, transparent); background: color-mix(in srgb, var(--stage-accent) 9%, transparent); }
+.s602-racks { display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: 20px; align-items: center; }
+.s602-cab { display: grid; gap: 3px; padding: 8px; height: 190px; border: 2px solid var(--stage-accent); border-radius: 8px; background: color-mix(in srgb, var(--stage-accent) 8%, transparent); }
+.s602-cab i { border-radius: 2px; background: color-mix(in srgb, var(--stage-accent) var(--heat, 50%), transparent); transition: background 0.3s; }
+.s602-old { display: flex; flex-wrap: wrap; gap: 5px; }
+.s602-old i { width: 22px; height: 38px; border-radius: 3px; border: 1.5px dashed var(--border-strong); }
+.s602-old i.sure { border: 1.5px solid var(--cyan); background: color-mix(in srgb, var(--cyan) 28%, transparent); }
+.s602-axis { position: relative; display: grid; gap: 8px; }
+.s602-wait { display: grid; grid-template-columns: minmax(90px, 200px) minmax(0, 1fr); gap: 10px; align-items: center; font-size: 14px; }
+.s602-wait .lane { position: relative; height: 22px; border-radius: 5px; background: repeating-linear-gradient(90deg, var(--border) 0 1px, transparent 1px 12.5%), var(--grid-bg); }
+.s602-wait .lane i { position: absolute; top: 4px; bottom: 4px; left: var(--a); width: calc(var(--b) - var(--a)); min-width: 9px; border-radius: 4px; background: var(--tone, var(--stage-accent)); }
+.s602-wait .scale { display: flex; justify-content: space-between; font-size: 12px; color: var(--text-faint); font-variant-numeric: tabular-nums; }
+@media (max-width: 700px) { .s602-racks { grid-template-columns: 74px minmax(0, 1fr); gap: 14px; } .s602-old i { width: 17px; height: 30px; } }
+</style>
+
+<div class="card">
+    <h3>What a gigawatt buys</h3>
+    <p>The size of an AI factory is given in power, not in floor space. One <strong>gigawatt</strong> (GW) is 1,000 megawatts. Running all year, it is the electricity of about 840,000 average American homes. This is the bill for the equipment and buildings that use one gigawatt: about <strong>35 billion dollars</strong>. Click a line.</p>
+    <div class="s6k-bars s6k-gap" id="s602-bill" role="group" aria-label="Lines of the bill">
+        <button type="button" class="s6k-bar" data-i="0"><span>GPUs</span><span class="s6k-track"><i class="s6k-fill" style="--w:39%"></i></span><span class="s6k-val">39%</span></button>
+        <button type="button" class="s6k-bar" data-i="1"><span>Power gear</span><span class="s6k-track"><i class="s6k-fill" style="--w:33%"></i></span><span class="s6k-val">about &#8531;</span></button>
+        <button type="button" class="s6k-bar" data-i="2"><span>Networking</span><span class="s6k-track"><i class="s6k-fill" style="--w:13%"></i></span><span class="s6k-val">13%</span></button>
+        <button type="button" class="s6k-bar" data-i="3"><span>Cooling</span><span class="s6k-track"><i class="s6k-fill" style="--w:4%"></i></span><span class="s6k-val">4%</span></button>
+        <button type="button" class="s6k-bar" data-i="4"><span>CPUs</span><span class="s6k-track"><i class="s6k-fill" style="--w:3%"></i></span><span class="s6k-val">3%</span></button>
+    </div>
+    <div class="s6k-out" id="s602-bill-out" aria-live="polite"></div>
+    <p class="s6k-src">Bernstein's estimate, November 2025, for racks of the GB200 generation; all shares approximate. The dollar figures are our arithmetic on those shares. The five lines add up to about 92%; storage is another 1 to 1.5%. Newer totals per gigawatt: Bernstein 34.6 to 39.5 billion dollars (October 2026), Morgan Stanley about 49 billion for a Vera Rubin site (November 2026), NVIDIA about 60 billion (August 2026). Homes: our arithmetic, 8.76 billion kilowatt-hours a year &divide; about 10,400 for each home (US Energy Information Administration, May 2025).</p>
+</div>
+
+<div class="card">
+    <h3>Who pays</h3>
+    <p>Most of the money comes from four companies. This is their expected capital spending for 2026: what they put into buildings and equipment.</p>
+    <div class="s6k-scroll">
+        <table class="info-table">
+            <thead><tr><th>Buyer</th><th>2026, billion dollars</th><th>Note</th></tr></thead>
+            <tbody>
+                <tr><td><strong>Amazon</strong></td><td>about 220</td><td>Cash capital spending</td></tr>
+                <tr><td><strong>Alphabet</strong></td><td>195 to 205</td><td>Company guidance</td></tr>
+                <tr><td><strong>Microsoft</strong></td><td>about 170</td><td>Its fiscal year, which ends in June</td></tr>
+                <tr><td><strong>Meta</strong></td><td>135 to 145</td><td>With finance leases</td></tr>
+                <tr><td><strong>Together</strong></td><td><strong>about 730</strong></td><td>220 + 200 + 170 + 140, with the middle of each range</td></tr>
+            </tbody>
+        </table>
+    </div>
+    <p class="s6k-gap">In 2025 the same four spent about 416 billion, so this is about 75% more in one year. Read the total with care: it is our sum, and because Microsoft's year ends in June, the four periods do not match exactly. All four say that 2027 will be higher.</p>
+    <p class="s6k-src">Company guidance as of November 2026. The 2025 total: Platformonomics, February 2026. The International Energy Agency (IEA) also reports a rise of 75% in 2026 for big technology companies.</p>
+</div>
+
+<div class="card">
+    <h3>One cabinet, counted in old racks</h3>
+    <p>A server room was built for racks that draw 5 to 10 kilowatts (kW). Pick a generation of NVIDIA's 72-GPU cabinet and see how many of those old racks would use the same power.</p>
+    <div class="btn-group s6k-gap" id="s602-gen" role="group" aria-label="Rack generation">
+        <button type="button" class="btn btn-sm" data-g="0">Traditional rack</button>
+        <button type="button" class="btn btn-sm" data-g="1">GB200 NVL72</button>
+        <button type="button" class="btn btn-sm" data-g="2">GB300 NVL72</button>
+        <button type="button" class="btn btn-sm" data-g="3">Vera Rubin NVL72</button>
+    </div>
+    <div class="s602-racks s6k-gap">
+        <div><div class="s602-cab" id="s602-cab" aria-hidden="true">{% for i in range(12) %}<i></i>{% endfor %}</div></div>
+        <div>
+            <p><span class="s6k-num" id="s602-kw"></span> <span class="s6k-note" id="s602-kwn"></span></p>
+            <div class="s602-old s6k-gap" id="s602-old" aria-hidden="true"></div>
+            <p class="s6k-note s6k-gap">Filled: old racks of 10 kW. Dashed: how many more it takes when each draws only 5 kW.</p>
+        </div>
+    </div>
+    <div class="s6k-out" id="s602-gen-out" aria-live="polite"></div>
+    <p class="s6k-src">Traditional rack: Data Center Knowledge, August 2026. GB200 and GB300: NVIDIA's figures. Vera Rubin: estimate by SemiAnalysis, February 2026; NVIDIA has published no total. The division is our arithmetic.</p>
+</div>
+
+<div class="card">
+    <h3>Chips take months, the grid takes years</h3>
+    <p>You can order chips and have them in months. The connection to the power grid is what makes the buyer wait.</p>
+    <div class="s602-axis s6k-gap" role="img" aria-label="Waiting times on a scale from 0 to 8 years: chips months; a large load before 2022, 12 to 18 months; large transformers 2 to 4 years; a 100 megawatt connection today about 4 years on average in the United States and about 7 years in Northern Virginia">
+        <div class="s602-wait"><span>Chips</span><span class="lane"><i style="--a:0%;--b:2%;--tone:var(--green)"></i></span></div>
+        <div class="s602-wait"><span>Grid, large load, before about 2022</span><span class="lane"><i style="--a:12.5%;--b:18.75%;--tone:var(--cyan)"></i></span></div>
+        <div class="s602-wait"><span>Large transformers</span><span class="lane"><i style="--a:25%;--b:50%;--tone:var(--violet)"></i></span></div>
+        <div class="s602-wait"><span>Grid today, 100 MW, US average</span><span class="lane"><i style="--a:0%;--b:50%"></i></span></div>
+        <div class="s602-wait"><span>Grid today, Northern Virginia</span><span class="lane"><i style="--a:0%;--b:87.5%"></i></span></div>
+        <div class="s602-wait"><span></span><span class="scale"><span>0</span><span>2</span><span>4</span><span>6</span><span>8 years</span></span></div>
+    </div>
+    <p class="s6k-gap">Every month in the queue is capacity the buyer cannot sell. So buyers go around the grid:</p>
+    <div class="s6k-grid">
+        <div class="card"><h3>Restart a reactor</h3><p>Crane is the former Three Mile Island Unit 1. Its 835 megawatts go to Microsoft for 20 years. It should run again in the second half of 2027.</p></div>
+        <div class="card"><h3>Sign for nuclear power</h3><p>Meta signed for up to 6.6 GW of new and existing nuclear power by 2035. Amazon takes 1.92 GW from the company Talen.</p></div>
+        <div class="card"><h3>Make power on site</h3><p>About a third of the planned US data centres make their own power on their side of the electricity meter, mostly with gas.</p></div>
+    </div>
+    <p class="s6k-src">Waiting times: Construction Owners, July 2026; the two figures for the grid today are JLL's. Agreements: World Nuclear News and ANS Nuclear Newswire, 2025 and 2026. On-site power: E&amp;E News, February 2026. World demand of data centres: 485 terawatt-hours in 2025, about 950 expected by 2030 (IEA).</p>
+</div>
+
+<div class="card">
+    <h3>The heat must leave again</h3>
+    <p>Almost every watt that enters a rack comes out as heat, and air can no longer carry it away: cold plates on the chips take 70 to 90% of it into a liquid, and Vera Rubin is cooled by liquid only, with water of 45&nbsp;&deg;C. The overhead is measured as <strong>PUE</strong>, the power the whole building draws for each watt that reaches the computers: the industry average is 1.52, Google's fleet runs at 1.09.</p>
+    <p class="s6k-src">Data Center Knowledge, August 2026. NVIDIA, March 2026. Uptime Institute survey, 2026. Google, 2025 figure.</p>
+</div>
+{% endblock %}
+
+{% block security %}
+<div class="security-callout">
+    <strong>Security view:</strong> The money explains the pressure on security. The GPUs are the largest line, and a gigawatt that waits earns nothing. A control that slows the GPUs or takes compute away from them will meet resistance. A control that runs beside them is easier to accept.
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function(){
+    var $ = function(id){ return document.getElementById('s602-' + id); };
+    var B = [
+        ['GPUs: about 13.7 billion dollars', '39% \u00d7 35 billion. This is the largest line. NVIDIA\'s gross profit alone is about 29% of the whole bill. Gross profit is what stays after the cost of making the product.'],
+        ['Power gear: about 11.7 billion dollars', 'One third \u00d7 35 billion. This is the surprise of the bill: generators (6% of the whole bill), transformers (5%), UPS (4%) and switchgear. A UPS bridges a short power failure. Together they cost more than twice as much as the entire network.'],
+        ['Networking: about 4.6 billion dollars', '13% \u00d7 35 billion. Switches, network cards (NICs and DPUs) and copper cable. The next step shows what these wires do.'],
+        ['Cooling: about 1.4 billion dollars', '4% \u00d7 35 billion. Air and liquid cooling. A small line, but the racks cannot run without it.'],
+        ['CPUs: about 1.1 billion dollars', '3% \u00d7 35 billion. The host processors that work beside the GPUs in each server.']
+    ];
+    var bars = document.querySelectorAll('#s602-bill .s6k-bar');
+    function bill(i){ bars.forEach(function(b, k){ b.classList.toggle('active', k === i); b.setAttribute('aria-pressed', k === i); }); $('bill-out').innerHTML = '<h4>' + B[i][0] + '</h4><p>' + B[i][1] + '</p>'; }
+    bars.forEach(function(b){ b.addEventListener('click', function(){ bill(+b.dataset.i); }); }); bill(1);
+
+    var G = [
+        {n: 'Traditional rack', lo: 5, hi: 10, t: '5 to 10 kW', s: 'what server rooms were built for', heat: 14},
+        {n: 'GB200 NVL72', lo: 120, hi: 120, t: 'about 120 kW', s: 'NVIDIA\'s figure', heat: 50},
+        {n: 'GB300 NVL72', lo: 142, hi: 142, t: 'up to 142 kW', s: 'NVIDIA\'s figure', heat: 62},
+        {n: 'Vera Rubin NVL72', lo: 180, hi: 220, t: '180 to 220 kW', s: 'estimate by SemiAnalysis', heat: 95}
+    ];
+    var gb = document.querySelectorAll('#s602-gen .btn'), f = function(x){ return (Math.round(x * 10) / 10).toString(); };
+    function gen(i){
+        var g = G[i], a = g.lo / 10, b = g.hi / 5, h = '';
+        gb.forEach(function(x, k){ x.classList.toggle('active', k === i); x.setAttribute('aria-pressed', k === i); });
+        $('kw').textContent = g.t; $('kwn').textContent = g.s; $('cab').style.setProperty('--heat', g.heat + '%');
+        if (!i) { a = 1; b = 1; }
+        for (var k = 1; k <= Math.round(b); k++) h += '<i class="' + (k <= Math.round(a) ? 'sure' : '') + '"></i>';
+        $('old').innerHTML = h;
+        $('gen-out').innerHTML = i ? '<h4>' + g.n + ': the power of ' + f(a) + ' to ' + f(b) + ' old racks</h4><p>Against old racks of 10 kW: ' + g.lo + ' \u00f7 10 = ' + f(a) + '. Against old racks of 5 kW: ' + g.hi + ' \u00f7 5 = ' + f(b) + '. The cabinet did not get bigger. The power inside it did.</p>' : '<h4>This is the unit</h4><p>One old rack draws 5 to 10 kW. Pick one of the other three to compare.</p>';
+    }
+    gb.forEach(function(x){ x.addEventListener('click', function(){ gen(+x.dataset.g); }); }); gen(3);
+})();
+</script>
+{% endblock %}

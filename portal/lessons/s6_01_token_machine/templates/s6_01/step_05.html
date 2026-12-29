@@ -1,0 +1,128 @@
+{% extends "lesson_base.html" %}
+{% from "s6_01/_player.html" import tm_player, tm_scripts %}
+{% block content %}
+{{ tm_player(
+    "Stage 8: real size",
+    "So far, a toy with 108 knobs. Now the same machine at the size of a real model: wider, deeper and with more words. The build in the film is GPT-3, from 2020, because its numbers are public. One token still means one pass through all of it.",
+    "Animation, stage 8 of 10. The toy board shrinks into a corner of a much larger board. Counters run up to 12,288 numbers per token, 96 layers, 50,257 word bins and 175 billion knobs. A bright band moves down the 96 layers for one token. Then the board is split into expert groups, of which only a few light up for each token."
+) }}
+
+<div class="card">
+    <h3>Try it: the toy next to GPT-3</h3>
+    <p>Nothing about the machine changes except its size. Select a row to see how far apart the two are.</p>
+    <div class="s6k-grid" id="s601Rows" role="group" aria-label="What to compare"></div>
+    <div class="s6k-grid s6k-tight s6k-gap">
+        <div class="metric-card"><div class="name">The toy</div><div class="val" id="s601Toy"></div></div>
+        <div class="metric-card"><div class="name">GPT-3 (2020)</div><div class="val" id="s601Real"></div></div>
+        <div class="metric-card"><div class="name">Times larger</div><div class="val" id="s601Times"></div></div>
+    </div>
+    <div class="s6k-out" id="s601SizeOut" aria-live="polite"></div>
+</div>
+
+<div class="card">
+    <h3>Try it: what one answer costs in calculation</h3>
+    <p>One token is one pass, and one pass through GPT-3 is about one multiply-and-add for every knob: about 175 billion. Set the length of the answer.</p>
+    <label class="s6k-field" for="s601Len">Tokens in the answer: <output id="s601LenV"></output></label>
+    <input type="range" class="s6k-range" id="s601Len" min="1" max="2000" step="1" value="650">
+    <div class="s6k-grid s6k-tight s6k-gap">
+        <div class="metric-card"><div class="name">Passes</div><div class="val" id="s601P"></div></div>
+        <div class="metric-card"><div class="name">Multiply-and-adds</div><div class="val" id="s601M"></div></div>
+    </div>
+    <p class="s6k-src">This is our own arithmetic from the film's two numbers: passes times 175 billion. It counts the tokens of the answer only, not the prompt. The film's 500-word answer is the 650 passes the slider starts on.</p>
+</div>
+
+<div class="card">
+    <h3>Try it: stored knobs and knobs used</h3>
+    <p>Newer models store even more knobs, in expert groups, and use only a few groups for each token. Compare a model that uses every knob for every token with one that does not.</p>
+    <div class="btn-group s6k-row" id="s601Model" role="group" aria-label="Model">
+        <button type="button" class="btn btn-sm active" data-m="gpt3">GPT-3 (2020)</button>
+        <button type="button" class="btn btn-sm" data-m="ds3">DeepSeek-V3 (2024)</button>
+    </div>
+    <div class="s6k-gap" id="s601Moe"></div>
+    <div class="s6k-out" id="s601MoeOut" aria-live="polite"></div>
+    <p class="s6k-src">A research model of 2021, GLaM from Google, already had 1.2 trillion knobs. Lesson 4.1 has a step on these model types. Sources for every number are in the last step.</p>
+</div>
+{% endblock %}
+
+{% block security %}
+<div class="security-callout">
+    <strong>Why a security engineer should care:</strong> every token of every answer is a pass through billions of knobs. That is why a model of this size runs on GPUs in a data center, and why the prompt has to travel there and the answer has to travel back.
+</div>
+{% endblock %}
+
+{% block scripts %}
+{{ tm_scripts([7]) }}
+<script>
+(function () {
+    function commas(v) { return Math.round(v).toLocaleString('en-US'); }
+    function big(v) {
+        if (v >= 1e12) return (v / 1e12).toFixed(v >= 1e13 ? 0 : 1) + ' trillion';
+        if (v >= 1e9) return (v / 1e9).toFixed(v >= 1e10 ? 0 : 1) + ' billion';
+        if (v >= 1e6) return (v / 1e6).toFixed(v >= 1e7 ? 0 : 1) + ' million';
+        return commas(v);
+    }
+
+    /* toy and GPT-3, row by row */
+    var ROWS = [
+        { name: 'Width', sub: 'numbers for every token, in every layer', toy: 6, real: 12288, say: 'The toy is 6 wide. In GPT-3 every token is 12,288 numbers, in every layer.' },
+        { name: 'Depth', sub: 'layers', toy: 2, real: 96, say: 'The toy has two layers. A pass through GPT-3 goes down 96.' },
+        { name: 'Word bins', sub: 'words the machine can say', toy: 6, real: 50257, say: 'The toy chooses between six words. GPT-3 has 50,257 word bins and scores all of them on every pass.' },
+        { name: 'Knobs', sub: 'weights', toy: 108, real: 175e9, say: 'Wider, deeper and more words together make 175 billion knobs. Each dot of the big board in the film stands for about 65 nodes.' }
+    ];
+    var rows = document.getElementById('s601Rows'), sel = 3;
+    ROWS.forEach(function (r, i) {
+        var b = document.createElement('button');
+        b.type = 'button'; b.className = 's6k-tile';
+        b.innerHTML = '<b>' + r.name + '</b><small>' + r.sub + '</small>';
+        b.onclick = function () { sel = i; size(); };
+        rows.appendChild(b);
+    });
+    function size() {
+        var r = ROWS[sel];
+        rows.querySelectorAll('button').forEach(function (b, i) { b.classList.toggle('active', i === sel); b.setAttribute('aria-pressed', i === sel ? 'true' : 'false'); });
+        document.getElementById('s601Toy').textContent = commas(r.toy);
+        document.getElementById('s601Real').textContent = big(r.real);
+        document.getElementById('s601Times').textContent = big(r.real / r.toy);
+        var out = document.getElementById('s601SizeOut');
+        out.style.setProperty('--tone', 'var(--stage-accent)');
+        out.innerHTML = '<h4>' + r.name + '</h4><p>' + r.say + '</p>';
+    }
+    size();
+
+    /* the calculation behind one answer */
+    var len = document.getElementById('s601Len');
+    function work() {
+        var n = +len.value;
+        document.getElementById('s601LenV').textContent = commas(n);
+        document.getElementById('s601P').textContent = commas(n);
+        document.getElementById('s601M').textContent = big(n * 175e9);
+    }
+    len.oninput = work; work();
+
+    /* stored and used */
+    var MODELS = {
+        gpt3: { name: 'GPT-3', stored: 175e9, used: 175e9, say: 'One token is one pass through all of it. Every knob that is stored is also used.' },
+        ds3: { name: 'DeepSeek-V3', stored: 671e9, used: 37e9, say: 'The board is split into expert groups, and each token lights up only a few of them. The rest wait for other tokens. All 671 billion are still stored.' }
+    };
+    var moe = document.getElementById('s601Moe'), mout = document.getElementById('s601MoeOut'), cur = 'gpt3';
+    function bar(label, v, tone) {
+        var row = document.createElement('div'), name = document.createElement('span'), track = document.createElement('span'), fill = document.createElement('i'), val = document.createElement('span');
+        row.className = 's6k-bar'; name.textContent = label; track.className = 's6k-track'; fill.className = 's6k-fill';
+        fill.style.setProperty('--w', (v / 671e9 * 100).toFixed(1) + '%'); fill.style.setProperty('--tone', tone);
+        val.className = 's6k-val'; val.textContent = big(v);
+        track.appendChild(fill); row.appendChild(name); row.appendChild(track); row.appendChild(val); return row;
+    }
+    function model() {
+        var m = MODELS[cur];
+        document.querySelectorAll('#s601Model button').forEach(function (b) { var on = b.getAttribute('data-m') === cur; b.classList.toggle('active', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); });
+        moe.innerHTML = ''; moe.classList.add('s6k-bars');
+        moe.appendChild(bar('Knobs stored', m.stored, 'var(--text-faint)'));
+        moe.appendChild(bar('Used for each token', m.used, 'var(--stage-accent)'));
+        mout.style.setProperty('--tone', 'var(--stage-accent)');
+        mout.innerHTML = '<h4>' + m.name + ' uses ' + (m.used / m.stored * 100).toFixed(m.used === m.stored ? 0 : 1) + '% of its knobs for each token</h4><p>' + m.say + '</p>';
+    }
+    document.querySelectorAll('#s601Model button').forEach(function (b) { b.onclick = function () { cur = b.getAttribute('data-m'); model(); }; });
+    model();
+})();
+</script>
+{% endblock %}

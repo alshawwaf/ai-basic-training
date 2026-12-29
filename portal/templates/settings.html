@@ -1,0 +1,144 @@
+{% extends "portal_base.html" %}
+{% block title %}Settings — AI Ninja Program{% endblock %}
+
+{# Everything on this page is kept in the visitor's own browser: the look, the home page layout, the progress. #}
+{% block body %}
+<div class="st-page">
+    <header class="st-head">
+        <a href="/" class="welcome-back"><span aria-hidden="true">&larr;</span> All stages</a>
+        <h1>Settings</h1>
+        <p class="st-lede">Your choices stay in this browser. There is no account and nothing to sign in to.</p>
+    </header>
+
+    {# ── 1  The look ─────────────────────────────────────────────────── #}
+    <section class="st-row" aria-labelledby="st-look">
+        <div class="st-label">
+            <span class="st-no" aria-hidden="true">01</span>
+            <h2 id="st-look">Appearance</h2>
+            <p>Dark is the look the site was drawn for. Light has the same care.</p>
+        </div>
+        <div class="st-options" role="radiogroup" aria-labelledby="st-look">
+            {% for mode, name, note in [('dark', 'Dark', 'Ink background, paper type'), ('light', 'Light', 'Paper background, ink type')] %}
+            <button type="button" class="st-option" role="radio" aria-checked="false" data-theme-choice="{{ mode }}">
+                <span class="st-preview st-preview-{{ mode }}" aria-hidden="true">
+                    <span class="st-pv-bar"><i></i><b></b><b></b><b></b></span>
+                    <span class="st-pv-title"></span>
+                    <span class="st-pv-line"></span>
+                    <span class="st-pv-pill"></span>
+                    <span class="st-pv-ring"></span>
+                    <span class="st-pv-cards"><i></i><i></i><i></i></span>
+                </span>
+                <span class="st-option-text"><b>{{ name }}</b><span>{{ note }}</span></span>
+                <span class="st-check" aria-hidden="true"></span>
+            </button>
+            {% endfor %}
+        </div>
+    </section>
+
+    {# ── 2  The home page ────────────────────────────────────────────── #}
+    <section class="st-row" aria-labelledby="st-home">
+        <div class="st-label">
+            <span class="st-no" aria-hidden="true">02</span>
+            <h2 id="st-home">Home page</h2>
+            <p>How the program is laid out when you open the site.</p>
+        </div>
+        <div class="st-options" role="radiogroup" aria-labelledby="st-home">
+            <button type="button" class="st-option" role="radio" aria-checked="{{ 'true' if home_view == 'cards' else 'false' }}" data-home-choice="cards">
+                <span class="st-preview st-preview-stages" aria-hidden="true">
+                    <span class="st-pv-title"></span>
+                    <span class="st-pv-line"></span>
+                    <span class="st-pv-ring"></span>
+                    <span class="st-pv-cards"><i></i><i></i><i></i><i></i></span>
+                </span>
+                <span class="st-option-text"><b>Stages</b><span>Your progress ring, then every stage with its lessons</span></span>
+                <span class="st-check" aria-hidden="true"></span>
+            </button>
+            <button type="button" class="st-option" role="radio" aria-checked="{{ 'true' if home_view == 'neuron' else 'false' }}" data-home-choice="neuron">
+                <span class="st-preview st-preview-neuron" aria-hidden="true">
+                    <svg viewBox="0 0 320 180" preserveAspectRatio="xMidYMid slice">
+                        <g class="st-pv-links"><path d="M52 92 L118 44 L196 70 L268 40"/><path d="M52 92 L112 132 L196 70"/><path d="M112 132 L206 142 L268 108 L196 70"/><path d="M118 44 L112 132"/></g>
+                        <circle class="s1" cx="52" cy="92" r="13"/><circle class="s2" cx="118" cy="44" r="10"/><circle class="s3" cx="112" cy="132" r="11"/>
+                        <circle class="s4" cx="196" cy="70" r="14"/><circle class="s5" cx="206" cy="142" r="9"/><circle class="s6" cx="268" cy="40" r="10"/><circle class="s2" cx="268" cy="108" r="8"/>
+                    </svg>
+                </span>
+                <span class="st-option-text"><b>Neuron map <em>Experimental</em></b><span>The stages as glowing nodes, the lessons around them</span></span>
+                <span class="st-check" aria-hidden="true"></span>
+            </button>
+        </div>
+    </section>
+
+    {# ── 3  Progress ─────────────────────────────────────────────────── #}
+    <section class="st-row" aria-labelledby="st-prog">
+        <div class="st-label">
+            <span class="st-no" aria-hidden="true">03</span>
+            <h2 id="st-prog">Your progress</h2>
+            <p>The steps you have seen and your bookmarks. Clear one stage to take it again, or start the whole program over.</p>
+        </div>
+        <div class="st-progress">
+            <ul class="st-stages">
+                {% for st in nav_stages %}
+                <li class="st-stage {{ st.id }}" data-st-stage="{{ st.id }}" data-title="{{ st.title }}" data-lessons='{{ st.lessons | tojson }}'>
+                    <a class="seal seal-sm" href="/stage/{{ st.id }}" title="Open stage {{ st.num }}">{{ st.num }}</a>
+                    <span class="st-stage-name"><b>{{ st.title }}</b><span data-st-count>0 steps</span></span>
+                    <span class="st-stage-meter" aria-hidden="true"><i data-st-fill></i></span>
+                    <button type="button" class="btn st-reset" data-st-reset disabled>Clear</button>
+                </li>
+                {% endfor %}
+            </ul>
+            <div class="st-danger">
+                <div><b>Start the program over</b><span>Clears every step and every bookmark, in all stages. This cannot be undone.</span></div>
+                <button type="button" class="btn st-reset-all" id="stResetAll" onclick="resetAllProgressFromHome(event)" disabled>Clear everything</button>
+            </div>
+        </div>
+    </section>
+</div>
+
+<script>
+    (function () {
+        // 1  The look. The switch in the top bar changes it too, so watch the page for that.
+        const themeTiles = [...document.querySelectorAll('[data-theme-choice]')];
+        const paintTheme = () => {
+            const now = document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light';
+            themeTiles.forEach(t => t.setAttribute('aria-checked', String(t.dataset.themeChoice === now)));
+        };
+        themeTiles.forEach(t => t.addEventListener('click', () => {
+            const dark = t.dataset.themeChoice === 'dark';
+            if (dark) document.documentElement.setAttribute('data-theme', 'dark'); else document.documentElement.removeAttribute('data-theme');
+            try { localStorage.setItem('portalTheme', dark ? 'dark' : 'light'); } catch (e) {}
+        }));
+        new MutationObserver(paintTheme).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+        paintTheme();
+
+        // 2  The home page. The choice is a cookie, so the server can lay the page out before it is sent.
+        const homeTiles = [...document.querySelectorAll('[data-home-choice]')];
+        homeTiles.forEach(t => t.addEventListener('click', () => {
+            document.cookie = {{ home_view_cookie | tojson }} + '=' + t.dataset.homeChoice + '; path=/; max-age=31536000; SameSite=Lax';
+            homeTiles.forEach(o => o.setAttribute('aria-checked', String(o === t)));
+        }));
+
+        // 3  Progress, per stage.
+        let visited = {};
+        try { visited = JSON.parse(localStorage.getItem('portalProgress') || '{}') || {}; } catch (e) {}
+        let all = 0;
+        document.querySelectorAll('[data-st-stage]').forEach(row => {
+            let lessons = {};
+            try { lessons = JSON.parse(row.dataset.lessons || '{}'); } catch (e) {}
+            const ids = Object.keys(lessons);
+            let done = 0, total = 0;
+            ids.forEach(id => {
+                total += lessons[id];
+                done += (visited[id] || []).filter((n, i, list) => Number.isInteger(n) && n >= 0 && n < lessons[id] && list.indexOf(n) === i).length;
+            });
+            all += done;
+            row.querySelector('[data-st-count]').textContent = done + ' of ' + total + ' steps seen';
+            row.querySelector('[data-st-fill]').style.width = (total ? done / total * 100 : 0) + '%';
+            const btn = row.querySelector('[data-st-reset]');
+            btn.disabled = !done;
+            btn.addEventListener('click', e => resetStageProgress(row.dataset.title, ids.join(','), e));
+        });
+        let marks = 0;
+        try { marks = (JSON.parse(localStorage.getItem('portalBookmarks') || '[]') || []).length; } catch (e) {}
+        document.getElementById('stResetAll').disabled = !(all || marks);
+    })();
+</script>
+{% endblock %}

@@ -6,32 +6,41 @@
     <title>{% block title %}{{ lesson_title }} — AI Ninja Program{% endblock %}</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Sora:wght@300;400;500;600;700;800&family=Space+Mono:ital,wght@0,400;0,700;1,400;1,700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="/static/style.css?v=43">
-    <link rel="icon" type="image/svg+xml" href="/static/favicon.svg">
+    <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..800&family=Instrument+Sans:ital,wght@0,400..700;1,400..700&family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:ital,wght@0,400;0,500;0,700;1,400&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/static/style.css?v=44">
+    <link rel="stylesheet" href="/static/refresh.css?v=13">
+    <link rel="icon" type="image/svg+xml" href="/static/favicon.svg?v=3">
+    <link rel="icon" type="image/png" sizes="32x32" href="/static/favicon-32.png?v=3">
+    <link rel="apple-touch-icon" href="/static/apple-touch-icon.png?v=3">
     <!-- Prism.js for syntax highlighting (code modal) -->
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/prismjs@1.29.0/themes/prism-tomorrow.min.css">
     <script>if(localStorage.getItem('portalTheme')!=='light')document.documentElement.setAttribute('data-theme','dark');</script>
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+    <script>/* Charts use the page's own typeface and text colour unless a chart says otherwise. */
+    if (window.Chart) { Chart.defaults.font.family = "'Instrument Sans', 'Segoe UI', sans-serif"; Chart.defaults.font.size = 12; Chart.defaults.color = document.documentElement.getAttribute('data-theme') === 'dark' ? '#A3ABBB' : '#555B6B'; }</script>
 </head>
 <body class="lesson-page"{% if lesson_id is defined and lesson_id %} data-stage="{{ lesson_id[:2] }}"{% endif %}>
-    {% from "icons.html" import brand_logo, quiz_icon %}
-    <nav class="top-nav">
-        <a href="/" class="nav-brand" title="Back to portal">{{ brand_logo(38) }}</a>
-        <div class="top-controls">
-            <button class="theme-toggle" onclick="toggleTheme()" aria-label="Toggle theme">
-                <span class="icon-sun">&#9728;</span>
-                <span class="icon-moon">&#9790;</span>
-            </button>
-        </div>
-    </nav>
+    {% from "icons.html" import quiz_icon %}
+    {% from "_topbar.html" import topbar with context %}
+    {{ topbar(current=(lesson_id[:2] if lesson_id is defined and lesson_id else '')) }}
 
     <!-- Mobile hamburger -->
     <button class="mobile-toggle" onclick="toggleSidebar()" aria-label="Menu">&#9776;</button>
     <div class="sidebar-overlay" onclick="toggleSidebar()"></div>
 
+    {% set _crumbs = get_lesson_crumbs(lesson_id) if lesson_id is defined else None %}
     <nav class="sidebar">
-        <h2 class="sidebar-lesson-title"><a href="{{ url_prefix }}/">{{ lesson_title }}</a></h2>
+        <div class="sidebar-head">
+            {% if _crumbs %}
+            <a class="sidebar-stage" href="/stage/{{ _crumbs.stage_id }}" title="All lessons of {{ _crumbs.stage_title }}">
+                <span class="seal seal-sm" aria-hidden="true">{{ _crumbs.stage_num }}</span>
+                <span class="sidebar-stage-text"><b>Stage {{ _crumbs.stage_num }}</b><span>{{ _crumbs.stage_title }}</span></span>
+            </a>
+            {% endif %}
+            <h2 class="sidebar-lesson-title"><a href="{{ url_prefix }}/">{{ lesson_title }}</a></h2>
+            <div class="sidebar-meter" aria-hidden="true"><span id="sidebarMeter"></span></div>
+            <p class="sidebar-count" id="sidebarCount">{{ steps | length }} steps</p>
+        </div>
 
         <ul>
             {% for s in steps %}
@@ -59,13 +68,33 @@
         </div>
     </nav>
 
+    <script>
+        // The meter in the side: how many steps of this lesson you have seen. Runs again once the page has marked this step.
+        (function () {
+            function draw() {
+                var steps = document.querySelectorAll('.sidebar li[data-step]:not(.sidebar-quiz)');
+                var all = steps.length, done = [];
+                try { done = (JSON.parse(localStorage.getItem('portalProgress') || '{}')[{{ (lesson_id if lesson_id is defined else '') | tojson }}]) || []; } catch (e) {}
+                steps.forEach(function (li) { if (done.indexOf(parseInt(li.dataset.step, 10)) > -1) li.classList.add('visited'); });
+                document.querySelectorAll('.step-dots a').forEach(function (a) { if (done.indexOf(parseInt(a.dataset.step, 10)) > -1) a.classList.add('on'); });
+                var seen = document.querySelectorAll('.sidebar li.visited:not(.sidebar-quiz)').length;
+                var bar = document.getElementById('sidebarMeter'), txt = document.getElementById('sidebarCount');
+                if (!all || !bar || !txt) return;
+                bar.style.width = Math.round(seen / all * 100) + '%';
+                txt.textContent = seen >= all ? 'All ' + all + ' steps seen' : seen + ' of ' + all + ' steps seen';
+            }
+            window.addEventListener('load', function () { draw(); setTimeout(draw, 400); });
+        })();
+    </script>
+
     <main>
         <!-- Progress bar -->
         <div class="progress-wrap">
             <div class="progress-fill" style="width: {% if is_quiz %}100{% else %}{{ ((current + 1) / (steps | length) * 100) | round(0) }}{% endif %}%"></div>
         </div>
 
-        {% set _crumbs = get_lesson_crumbs(lesson_id) if lesson_id is defined else None %}
+        {# On a step, the breadcrumb, the step title and the row of step marks form one banner. #}
+        {% if not is_quiz %}<header class="step-banner">{% endif %}
         {% if _crumbs %}
         <nav class="lesson-breadcrumb" aria-label="Breadcrumb">
             <a href="/" class="bc-link bc-home" title="Portal home">
@@ -86,9 +115,16 @@
 
         {% if not is_quiz %}
         <div class="step-header">
-            <h1>Step {{ current + 1 }}: {{ steps[current].title }}</h1>
-            <p>{{ steps[current].sub }}</p>
+            <p class="step-kicker" aria-hidden="true"><b>{{ '%02d' % (current + 1) }}</b><span>of {{ '%02d' % (steps | length) }}</span></p>
+            <div class="step-titles">
+                <h1><span class="sr-step">Step {{ current + 1 }}: </span>{{ steps[current].title }}</h1>
+                <p>{{ steps[current].sub }}</p>
+            </div>
+            <nav class="step-dots" aria-label="Steps of this lesson">
+                {% for s in steps %}<a href="{{ url_prefix }}/step/{{ s.id }}" data-step="{{ s.id }}" class="{{ 'is-here' if s.id == current else '' }}" title="Step {{ s.id + 1 }}: {{ s.title }}"{% if s.id == current %} aria-current="step"{% endif %}><span class="sr-step">Step {{ s.id + 1 }}</span></a>{% endfor %}
+            </nav>
         </div>
+        </header>
         {% endif %}
 
         {% if not is_quiz %}
@@ -165,7 +201,7 @@
                         <h3 class="reflect-title">Think Deeper</h3>
                         <div class="challenge-box">
                             <div class="challenge-section-label">Try this:</div>
-                            <p>{{ challenge.q }}</p>
+                            <p>{{ challenge.q | safe }}</p>
                             <button class="btn btn-sm" onclick="showAnswer()" style="margin-top:10px">Show answer</button>
                             <div class="answer">{{ challenge.a | safe }}</div>
                         </div>
@@ -583,7 +619,7 @@
                 '<style>' +
                 '@page { size: A4; margin: 18mm 16mm; }' +
                 'body { font-family: "Segoe UI", Arial, sans-serif; max-width: 800px; margin: 40px auto; padding: 0 20px; color: #1a1a2e; line-height: 1.7; font-size: 14px; }' +
-                'h1, h2, h3, h4 { font-family: "Space Mono", monospace; break-after: avoid; page-break-after: avoid; }' +
+                'h1, h2, h3, h4 { font-family: "Segoe UI", Arial, sans-serif; break-after: avoid; page-break-after: avoid; }' +
                 'h1 + p, h2 + p, h3 + p { break-before: avoid; page-break-before: avoid; }' +
                 'p { orphans: 3; widows: 3; }' +
                 'pre, code { background: #f4f4f8; padding: 2px 6px; border-radius: 4px; font-size: 13px; font-family: "Consolas","Fira Code",monospace; }' +
@@ -777,11 +813,12 @@
                 '<meta charset="UTF-8">' +
                 '<title>' + title.replace(/[<>]/g, '') + '</title>' +
                 '<link rel="preconnect" href="https://fonts.googleapis.com">' +
-                '<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">' +
+                '<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..800&family=Instrument+Sans:wght@400..700&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">' +
                 '<link rel="stylesheet" href="' + origin + '/static/style.css">' +
+                '<link rel="stylesheet" href="' + origin + '/static/refresh.css">' +
                 '<style>body{margin:0;padding:48px 56px;}.popout-shell{max-width:860px;margin:0 auto;}' +
-                '.popout-breadcrumb{font-family:"Space Mono",monospace;font-size:11px;text-transform:uppercase;letter-spacing:1.2px;color:var(--cyan,#06d6e0);opacity:.85;margin-bottom:8px;}' +
-                '.popout-title{font-family:"Space Mono",monospace;font-size:26px;margin:0 0 24px;background:linear-gradient(135deg,#fff 0%,var(--cyan,#06d6e0) 60%,var(--violet,#a855f7) 100%);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;}' +
+                '.popout-breadcrumb{font-family:"Instrument Sans",sans-serif;font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.06em;color:var(--text-dim,#a3abbb);margin-bottom:8px;}' +
+                '.popout-title{font-family:"Bricolage Grotesque","Instrument Sans",sans-serif;font-weight:700;letter-spacing:-.02em;font-size:26px;margin:0 0 24px;color:var(--text,#eceef3);}' +
                 '</style>' +
                 '</head><body class="lesson-page"' + (theme ? ' data-theme="' + theme + '"' : '') + '>' +
                 '<div class="popout-shell">' +
@@ -969,7 +1006,7 @@
                 '<style>' +
                 '@page { size: A4; margin: 18mm 16mm; }' +
                 'body { font-family: "Segoe UI", Arial, sans-serif; max-width: 800px; margin: 40px auto; padding: 0 20px; color: #1a1a2e; line-height: 1.7; font-size: 14px; }' +
-                'h1, h2, h3, h4 { font-family: "Space Mono", monospace; break-after: avoid; page-break-after: avoid; }' +
+                'h1, h2, h3, h4 { font-family: "Segoe UI", Arial, sans-serif; break-after: avoid; page-break-after: avoid; }' +
                 'h1 + p, h2 + p, h3 + p { break-before: avoid; page-break-before: avoid; }' +
                 'p { orphans: 3; widows: 3; }' +
                 'pre, code { background: #f4f4f8; padding: 2px 6px; border-radius: 4px; font-size: 13px; font-family: "Consolas","Fira Code",monospace; }' +
@@ -1166,12 +1203,13 @@
                 '<meta charset="UTF-8">' +
                 '<title>' + filename.replace(/[<>]/g, '') + '</title>' +
                 '<link rel="preconnect" href="https://fonts.googleapis.com">' +
-                '<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">' +
+                '<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..800&family=Instrument+Sans:wght@400..700&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">' +
                 '<link rel="stylesheet" href="' + origin + '/static/style.css">' +
+                '<link rel="stylesheet" href="' + origin + '/static/refresh.css">' +
                 '<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/prismjs@1.29.0/plugins/line-numbers/prism-line-numbers.min.css">' +
                 '<style>body{margin:0;padding:32px 40px;background:#02030a;}' +
                 '.popout-shell{max-width:1400px;margin:0 auto;}' +
-                '.popout-filename{font-family:"Space Mono",monospace;font-size:14px;color:#06d6e0;margin-bottom:14px;font-weight:700;}' +
+                '.popout-filename{font-family:"JetBrains Mono",Consolas,monospace;font-size:14px;color:var(--text-dim,#a3abbb);margin-bottom:14px;font-weight:700;}' +
                 'pre[class*="language-"]{margin:0;border-radius:10px;}</style>' +
                 '</head><body class="lesson-page" data-theme="dark">' +
                 '<div class="popout-shell">' +

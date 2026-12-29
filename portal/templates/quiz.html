@@ -11,6 +11,7 @@
         <p class="quiz-subtitle">{{ quiz_count }} questions &middot; {{ lesson_title }}</p>
     </div>
     <div class="quiz-header-meta">
+        <div class="quiz-dots" id="quizDots" aria-hidden="true">{% for n in range(quiz_count) %}<a href="#qcard-{{ n }}" title="Question {{ n + 1 }}"></a>{% endfor %}</div>
         <div class="quiz-progress-pill">
             <span id="quizAnsweredCount">0</span>/<span id="quizTotalCount">{{ quiz_count }}</span> answered
         </div>
@@ -111,6 +112,11 @@
     }
 
     function refreshHeader() {
+        // one mark per question in the head: right, wrong, or answer shown
+        document.querySelectorAll('#quizDots a').forEach((dot, i) => {
+            const ans = state.answers[i] || {};
+            dot.className = ans.picked != null ? (ans.correct ? 'ok' : 'no') : (ans.revealed ? 'rev' : '');
+        });
         const el = document.getElementById('quizAnsweredCount');
         if (el) el.textContent = answeredCount();
     }
@@ -188,6 +194,7 @@
                            '<span class="quiz-result-text">' + q.q + '</span>';
             list.appendChild(li);
         });
+        results.style.setProperty('--score', pct);
         results.hidden = false;
         // Smooth-scroll once when results first appear
         if (!results.dataset.scrolled) {

@@ -1,0 +1,161 @@
+{% extends "lesson_base.html" %}
+{% from "s6_01/_player.html" import tm_player, tm_scripts %}
+{% block content %}
+<style>
+.s601-chart { position: relative; margin-top: 14px; }
+.s601-chart svg { display: block; width: 100%; height: 220px; cursor: crosshair; touch-action: none; }
+.s601-chart text { font-family: var(--font-ui); font-size: 11.5px; fill: var(--text-faint); }
+.s601-tip { position: absolute; top: 0; padding: 4px 9px; border: 1px solid var(--border-strong); border-radius: var(--radius-xs, 7px); background: var(--bg-card); color: var(--text); font-size: 12.5px; white-space: nowrap; pointer-events: none; transform: translateX(-50%); }
+.s601-tip[hidden] { display: none; }
+</style>
+{{ tm_player(
+    "Stages 3 and 4: feedback, then training",
+    "The error is more than a grade. It travels back up the same tubes the calculation came down, and on the way every knob learns in which direction to turn. Each knob then takes one small step. Stage 3 shows this for one quiz. Stage 4 repeats it for all six quizzes, 1,500 times.",
+    "Animation, stages 3 and 4 of 10. In stage 3 the error for the word mat climbs back up the tubes and marks every knob green to open or coral to close; after four nudges mat rises from 10 to 43 percent. In stage 4 the machine runs 1,500 rounds over all six quizzes and a line on the left shows the average error falling, levelling off and falling again."
+) }}
+
+<div class="card">
+    <h3>Try it: nudge the knobs for one quiz</h3>
+    <p>The machine sees "the cat sat on the" and the right word is "mat". Each time you send the error back, all 108 knobs take one small step. Watch what happens to "mat", and what happens to "sat", the word the machine liked before.</p>
+    <div class="s6k-row">
+        <button type="button" class="btn btn-primary" id="s601Nudge">Send the error back</button>
+        <button type="button" class="btn" id="s601NudgeReset">Start again</button>
+        <span class="s6k-note" id="s601NudgeNote" aria-live="polite"></span>
+    </div>
+    <div class="s6k-gap" id="s601NudgeBars"></div>
+    <div class="s6k-out" id="s601NudgeOut" aria-live="polite"></div>
+</div>
+
+<div class="card">
+    <h3>Try it: train on all six quizzes</h3>
+    <p>One round runs the six quizzes, sends the six errors back as one, and gives every knob one nudge. Run the rounds and watch the average error. You can also drag the slider or select a point on the line.</p>
+    <div class="s6k-row">
+        <button type="button" class="btn btn-primary" data-add="1">1 round</button>
+        <button type="button" class="btn" data-add="10">10 rounds</button>
+        <button type="button" class="btn" data-add="100">100 rounds</button>
+        <button type="button" class="btn" data-add="1500">To round 1,500</button>
+        <button type="button" class="btn" data-add="-1500">Start again</button>
+    </div>
+    <div class="s6k-grid s6k-tight s6k-gap">
+        <div class="metric-card"><div class="name">Round</div><div class="val" id="s601R">0</div></div>
+        <div class="metric-card"><div class="name">Average error</div><div class="val" id="s601Err"></div></div>
+        <div class="metric-card"><div class="name">Quizzes right</div><div class="val" id="s601Right"></div></div>
+    </div>
+    <div class="s601-chart" id="s601Chart">
+        <svg role="img" aria-label="Line chart: the average error over 1,500 rounds of training. It starts at 1.91, falls to about 0.67 by round 300, stays flat for about a thousand rounds and falls to 0.51 by round 1,500."></svg>
+        <div class="s601-tip" id="s601Tip" hidden></div>
+    </div>
+    <input type="range" class="s6k-range" id="s601Seek" min="0" max="1500" step="1" value="0" aria-label="Round of training">
+    <div class="s6k-kicker s6k-gap">Score of the right word in each quiz</div>
+    <div class="s6k-gap" id="s601TrainBars"></div>
+    <div class="s6k-out" id="s601TrainOut" aria-live="polite"></div>
+    <p class="s6k-src">The line is the real training run of the small model, the one the film shows. Nothing here is drawn by hand.</p>
+</div>
+{% endblock %}
+
+{% block security %}
+<div class="security-callout">
+    <strong>Why a security engineer should care:</strong> the knobs end up wherever the training text pushes them. Nobody writes the settings by hand. Whoever controls the training text shapes the model, which is why training data is something to protect.
+</div>
+{% endblock %}
+
+{% block scripts %}
+{{ tm_scripts([2, 3]) }}
+<script>
+(function () {
+    var L = TMLab;
+
+    /* one quiz, nudged by hand: the same step the film takes in stage 3 */
+    var QUIZ = 5, th = L.random(), count = 0;
+    var nb = document.getElementById('s601NudgeBars'), no = document.getElementById('s601NudgeOut'), nn = document.getElementById('s601NudgeNote');
+    function nudgeView() {
+        var q = L.scores(th, QUIZ), t = L.target(QUIZ), p = L.top(q);
+        L.bars(nb, q, { right: t, pick: p });
+        nn.textContent = count + (count === 1 ? ' nudge' : ' nudges');
+        no.style.setProperty('--tone', p === t ? 'var(--green)' : 'var(--red)');
+        no.innerHTML = '<h4>"mat" has ' + L.pct(q[t]) + ', and the error is ' + L.error(th, QUIZ).toFixed(2) + '</h4>' +
+            (count === 0 ? '<p>Random knobs. The machine prefers "sat". The error says: "mat" up, the rest down.</p>'
+                : '<p>' + (p === t ? '"mat" is now the top word.' : 'The machine still prefers "' + L.WORDS[p] + '".') +
+                  ' Average error over all six quizzes: <strong>' + L.meanError(th).toFixed(2) + '</strong>. The nudges served this one quiz only. Training has to serve all six at once.</p>');
+    }
+    document.getElementById('s601Nudge').onclick = function () { th = TM.step(th, [QUIZ], L.LR).th; count++; nudgeView(); };
+    document.getElementById('s601NudgeReset').onclick = function () { th = L.random(); count = 0; nudgeView(); };
+    nudgeView();
+
+    /* all six quizzes, round after round */
+    var R = L.ROUNDS, round = 0, errs = [], rights = [], i, n;
+    for (i = 0; i <= R; i++) {
+        var set = L.at(i), ok = 0;
+        for (n = 1; n <= 6; n++) if (L.top(L.scores(set, n)) === L.target(n)) ok++;
+        errs.push(L.meanError(set)); rights.push(ok);
+    }
+    var svg = document.querySelector('#s601Chart svg'), tip = document.getElementById('s601Tip'), seek = document.getElementById('s601Seek');
+    var NS = 'http://www.w3.org/2000/svg', box = { l: 40, r: 14, t: 12, b: 26, w: 0, h: 220 };
+    function el(name, attrs, text) { var e = document.createElementNS(NS, name); for (var k in attrs) e.setAttribute(k, attrs[k]); if (text != null) e.textContent = text; return e; }
+    function X(r) { return box.l + (box.w - box.l - box.r) * r / R; }
+    function Y(v) { return box.t + (box.h - box.t - box.b) * (1 - v / 2); }
+    function path(to) { var d = '', r; for (r = 0; r <= to; r += (r < 120 ? 1 : 4)) d += (d ? 'L' : 'M') + X(r).toFixed(1) + ' ' + Y(errs[r]).toFixed(1); d += 'L' + X(to).toFixed(1) + ' ' + Y(errs[to]).toFixed(1); return d; }
+    var hover = -1;
+    function chart() {
+        box.w = svg.clientWidth || 600;
+        svg.setAttribute('viewBox', '0 0 ' + box.w + ' ' + box.h);
+        svg.innerHTML = '';
+        [0, 0.5, 1, 1.5, 2].forEach(function (v) {
+            svg.appendChild(el('line', { x1: box.l, x2: box.w - box.r, y1: Y(v), y2: Y(v), stroke: 'var(--border)', 'stroke-width': 1 }));
+            svg.appendChild(el('text', { x: box.l - 8, y: Y(v) + 4, 'text-anchor': 'end' }, v.toFixed(1)));
+        });
+        [0, 500, 1000, 1500].forEach(function (r) {
+            svg.appendChild(el('text', { x: X(r), y: box.h - 6, 'text-anchor': r === 0 ? 'start' : r === R ? 'end' : 'middle' }, r === 0 ? 'round 0' : r.toLocaleString('en-US')));
+        });
+        svg.appendChild(el('path', { d: path(R), fill: 'none', stroke: 'var(--border-strong)', 'stroke-width': 2, 'stroke-linejoin': 'round' }));
+        if (round > 0) svg.appendChild(el('path', { d: path(round), fill: 'none', stroke: 'var(--stage-accent)', 'stroke-width': 2, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' }));
+        if (hover >= 0) svg.appendChild(el('line', { x1: X(hover), x2: X(hover), y1: box.t, y2: box.h - box.b, stroke: 'var(--text-faint)', 'stroke-width': 1 }));
+        svg.appendChild(el('circle', { cx: X(round), cy: Y(errs[round]), r: 5.5, fill: 'var(--stage-accent)', stroke: 'var(--bg-card)', 'stroke-width': 2 }));
+    }
+    function at(ev) { var b = svg.getBoundingClientRect(), u = (ev.clientX - b.left - box.l) / (b.width - box.l - box.r); return Math.round(Math.max(0, Math.min(1, u)) * R); }
+    svg.addEventListener('pointermove', function (ev) {
+        hover = at(ev); chart();
+        tip.hidden = false; tip.style.left = Math.max(70, Math.min(box.w - 70, X(hover))) + 'px';
+        tip.textContent = 'Round ' + hover.toLocaleString('en-US') + ': error ' + errs[hover].toFixed(2) + ', ' + rights[hover] + ' of 6 right';
+    });
+    svg.addEventListener('pointerleave', function () { hover = -1; tip.hidden = true; chart(); });
+    svg.addEventListener('click', function (ev) { go(at(ev)); });
+
+    var bars = document.getElementById('s601TrainBars'), out = document.getElementById('s601TrainOut');
+    function trainBars(set) {
+        bars.innerHTML = ''; bars.classList.add('s6k-bars');
+        for (var n = 1; n <= 6; n++) {
+            var q = L.scores(set, n), t = L.target(n), good = L.top(q) === t;
+            var row = document.createElement('div'), name = document.createElement('span'), track = document.createElement('span'), fill = document.createElement('i'), val = document.createElement('span');
+            row.className = 's6k-bar'; name.textContent = 'Quiz ' + n + ': ' + L.WORDS[t] + (good ? ' (right)' : '');
+            track.className = 's6k-track'; fill.className = 's6k-fill';
+            fill.style.setProperty('--w', (q[t] * 100).toFixed(1) + '%'); fill.style.setProperty('--tone', good ? 'var(--green)' : 'var(--text-faint)');
+            val.className = 's6k-val'; val.textContent = L.pct(q[t]);
+            track.appendChild(fill); row.appendChild(name); row.appendChild(track); row.appendChild(val); bars.appendChild(row);
+        }
+    }
+    function say() {
+        var e = errs[round], k = rights[round], h, p;
+        if (round === 0) { h = 'Round 0: random knobs'; p = 'The average error is ' + e.toFixed(2) + ' and one quiz is right by luck.'; }
+        else if (round < 60) { h = 'The first rounds: small steps'; p = 'Each round moves every knob a little. The error falls slowly, from 1.91 to ' + e.toFixed(2) + '.'; }
+        else if (round < 300) { h = 'The error falls fast'; p = 'A few tubes have grown strong and the scores of the right words climb together.'; }
+        else if (round < 1128) { h = 'A long flat stretch'; p = 'Five quizzes are right and the error hardly moves. Training is not stuck: the knobs still drift a little every round.'; }
+        else if (round < 1400) { h = 'The sixth quiz comes right'; p = 'Around round 1,130 the last quiz tips over. From about round 1,300 the error falls again.'; }
+        else { h = 'Trained'; p = 'Every quiz comes out right and the average error is ' + e.toFixed(2) + '. Real models do the same with billions of knobs and trillions of words.'; }
+        out.style.setProperty('--tone', k === 6 ? 'var(--green)' : 'var(--stage-accent)');
+        out.innerHTML = '<h4>' + h + '</h4><p>' + p + '</p>';
+    }
+    function go(r) {
+        round = Math.max(0, Math.min(R, r)); seek.value = round;
+        document.getElementById('s601R').textContent = round.toLocaleString('en-US');
+        document.getElementById('s601Err').textContent = errs[round].toFixed(2);
+        document.getElementById('s601Right').textContent = rights[round] + ' of 6';
+        chart(); trainBars(L.at(round)); say();
+    }
+    document.querySelectorAll('[data-add]').forEach(function (b) { b.onclick = function () { go(round + (+b.getAttribute('data-add'))); }; });
+    seek.oninput = function () { go(+seek.value); };
+    window.addEventListener('resize', chart);
+    go(0);
+})();
+</script>
+{% endblock %}

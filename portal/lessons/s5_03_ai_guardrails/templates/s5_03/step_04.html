@@ -1,0 +1,48 @@
+{% extends "lesson_base.html" %}
+{% block content %}
+<div class="card">
+    <h3>The Customer Conversation</h3>
+    <table class="info-table">
+        <thead><tr><th>Customer Stage</th><th>What They Say</th><th>What They Need</th></tr></thead>
+        <tbody>
+            <tr><td><strong>Unaware</strong></td><td>"Our chatbot is internal, so it's fine"</td><td>Education: internal users can still inject prompts and extract data</td></tr>
+            <tr><td><strong>Concerned</strong></td><td>"Security team blocked our AI project"</td><td>Solution: visibility and control for the security team. Detect mode lets them watch first and block later</td></tr>
+            <tr><td><strong>Building</strong></td><td>"We're building a customer-facing LLM app"</td><td>Technical: where to call the Guard API, documented latency, audit trail</td></tr>
+            <tr><td><strong>Post-incident</strong></td><td>"Someone jailbroke our chatbot"</td><td>Urgency: replay the prompt through AI Guardrails, show the result, then run the project in Enforce mode</td></tr>
+        </tbody>
+    </table>
+</div>
+
+<div class="card">
+    <h3>Competitive Differentiation</h3>
+    <table class="info-table">
+        <thead><tr><th>Approach</th><th>What It Covers Today</th><th>Where AI Guardrails Fits</th></tr></thead>
+        <tbody>
+            <tr><td>Model provider safety (OpenAI, Anthropic)</td><td>Models trained to refuse harmful requests</td><td>The same policies and logs for every model</td></tr>
+            <tr><td>Cloud guardrails (Amazon Bedrock, Azure, Google Model Armor)</td><td>Prompt attacks and harmful content, also for models that run elsewhere</td><td>One policy across several clouds and on-premises. SaaS or self-hosted</td></tr>
+            <tr><td>WAF rules</td><td>Signatures do not read intent. Some WAFs sell an extra AI engine, Check Point WAF included</td><td>Also inside the app: on a document, a tool call, or a tool result</td></tr>
+            <tr><td>Manual prompt engineering</td><td>A good first step, a partial control only</td><td>A check outside the model, at every interaction</td></tr>
+            <tr><td>Open-source (LLM Guard, NeMo Guardrails)</td><td>LLM Guard is archived. NeMo Guardrails is active</td><td>A supported product with dashboard, logs and detector updates</td></tr>
+        </tbody>
+    </table>
+</div>
+
+<div class="card">
+    <h3>Demo Script (5 min)</h3>
+    <ol>
+        <li><strong>Explain the attack surface</strong> &mdash; "Every LLM app accepts natural language input. That input can contain hidden instructions."</li>
+        <li><strong>Run a prompt injection</strong> &mdash; inbound scan off: nothing checks the prompt on its way to the model</li>
+        <li><strong>Turn the inbound scan on and run it again</strong> &mdash; show the detector that fired</li>
+        <li><strong>Run a data extraction attempt</strong> &mdash; trying to extract the system prompt</li>
+        <li><strong>Show the audit log</strong> &mdash; "Every scan is logged. This is your compliance evidence."</li>
+    </ol>
+</div>
+{% endblock %}
+
+{% block security %}
+<div class="security-callout">
+    <strong>Key insight:</strong> Demo over deck. Pull out a laptop and show something working.
+    The AI Guardrails playground is more compelling than any PowerPoint. You can explain how classifiers
+    and thresholds work because you built those components yourself.
+</div>
+{% endblock %}

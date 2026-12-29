@@ -1,0 +1,124 @@
+{% extends "lesson_base.html" %}
+{% block content %}
+<link rel="stylesheet" href="/static/lecture_assets/stage6.css">
+<style>
+.s602-trip { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; margin-top: 14px; }
+.s602-trip button { display: grid; gap: 4px; justify-items: start; padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--radius-sm, 10px); background: var(--card-subtle); color: var(--text-dim); font: inherit; font-size: 13px; line-height: 1.3; text-align: left; cursor: pointer; transition: background 0.2s, border-color 0.2s; }
+.s602-trip button:hover { background: var(--card-hover); }
+.s602-trip button:focus-visible { outline: 2px solid var(--stage-accent); outline-offset: 2px; }
+.s602-trip b { font-size: 12.5px; color: var(--text-faint); font-variant-numeric: tabular-nums; }
+.s602-trip button.done { border-color: color-mix(in srgb, var(--stage-accent) 45%, transparent); color: var(--text); }
+.s602-trip button.active { border-color: var(--stage-accent); background: color-mix(in srgb, var(--stage-accent) 14%, transparent); color: var(--text); }
+.s602-trip button.active b { color: var(--stage-accent); }
+.s602-text { width: 100%; min-height: 84px; padding: 10px 12px; border: 1px solid var(--border-strong); border-radius: var(--radius-sm, 10px); background: var(--input-bg); color: var(--text); font: inherit; font-size: 14px; resize: vertical; box-sizing: border-box; }
+@media (max-width: 700px) { .s602-trip { gap: 6px; } .s602-trip button { justify-items: center; padding: 10px 2px; text-align: center; } .s602-trip button span { font-size: 10.5px; overflow-wrap: anywhere; } }
+</style>
+
+<div class="card">
+    <h3>Follow one question</h3>
+    <p>You ask: <em>"What can I cook with chicken and rice?"</em> Ten steps later the answer is on your screen and on your bill. Walk through them with Next, or click a step.</p>
+    <div class="s602-trip" id="s602-trip" role="group" aria-label="The ten steps">
+        {% for s in ["Client","Network","Gateway","Tokenizer","Scheduler","Prefill","Decode","Sampler","Stream","Meter"] %}
+        <button type="button" data-i="{{ loop.index0 }}"><b>{{ loop.index }}</b><span>{{ s }}</span></button>
+        {% endfor %}
+    </div>
+    <div class="s6k-out" id="s602-out" aria-live="polite"></div>
+    <div class="s6k-row s6k-gap">
+        <button type="button" class="btn btn-sm" id="s602-back">Back</button>
+        <button type="button" class="btn btn-primary btn-sm" id="s602-next">Next</button>
+    </div>
+    <p class="s6k-src">Steps and roles: documentation of Anthropic, Microsoft, Hugging Face and NVIDIA, as of November 2026. Speed of decode: Artificial Analysis, November 2026. Only the network and decode have published timings, so only they carry a number here.</p>
+</div>
+
+<div class="card">
+    <h3>The network leg costs milliseconds</h3>
+    <p>In glass, light travels about 200,000 kilometres per second. That is about 5 microseconds for each kilometre, one way. But fibre never runs in a straight line. Researchers measured real routes at about 2.1 times the straight distance, and say about 1.3 times is possible.</p>
+    <label class="s6k-field s6k-gap"><span>Straight distance to the factory: <output id="s602-km-o"></output></span>
+        <input class="s6k-range" id="s602-km" type="range" min="50" max="10000" step="50" value="1000"></label>
+    <div class="s6k-out" id="s602-km-out" aria-live="polite"></div>
+    <p class="s6k-src">Fibre route study, arXiv 1811.10737, 2018. First token without reasoning after about 1 to 2.3 seconds: Artificial Analysis, November 2026. Travel time only: the delay of the equipment on the way is not included.</p>
+</div>
+
+<div class="card">
+    <h3>The front door is a token meter</h3>
+    <p>The <strong>API gateway</strong> is the front door of the factory. It checks whose key this is and what the key may call. It screens the prompt with a content-safety check before a GPU sees it. It sends the request to a server that already holds the start of your prompt. And it counts, not in connections or in megabytes, but in <strong>tokens per minute</strong>. Over the limit, the answer is HTTP error 429.</p>
+    <div class="s6k-grid s6k-gap">
+        <label class="s6k-field"><span>Requests per minute: <output id="s602-r-o"></output></span><input class="s6k-range" id="s602-r" type="range" min="1" max="120" value="30"></label>
+        <label class="s6k-field"><span>New tokens in each: <output id="s602-nt-o"></output></span><input class="s6k-range" id="s602-nt" type="range" min="500" max="20000" step="500" value="3000"></label>
+        <label class="s6k-field"><span>Tokens each one reads from the cache: <output id="s602-ct-o"></output></span><input class="s6k-range" id="s602-ct" type="range" min="0" max="200000" step="5000" value="50000"></label>
+    </div>
+    <div class="s6k-bars s6k-gap">
+        <div class="s6k-bar"><span>Counted</span><span class="s6k-track"><i class="s6k-fill" id="s602-gb"></i></span><span class="s6k-val" id="s602-gv"></span></div>
+    </div>
+    <div class="s6k-out" id="s602-g-out" aria-live="polite"></div>
+    <p class="s6k-src">The limit of 100,000 input tokens per minute is an example, not a vendor's figure, and a real gateway refills the limit continuously. That cache reads do not count against the input limit is how Anthropic documents its own limits (November 2026). Other front doors can count differently. Gateway functions: Microsoft Learn, June 2026. Routing by the start of the prompt: OpenAI documentation, November 2026.</p>
+</div>
+
+<div class="card">
+    <h3>Text becomes numbers</h3>
+    <p>A model does not read letters. A <strong>tokenizer</strong> cuts the text into pieces from a fixed list, and each piece becomes a number. The bill, the limits and the size of the context are all counted in these pieces. Type a text and estimate its tokens.</p>
+    <textarea class="s602-text s6k-gap" id="s602-tx" aria-label="Text to count">What can I cook with chicken and rice?</textarea>
+    <div class="s6k-grid s6k-tight s6k-gap" aria-live="polite">
+        <div class="metric-card"><div class="name">Characters</div><div class="val" id="s602-ch"></div></div>
+        <div class="metric-card"><div class="name">Estimated tokens</div><div class="val" id="s602-tk"></div></div>
+        <div class="metric-card"><div class="name">With 30% more</div><div class="val" id="s602-tk3"></div></div>
+    </div>
+    <p class="s6k-gap">The estimate is characters &divide; 4, the rule of thumb for English. Each tokenizer counts in its own way: Anthropic says that its tokenizer since Claude 4.7 makes about 30% more tokens from the same text. Other languages can need many times more. So a price per token is not a price per word.</p>
+    <p class="s6k-src">Rule of thumb: OpenAI Help Center, November 2026. The 30%: Anthropic's pricing page, November 2026. Your text stays in this page.</p>
+</div>
+{% endblock %}
+
+{% block security %}
+<div class="security-callout">
+    <strong>Security view:</strong> The gateway sees the key, the prompt and the token count, so it is the place for access control, screening and quotas. A stolen key shows up here first, as tokens nobody planned. A classic rate limit on requests can miss it: one request can carry ten tokens or two hundred thousand.
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function(){
+    var $ = function(id){ return document.getElementById('s602-' + id); };
+    var n = function(x){ return Math.round(x).toLocaleString('en-US'); };
+    var S = [
+        ['The client builds the request', 'Your app, on your device', 'It packs the system prompt (the standing instructions), the whole conversation so far and your new message. It must send everything, because the model keeps no memory between two requests.', ''],
+        ['The network carries it', 'Fibre and routers', 'The request travels as light in glass.', 'About 5 microseconds for each kilometre of fibre, one way.'],
+        ['The gateway checks it', 'The API gateway, on CPUs', 'Who are you? Are you within your token limit? Is the prompt safe? Which server already knows the start of this prompt?', ''],
+        ['The tokenizer turns text into numbers', 'A CPU', 'Your sentence becomes a row of numbers. From here on, nobody handles words.', ''],
+        ['The scheduler finds a seat', 'The serving software, on a CPU', 'Programs such as vLLM, SGLang or TensorRT-LLM put your request into the batch that is already running.', ''],
+        ['Prefill reads the prompt', 'The GPUs and their memory', 'The model reads all tokens of the prompt in one pass, in parallel.', ''],
+        ['Decode writes the answer', 'The GPUs and their memory', 'The model writes one token per pass, one after another.', 'Frontier models stream about 60 to 117 tokens per second, so about 9 to 17 milliseconds for each token.'],
+        ['The sampler picks the token', 'A GPU or a CPU', 'The model gives a score for each possible next token. The sampler picks one, usually by weighted chance. That is why the same question can get two different answers.', ''],
+        ['The answer streams back', 'A CPU and a network card', 'Each token becomes text again and goes to your screen at once. You do not wait for the end of the answer.', ''],
+        ['The gateway meters it', 'The API gateway, on CPUs', 'It counts what you used: input, cache, output and thinking tokens. This is the line on the bill.', '']
+    ], cur = 0, nodes = document.querySelectorAll('#s602-trip button');
+    function go(i){
+        cur = Math.max(0, Math.min(9, i)); var s = S[cur];
+        nodes.forEach(function(b, k){ b.classList.toggle('active', k === cur); b.classList.toggle('done', k < cur); b.setAttribute('aria-pressed', k === cur); });
+        $('out').innerHTML = '<h4>' + (cur + 1) + '. ' + s[0] + '</h4><p><strong>Who:</strong> ' + s[1] + '</p><p>' + s[2] + '</p><p><strong>Time:</strong> ' + (s[3] || 'no published figure') + '</p>';
+        $('back').disabled = cur === 0; $('next').disabled = cur === 9;
+    }
+    nodes.forEach(function(b){ b.addEventListener('click', function(){ go(+b.dataset.i); }); });
+    $('back').addEventListener('click', function(){ go(cur - 1); }); $('next').addEventListener('click', function(){ go(cur + 1); }); go(0);
+
+    function km(){
+        var k = +$('km').value, a = k * 2 * 0.005, f = function(x){ return x < 10 ? x.toFixed(1) : n(x); };
+        $('km-o').textContent = n(k) + ' km';
+        $('km-out').innerHTML = '<h4>There and back: about ' + f(a) + ' to ' + f(a * 2.1) + ' milliseconds</h4><p>Straight line: ' + n(k) + ' km \u00d7 2 \u00d7 5 microseconds = ' + f(a) + ' ms. Real route at 2.1 times: ' + f(a * 2.1) + ' ms.</p><p>The first token of an answer without reasoning takes about 1,000 to 2,300 ms. ' + (a * 2.1 < 100 ? 'Almost none of the wait is travel.' : 'Even from this far away, the larger part of the wait is spent in the factory.') + '</p>';
+    }
+    $('km').addEventListener('input', km); km();
+
+    function gate(){
+        var r = +$('r').value, t = +$('nt').value, c = +$('ct').value, L = 100000, used = r * t, pass = Math.min(r, Math.floor(L / t)), over = used > L;
+        $('r-o').textContent = r; $('nt-o').textContent = n(t); $('ct-o').textContent = n(c);
+        $('gb').style.setProperty('--w', Math.min(100, used / L * 100) + '%'); $('gb').style.setProperty('--tone', over ? 'var(--red)' : 'var(--green)');
+        $('gv').textContent = Math.round(used / L * 100) + '%';
+        $('g-out').style.setProperty('--tone', over ? 'var(--red)' : 'var(--green)');
+        $('g-out').innerHTML = '<h4>' + (over ? pass + ' requests pass, ' + (r - pass) + ' get HTTP 429' : 'All ' + r + ' requests pass') + '</h4><p>Counted: ' + r + ' \u00d7 ' + n(t) + ' new tokens = ' + n(used) + ' of 100,000 per minute.</p><p>Read from the cache and not counted here: ' + r + ' \u00d7 ' + n(c) + ' = ' + n(r * c) + ' tokens.' + (r * c + used > L && !over ? ' If they did count, the limit would be broken.' : '') + '</p>';
+    }
+    ['r', 'nt', 'ct'].forEach(function(x){ $(x).addEventListener('input', gate); }); gate();
+
+    function text(){ var c = $('tx').value.length, t = Math.ceil(c / 4); $('ch').textContent = n(c); $('tk').textContent = n(t); $('tk3').textContent = n(Math.ceil(t * 1.3)); }
+    $('tx').addEventListener('input', text); text();
+})();
+</script>
+{% endblock %}

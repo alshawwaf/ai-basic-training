@@ -1,0 +1,46 @@
+/* Lesson 6.3: the line drawings (SVG) and a few small helpers. Colours come from the site only. */
+.s63-draw svg { display: block; width: 100%; max-width: 600px; height: auto; margin: 0 auto; font-family: var(--font-ui); }
+.s63-draw text { fill: var(--text); font-size: 12px; font-weight: 600; text-anchor: middle; }
+.s63-draw text.s63-sub { fill: var(--text-dim); font-size: 10.5px; font-weight: 400; }
+.s63-draw text.s63-left { text-anchor: start; }
+.s63-draw text.s63-code { font-family: var(--font-mono); font-size: 11px; font-weight: 500; }
+.s63-box rect { fill: var(--card-subtle); stroke: var(--border-strong); stroke-width: 1.2; transition: fill 0.2s, stroke 0.2s; }
+.s63-box { transition: opacity 0.2s; }
+.s63-box.on rect { stroke: var(--tone, var(--stage-accent)); fill: color-mix(in srgb, var(--tone, var(--stage-accent)) 15%, transparent); }
+.s63-box.off { opacity: 0.35; }
+.s63-area { fill: none; stroke: var(--border-strong); stroke-width: 1.2; stroke-dasharray: 5 4; }
+.s63-board { fill: color-mix(in srgb, var(--stage-accent) 5%, transparent); stroke: var(--border-strong); stroke-width: 1.4; }
+.s63-lane { color: var(--border-strong); opacity: 0.6; transition: opacity 0.2s; }
+.s63-lane path { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round; }
+.s63-lane path.s63-tip { fill: currentColor; stroke: none; }
+.s63-lane.on { color: var(--tone, var(--stage-accent)); opacity: 1; }
+.s63-lane.on path:not(.s63-tip) { stroke-width: 2.6; stroke-dasharray: 9 5; animation: s63-run 0.9s linear infinite; }
+.s63-lane.off { opacity: 0.22; }
+@keyframes s63-run { to { stroke-dashoffset: -14; } }
+@media (prefers-reduced-motion: reduce) { .s63-lane.on path:not(.s63-tip) { animation: none; } }
+
+/* one labelled row of choices */
+.s63-choice { display: grid; gap: 6px; margin-top: 12px; }
+.s63-choice .btn-group { display: flex; flex-wrap: wrap; gap: 6px; }
+.s63-choice.idle { opacity: 0.45; }
+/* a small dated line */
+body.lesson-page .card .s63-dates, .s63-dates { display: grid; gap: 0; margin: 0; padding: 0; list-style: none; }
+.s63-dates li { display: grid; grid-template-columns: 132px minmax(0, 1fr); gap: 14px; padding: 9px 0; border-top: 1px solid var(--border); font-size: 14.5px; line-height: 1.5; }
+body.lesson-page .card .s63-dates > li { padding-left: 0; }
+body.lesson-page .card .s63-dates > li::before { content: none; }
+.s63-dates li:first-child { border-top: 0; }
+.s63-dates time { color: var(--stage-accent); font-weight: 600; font-variant-numeric: tabular-nums; }
+/* the rulebase */
+.s63-rules tr { transition: opacity 0.2s, background 0.2s; }
+.s63-rules tr.passed-over { opacity: 0.42; }
+.s63-rules tr.hit td { background: color-mix(in srgb, var(--tone, var(--stage-accent)) 14%, transparent); }
+/* the handoff file, one button per line */
+.s63-file { display: grid; gap: 2px; padding: 12px; border: 1px solid var(--border); border-radius: var(--radius-sm, 10px); background: var(--grid-bg); font-family: var(--font-mono); font-size: 12.5px; line-height: 1.5; }
+.s63-file button { padding: 5px 8px; border: 1px solid transparent; border-radius: 6px; background: transparent; color: var(--text); font: inherit; text-align: left; overflow-wrap: anywhere; cursor: pointer; }
+.s63-file button:hover { background: var(--card-hover); }
+.s63-file button:focus-visible { outline: 2px solid var(--stage-accent); outline-offset: 1px; }
+.s63-file button.active { border-color: var(--stage-accent); background: color-mix(in srgb, var(--stage-accent) 11%, transparent); }
+.s63-file span { padding: 0 8px; color: var(--text-faint); }
+.s63-file em { color: var(--text-dim); font-style: normal; }
+.s63-swipe { display: none; }
+@media (max-width: 700px) { .s63-swipe { display: block; } }

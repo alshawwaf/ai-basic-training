@@ -1,0 +1,165 @@
+{% extends "lesson_base.html" %}
+{% block content %}
+<link rel="stylesheet" href="/static/lecture_assets/stage6.css">
+<link rel="stylesheet" href="/static/lecture_assets/s6_03-draw.css">
+<div class="card">
+    <h3>Two script runs and one file</h3>
+    <p>Zero Touch means that the gateway enrolls itself. Nobody creates its object by hand in SmartConsole. The provider runs two scripts, one file travels to the tenant, and the gateway does the rest.</p>
+    <div class="s6k-scroll">
+        <table class="info-table s6k-stack">
+            <thead><tr><th>Script</th><th>Runs</th><th>What it prepares</th></tr></thead>
+            <tbody>
+                <tr><td class="s6k-mono">config_MDS.py</td><td>Once per management server</td><td>The address pool for new Domains, the Global Policy assignment, the Kubernetes service group</td></tr>
+                <tr><td class="s6k-mono">createDomain.py</td><td>Once per tenant</td><td>The Domain, an administrator, the GPC object, the policy package <code>AIFF_Default_Policy</code>, and the handoff file</td></tr>
+            </tbody>
+        </table>
+    </div>
+    <p class="s6k-src">Check Point AI Factory Firewall Getting Started Guide v1.92, "Data Center Provider Step 1" and "Step 2", 1 December 2026.</p>
+</div>
+
+<div class="card">
+    <h3>The handoff file, line by line</h3>
+    <p><code>createDomain.py</code> writes <code>zero_touch_parameters.json</code>. Every value here is fake. Before you click: which line is the credential?</p>
+    <div class="s6k-split s6k-gap">
+        <div class="s63-file" id="s6_03-file">
+            <span>{</span>
+            <button type="button" data-k="ip">"MGMT_SERVER_IP": <em>"192.0.2.10"</em>,</button>
+            <button type="button" data-k="fp">"MGMT_SERVER_FINGERPRINT": <em>"&lt;SERVER_FINGERPRINT&gt;"</em>,</button>
+            <button type="button" data-k="key">"MGMT_API_KEY": <em>"&lt;API_KEY&gt;"</em>,</button>
+            <button type="button" data-k="dom">"DOMAIN_NAME": <em>"Tenant-A"</em>,</button>
+            <button type="button" data-k="pol">"POLICY_NAME": <em>"AIFF_Default_Policy"</em></button>
+            <span>}</span>
+        </div>
+        <div class="s6k-out" style="margin-top:0" id="s6_03-file-out" aria-live="polite"><p>Click a line to see what it holds.</p></div>
+    </div>
+    <p class="s6k-note s6k-gap">These are the five required variables. A gateway that is managed from Smart-1 Cloud reads one more, <code>MAAS_TUNNEL_TOKEN</code>. The copy list in "End-Customer Step 2" of the Guide uses older spellings, for example <code>mgmt_api_key</code> and <code>aicp_policy_name</code>. Match them by meaning.</p>
+    <div class="info-box red"><strong>Treat the whole file as a credential.</strong> Make one per tenant. Send it by a separate, safe way. Never commit it to a repository. Replace the key when the tenant leaves.</div>
+</div>
+
+<div class="card">
+    <h3>Walk the round trip, then break it</h3>
+    <p>Trust works in two directions. The <strong>fingerprint</strong> lets the gateway check the server before it sends anything. The <strong>API key</strong> then proves the gateway to the server. Run it once without a fault. Then choose a fault and see where it stops.</p>
+    <div class="s63-choice"><span class="s6k-kicker">Fault</span>
+        <div class="btn-group" id="s6_03-fault" role="group" aria-label="Fault">
+            <button type="button" class="btn btn-sm" data-v="none">No fault</button>
+            <button type="button" class="btn btn-sm" data-v="fp">Wrong fingerprint</button>
+            <button type="button" class="btn btn-sm" data-v="key">Wrong API key</button>
+            <button type="button" class="btn btn-sm" data-v="pol">Wrong policy name</button>
+            <button type="button" class="btn btn-sm" data-v="n">Tenant answers n</button>
+        </div></div>
+    <p class="s6k-kicker s6k-gap">Provider</p>
+    <div class="s6k-flow" id="s6_03-r0"></div>
+    <p class="s6k-kicker s6k-gap">Tenant, on the card</p>
+    <div class="s6k-flow" id="s6_03-r1"></div>
+    <p class="s6k-kicker s6k-gap">The gateway, by itself: four stops</p>
+    <div class="s6k-flow" id="s6_03-r2"></div>
+    <div class="s6k-row s6k-gap">
+        <button type="button" class="btn btn-primary" id="s6_03-next">Start</button>
+        <button type="button" class="btn btn-sm" id="s6_03-reset">Start over</button>
+    </div>
+    <div class="s6k-out" id="s6_03-z-out" aria-live="polite"></div>
+    <div class="s6k-grid s6k-gap">
+        <div class="card"><h3>What has left the card</h3><p class="s6k-note" id="s6_03-sent"></p></div>
+        <div class="card"><h3>What exists in the Domain</h3><p class="s6k-note" id="s6_03-seen"></p></div>
+    </div>
+    <p class="s6k-src">Order and trust: Check Point AI Factory Firewall Getting Started Guide v1.92, 1 December 2026, and v1.91, October 2026. The stops for a wrong API key and a wrong policy name are not documented cases: they follow from the order of the steps. Real error messages are not shown here.</p>
+</div>
+
+<div class="card">
+    <h3>Read a broken enrollment</h3>
+    <p>SmartConsole shows a new gateway object with the right blades. There is no trust with it, and no policy. At which stop did the enrollment end?</p>
+    <div class="s6k-grid s6k-tight s6k-gap" id="s6_03-sym">
+        <button type="button" class="s6k-tile" data-v="0"><b>1. Object</b></button>
+        <button type="button" class="s6k-tile" data-v="1"><b>2. Blades</b></button>
+        <button type="button" class="s6k-tile" data-v="2"><b>3. SIC</b></button>
+        <button type="button" class="s6k-tile" data-v="3"><b>4. Policy</b></button>
+    </div>
+    <div class="s6k-out" id="s6_03-sym-out" aria-live="polite"></div>
+</div>
+{% endblock %}
+
+{% block security %}
+<div class="security-callout">
+    <strong>Why the fingerprint comes first:</strong> a gateway that sent its key to any server at that address would hand the credential to whoever sits there. With the check first, a wrong or false server gets nothing.
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+    function el(id) { return document.getElementById('s6_03-' + id); }
+    function mark(box, btn) {
+        box.querySelectorAll('button').forEach(function (b) { b.classList.toggle('active', b === btn); b.setAttribute('aria-pressed', b === btn ? 'true' : 'false'); });
+    }
+    var K = {
+        ip: ['var(--cyan)', 'Where to enroll', 'The address of the tenant\'s <strong>Domain Management Server</strong>. Never the address of the multi-domain server itself.'],
+        fp: ['var(--green)', 'The trust anchor', 'The fingerprint of the server\'s certificate. The gateway compares it before it sends anything. If it is wrong, the enrollment stops there.'],
+        key: ['var(--red)', 'This is the credential', 'The gateway uses this key for its enrollment calls to the server. Whoever holds the key can make such calls too.'],
+        dom: ['var(--cyan)', 'Which tenant', 'The Domain that the gateway joins.'],
+        pol: ['var(--cyan)', 'What to enforce first', 'The policy that the gateway installs on itself at the last stop.']
+    };
+    el('file').addEventListener('click', function (e) {
+        var b = e.target.closest('button'); if (!b) return;
+        var k = K[b.dataset.k], o = el('file-out'); mark(el('file'), b);
+        o.style.setProperty('--tone', k[0]); o.innerHTML = '<h4>' + k[1] + '</h4><p>' + k[2] + '</p>';
+    });
+
+    var N = [
+        { r: 0, b: 'config_MDS.py', s: 'once per server', h: 'The provider prepares the server', t: 'This runs one time for the whole Management Server: address pool, Global Policy assignment, Kubernetes service group.' },
+        { r: 0, b: 'createDomain.py', s: 'once per tenant', h: 'The provider creates the tenant', t: 'The tenant gets a Domain, an administrator, a GPC object and a default policy package. The script writes the handoff file.' },
+        { r: 0, b: 'The file', s: 'travels to the tenant', h: 'The handoff', t: 'One file carries everything the gateway needs to enroll. It holds a credential, so it does not go by an open channel.' },
+        { r: 1, b: './AIFFctl install', s: 'the tenant answers y', h: 'The tenant runs the installer', t: 'The tenant copies the package to the DPU and runs the installer. It asks: Zero Touch provisioning (y/n). The tenant answers y.' },
+        { r: 1, b: 'Fingerprint check', s: 'is this the right server?', h: 'The gateway checks the server', t: 'It compares the server\'s certificate with the fingerprint in the file. They match, so it may now use its key.' },
+        { r: 2, b: '1. Object', s: 'creates itself', h: 'Stop 1: the object', t: 'The gateway creates its own Security Gateway object in the Domain. Its calls carry the API key.' },
+        { r: 2, b: '2. Blades', s: 'switched on', h: 'Stop 2: the blades', t: 'It configures its Software Blades.' },
+        { r: 2, b: '3. SIC', s: 'trust is set up', h: 'Stop 3: SIC', t: 'It connects to the Domain over Secure Internal Communication. From here on, management can talk to it.' },
+        { r: 2, b: '4. Policy', s: 'installed', h: 'Stop 4: the policy', t: 'It installs the policy that the file names. The gateway now enforces it.' }
+    ];
+    var B = {
+        fp: { at: 4, h: 'Stopped at the fingerprint', t: 'The server\'s certificate does not match the file, so the gateway sends nothing. The credential never leaves the card. That is the good way to fail: a mistake costs a retry, not a leaked key.' },
+        key: { at: 5, h: 'Stopped at stop 1, the object', t: 'The fingerprint matched, so the gateway made its first call with the key. The server does not accept the key. The first thing that needs it is the object, so there is no object, and nothing after it. This follows from the order of the steps.' },
+        pol: { at: 8, h: 'Stopped at stop 4, the policy', t: 'Object, blades and SIC come before the policy, so they are done. The Domain has no policy with this name to install. The gateway is there and trusted, but the intended policy is not on it. This follows from the order of the steps.' },
+        n: { at: 3, h: 'No Zero Touch', t: 'The tenant answered n. The gateway does not enroll itself. You get the classic way: create the object and the trust by hand in SmartConsole.' }
+    };
+    var i = -1, fault = 'none';
+    N.forEach(function (n) {
+        var d = document.createElement('div'); d.className = 's6k-node';
+        d.innerHTML = '<b>' + n.b + '</b>' + n.s; el('r' + n.r).appendChild(d); n.d = d;
+    });
+    function draw() {
+        var br = B[fault], stop = br && i === br.at, end = i === N.length - 1, o = el('z-out');
+        mark(el('fault'), el('fault').querySelector('[data-v="' + fault + '"]'));
+        N.forEach(function (n, k) {
+            n.d.className = 's6k-node ' + (k < i ? 'done' : k === i ? (stop ? 'blocked' : end ? 'passed' : 'active') : (stop ? 'skipped' : ''));
+        });
+        if (i < 0) { o.innerHTML = '<p>Press Start.</p>'; o.style.setProperty('--tone', 'var(--stage-accent)'); }
+        else {
+            o.style.setProperty('--tone', stop ? 'var(--red)' : end ? 'var(--green)' : 'var(--stage-accent)');
+            o.innerHTML = '<h4>' + (stop ? br.h : N[i].h) + '</h4><p>' + (stop ? br.t : N[i].t) + '</p>';
+        }
+        el('next').textContent = i < 0 ? 'Start' : 'Next';
+        el('next').disabled = !!stop || end;
+        el('sent').textContent = i < 5 ? (stop && fault === 'fp' ? 'No credential. The key is still only on the card.' : 'Nothing that needs trust. The key has not been used.') : (stop && fault === 'key' ? 'The wrong key, to a server that was checked first.' : 'The API key in the enrollment calls, to a server that was checked first.');
+        var s = i < 1 ? 'Nothing yet for this tenant.' : 'The GPC object and AIFF_Default_Policy.';
+        if (i >= 5 && !(stop && fault === 'key')) s += ' The gateway object' + (i >= 6 ? ', with its blades' : '') + (i >= 7 ? ', trusted over SIC' : '') + (i >= 8 && !stop ? ', policy installed' : '') + '.';
+        el('seen').textContent = s;
+    }
+    el('next').addEventListener('click', function () { if (i < N.length - 1) { i++; draw(); } });
+    el('reset').addEventListener('click', function () { i = -1; draw(); });
+    el('fault').addEventListener('click', function (e) { var b = e.target.closest('button'); if (b) { fault = b.dataset.v; i = -1; draw(); } });
+
+    var Y = [
+        ['var(--red)', 'The object is there, so stop 1 worked. Look further along the order.'],
+        ['var(--red)', 'The blades are set, so stop 2 worked. What comes after the blades?'],
+        ['var(--green)', 'Right. Object and blades exist, trust does not, so it ended at SIC. The policy is missing only because it comes later. Look into the connection between the card and the Domain server, not into the policy.'],
+        ['var(--red)', 'The policy is missing, but it is not the first thing that is missing. Read the order from the left: trust is missing too, and it comes first.']
+    ];
+    el('sym').addEventListener('click', function (e) {
+        var b = e.target.closest('button'); if (!b) return;
+        var y = Y[+b.dataset.v], o = el('sym-out'); mark(el('sym'), b);
+        o.style.setProperty('--tone', y[0]); o.innerHTML = '<p>' + y[1] + '</p>';
+    });
+    draw();
+})();
+</script>
+{% endblock %}

@@ -1,44 +1,74 @@
 {% extends "portal_base.html" %}
 {% block title %}Stage {{ stage.num }}: {{ stage.title }} — AI Ninja Program{% endblock %}
-{% from "icons.html" import stage_icon_s1, stage_icon_s2, stage_icon_s3, stage_icon_s4, stage_icon_s5 %}
-
-{% macro fmt_time(mins) %}{% if mins >= 60 %}~{{ (mins / 60) | round(1) }} hrs{% else %}~{{ mins }} min{% endif %}{% endmacro %}
-
-{% set stage_icons = {"s1": stage_icon_s1, "s2": stage_icon_s2, "s3": stage_icon_s3, "s4": stage_icon_s4, "s5": stage_icon_s5} %}
-
+{% from "_stage_band.html" import stage_band, stage_progress_script with context %}
+{% set ids = stages | map(attribute='id') | list %}
+{% set at = ids.index(stage.id) %}
 {% block body %}
-<div class="stage-detail">
-    <a href="/" class="back-link">&larr; Back to portal</a>
-
-    <div class="stage-card {{ stage.id }}" style="margin-bottom: 24px;">
-        <div class="stage-card-glow {{ stage.id }}"></div>
-        <div class="stage-header">
-            <div class="stage-icon-wrap {{ stage.id }}">{{ stage_icons[stage.id](32) }}</div>
-            <div class="stage-info">
-                <h2>Stage {{ stage.num }}: {{ stage.title }}</h2>
-                <p>{{ stage.desc }}</p>
-            </div>
-            <span class="tier-badge {{ stage.id }}">{{ stage.tier }} &middot; {{ fmt_time(stage.lessons | sum(attribute='minutes')) }}</span>
-        </div>
-
-        <div class="lesson-cards">
-            {% for lesson in stage.lessons %}
-            <a href="/lesson/{{ lesson.id }}/"
-               class="lesson-card {{ stage.id }} {{ 'active' if lesson.id in registered else 'gated' }}"
-               {% if lesson.id not in registered %}data-gated="true"{% endif %}>
-                <div class="lesson-num {{ stage.id }}">{{ lesson.num }}</div>
-                <div class="lesson-info">
-                    <div class="title">{{ lesson.title }}</div>
-                    <div class="desc">{{ lesson.desc }}</div>
-                </div>
-                {% if lesson.id in registered %}
-                <span class="lesson-badge" id="badge-{{ lesson.id }}"></span>
-                {% else %}
-                <span class="lesson-lock">Soon</span>
-                {% endif %}
-            </a>
-            {% endfor %}
-        </div>
+<div class="portal-home hm hm-solo {{ stage.id }}">
+    <nav class="hm-solo-bar" aria-label="Stages">
+        <a href="/#stage-{{ stage.id }}" class="welcome-back"><span aria-hidden="true">&larr;</span> All stages</a>
+        <span class="hm-solo-steps">
+            {% if at > 0 %}<a class="welcome-back" href="/stage/{{ stages[at - 1].id }}"><span aria-hidden="true">&larr;</span> Stage {{ stages[at - 1].num }}</a>{% endif %}
+            {% if at < stages | length - 1 %}<a class="welcome-back" href="/stage/{{ stages[at + 1].id }}">Stage {{ stages[at + 1].num }} <span aria-hidden="true">&rarr;</span></a>{% endif %}
+        </span>
+    </nav>
+    <div class="hm-stages">
+        {{ stage_band(stage) }}
     </div>
+    <nav class="hm-solo-next" aria-label="The stages next to this one">
+        {% if at > 0 %}{% set other = stages[at - 1] %}
+        <a class="hm-solo-card {{ other.id }}" href="/stage/{{ other.id }}">
+            <span class="seal" aria-hidden="true">{{ other.num }}</span>
+            <span class="hm-solo-card-text"><small>Previous stage</small><b>{{ other.title }}</b><span>{{ other.desc }}</span></span>
+        </a>
+        {% endif %}
+        {% if at < stages | length - 1 %}{% set other = stages[at + 1] %}
+        <a class="hm-solo-card is-next {{ other.id }}" href="/stage/{{ other.id }}">
+            <span class="seal" aria-hidden="true">{{ other.num }}</span>
+            <span class="hm-solo-card-text"><small>Next stage</small><b>{{ other.title }}</b><span>{{ other.desc }}</span></span>
+            <i aria-hidden="true">&rarr;</i>
+        </a>
+        {% endif %}
+    </nav>
 </div>
+{{ stage_progress_script() }}
+<script>
+    (function () {
+        let visited = {};
+        try { visited = JSON.parse(localStorage.getItem('portalProgress') || '{}') || {}; } catch (e) {}
+        hmReadStages(visited);
+
+        // The ring of this stage: one arc per lesson, as long as the lesson has steps, lit as far as you have seen it.
+        const lessons = {{ ((nav_stages | selectattr('id', 'equalto', stage.id) | first).lessons) | tojson }};
+        const ids = Object.keys(lessons).filter(id => lessons[id] > 0);
+        const prog = document.querySelector('.hm-solo .hm-stage-prog');
+        const total = ids.reduce((n, id) => n + lessons[id], 0);
+        if (!prog || !total) return;
+        const seenOf = id => (visited[id] || []).filter((n, i, all) => Number.isInteger(n) && n >= 0 && n < lessons[id] && all.indexOf(n) === i).length;
+        const NS = 'http://www.w3.org/2000/svg', C = 260, R = 222, GAP = ids.length > 1 ? 7 : 0;
+        const pt = deg => { const a = (deg - 90) * Math.PI / 180; return (C + R * Math.cos(a)).toFixed(2) + ' ' + (C + R * Math.sin(a)).toFixed(2); };
+        const arc = (a0, a1, cls) => { const p = document.createElementNS(NS, 'path'); p.setAttribute('d', 'M' + pt(a0) + 'A' + R + ' ' + R + ' 0 ' + (a1 - a0 > 180 ? 1 : 0) + ' 1 ' + pt(Math.min(a1, a0 + 359.9))); p.setAttribute('class', cls); return p; };
+        const svg = document.createElementNS(NS, 'svg');
+        svg.setAttribute('class', 'hm-ring'); svg.setAttribute('viewBox', '0 0 520 520'); svg.setAttribute('aria-hidden', 'true');
+        let at = 0, done = 0;
+        ids.forEach(id => {
+            const span = lessons[id] / total * 360, a0 = at + GAP / 2, a1 = at + span - GAP / 2, seen = seenOf(id);
+            const link = document.createElementNS(NS, 'a'); link.setAttribute('href', '/lesson/' + id + '/');
+            link.appendChild(arc(a0, a1, 'hm-ring-track'));
+            if (seen) link.appendChild(arc(a0, a0 + (a1 - a0) * seen / lessons[id], 'hm-ring-fill'));
+            const card = document.querySelector('.hm-lesson[href="/lesson/' + id + '/"] .hm-lesson-title');
+            const t = document.createElementNS(NS, 'title'); t.textContent = (card ? card.textContent.trim().replace(/\s+/g, ' ') + ': ' : '') + seen + ' of ' + lessons[id] + ' steps';
+            link.appendChild(t); svg.appendChild(link);
+            at += span; done += seen;
+        });
+        const box = document.createElement('div');
+        box.className = 'hm-ringbox hm-solo-ring';
+        box.appendChild(svg);
+        const mid = document.createElement('div');
+        mid.className = 'hm-ring-center';
+        mid.innerHTML = '<span class="hm-ring-pct">' + Math.round(done / total * 100) + '<small>%</small></span><span class="hm-ring-sub">of this stage</span>';
+        box.appendChild(mid);
+        prog.insertBefore(box, prog.firstChild);
+    })();
+</script>
 {% endblock %}

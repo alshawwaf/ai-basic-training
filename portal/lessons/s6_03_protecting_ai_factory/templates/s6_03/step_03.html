@@ -1,0 +1,152 @@
+{% extends "lesson_base.html" %}
+{% block content %}
+<link rel="stylesheet" href="/static/lecture_assets/stage6.css">
+<link rel="stylesheet" href="/static/lecture_assets/s6_03-draw.css">
+<div class="card">
+    <h3>The firewall you know, in a container on an Arm processor</h3>
+    <p>Check Point's Guide defines the AI Factory Firewall as a software Next Generation Firewall for a DPU. In practice it is a Security Gateway in a container. It runs on the card's Arm cores, in the path of the traffic, below the tenant's operating system. The policy, the logs and SmartConsole are the ones you already use.</p>
+    <p>The product has had more than one name, and all of them still appear:</p>
+    <div class="s6k-scroll">
+        <table class="info-table s6k-stack">
+            <thead><tr><th>Name</th><th>What it is</th><th>Where you meet it</th></tr></thead>
+            <tbody>
+                <tr><td><strong>AIFF</strong></td><td>AI Factory Firewall, the product Check Point sells</td><td>The catalog, the Guide, the installer <code>AIFFctl</code></td></tr>
+                <tr><td><strong>GWAC</strong></td><td>Gateway as Container, the internal name</td><td>The container name, the image tag, variables that start with <code>GWAC_</code></td></tr>
+                <tr><td><strong>AI Cloud Protect</strong></td><td>The former name</td><td>Older field names such as <code>aicp_policy_name</code>, and NVIDIA's NGC catalog</td></tr>
+            </tbody>
+        </table>
+    </div>
+    <h4 class="s6k-gap">How it got here</h4>
+    <ul class="s63-dates">
+        <li><time>March 2024</time><span>Announced with NVIDIA as AI Cloud Protect.</span></li>
+        <li><time>October 2025</time><span>Available for on-premises enterprise deployments.</span></li>
+        <li><time>March 2026</time><span>Orderable as AI Factory Firewall. First Getting Started Guide, v1.85.</span></li>
+        <li><time>October 2026</time><span>Guide v1.91, with an image based on R82.10.</span></li>
+        <li><time>December 2026</time><span>Guide v1.92, with an image based on R82.20. It adds Traffic Selection Rules.</span></li>
+    </ul>
+    <p class="s6k-src">Check Point press releases of 19 March 2024, 28 October 2025 and 23 March 2026; AI Factory Firewall Getting Started Guide v1.92, "Revision History", 1 December 2026; sk184795.</p>
+    <div class="info-box blue"><strong>Check before every deployment.</strong> The Guide and the packages are downloaded from Check Point's support site, and they change often: seven Guide versions between March and December 2026. sk184795 offers only the latest package. Read it again before each deployment, also if you did one last month.</div>
+</div>
+
+<div class="card">
+    <h3>"Can it do X?"</h3>
+    <p>sk184795 gives a closed list, so this customer question has an answer you can check. Sort all 16 names. Eleven are supported blades. Five are not there.</p>
+    <div class="s6k-split s6k-gap">
+        <div>
+            <span class="s6k-kicker" id="s6_03-q-no"></span>
+            <div class="s6k-num" id="s6_03-q-name" style="margin:6px 0 14px;" aria-live="polite"></div>
+            <div class="s6k-row">
+                <button type="button" class="btn btn-tone" style="--tone:var(--green)" id="s6_03-yes">Supported</button>
+                <button type="button" class="btn btn-tone" style="--tone:var(--red)" id="s6_03-no">Not supported</button>
+                <button type="button" class="btn btn-sm" id="s6_03-again" hidden>Sort again</button>
+            </div>
+            <div class="s6k-out" id="s6_03-q-out" aria-live="polite"></div>
+        </div>
+        <div>
+            <div class="card"><h3>Supported</h3><div class="s6k-row" id="s6_03-l-yes"></div></div>
+            <div class="card"><h3>Not supported</h3><div class="s6k-row" id="s6_03-l-no"></div></div>
+        </div>
+    </div>
+    <p class="s6k-src">sk184795, "Supported Software Blades" and "Limitations", December 2026.</p>
+</div>
+
+<div class="card">
+    <h3>Which blades will run?</h3>
+    <p>Deep inspection is software on the card's Arm cores: IPS, Anti-Virus, application identification. The card has no hardware engine that does it for the firewall. Hardware acceleration only forwards connections that the policy has already accepted. Switch blades on and see if it can still apply.</p>
+    <div class="btn-group s6k-gap" id="s6_03-blades" role="group" aria-label="Blades on this gateway" style="display:flex;flex-wrap:wrap;gap:6px;"></div>
+    <div class="s6k-out" id="s6_03-b-out" aria-live="polite"></div>
+    <div class="s6k-grid s6k-tight s6k-gap">
+        <div class="metric-card" id="s6_03-mc-fw"><div class="name">Firewall throughput, per DPU</div><div class="val">40 Gbps</div></div>
+        <div class="metric-card" id="s6_03-mc-tp"><div class="name">Threat prevention</div><div class="val">3.3 Gbps</div></div>
+        <div class="metric-card"><div class="name">Concurrent connections</div><div class="val">3.2 M</div></div>
+        <div class="metric-card"><div class="name">New connections per second</div><div class="val">61,000</div></div>
+    </div>
+    <p class="s6k-src">Check Point's published figures, November 2026 ("AI Data Center &amp; AI Factory", accessed 29 November 2026). The page states no test conditions, no traffic mix and no BlueField model. For the customer's own traffic, the answer is a test on their hardware. Figures of Quantum Force appliances are a different product.</p>
+</div>
+
+<div class="card">
+    <h3>How it ships, and how it is upgraded</h3>
+    <div class="s6k-grid">
+        <div class="card"><h3>Three packages</h3><p class="s6k-note">One for the Management Server, with the provider's scripts. Two for the DPU: the deployment package with the installer, and the container images.</p></div>
+        <div class="card"><h3>One DPU</h3><p class="s6k-note">Copy the packages to the card, make the installer executable and run it:</p><p class="s6k-mono">./AIFFctl install</p></div>
+        <div class="card"><h3>Hundreds of DPUs</h3><p class="s6k-note">NVIDIA's DOCA Platform Framework (DPF) rolls it out. The firewall is then a Helm chart in the customer's private registry. DPF changes the delivery, not the firewall.</p></div>
+    </div>
+    <p class="s6k-gap"><strong>An upgrade is a new container image</strong>, put in place by the same installer. There is no appliance to swap, no separate Gaia upgrade on the card and no new BFB to write. But plan a maintenance window: the running container stops, and traffic passes again only when the new one runs. The Guide gives no duration. Hotfixes come from Check Point Support as container images too.</p>
+    <p class="s6k-src">sk184795, "Downloads", "Upgrade" and "Installation of Hotfixes"; Getting Started Guide v1.92, 1 December 2026.</p>
+</div>
+{% endblock %}
+
+{% block security %}
+<div class="security-callout">
+    <strong>Say the missing part early.</strong> A customer who expects ClusterXL high availability on a DPU must hear in the first meeting that it is not there, not in the design review.
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+    function el(id) { return document.getElementById('s6_03-' + id); }
+    var YES = ['Firewall', 'IPS', 'Monitoring', 'HTTPS Inspection', 'Identity Awareness', 'Anti-Bot & Advanced DNS', 'Anti-Virus', 'Application Control', 'URL Filtering', 'Anti-Spam & Email Security', 'Content Awareness'];
+    var NO = {
+        'ClusterXL': 'There is no ClusterXL high availability on the DPU. Tell the customer early.',
+        'Scalable Platform': 'Maestro Hyperscale belongs to the perimeter layer of the blueprint. It is a separate estate.',
+        'VSNext': 'Tenants are separated by Domains on the Management Server and by their own gateways, not by virtual systems on the card.',
+        'Traditional VSX': 'Tenants are separated by Domains on the Management Server and by their own gateways, not by virtual systems on the card.',
+        'SD-WAN': 'It is on the list of features that are not supported.'
+    };
+    function esc(t) { return t.replace(/&/g, '&amp;'); }
+    var deck, at, good;
+    function start() {
+        deck = YES.concat(Object.keys(NO));
+        for (var i = deck.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)), t = deck[i]; deck[i] = deck[j]; deck[j] = t; }
+        at = 0; good = 0;
+        el('l-yes').innerHTML = ''; el('l-no').innerHTML = ''; el('q-out').innerHTML = '';
+        el('yes').hidden = el('no').hidden = false; el('again').hidden = true;
+        show();
+    }
+    function show() {
+        el('q-no').textContent = 'Name ' + (at + 1) + ' of ' + deck.length;
+        el('q-name').textContent = deck[at];
+    }
+    function answer(said) {
+        if (at >= deck.length) return;
+        var n = deck[at], is = YES.indexOf(n) > -1, ok = said === is, o = el('q-out');
+        if (ok) good++;
+        o.style.setProperty('--tone', ok ? 'var(--green)' : 'var(--red)');
+        o.innerHTML = '<h4>' + (ok ? 'Right: ' : 'No: ') + esc(n) + ' is ' + (is ? 'supported' : 'not supported') + '</h4><p>' + (is ? 'It is one of the eleven blades in the closed list of sk184795.' + (n === 'Firewall' ? ' It is also the only blade that leaves hardware acceleration possible.' : '') : NO[n]) + '</p>';
+        el(is ? 'l-yes' : 'l-no').insertAdjacentHTML('beforeend', '<span class="s6k-chip" style="--tone:' + (is ? 'var(--green)' : 'var(--red)') + ';white-space:normal">' + esc(n) + '</span>');
+        at++;
+        if (at < deck.length) { show(); return; }
+        el('q-no').textContent = 'All 16 sorted';
+        el('q-name').textContent = good + ' of 16 right';
+        el('yes').hidden = el('no').hidden = true; el('again').hidden = false;
+    }
+    el('yes').addEventListener('click', function () { answer(true); });
+    el('no').addEventListener('click', function () { answer(false); });
+    el('again').addEventListener('click', start);
+
+    var on = {};
+    YES.forEach(function (n) {
+        var b = document.createElement('button');
+        b.type = 'button'; b.className = 'btn btn-sm'; b.textContent = n;
+        if (n === 'Firewall') { b.classList.add('active'); b.setAttribute('aria-pressed', 'true'); b.setAttribute('aria-disabled', 'true'); b.title = 'Always on in this example'; }
+        else {
+            b.setAttribute('aria-pressed', 'false');
+            b.addEventListener('click', function () {
+                if (on[n]) delete on[n]; else on[n] = 1;
+                b.classList.toggle('active', !!on[n]); b.setAttribute('aria-pressed', on[n] ? 'true' : 'false'); blades();
+            });
+        }
+        el('blades').appendChild(b);
+    });
+    function blades() {
+        var k = Object.keys(on), o = el('b-out');
+        o.style.setProperty('--tone', k.length ? 'var(--violet)' : 'var(--cyan)');
+        o.innerHTML = k.length
+            ? '<h4>Hardware acceleration cannot apply</h4><p>' + esc(k.join(', ')) + (k.length > 1 ? ' are' : ' is') + ' on beside the Firewall. The gateway inspects in software and nothing is offloaded.</p>'
+            : '<h4>Hardware acceleration can apply</h4><p>The Firewall is the only blade. If acceleration is on, accepted TCP and UDP connections over IPv4 can be forwarded by the card. Everything else stays in software.</p>';
+    }
+    start(); blades();
+})();
+</script>
+{% endblock %}

@@ -1,0 +1,101 @@
+{% extends "lesson_base.html" %}
+{% block content %}
+<link rel="stylesheet" href="/static/lecture_assets/stage6.css">
+<div class="card">
+    <h3>Six shortcuts of the game</h3>
+    <p>The token machine is a picture, and a picture leaves things out. These are the six places where the game is simpler than a real model. Select one to see both sides.</p>
+    <div class="s6k-grid" id="s601Short" role="group" aria-label="The six shortcuts"></div>
+    <div class="s6k-grid s6k-gap">
+        <div class="card">
+            <div class="s6k-kicker">In the game</div>
+            <p class="s6k-gap" id="s601Game"></p>
+        </div>
+        <div class="card">
+            <div class="s6k-kicker">In a real model</div>
+            <p class="s6k-gap" id="s601RealSide"></p>
+        </div>
+    </div>
+    <div class="s6k-out" id="s601ShortOut" aria-live="polite"></div>
+</div>
+
+<div class="card">
+    <h3>The story in six lines</h3>
+    <p>Put the lines in order in your head before you open them. Each one leads back to its step.</p>
+    <div class="s6k-grid" id="s601Story"></div>
+</div>
+
+<div class="card">
+    <h3>Where the numbers come from</h3>
+    <p>Every number of a real system in this lesson has a public source. The numbers of the toy come from the small model that runs on these pages.</p>
+    <div class="s6k-scroll">
+        <table class="log-table s6k-stack">
+            <thead><tr><th>Number</th><th>Source</th></tr></thead>
+            <tbody>
+                <tr><td>175 billion knobs, 96 layers, 12,288 numbers per token, 50,257 word bins</td><td><a href="https://arxiv.org/abs/2005.14165" target="_blank" rel="noopener noreferrer">Language Models are Few-Shot Learners</a>, the GPT-3 paper (OpenAI, 2020). The word list is GPT-2's.</td></tr>
+                <tr><td>671 billion knobs stored, 37 billion used per token</td><td><a href="https://arxiv.org/abs/2412.19437" target="_blank" rel="noopener noreferrer">DeepSeek-V3 Technical Report</a> (DeepSeek-AI, 2024)</td></tr>
+                <tr><td>A model with 1.2 trillion knobs, in 2021</td><td><a href="https://arxiv.org/abs/2112.06905" target="_blank" rel="noopener noreferrer">GLaM: Efficient Scaling of Language Models with Mixture-of-Experts</a> (Google, 2021)</td></tr>
+                <tr><td>Trillions of words of training text</td><td><a href="https://arxiv.org/abs/2505.09388" target="_blank" rel="noopener noreferrer">Qwen3 Technical Report</a>: about 36 trillion tokens (Alibaba, 2025)</td></tr>
+                <tr><td>80 GB of memory on one GPU</td><td><a href="https://www.nvidia.com/en-us/data-center/h100/" target="_blank" rel="noopener noreferrer">NVIDIA H100 Tensor Core GPU</a>, datasheet</td></tr>
+                <tr><td>Layers sliced inside a server, blocks of layers across servers</td><td><a href="https://docs.vllm.ai/en/stable/serving/parallelism_scaling/" target="_blank" rel="noopener noreferrer">vLLM documentation: Parallelism and Scaling</a></td></tr>
+                <tr><td>8 GPUs, 8 SuperNICs and 1 DPU in every server</td><td><a href="https://docs.nvidia.com/enterprise-reference-architectures/hgx-ai-factory-h100-h200-b200/latest/components.html" target="_blank" rel="noopener noreferrer">NVIDIA Enterprise Reference Architecture: HGX AI Factory</a></td></tr>
+                <tr><td>The firewall on the DPU of every server</td><td><a href="https://www.checkpoint.com/ai/factory-firewall/" target="_blank" rel="noopener noreferrer">Check Point AI Factory Firewall</a></td></tr>
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}
+
+{% block security %}
+<div class="security-callout">
+    <strong>Why a security engineer should care:</strong> a simple picture is the fastest way to explain an AI factory to a customer, and the fastest way to lose them if they catch you presenting the picture as the real thing. Know the six shortcuts and say them before you are asked.
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+    var SHORT = [
+        { game: 'One number per token', real: 'Thousands of numbers per token', more: 'In GPT-3 it is 12,288 numbers for every token, in every layer. Step 6 shows the width of the real board.' },
+        { game: 'The newest token counts most', real: 'Each layer works out which tokens matter: attention', more: 'The game fixes the weight of each token by its place. A real model decides it again in every layer. Lesson 4.1 shows attention.' },
+        { game: 'A node adds up what arrives', real: 'It adds up, then bends the result', more: 'Without the bend, many layers could do no more than one layer. Lesson 3.1 shows these bends under the name activation functions.' },
+        { game: 'A knob lets through 0 to 100%', real: 'A weight can be any number, negative too', more: 'A tube in the game can only pass less or more. A real weight can also turn a number around.' },
+        { game: 'A trained row of knobs mostly opens one tube', real: 'What was learned is spread over billions of knobs', more: 'In the toy most rows have one tube wide open, as the tables of step 4 show. In a real model what was learned is not in one place.' },
+        { game: 'Six words to choose from', real: 'About 50,000 word pieces, or more', more: 'GPT-3 has 50,257 word bins. A token is a word piece: often a whole word, often part of one.' }
+    ];
+    var box = document.getElementById('s601Short'), sel = 0;
+    SHORT.forEach(function (s, i) {
+        var b = document.createElement('button');
+        b.type = 'button'; b.className = 's6k-tile';
+        b.innerHTML = '<span class="s6k-no">' + (i + 1) + ' of 6</span><b>' + s.game + '</b>';
+        b.onclick = function () { sel = i; show(); };
+        box.appendChild(b);
+    });
+    function show() {
+        var s = SHORT[sel];
+        box.querySelectorAll('button').forEach(function (b, i) { b.classList.toggle('active', i === sel); b.setAttribute('aria-pressed', i === sel ? 'true' : 'false'); });
+        document.getElementById('s601Game').textContent = s.game + '.';
+        document.getElementById('s601RealSide').textContent = s.real + '.';
+        var out = document.getElementById('s601ShortOut');
+        out.style.setProperty('--tone', 'var(--stage-accent)');
+        out.innerHTML = '<p>' + s.more + '</p>';
+    }
+    show();
+
+    var STORY = [
+        ['A language model is a machine of tubes and knobs. Tokens go in, a score for every word comes out.', 0],
+        ['Training sets the knobs: quiz, error, feedback, a small step, thousands of times.', 2],
+        ['The result is one file with the setting of every knob. Then the knobs are locked.', 3],
+        ['Inference is one pass and one pick for every token, in a loop, until "stop".', 4],
+        ['At real size the settings do not fit one GPU, so the model is cut across GPUs and servers.', 6],
+        ['An AI factory is that many times over, with east-west links between the GPUs and one north-south door on every server.', 7]
+    ];
+    var story = document.getElementById('s601Story');
+    STORY.forEach(function (s, i) {
+        var a = document.createElement('a');
+        a.className = 's6k-tile'; a.href = '{{ url_prefix }}/step/' + s[1];
+        a.innerHTML = '<span class="s6k-no">Step ' + (s[1] + 1) + '</span><b>' + (i + 1) + '</b><small>' + s[0] + '</small>';
+        story.appendChild(a);
+    });
+})();
+</script>
+{% endblock %}

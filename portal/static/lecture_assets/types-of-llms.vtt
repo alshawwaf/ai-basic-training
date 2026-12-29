@@ -1,0 +1,365 @@
+WEBVTT
+
+00:00.600 --> 00:01.552
+Hello, and welcome.
+
+00:01.552 --> 00:05.614
+You have probably heard of large language
+models, or LLMs, and you may have heard
+
+00:05.614 --> 00:08.623
+that some of them, such as DeepSeek, are
+built from experts.
+
+00:08.623 --> 00:12.585
+That sounds a little like a room full of
+tiny professors, and the truth is both
+
+00:12.585 --> 00:14.040
+simpler and more interesting.
+
+00:14.640 --> 00:18.696
+Over the next few minutes, we will use
+everyday comparisons, from hospitals to
+
+00:18.696 --> 00:22.960
+toolboxes, to see how these models work,
+why they are built this way, and how they
+
+00:22.960 --> 00:26.028
+fit alongside the other types of LLMs you
+will come across.
+
+00:27.533 --> 00:29.979
+Let us start with what all these models
+share.
+
+00:29.979 --> 00:33.969
+Imagine a storyteller who has read an
+enormous library and can continue any
+
+00:33.969 --> 00:34.980
+sentence you begin.
+
+00:34.980 --> 00:39.235
+An LLM does something similar, producing
+its answer one small piece of text at a
+
+00:39.235 --> 00:41.310
+time, and each piece is called a token.
+
+00:41.911 --> 00:46.054
+What it learned is stored in parameters,
+which you can picture as billions of tiny
+
+00:46.054 --> 00:48.125
+dials that were adjusted during training.
+
+00:48.125 --> 00:52.319
+When it reads your question, a mechanism
+called attention works like a highlighter,
+
+00:52.319 --> 00:55.553
+picking out the earlier words that matter
+most for the next one.
+
+00:55.553 --> 00:58.838
+The question is how many of those dials we
+need to use each time.
+
+01:00.367 --> 01:04.513
+Picture a hospital where every doctor has
+to examine every patient, even for a
+
+01:04.513 --> 01:05.310
+sprained ankle.
+
+01:05.310 --> 01:09.403
+That is roughly how a traditional, or
+dense, model works, because practically
+
+01:09.403 --> 01:12.646
+all of its parameters are involved in
+processing every token.
+
+01:13.246 --> 01:17.369
+Now picture a second hospital, where a
+receptionist sends each patient to just a
+
+01:17.369 --> 01:18.451
+few suitable doctors.
+
+01:18.451 --> 01:21.904
+This is the idea behind mixture of
+experts, often shortened to MoE.
+
+01:21.904 --> 01:26.182
+The hospital can employ many more doctors,
+yet each visit takes only a few of them.
+
+01:26.182 --> 01:30.254
+In the same way, the model can hold a
+great deal of knowledge without using all
+
+01:30.254 --> 01:31.285
+of it at every step.
+
+01:32.800 --> 01:34.200
+So who plays the receptionist?
+
+01:34.200 --> 01:37.654
+Inside the model, that job belongs to a
+small component called the router.
+
+01:37.654 --> 01:41.574
+Think of a mail sorting office, where each
+parcel is checked quickly and sent to the
+
+01:41.574 --> 01:42.228
+right counter.
+
+01:42.828 --> 01:46.870
+When a token arrives, the router scores
+the available experts and chooses only the
+
+01:46.870 --> 01:47.511
+best matches.
+
+01:47.511 --> 01:51.554
+Those experts process the token, and their
+results are blended together, with more
+
+01:51.554 --> 01:53.280
+weight given to the better matches.
+
+01:53.881 --> 01:56.002
+This does not happen just once per
+question.
+
+01:56.002 --> 01:59.906
+It is repeated for every token, in many
+layers of the model, so a single sentence
+
+01:59.906 --> 02:03.185
+may visit many different combinations of
+experts on its way through.
+
+02:04.700 --> 02:06.663
+This is where the name can mislead us.
+
+02:06.663 --> 02:10.899
+It is tempting to imagine one expert for
+law, another for medicine and a third for
+
+02:10.899 --> 02:13.276
+cooking, but that is usually not what
+happens.
+
+02:13.876 --> 02:15.953
+A restaurant kitchen is a better picture.
+
+02:15.953 --> 02:19.853
+One station chops, another grills and
+another prepares sauces, and no station
+
+02:19.853 --> 02:21.221
+makes the whole meal alone.
+
+02:21.221 --> 02:25.021
+Experts are small networks inside one
+model, and they divide the work among
+
+02:25.021 --> 02:26.388
+themselves during training.
+
+02:26.388 --> 02:30.289
+The split they arrive at may follow
+patterns in the text, such as punctuation
+
+02:30.289 --> 02:32.417
+or code, rather than neat school subjects.
+
+02:32.417 --> 02:35.153
+With that cleared up, let us look at a
+famous example.
+
+02:36.667 --> 02:41.547
+Imagine a vast library where the librarian
+opens only the few shelves you need.
+
+02:41.547 --> 02:46.612
+DeepSeek-V3 has 671 billion parameters in
+total, but only about 37 billion of them
+
+02:46.612 --> 02:48.404
+are active for any one token.
+
+02:48.404 --> 02:51.431
+That is a little over one twentieth of the
+whole.
+
+02:52.032 --> 02:56.387
+DeepSeek-R1 builds on the same foundation
+and adds training that encourages it to
+
+02:56.387 --> 03:00.742
+work through problems step by step, so it
+is both an expert model and a reasoning
+
+03:00.742 --> 03:01.064
+model.
+
+03:01.064 --> 03:02.677
+DeepSeek is not alone, either.
+
+03:02.677 --> 03:07.086
+Mixtral 8x7B, from Mistral AI, has eight
+experts in each expert layer and uses two
+
+03:07.086 --> 03:08.323
+of them for each token.
+
+03:09.833 --> 03:13.549
+If this approach is so clever, why is
+every model not built this way?
+
+03:13.549 --> 03:15.973
+Think about a company with a very large
+team.
+
+03:15.973 --> 03:20.444
+Only a few people work on each task, which
+saves effort, but everyone still needs a
+
+03:20.444 --> 03:20.714
+desk.
+
+03:21.315 --> 03:22.756
+It is the same with experts.
+
+03:22.756 --> 03:26.978
+Each token needs less computation than it
+would in a dense model of the same total
+
+03:26.978 --> 03:31.148
+size, yet all the experts normally have to
+be kept in memory, ready to be called.
+
+03:31.148 --> 03:34.854
+Training is also delicate, because the
+router may keep choosing the same
+
+03:34.854 --> 03:36.502
+favorites while others sit idle.
+
+03:36.502 --> 03:39.128
+Designers therefore have to spread the
+work around.
+
+03:40.633 --> 03:44.503
+Mixture of experts is only one way to
+describe a model, so let us open the rest
+
+03:44.503 --> 03:45.238
+of the toolbox.
+
+03:45.238 --> 03:48.913
+A base model is like a well-read graduate
+on the first day at work, full of
+
+03:48.913 --> 03:51.314
+knowledge but not yet used to following
+requests.
+
+03:51.314 --> 03:54.989
+With further training it becomes a chat
+model, which behaves like a helpful
+
+03:54.989 --> 03:55.479
+assistant.
+
+03:56.080 --> 04:00.376
+A reasoning model is the student who fills
+a page with working before giving the
+
+04:00.376 --> 04:03.652
+answer, which helps with difficult
+problems but takes longer.
+
+04:03.652 --> 04:07.465
+Multimodal models can handle more than
+text, such as pictures or sound.
+
+04:07.465 --> 04:11.547
+Small models are the pocketknives, less
+capable overall but easier to run on
+
+04:11.547 --> 04:12.407
+modest hardware.
+
+04:13.933 --> 04:18.230
+These labels can overlap, much as a car
+can be both electric and a family car.
+
+04:18.230 --> 04:22.528
+Mixture of experts describes what is under
+the hood, while words like chat and
+
+04:22.528 --> 04:24.788
+reasoning describe how the model behaves.
+
+04:25.388 --> 04:28.756
+So when you choose, begin with the journey
+rather than the engine.
+
+04:28.756 --> 04:32.736
+A short summary may only need a small,
+fast model, while a tricky math problem
+
+04:32.736 --> 04:34.267
+may deserve a reasoning model.
+
+04:34.267 --> 04:38.451
+Consider what you will feed it and what
+limits you have, then try a few candidates
+
+04:38.451 --> 04:39.523
+on your own examples.
+
+04:39.523 --> 04:43.299
+Whichever you pick, check important
+answers, because every type of LLM can
+
+04:43.299 --> 04:45.086
+sound confident and still be wrong.
+
+04:46.600 --> 04:48.808
+Let us return to our hospital one last
+time.
+
+04:48.808 --> 04:52.571
+A dense model calls in every doctor, while
+a mixture of experts model has a
+
+04:52.571 --> 04:54.880
+receptionist who chooses a few for each
+token.
+
+04:54.880 --> 04:58.894
+That is how models like DeepSeek can be
+very large and still use only a fraction
+
+04:58.894 --> 05:00.400
+of their parameters at a time.
+
+05:01.001 --> 05:05.185
+As a next step, take one question from
+your own work, put it to two different
+
+05:05.185 --> 05:08.989
+types of model, and notice how the speed,
+detail and accuracy compare.
+
+05:08.989 --> 05:11.380
+Thank you for watching, and enjoy
+exploring.

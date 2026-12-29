@@ -1,0 +1,34 @@
+{# The animation player of lesson 6.1. One per step page.
+   tm_player(title, intro, label) draws the card; tm_scripts(stages) loads the animation and starts it.
+   stages: the stages of the token machine this step shows, counted from 0. #}
+
+{% macro tm_player(title, intro, label) %}
+<link rel="stylesheet" href="/static/lecture_assets/stage6.css">
+<div class="card" id="s601Player">
+    <h3>{{ title }}</h3>
+    <p>{{ intro }}</p>
+    <div class="s6k-split">
+        <div>
+            <div class="s6k-screen"><canvas width="1280" height="720" role="img" aria-label="{{ label }}"></canvas></div>
+            <div class="s6k-row s6k-gap">
+                <button type="button" class="btn btn-primary" data-tm="play">Play</button>
+                <button type="button" class="btn" data-tm="restart">From the start</button>
+                <span class="s6k-note" data-tm="time" aria-live="off"></span>
+            </div>
+            <input type="range" class="s6k-range s6k-gap" data-tm="seek" value="0" aria-label="Position in the animation, in seconds">
+            <div class="btn-group s6k-row s6k-gap" data-tm="tabs" role="group" aria-label="Stage shown"></div>
+        </div>
+        <div>
+            <div class="s6k-kicker">What to watch</div>
+            <div class="s6k-cues s6k-gap" data-tm="cues"></div>
+        </div>
+    </div>
+    <p class="s6k-src">The animation has no sound. Select a line on the right to jump to that moment, or drag the slider. The picture keeps its own colours in the dark and in the light theme.</p>
+</div>
+{% endmacro %}
+
+{% macro tm_scripts(stages) %}
+<script>window.TM_FONT = getComputedStyle(document.body).fontFamily;</script>
+<script src="/static/lecture_assets/token-machine.js"></script>
+<script>var s601Player = TMPlayer.mount(document.getElementById('s601Player'), { stages: {{ stages | tojson }} });</script>
+{% endmacro %}

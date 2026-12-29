@@ -1,84 +1,264 @@
 {% extends "lesson_base.html" %}
 {% block content %}
+<style>
+.lt-video { display: block; width: 100%; aspect-ratio: 16 / 9; border: 1px solid var(--border); border-radius: var(--radius-sm); }
+.lt-chapters { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr)); gap: 6px; margin: 12px 0 0; }
+.lt-chapters .btn { display: flex; align-items: flex-start; gap: 10px; text-align: left; line-height: 1.35; }
+.lt-chapters .btn span { flex: none; min-width: 30px; color: var(--text-dim); font-variant-numeric: tabular-nums; }
+.lt-experts { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 8px; margin: 12px 0; }
+.lt-expert { min-width: 0; padding: 10px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--card-subtle); transition: border-color 0.2s, background 0.2s; }
+.lt-expert.works { border-color: var(--green); background: color-mix(in srgb, var(--green) 12%, transparent); }
+.lt-expert strong { display: block; font-size: 14px; }
+.lt-expert small { display: block; margin-top: 6px; font-size: 12px; line-height: 1.35; color: var(--text-dim); }
+.lt-expert.works small { color: var(--green); font-weight: 600; }
+.lt-bar { height: 10px; margin-top: 8px; border-radius: 5px; background: var(--grid-bg); overflow: hidden; }
+.lt-bar > i { display: block; height: 100%; border-radius: 5px; background: var(--text-faint); transition: width 0.25s; }
+.lt-expert .lt-bar { height: 6px; }
+.lt-expert.works .lt-bar > i, .lt-bar > i.few { background: var(--green); }
+.lt-bar > i.all { background: var(--violet); }
+.lt-label { margin: 14px 0 6px; font-size: 13px; font-weight: 600; color: var(--text-dim); }
+.lt-label + .btn-group { margin: 0; }
+.lt-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 130px), 1fr)); gap: 8px; margin: 12px 0; }
+.lt-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: 20px; margin: 12px 0; }
+.lt-pair h4 { margin-bottom: 8px; font-size: 15px; }
+.lt-row { margin-bottom: 14px; }
+.lt-row > div:first-child { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 12px; font-size: 14px; }
+.lt-types { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 170px), 1fr)); gap: 8px; margin: 16px 0 12px; }
+.lt-type { padding: 12px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--card-subtle); font-size: 13.5px; line-height: 1.45; color: var(--text-dim); }
+.lt-type strong { display: block; margin-bottom: 4px; font-size: 15px; color: var(--text); }
+.lt-type em { display: block; min-height: 18px; margin-top: 8px; font-style: normal; font-size: 12px; font-weight: 600; color: var(--accent); }
+.lt-type.fits { border-color: var(--accent); background: var(--accent-dim); }
+@media (max-width: 760px) { .lt-experts { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+</style>
+
 <div class="card">
-    <h3>LLMs vs classic ML</h3>
-    <p>You've now built intuition for tokens, embeddings, and attention. Here's when to use LLMs vs the models from Stages 1-3.</p>
+    <h3>Watch: mixture of experts and other types of LLMs</h3>
+    <p>Five minutes, with English subtitles. Select a topic to jump to it.</p>
+    <video class="lt-video" id="lt-video" controls preload="metadata" playsinline poster="/static/lecture_assets/types-of-llms-poster.jpg" aria-label="Video: mixture of experts and other types of LLMs">
+        <source src="/static/lecture_assets/types-of-llms.mp4" type="video/mp4">
+        <track kind="captions" src="/static/lecture_assets/types-of-llms.vtt" srclang="en" label="English" default>
+    </video>
+    <div class="btn-group lt-chapters" id="lt-chapters"></div>
+</div>
 
-    <div class="pipeline-flow">
-        <div class="pipe-stage">
-            <div class="pipe-icon">&#128200;</div>
-            <div class="pipe-title">Classic ML</div>
-            <div class="pipe-detail">Stages 1-3<br>Tabular data</div>
+<div class="card">
+    <h3>Be the token: which experts does the router pick?</h3>
+    <p>In a mixture of experts model, a small component called the <strong>router</strong> scores the experts for every token and sends the token only to the best matches. Mixtral 8x7B has eight experts in each expert layer and uses two of them for each token. Select a token.</p>
+
+    <div class="lt-label">Token</div>
+    <div class="btn-group" id="lt-tokens"></div>
+    <div class="lt-label">Expert layer</div>
+    <div class="btn-group" id="lt-layers"></div>
+
+    <div class="lt-experts" id="lt-experts"></div>
+    <div class="lt-tiles">
+        <div class="metric-card"><div class="name" style="cursor:default;">Working</div><div class="val" style="color:var(--green);">2</div></div>
+        <div class="metric-card"><div class="name" style="cursor:default;">Idle</div><div class="val">6</div></div>
+        <div class="metric-card"><div class="name" style="cursor:default;">Kept in memory</div><div class="val">8</div></div>
+    </div>
+    <p id="lt-route" aria-live="polite"></p>
+    <div class="info-box blue">
+        <strong>The picks and scores here are illustrative.</strong> They are not taken from a real model. An expert is a small network inside the model, and usually not a specialist for law or medicine. The split that the experts learn may follow patterns in the text, such as punctuation or code.
+    </div>
+</div>
+
+<div class="card">
+    <h3>Dense model or experts: what is active, what is in memory?</h3>
+    <p>In a <strong>dense</strong> model, practically all parameters are involved in every token. DeepSeek-V3 is a mixture of experts model: 671 billion parameters in total, about 37 billion active for any one token.</p>
+    <div class="lt-pair">
+        <div>
+            <h4>Active for one token</h4>
+            <div class="lt-row">
+                <div><span>Dense model of the same size</span><strong>practically all</strong></div>
+                <div class="lt-bar"><i class="all" style="width:100%"></i></div>
+            </div>
+            <div class="lt-row">
+                <div><span>DeepSeek-V3</span><strong>about 37 of 671 billion (5.5%)</strong></div>
+                <div class="lt-bar"><i class="few" style="width:5.5%"></i></div>
+            </div>
         </div>
-        <div class="pipe-arrow">vs</div>
-        <div class="pipe-stage highlight">
-            <div class="pipe-icon">&#129302;</div>
-            <div class="pipe-title">LLMs</div>
-            <div class="pipe-detail">Stage 4<br>Text / unstructured</div>
+        <div>
+            <h4>Kept in memory</h4>
+            <div class="lt-row">
+                <div><span>Dense model of the same size</span><strong>all</strong></div>
+                <div class="lt-bar"><i class="all" style="width:100%"></i></div>
+            </div>
+            <div class="lt-row">
+                <div><span>DeepSeek-V3</span><strong>normally all experts</strong></div>
+                <div class="lt-bar"><i class="all" style="width:100%"></i></div>
+            </div>
         </div>
     </div>
+    <p>So experts save <strong>computation</strong>, not <strong>memory</strong>. Training is also harder to balance: the router may keep choosing the same favourites while other experts sit idle, so designers have to spread the work around.</p>
+</div>
 
-    <table class="log-table" style="font-size:13px; margin-top:20px;">
-        <thead><tr><th></th><th>Classic ML (Stages 1-3)</th><th>LLMs (Stage 4)</th></tr></thead>
-        <tbody>
-            <tr><td><strong>Training</strong></td><td>Train from scratch on your data</td><td>Pre-trained on trillions of tokens</td></tr>
-            <tr><td><strong>Data needed</strong></td><td>Mostly labelled samples, hundreds or more</td><td>No labels for pre-training. You can start without examples, but you need labelled ones to check the answers</td></tr>
-            <tr><td><strong>Input</strong></td><td>Structured features (numbers)</td><td>Raw text</td></tr>
-            <tr><td><strong>Parameters</strong></td><td>From a handful to a few hundred thousand</td><td>Billions</td></tr>
-            <tr><td><strong>Inference</strong></td><td>Microseconds to milliseconds</td><td>One model run per new token, so seconds per answer</td></tr>
-            <tr><td><strong>Cost</strong></td><td>Free (runs locally)</td><td>Pay per token (API), or run a small model on your own hardware</td></tr>
-            <tr><td><strong>Explainability</strong></td><td>Feature importance, decision paths</td><td>Black box</td></tr>
-        </tbody>
-    </table>
+<div class="card">
+    <h3>Which type for which job?</h3>
+    <p>Mixture of experts describes what is under the hood. The five types below describe how a model behaves, what it can take in, or how large it is, so the labels can overlap. Answer the first three questions, then do the fourth yourself.</p>
 
-    <div class="card" style="margin-top:16px;">
-        <h3>What you learned</h3>
-        <table class="log-table" style="font-size:13px;">
-            <thead><tr><th>Step</th><th>Concept</th><th>Key takeaway</th></tr></thead>
-            <tbody>
-                <tr><td>0</td><td>Next-token prediction</td><td>LLMs predict one token at a time; everything else emerges</td></tr>
-                <tr><td>1</td><td>Tokenisation</td><td>Text &rarr; token IDs using a vocabulary</td></tr>
-                <tr><td>2</td><td>Vocabulary limits</td><td>Small vocab = lost meaning; BPE solves this</td></tr>
-                <tr><td>3</td><td>Embeddings</td><td>Each token becomes a dense vector capturing semantics</td></tr>
-                <tr><td>4</td><td>Comparing embeddings</td><td>Similar fingerprints reveal semantic relationships</td></tr>
-                <tr><td>5</td><td>Cosine similarity</td><td>Similar meanings &rarr; similar vectors &rarr; measurable distance</td></tr>
-                <tr><td>6</td><td>Attention</td><td>Each word selectively focuses on relevant context</td></tr>
-                <tr><td>7</td><td>Context vectors</td><td>Attention creates context-aware representations</td></tr>
-                <tr><td>8</td><td>Pretraining</td><td>The weights come from predicting the next token, trillions of times</td></tr>
-            </tbody>
-        </table>
+    <div class="lt-label">1. What is the task?</div>
+    <div class="btn-group" data-q="task">
+        <button type="button" class="btn" data-v="summary">A short summary</button>
+        <button type="button" class="btn" data-v="assistant">An assistant that follows requests</button>
+        <button type="button" class="btn" data-v="hard">A tricky math problem</button>
+        <button type="button" class="btn" data-v="train">A start for further training</button>
+    </div>
+    <div class="lt-label">2. What will you feed it?</div>
+    <div class="btn-group" data-q="input">
+        <button type="button" class="btn" data-v="text">Only text</button>
+        <button type="button" class="btn" data-v="media">Pictures or sound too</button>
+    </div>
+    <div class="lt-label">3. What limits do you have?</div>
+    <div class="btn-group" data-q="limit">
+        <button type="button" class="btn" data-v="none">No special limits</button>
+        <button type="button" class="btn" data-v="modest">Modest hardware</button>
     </div>
 
-    <div style="display:grid; grid-template-columns:1fr 1fr; gap:16px; margin-top:16px;">
-        <div class="card" style="margin:0;">
-            <h3 style="color:var(--cyan);">Use LLMs for:</h3>
-            <ul style="font-size:13px; line-height:1.8; color:var(--text);">
-                <li>Parsing unstructured threat reports</li>
-                <li>Summarising incident logs</li>
-                <li>Semantic search over threat intel</li>
-                <li>Generating detection rules from descriptions</li>
-                <li>Chatbot interfaces for SOC analysts</li>
-            </ul>
-        </div>
-        <div class="card" style="margin:0;">
-            <h3 style="color:var(--green);">Use classic ML for:</h3>
-            <ul style="font-size:13px; line-height:1.8; color:var(--text);">
-                <li>Classifying network connections (attack/benign)</li>
-                <li>Anomaly detection on structured logs</li>
-                <li>Malware feature analysis</li>
-                <li>User behaviour analytics (UEBA)</li>
-                <li>Alert triage and prioritisation</li>
-            </ul>
-        </div>
+    <div class="lt-types" id="lt-types"></div>
+    <p id="lt-advice" aria-live="polite"></p>
+    <div class="info-box blue">
+        <strong>4. Does it work on your own examples?</strong> Try a few candidates on real examples from your work and compare the answers. Check important answers whichever model you pick: every type of LLM can sound confident and still be wrong.
     </div>
 </div>
 {% endblock %}
 
 {% block security %}
 <div class="security-callout">
-    <strong>Cybersecurity tie-in:</strong> The best security ML systems combine both approaches:
-    <strong>classic ML</strong> for real-time structured data (firewall logs, NetFlow) and
-    <strong>LLMs</strong> for unstructured text (threat reports, incident summaries, analyst queries).
-    Know which tool fits which problem.
+    <strong>Cybersecurity tie-in:</strong> The type of a model says nothing about whether an answer is true.
+    Before you use a model for security work, take one question from your own work, put it to two different
+    types of model, and compare speed, detail and accuracy. Then check the important facts yourself.
 </div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+    const el = id => document.getElementById(id);
+
+    /* one choice in a row of buttons */
+    function choose(group, button) {
+        group.querySelectorAll('.btn').forEach(b => {
+            b.classList.toggle('active', b === button);
+            b.setAttribute('aria-pressed', b === button ? 'true' : 'false');
+        });
+    }
+
+    /* ── Video chapters: [start in seconds, label, title] ── */
+    const CHAPTERS = [
+        [0,      '0:00', 'Introduction'],
+        [26.95,  '0:27', 'What every LLM shares'],
+        [59.8,   '1:00', 'Dense models and expert models'],
+        [92.25,  '1:32', 'The router'],
+        [124.15, '2:04', 'What an expert is, and is not'],
+        [156.1,  '2:36', 'DeepSeek and Mixtral'],
+        [189.25, '3:09', 'What experts cost'],
+        [220.05, '3:40', 'Other types of LLMs'],
+        [253.35, '4:13', 'Choosing a model'],
+        [286.05, '4:46', 'Recap and next step'],
+    ];
+    const video = el('lt-video');
+    const chapters = el('lt-chapters');
+    CHAPTERS.forEach(c => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'btn btn-sm';
+        b.innerHTML = `<span>${c[1]}</span>${c[2]}`;
+        b.onclick = () => {
+            video.currentTime = c[0];
+            choose(chapters, b);
+            const p = video.play();
+            if (p) p.catch(function (err) { /* the browser refused to start playing: the learner presses play */ });
+        };
+        chapters.appendChild(b);
+    });
+    video.addEventListener('timeupdate', () => {
+        if (!video.offsetParent) { video.pause(); return; }   // another tab of the lesson is open
+        let at = 0;
+        CHAPTERS.forEach((c, i) => { if (video.currentTime >= c[0] - 0.1) at = i; });
+        if (!chapters.children[at].classList.contains('active')) choose(chapters, chapters.children[at]);
+    });
+    /* the arrow keys move inside the video, not to the next lesson step */
+    video.addEventListener('keydown', e => e.stopPropagation());
+
+    /* ── Router ── */
+    const TOKENS = ['The', 'firewall', 'blocked', 'port', '443', '.'];
+    /* for each layer and token: best expert, second expert, weight of the best one in percent (made up) */
+    const PICKS = [
+        [[2, 7, 58], [5, 1, 64], [1, 4, 71], [5, 8, 55], [3, 8, 80], [6, 2, 76]],
+        [[4, 1, 62], [8, 3, 57], [3, 6, 66], [2, 5, 73], [7, 5, 61], [6, 4, 82]],
+        [[7, 3, 54], [1, 6, 69], [5, 2, 60], [8, 4, 78], [4, 7, 65], [2, 8, 59]],
+    ];
+    let token = 1, layer = 0;
+
+    function drawRouter() {
+        const [first, second, weight] = PICKS[layer][token];
+        let html = '';
+        for (let x = 1; x <= 8; x++) {
+            const works = x === first || x === second;
+            const share = x === first ? weight : 100 - weight;
+            const score = works ? share : 4 + (token * 7 + layer * 11 + x * 13) % 13;
+            html += `<div class="lt-expert${works ? ' works' : ''}">
+                <strong>Expert ${x}</strong>
+                <div class="lt-bar"><i style="width:${score}%"></i></div>
+                <small>${works ? 'works, weight ' + share + '%' : 'idle, in memory'}</small>
+            </div>`;
+        }
+        el('lt-experts').innerHTML = html;
+        el('lt-route').innerHTML = `In layer ${layer + 1} the router sends <code>${TOKENS[token]}</code> to <strong>expert ${first}</strong> and <strong>expert ${second}</strong>. Their results are blended, and the better match gets more weight. Now change the token or the layer: the choice is made again for every token, in many layers of the model.`;
+    }
+    function buttons(box, labels, start, pick) {
+        labels.forEach((label, i) => {
+            const b = document.createElement('button');
+            b.type = 'button';
+            b.className = 'btn';
+            b.textContent = label;
+            b.onclick = () => { choose(box, b); pick(i); drawRouter(); };
+            box.appendChild(b);
+        });
+        choose(box, box.children[start]);
+    }
+    buttons(el('lt-tokens'), TOKENS, token, i => { token = i; });
+    buttons(el('lt-layers'), ['Layer 1', 'Layer 2', 'Layer 3'], layer, i => { layer = i; });
+    drawRouter();
+
+    /* ── Which type for which job ── */
+    const TYPES = [
+        ['base',       'Base',       'Full of knowledge, but not yet used to following requests.'],
+        ['chat',       'Chat',       'A base model with further training. Behaves like a helpful assistant.'],
+        ['reasoning',  'Reasoning',  'Works through a problem before it answers. Helps with difficult problems, takes longer.'],
+        ['multimodal', 'Multimodal', 'Handles more than text, such as pictures or sound.'],
+        ['small',      'Small',      'Less capable overall, but easier to run on modest hardware.'],
+    ];
+    const answers = { task: 'summary', input: 'text', limit: 'none' };
+
+    function drawTypes() {
+        const why = {};
+        if (answers.task === 'summary')   why.small = 'fits the task';
+        if (answers.task === 'assistant') why.chat = 'fits the task';
+        if (answers.task === 'hard')      why.reasoning = 'fits the task';
+        if (answers.task === 'train')     why.base = 'fits the task';
+        if (answers.input === 'media')    why.multimodal = 'fits the input';
+        if (answers.limit === 'modest')   why.small = why.small ? 'fits the task and the limits' : 'fits the limits';
+
+        el('lt-types').innerHTML = TYPES.map(t =>
+            `<div class="lt-type${why[t[0]] ? ' fits' : ''}"><strong>${t[1]}</strong>${t[2]}<em>${why[t[0]] ? '&#10003; ' + why[t[0]] : ''}</em></div>`).join('');
+
+        const names = TYPES.filter(t => why[t[0]]).map(t => t[1].toLowerCase());
+        let text = names.length === 1
+            ? `Start with a <strong>${names[0]}</strong> model.`
+            : `Look for one model that is <strong>${names.slice(0, -1).join('</strong>, <strong>')}</strong> and <strong>${names[names.length - 1]}</strong> at the same time. The labels can overlap, much as a car can be both electric and a family car.`;
+        if (answers.task === 'hard' && answers.limit === 'modest') {
+            text += ' These two pull in different directions: a small model is less capable overall, and reasoning takes longer. Test this combination with special care.';
+        }
+        el('lt-advice').innerHTML = text;
+    }
+    document.querySelectorAll('[data-q]').forEach(group => {
+        group.querySelectorAll('.btn').forEach(b => {
+            b.onclick = () => { answers[group.dataset.q] = b.dataset.v; choose(group, b); drawTypes(); };
+        });
+        choose(group, group.querySelector('.btn'));
+    });
+    drawTypes();
+})();
+</script>
 {% endblock %}

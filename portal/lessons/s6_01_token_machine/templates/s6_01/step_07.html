@@ -1,0 +1,92 @@
+{% extends "lesson_base.html" %}
+{% from "s6_01/_player.html" import tm_player, tm_scripts %}
+{% block content %}
+{{ tm_player(
+    "Stage 10: the AI factory",
+    "An AI factory is the last stage many times over: racks of GPU servers running copies and slices of the model. Prompts from many users go through together, in the same passes. What comes out is tokens, the product. Watch for the two kinds of traffic and for the door on every server.",
+    "Animation, stage 10 of 10. Twelve GPU servers in rows; two of them are the model of the last stage. Prompts come in along lines at the top and a counter tallies the tokens delivered. Lines under each row are east-west traffic, GPU to GPU. A close-up of one server shows eight GPUs, eight SuperNICs for east-west traffic and one DPU as the north-south door, with the firewall on the DPU."
+) }}
+
+<div class="card">
+    <h3>Try it: which door does it use?</h3>
+    <p>There are two kinds of traffic. East-west is the model's own numbers, GPU to GPU. North-south is everything else. Sort these five. For each one you will see whether the firewall on the DPU is in its path.</p>
+    <div class="s6k-scroll">
+        <table class="log-table s6k-stack" id="s601Sort">
+            <thead><tr><th>Traffic</th><th>Your answer</th><th>Result</th></tr></thead>
+            <tbody></tbody>
+        </table>
+    </div>
+    <div class="s6k-out" id="s601SortOut" aria-live="polite"></div>
+</div>
+
+<div class="card">
+    <h3>Try it: count the doors</h3>
+    <p>In the build the film shows, every GPU server has 8 GPUs, 8 SuperNICs and 1 DPU. Set the number of servers.</p>
+    <label class="s6k-field" for="s601Srv">GPU servers: <output id="s601SrvV"></output></label>
+    <input type="range" class="s6k-range" id="s601Srv" min="1" max="48" step="1" value="12">
+    <div class="s6k-grid s6k-tight s6k-gap">
+        <div class="metric-card"><div class="name">GPUs</div><div class="val" id="s601G"></div></div>
+        <div class="metric-card"><div class="name">SuperNICs (east-west)</div><div class="val" id="s601N"></div></div>
+        <div class="metric-card"><div class="name">DPUs (north-south doors)</div><div class="val" id="s601D"></div></div>
+    </div>
+    <p class="s6k-gap">Every server has one door for north-south traffic: a DPU, a small computer of its own. The firewall runs on that DPU. It checks what goes in and out with the DPU's own processor and memory, so it takes no GPU time. The picture in the film has 12 servers.</p>
+    <div class="info-box blue"><strong>A word to watch:</strong> in this film east-west means the traffic between GPUs, which has links of its own and never reaches the DPU. Lesson 6.3 is more exact. Servers also talk to each other across the data center network, for example to pass work on or to reach storage. That traffic leaves through the DPU, so the firewall can check it.</div>
+    <p class="s6k-src">Lesson 6.2 goes through the factory floor by floor. Lesson 6.3 opens the DPU and the firewall on it.</p>
+</div>
+{% endblock %}
+
+{% block security %}
+<div class="security-callout">
+    <strong>Why a security engineer should care:</strong> this picture tells you where inspection can stand without costing tokens. The GPUs make the product, and the east-west links carry the model's own numbers between them. The north-south door is where users, apps and storage meet the factory, and it already has a computer of its own.
+</div>
+{% endblock %}
+
+{% block scripts %}
+{{ tm_scripts([9]) }}
+<script>
+(function () {
+    var ITEMS = [
+        { t: 'A prompt arrives from a user', a: 'ns', why: 'Prompts in are north-south. They come through the DPU, where the firewall checks them.' },
+        { t: 'Layer 48 on one server hands its numbers to layer 49 on the next server', a: 'ew', why: 'The model\u2019s own numbers, GPU to GPU. They cross on the SuperNICs, not through the DPU.' },
+        { t: 'The tokens of the answer go back to the user', a: 'ns', why: 'Tokens out are north-south. They leave through the DPU.' },
+        { t: 'The model file is read from storage', a: 'ns', why: 'Data from storage is north-south. It comes in through the DPU.' },
+        { t: 'An app sends a request to the model', a: 'ns', why: 'Prompts from apps come in like prompts from users: north-south, through the DPU.' }
+    ];
+    var body = document.querySelector('#s601Sort tbody'), out = document.getElementById('s601SortOut'), given = [];
+    ITEMS.forEach(function (it, i) {
+        var tr = document.createElement('tr'), a = document.createElement('td'), b = document.createElement('td'), c = document.createElement('td'), grp = document.createElement('div');
+        a.textContent = it.t; grp.className = 'btn-group s6k-row'; grp.setAttribute('role', 'group'); grp.setAttribute('aria-label', 'Kind of traffic for: ' + it.t);
+        [['ew', 'East-west'], ['ns', 'North-south']].forEach(function (o) {
+            var btn = document.createElement('button');
+            btn.type = 'button'; btn.className = 'btn btn-sm'; btn.textContent = o[1];
+            btn.onclick = function () {
+                given[i] = o[0];
+                grp.querySelectorAll('button').forEach(function (x) { x.classList.toggle('active', x === btn); x.setAttribute('aria-pressed', x === btn ? 'true' : 'false'); });
+                var ok = o[0] === it.a;
+                c.innerHTML = '<span class="s6k-chip" style="--tone: var(' + (ok ? '--green' : '--red') + ')">' + (ok ? 'Right' : 'Not this one') + '</span> ' + (ok ? it.why : 'Think about who is talking: two GPUs, or the factory and something outside it.');
+                score();
+            };
+            grp.appendChild(btn);
+        });
+        b.appendChild(grp); tr.appendChild(a); tr.appendChild(b); tr.appendChild(c); body.appendChild(tr);
+    });
+    function score() {
+        var right = 0, done = 0;
+        ITEMS.forEach(function (it, i) { if (given[i]) done++; if (given[i] === it.a) right++; });
+        if (right < ITEMS.length) { out.innerHTML = done === ITEMS.length ? '<h4>' + right + ' of 5 right</h4><p>Change the ones marked "Not this one".</p>' : ''; out.style.setProperty('--tone', 'var(--stage-accent)'); return; }
+        out.style.setProperty('--tone', 'var(--green)');
+        out.innerHTML = '<h4>All five are right</h4><p>Four of the five go through the DPU, so the firewall on it sees them. One does not: in this picture the model\u2019s own numbers stay on the SuperNICs. The firewall on the DPU checks what enters and leaves the server.</p>';
+    }
+
+    var srv = document.getElementById('s601Srv');
+    function count() {
+        var n = +srv.value;
+        document.getElementById('s601SrvV').textContent = n;
+        document.getElementById('s601G').textContent = n * 8;
+        document.getElementById('s601N').textContent = n * 8;
+        document.getElementById('s601D').textContent = n;
+    }
+    srv.oninput = count; count();
+})();
+</script>
+{% endblock %}

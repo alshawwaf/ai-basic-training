@@ -1,0 +1,215 @@
+{% extends "lesson_base.html" %}
+{% from "s6_03/_draw.html" import box, tip %}
+{% block content %}
+<link rel="stylesheet" href="/static/lecture_assets/stage6.css">
+<link rel="stylesheet" href="/static/lecture_assets/s6_03-draw.css">
+<div class="card">
+    <h3>A bump in the wire</h3>
+    <p>The firewall works in <strong>Bridge Mode</strong>. It sits in the wire between the network port and the host and is not a routed hop. The workload keeps its addresses and its default gateway. The card has two workload channels, and each one passes through the firewall on its own.</p>
+    <p>The installer asks one question per channel: which host interface? Your answer decides what the firewall sees. Choose an answer, then select a workload.</p>
+    <div class="btn-group s6k-gap" id="s6_03-place" role="group" aria-label="What the channel protects">
+        <button type="button" class="btn btn-sm" data-v="all">Entire workload: <span class="s6k-mono">pf0hpf</span></button>
+        <button type="button" class="btn btn-sm" data-v="one">Specific workload: <span class="s6k-mono">pf0vf0</span></button>
+    </div>
+    <div class="s6k-grid s6k-tight s6k-gap" id="s6_03-wl">
+        <button type="button" class="s6k-tile" data-w="0"><b>Worker 1</b><small></small></button>
+        <button type="button" class="s6k-tile" data-w="1"><b>Worker 2</b><small></small></button>
+        <button type="button" class="s6k-tile" data-w="2"><b>Worker 3</b><small></small></button>
+    </div>
+    <div class="s6k-out" id="s6_03-wl-out" aria-live="polite"></div>
+    <p class="s6k-src">Check Point AI Factory Firewall Getting Started Guide v1.92, 1 December 2026; Bridge Mode: sk184795. The three workers are an example.</p>
+</div>
+
+<div class="card">
+    <h3>Three checks before you say "inspected"</h3>
+    <p>To cross the card is necessary. It is not enough. The firewall enforces policy on a flow only if all three answers are yes.</p>
+    <div class="s6k-flow s6k-gap">
+        <div class="s6k-node"><b>1. Through the DPU?</b>The flow enters or leaves the server through this card.</div>
+        <div class="s6k-node"><b>2. On a protected channel?</b>The card leads this channel, or this Virtual Function, through the firewall.</div>
+        <div class="s6k-node"><b>3. Selected for inspection?</b>With hardware acceleration on, the Traffic Selection mode and rules send it to the firewall and not past it.</div>
+    </div>
+    <p class="s6k-gap">A flow that does cross the card takes one of three ways:</p>
+    <div class="s6k-scroll">
+        <table class="info-table s6k-stack">
+            <thead><tr><th>Way through the card</th><th>What happens</th><th>Policy and log</th></tr></thead>
+            <tbody>
+                <tr><td><strong>Inspected in software</strong></td><td>Every packet goes through the firewall on the Arm cores.</td><td>Yes</td></tr>
+                <tr><td><strong>Accepted, then forwarded in hardware</strong></td><td>The firewall inspects the first packets. After the policy accepts the connection, the card forwards the rest in hardware.</td><td>Yes, the policy decides first</td></tr>
+                <tr><td><strong>Bypassed</strong></td><td>The traffic runs straight across the card and never touches the firewall.</td><td>No inspection, no log, no enforcement</td></tr>
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<div class="card">
+    <h3>Which way does this flow take?</h3>
+    <p>Pick a flow and set up the gateway. In this example both channels protect the entire workload, so check 2 is always yes.</p>
+    <div class="s6k-grid s6k-tight s6k-gap" id="s6_03-flow">
+        <button type="button" class="s6k-tile" data-v="api"><b>Client to API</b><small>HTTPS over IPv4</small></button>
+        <button type="button" class="s6k-tile" data-v="api6"><b>Client to API, IPv6</b><small>HTTPS over IPv6</small></button>
+        <button type="button" class="s6k-tile" data-v="srv"><b>Server to server</b><small>Data center network, TCP over IPv4</small></button>
+        <button type="button" class="s6k-tile" data-v="gpu"><b>GPU to GPU</b><small>On the GPU fabric</small></button>
+        <button type="button" class="s6k-tile" data-v="roce"><b>RoCEv2</b><small>Remote memory access, UDP port 4791</small></button>
+        <button type="button" class="s6k-tile" data-v="reg"><b>Model pull</b><small>From the registry, HTTPS over IPv4</small></button>
+    </div>
+    <div class="s6k-split s6k-gap">
+        <div>
+            <div class="s63-choice"><span class="s6k-kicker">Hardware acceleration</span>
+                <div class="btn-group" data-g="ha" role="group" aria-label="Hardware acceleration"><button type="button" class="btn btn-sm" data-v="off">Off</button><button type="button" class="btn btn-sm" data-v="on">On</button></div></div>
+            <div class="s63-choice"><span class="s6k-kicker">Software Blades</span>
+                <div class="btn-group" data-g="blades" role="group" aria-label="Software Blades"><button type="button" class="btn btn-sm" data-v="fw">Firewall only</button><button type="button" class="btn btn-sm" data-v="more">Firewall and IPS</button></div></div>
+            <div class="s63-choice" data-ts><span class="s6k-kicker">Traffic Selection mode</span>
+                <div class="btn-group" data-g="mode" role="group" aria-label="Traffic Selection mode"><button type="button" class="btn btn-sm" data-v="default">default</button><button type="button" class="btn btn-sm" data-v="skip">skip</button><button type="button" class="btn btn-sm" data-v="bypass">bypass</button></div></div>
+            <div class="s63-choice" data-ts><span class="s6k-kicker">A Traffic Selection rule that names this flow</span>
+                <div class="btn-group" data-g="rule" role="group" aria-label="Traffic Selection rule for this flow"><button type="button" class="btn btn-sm" data-v="none">No rule</button><button type="button" class="btn btn-sm" data-v="aiff">Action aiff</button><button type="button" class="btn btn-sm" data-v="skip">Action skip</button></div></div>
+            <div class="s63-choice"><span class="s6k-kicker">The access policy says</span>
+                <div class="btn-group" data-g="verdict" role="group" aria-label="Verdict of the policy"><button type="button" class="btn btn-sm" data-v="accept">Accept</button><button type="button" class="btn btn-sm" data-v="drop">Drop</button></div></div>
+        </div>
+        <div class="s63-draw">
+            <svg viewBox="0 0 390 262" role="img" aria-label="Ways through the card: software, hardware, bypass, and the GPU fabric that never reaches the card">
+                <rect class="s63-board" x="92" y="6" width="206" height="190" rx="10"/>
+                <text class="s63-sub" x="195" y="190">BlueField-3 card</text>
+                <g class="s63-lane" data-out="software"><path d="M72 70H132"/><path d="M258 70H311"/>{{ tip(318, 70, 'r') }}</g>
+                <g class="s63-lane" data-out="dropped"><path d="M72 70H124"/>{{ tip(132, 70, 'r') }}</g>
+                <g class="s63-lane" data-out="hardware"><path d="M72 84H110V126H311"/>{{ tip(318, 126, 'r') }}<path d="M110 84H132"/></g>
+                <g class="s63-lane" data-out="bypassed"><path d="M72 160H311"/>{{ tip(318, 160, 'r') }}</g>
+                <g class="s63-lane" data-out="never"><path d="M125 231H265"/>{{ tip(118, 231, 'l') }}{{ tip(272, 231, 'r') }}</g>
+                {{ box(8, 48, 64, 128, 'Network') }}
+                {{ box(318, 48, 64, 128, 'Host') }}
+                {{ box(132, 44, 126, 50, 'Firewall', 'on the Arm cores', 'svg-fw') }}
+                <text class="s63-sub" x="205" y="120">hardware</text>
+                <text class="s63-sub" x="195" y="154">bypass</text>
+                {{ box(60, 214, 58, 34, 'GPU') }}
+                {{ box(272, 214, 58, 34, 'GPU') }}
+                <text class="s63-sub" x="195" y="224">GPU fabric</text>
+            </svg>
+        </div>
+    </div>
+    <div class="s6k-out" id="s6_03-dec" aria-live="polite"></div>
+    <p class="s6k-src">Rules: Check Point AI Factory Firewall Getting Started Guide v1.92, 1 December 2026, chapters on hardware acceleration and Traffic Selection Rules. GPU fabric: "AI Data Center &amp; AI Factory", Check Point, accessed 29 November 2026.</p>
+</div>
+
+<div class="card">
+    <h3>The three Traffic Selection modes</h3>
+    <div class="s6k-scroll">
+        <table class="info-table s6k-stack">
+            <thead><tr><th>Mode</th><th>What goes to the firewall</th><th>Use of rules</th></tr></thead>
+            <tbody>
+                <tr><td class="s6k-mono">default</td><td>Everything, except RoCEv2 (UDP port 4791)</td><td>A rule with the action <code>skip</code> takes named traffic out. A rule for UDP 4791 with <code>aiff</code> brings RoCEv2 in.</td></tr>
+                <tr><td class="s6k-mono">skip</td><td>Nothing, except what a rule names</td><td>A rule with the action <code>aiff</code> sends named traffic to the firewall.</td></tr>
+                <tr><td class="s6k-mono">bypass</td><td>Nothing at all</td><td>For an upgrade or planned maintenance only.</td></tr>
+            </tbody>
+        </table>
+    </div>
+    <p class="s6k-note s6k-gap">Traffic Selection needs hardware acceleration. The mode and the rules are read when the gateway is deployed. To change them, you deploy it again. So ask two questions: is hardware acceleration on, and with which mode and rules was the gateway deployed? The log cannot answer, because bypassed traffic is not logged.</p>
+</div>
+{% endblock %}
+
+{% block security %}
+<div class="security-callout">
+    <strong>An empty log is not proof.</strong> A flow can be missing from the log because nobody sent it, or because it was bypassed. Only the configuration the gateway was deployed with tells you which.
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+    function el(id) { return document.getElementById('s6_03-' + id); }
+    function mark(box, btn) {
+        box.querySelectorAll('button').forEach(function (b) { b.classList.toggle('active', b === btn); b.setAttribute('aria-pressed', b === btn ? 'true' : 'false'); });
+    }
+
+    /* placement on a channel */
+    var place = 'all', worker = 0;
+    function drawPlace() {
+        el('wl').querySelectorAll('button').forEach(function (b, i) {
+            var seen = place === 'all' || i === 0;
+            b.classList.toggle('active', i === worker); b.setAttribute('aria-pressed', i === worker ? 'true' : 'false');
+            b.querySelector('small').textContent = seen ? 'goes through the firewall' : 'not inspected';
+        });
+        var ok = place === 'all' || worker === 0, o = el('wl-out');
+        o.style.setProperty('--tone', ok ? 'var(--green)' : 'var(--red)');
+        o.innerHTML = place === 'all'
+            ? '<h4>Worker ' + (worker + 1) + ' is behind the firewall</h4><p>You named the host\'s own interface, so the whole channel goes through the firewall: all traffic between <code>p0</code> and the host.</p>'
+            : (ok ? '<h4>Worker 1 is behind the firewall</h4><p>You named a Virtual Function and this worker\'s destination address. A Virtual Function is a second, virtual network interface of the card that you give to one worker. It must be created on the host before the install.</p>'
+                  : '<h4>Worker ' + (worker + 1) + ' is not inspected</h4><p>Only the traffic of worker 1 was steered into the channel. Traffic that is not steered into a channel never reaches the firewall.</p>');
+    }
+    el('place').addEventListener('click', function (e) { var b = e.target.closest('button'); if (b) { place = b.dataset.v; mark(el('place'), b); drawPlace(); } });
+    el('wl').addEventListener('click', function (e) { var b = e.target.closest('button'); if (b) { worker = +b.dataset.w; drawPlace(); } });
+
+    /* DECIDE-START */
+    var FLOWS = {
+        api:  { card: true,  ipv4: true,  roce: false },
+        api6: { card: true,  ipv4: false, roce: false },
+        srv:  { card: true,  ipv4: true,  roce: false },
+        gpu:  { card: false, ipv4: false, roce: false },
+        roce: { card: true,  ipv4: true,  roce: true },
+        reg:  { card: true,  ipv4: true,  roce: false }
+    };
+    /* s: flow, ha ('on'|'off'), blades ('fw'|'more'), mode, rule ('none'|'aiff'|'skip'), verdict ('accept'|'drop') */
+    function decide(s) {
+        var f = FLOWS[s.flow];
+        if (!f.card) return { out: 'never', why: 'fabric' };
+        if (s.ha === 'on') {
+            if (s.mode === 'bypass') return { out: 'bypassed', why: 'modeBypass' };
+            if (s.mode === 'skip' && s.rule !== 'aiff') return { out: 'bypassed', why: 'modeSkip' };
+            if (s.mode === 'default' && s.rule === 'skip') return { out: 'bypassed', why: 'ruleSkip' };
+            if (s.mode === 'default' && f.roce && s.rule !== 'aiff') return { out: 'bypassed', why: 'roceDefault' };
+        }
+        if (s.verdict === 'drop') return { out: 'dropped', why: 'policyDrop' };
+        if (s.ha === 'off') return { out: 'software', why: 'noAccel' };
+        if (s.blades !== 'fw') return { out: 'software', why: 'otherBlade' };
+        if (!f.ipv4) return { out: 'software', why: 'notIpv4' };
+        return { out: 'hardware', why: f.roce ? 'offloadRoce' : 'offload' };
+    }
+    /* DECIDE-END */
+
+    var OUT = {
+        never: ['var(--text-dim)', 'Never reaches the card'],
+        software: ['var(--green)', 'Inspected in software'],
+        dropped: ['var(--violet)', 'Inspected in software, and dropped'],
+        hardware: ['var(--cyan)', 'Inspected first, then forwarded in hardware'],
+        bypassed: ['var(--red)', 'Bypassed: no inspection, no log, no enforcement']
+    };
+    var WHY = {
+        fabric: 'The GPUs talk over their own fabric. That traffic does not pass the network card, so no setting on the card can change this. Check 1 already fails.',
+        modeBypass: 'Mode <code>bypass</code> sends nothing to the firewall, and a rule does not change that. It is meant for an upgrade or planned maintenance.',
+        modeSkip: 'In mode <code>skip</code>, only traffic named by a rule with the action <code>aiff</code> goes to the firewall. No such rule names this flow. Check 3 fails.',
+        ruleSkip: 'In mode <code>default</code> everything goes to the firewall, except what a rule with the action <code>skip</code> takes out. Your rule takes this flow out. Check 3 fails.',
+        roceDefault: 'With hardware acceleration on, RoCEv2 is skipped by default. To have it inspected, add a rule for UDP port 4791 with the action <code>aiff</code>.',
+        policyDrop: 'The flow reaches the firewall and the policy drops it. Only an accepted connection can be forwarded in hardware, so acceleration plays no part here.',
+        noAccel: 'Without hardware acceleration there is no Traffic Selection and no forwarding in hardware. Every packet that crosses a protected channel goes through the firewall.',
+        otherBlade: 'Hardware acceleration applies only when the Firewall is the only blade. With IPS on, the firewall inspects every packet in software and nothing is offloaded.',
+        notIpv4: 'Hardware acceleration applies only to TCP and UDP over IPv4. This connection uses IPv6, so it stays in software. This follows from the rule for acceleration. For IPv6 support itself, check the vendor\'s documentation.',
+        offloadRoce: 'Your rule with the action <code>aiff</code> sends this flow to the firewall. RoCEv2 runs over UDP, so by the general rule for acceleration the card can take over after the policy has accepted it. This follows from the general rule. It is not a documented example, so check the vendor\'s documentation.',
+        offload: 'The Firewall is the only blade, this is TCP or UDP over IPv4, and the policy accepted the connection. By default the card takes over after 10 MB and about 7,000 packets, so a short connection ends before that and stays in software. A low-latency mode offloads as soon as the connection is accepted.'
+    };
+    var S = { flow: 'api', ha: 'off', blades: 'fw', mode: 'default', rule: 'none', verdict: 'accept' };
+    function draw() {
+        var r = decide(S), o = OUT[r.out], ts = S.ha === 'on';
+        Object.keys(S).forEach(function (k) {
+            var box = k === 'flow' ? el('flow') : document.querySelector('[data-g="' + k + '"]');
+            mark(box, box.querySelector('[data-v="' + S[k] + '"]'));
+        });
+        document.querySelectorAll('[data-ts]').forEach(function (c) {
+            c.classList.toggle('idle', !ts);
+            c.querySelectorAll('button').forEach(function (b) { b.disabled = !ts; });
+        });
+        document.querySelectorAll('.s63-lane').forEach(function (g) {
+            var on = g.dataset.out === r.out;
+            g.classList.toggle('on', on); g.classList.toggle('off', !on); g.style.setProperty('--tone', o[0]);
+        });
+        var fw = el('svg-fw'); fw.style.setProperty('--tone', o[0]);
+        fw.classList.toggle('on', r.out !== 'never' && r.out !== 'bypassed');
+        var p = el('dec'); p.style.setProperty('--tone', o[0]);
+        p.innerHTML = '<h4>' + o[1] + '</h4><p><strong>What decided it:</strong> ' + WHY[r.why] + '</p>' + (ts ? '' : '<p class="s6k-note">Traffic Selection is greyed out: it needs hardware acceleration.</p>');
+    }
+    el('flow').addEventListener('click', function (e) { var b = e.target.closest('button'); if (b) { S.flow = b.dataset.v; draw(); } });
+    document.querySelectorAll('[data-g]').forEach(function (g) {
+        g.addEventListener('click', function (e) { var b = e.target.closest('button'); if (b && !b.disabled) { S[g.dataset.g] = b.dataset.v; draw(); } });
+    });
+    el('place').querySelector('button').click();
+    draw();
+})();
+</script>
+{% endblock %}

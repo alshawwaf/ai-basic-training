@@ -83,7 +83,8 @@ STEPS = [
     {"id": 6, "title": "Attention",               "sub": "Which words matter to which",         "icon": "attention-arrows"},
     {"id": 7, "title": "Context Vectors",         "sub": "Attention in action",                 "icon": "context-vector"},
     {"id": 8, "title": "Pretraining",             "sub": "How the weights get made",            "icon": "loss-curve"},
-    {"id": 9, "title": "LLMs vs Classic ML",      "sub": "Different tools, different problems", "icon": "llm-vs-ml"},
+    {"id": 9, "title": "Types of LLMs",           "sub": "Mixture of experts, and which model for which job", "icon": "llm-types"},
+    {"id": 10, "title": "LLMs vs Classic ML",     "sub": "Different tools, different problems", "icon": "llm-vs-ml"},
 ]
 
 # ── Quiz ────────────────────────────────────────────────────────────────────
@@ -145,6 +146,17 @@ QUIZ = [
         "explanation": "Pretraining turns every position in every sentence into a free training example. The input is everything before the cut, and the label is the actual next token in the source text &mdash; <strong>no human ever wrote a label</strong>. That is why a corpus of 1 trillion tokens gives about 1 trillion training examples without any annotation cost.",
     },
     {
+        "q": "DeepSeek-V3 is a <strong>mixture of experts</strong> model: 671 billion parameters, about 37 billion active for any one token. What does this save?",
+        "options": [
+            "Memory &mdash; only the active experts have to be loaded",
+            "Training work &mdash; the router shares the tokens out evenly by itself",
+            "Computation &mdash; each token uses only the few experts that the router picks, but normally all experts stay in memory",
+            "Checking &mdash; an expert model does not give wrong answers",
+        ],
+        "answer": 2,
+        "explanation": "About 5.5% of the parameters work on any one token, so each token needs <strong>less computation</strong> than in a dense model of the same total size. All the experts normally stay in memory, ready to be called. Training is harder to balance, because the router may keep choosing the same favourites. And every type of LLM can sound confident and still be wrong.",
+    },
+    {
         "q": "Your team has 5,000 labelled firewall logs and wants to classify them as malicious or benign. Should you use an LLM or classic ML?",
         "options": [
             "LLM &mdash; LLMs are better at everything",
@@ -196,6 +208,10 @@ CHALLENGES = {
         "a": "They are <strong>emergent side-effects</strong> of getting good at one thing: predicting the next token. To predict the next token <em>well</em>, the model has to implicitly know who Marie Curie was, what TCP port 443 is for, and how a SQL injection works — because all of those facts shaped the next-token statistics in the training corpus. Nothing was explicitly programmed in. The weights just slowly absorbed the structure of human language, prediction after prediction, across trillions of tokens.",
     },
     9: {
+        "q": "In the Explore tab, send the token '443' through the router in layer 1, then in layer 2. Two experts work and six are idle each time. Could you save memory by loading only the experts that work on your topic?",
+        "a": "No. The router chooses again <strong>for every token, in many layers</strong>, so one sentence may visit many combinations of experts, and normally all of them have to be in memory. There is also no 'network expert' to keep: experts are small networks that divide the work among themselves during training, and the split may follow patterns such as punctuation or code. A mixture of experts saves <strong>computation, not memory</strong>. If memory is your limit, look at a small model.",
+    },
+    10: {
         "q": "Your team has 5,000 labelled firewall logs and wants to build a classifier. Should they use an LLM or classic ML?",
         "a": "<strong>Classic ML</strong> (Random Forest, LogReg). Structured tabular data with labels is exactly what classic ML excels at. LLMs are for unstructured text. Using a large LLM to classify CSV rows is like using a helicopter to cross the street — technically possible, absurdly expensive.",
     },
@@ -230,7 +246,8 @@ MATERIALS = {
         ("lab", "Hands-on Lab", f"{_base}/3_attention/handson.md"),
         ("solution", "Solution", f"{_base}/3_attention/solution_attention.py")],
     8: [("lecture", "Pretraining", f"{_base}/4_pretraining/lecture.md")],
-    9: [("lecture", "LLMs vs Classic ML", f"{_base}/5_llms_vs_classic_ml/lecture.md")],
+    9: [("lecture", "Types of LLMs", f"{_base}/6_types_of_llms/lecture.md")],
+    10: [("lecture", "LLMs vs Classic ML", f"{_base}/5_llms_vs_classic_ml/lecture.md")],
 }
 
 

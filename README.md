@@ -23,7 +23,7 @@ Part of the [Dev Hub](https://github.com/alshawwaf/dev-hub) ecosystem — deploy
 
 Most AI material is either too abstract for engineers who need to *ship* or too shallow to explain what's actually happening. This curriculum is the middle path: every concept is taught through a working security example — phishing URLs, packet classification, intrusion detection, malware visualisation, RAG over a CVE corpus — and every lesson produces code you run, break, and modify.
 
-The delivery vehicle is an interactive Flask portal. Each lesson is a guided, browser-based flow (explore → read → build → compare → reflect) with live server-side code execution, real matplotlib visualisations, per-browser progress tracking, and a login-gated admin console. It is also the technical core of the internal AI Ninja Program, a cohort-based training track for security architects and engineers — the `ops/` and `docs/` trees ship the facilitator guides, assessments, and program materials to run it as a cohort.
+The delivery vehicle is an interactive Flask portal. Each lesson is a guided, browser-based flow (explore → read → build → compare → reflect) with live server-side code execution, real matplotlib visualisations, per-browser progress tracking, and a settings page for the look and the home layout. Nobody signs in. It is also the technical core of the internal AI Ninja Program, a cohort-based training track for security architects and engineers — the `ops/` and `docs/` trees ship the facilitator guides, assessments, and program materials to run it as a cohort.
 
 ## Features
 
@@ -35,7 +35,6 @@ The delivery vehicle is an interactive Flask portal. Each lesson is a guided, br
 | **4 capstone projects** | End-of-stage projects on real security data: phishing classifier, intrusion detector, packet classifier, security RAG assistant. |
 | **Multi-provider Gen AI** | Stage 4 scripts work with Claude, OpenAI, Gemini, or local Ollama — pick whichever key you have. |
 | **Progress & bookmarks** | Server-side SQLite store keyed by a per-browser token; visited steps and bookmarks survive cache clears. |
-| **Admin console** | Login-gated `/admin` with usage analytics and a home-layout toggle (zigzag stage cards vs. neuron-mesh view). |
 | **Facilitator-ready** | 26 delivery guides, stage-gate assessments, a customer-demo kit, and program-ops docs for running the curriculum as a cohort. |
 
 ## Curriculum
@@ -150,7 +149,7 @@ In this mode the app binds **http://localhost:5000**.
 
 </details>
 
-> **Admin console:** the portal serves a login-gated view at `/admin`. The default password is `ninja` — set `PORTAL_ADMIN_PASSWORD` (and `PORTAL_SECRET_KEY`, so sessions survive a restart) before exposing it to anyone.
+> **Settings:** `/settings` lets each visitor pick dark or light, the home layout (stages or neuron map) and clear their progress. The choices are kept in the visitor's browser; there is no sign-in.
 
 ## Deployment
 
@@ -164,12 +163,10 @@ All configuration is via environment variables — none are required to run loca
 
 | Variable | Default | Purpose |
 |---|---|---|
-| `PORTAL_ADMIN_PASSWORD` | `ninja` | Password for the `/admin` console. **Change before exposing.** |
-| `PORTAL_SECRET_KEY` | random per-process | Flask session-signing key. Set it so admin sessions survive a restart. |
 | `PORTAL_DB_PATH` | `portal/portal.db` | SQLite file for per-user progress. Compose points this at the `/data` volume. |
-| `PORTAL_SETTINGS_PATH` | `portal/site_settings.json` | JSON store for per-deployment settings (e.g. home-page layout). |
+| `PORTAL_HOME_VIEW` | `cards` | Home layout a visitor sees before choosing one on the settings page: `cards` or `neuron`. |
 | `PORTAL_FRAME_ANCESTORS` | auto-derived from host | CSP `frame-ancestors` override controlling who may iframe the portal. |
-| `PORTAL_ASK_NAME` | off | Set to `1` to ask first-time visitors for a display name. Off, learners go straight to the training and progress stays in their browser; the `/admin` console then lists no new learners. |
+| `PORTAL_ASK_NAME` | off | Set to `1` to ask first-time visitors for a display name. Off, learners go straight to the training and progress stays in their browser. |
 | `MPLBACKEND` | `Agg` | Matplotlib backend — headless figure rendering. |
 | `AI_GUIDES_DIR` | Windows lab path | Directory of Stage-5 lab-guide PDFs served via `/api/pdf-guide`. Override per host. |
 

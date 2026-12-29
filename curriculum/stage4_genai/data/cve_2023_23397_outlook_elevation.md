@@ -9,27 +9,28 @@ CVE-2023-23397 is a critical elevation of privilege vulnerability in Microsoft O
 - Microsoft Outlook 2013 (all editions)
 - Microsoft Outlook 2016 (all editions)
 - Microsoft Outlook for Microsoft 365 (Windows desktop client)
-- Microsoft Outlook 2019 (all editions)
+- Microsoft Outlook 2019 and Office LTSC 2021 (all editions)
 - Outlook on the Web and Outlook for macOS/iOS/Android are NOT affected
 
 ## Attack Vector
-The attacker sends a calendar meeting invite, task, or note containing a `PidLidReminderFileParameter` extended MAPI property set to a UNC path (e.g., `\\attacker-server\share`). When Outlook processes the reminder, it connects to the UNC path via SMB, automatically sending the victim's Net-NTLMv2 credential hash. No user action is needed beyond the email arriving in the inbox. The attacker can relay the hash to authenticate against Exchange, LDAP, or other NTLM-accepting services, or crack it offline using tools like Hashcat.
+The attacker sends a mail, calendar or task item containing a `PidLidReminderFileParameter` extended MAPI property set to a UNC path (e.g., `\\attacker-server\share`). When Outlook processes the reminder, it connects to the UNC path via SMB, automatically sending the victim's Net-NTLMv2 credential hash. No user action is needed beyond the email arriving in the inbox. The attacker can relay the hash to authenticate against Exchange, LDAP, or other NTLM-accepting services, or crack it offline using tools like Hashcat.
 
 ## Detection
-- Run Microsoft's CVE-2023-23397 audit script to scan Exchange mailboxes for messages containing `PidLidReminderFileParameter` with UNC paths
+- Search Exchange mailboxes for items whose `PidLidReminderFileParameter` holds a UNC path. Microsoft's audit script `CVE-2023-23397.ps1` did this until it was removed from CSS-Exchange in September 2026; [v26.09.08.1714 (github.com)](https://github.com/microsoft/CSS-Exchange/releases/tag/v26.09.08.1714) is the last release that contains it
 - Monitor outbound SMB traffic (port 445) from workstations to external or unexpected IP addresses
 - EDR: detect `OUTLOOK.EXE` initiating connections to non-internal SMB destinations
-- Windows Event ID 4648 (logon with explicit credentials) from the Outlook process
+- Windows event log `Microsoft-Windows-SMBClient/Connectivity` (Event IDs 30800, 30803, 30804, 30806, 31001): failed SMB connections to unexpected server names
 
 ## Remediation
-- **Patch:** Install the March 2023 Patch Tuesday update for Outlook (KB5002265 for Outlook 2016, or the Microsoft 365 Apps update)
+- **Patch:** Install the March 2023 Patch Tuesday update for Outlook (KB5002254 for Outlook 2016, or the Microsoft 365 Apps update)
 - **Workaround:** Block outbound SMB (TCP 445) at the perimeter firewall; add users to the Protected Users security group (prevents NTLM authentication)
 
 ## MITRE ATT&CK
 - T1187 — Forced Authentication
-- T1557.001 — Adversary-in-the-Middle: LLMNR/NBT-NS Poisoning and SMB Relay
+- T1557.001 — Adversary-in-the-Middle: Name Resolution Poisoning and SMB Relay
 - T1078 — Valid Accounts (via relayed credentials)
 
 ## References
-- https://nvd.nist.gov/vuln/detail/CVE-2023-23397
-- https://msrc.microsoft.com/update-guide/vulnerability/CVE-2023-23397
+- [CVE-2023-23397 (nvd.nist.gov)](https://nvd.nist.gov/vuln/detail/CVE-2023-23397)
+- [CVE-2023-23397 (msrc.microsoft.com)](https://msrc.microsoft.com/update-guide/vulnerability/CVE-2023-23397)
+- [Investigating attacks using CVE-2023-23397 (microsoft.com)](https://www.microsoft.com/en-us/security/blog/2023/03/24/guidance-for-investigating-attacks-using-cve-2023-23397/)

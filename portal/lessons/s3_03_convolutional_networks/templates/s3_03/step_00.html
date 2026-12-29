@@ -9,7 +9,7 @@
         <tbody>
             <tr><td>Input format</td><td>Flat 1D vector (784,)</td><td>2D grid (28, 28, 1)</td></tr>
             <tr><td>Spatial awareness</td><td>None -- every pixel equally distant</td><td>Full -- uses local 3x3 neighbourhoods</td></tr>
-            <tr><td>Translation invariance</td><td>None -- must relearn for every position</td><td>Built-in -- same filter slides everywhere</td></tr>
+            <tr><td>Shifted patterns</td><td>Must be learned again for every position</td><td>Same filter finds them everywhere; the whole CNN tolerates small shifts</td></tr>
             <tr><td>Parameters for 128 outputs</td><td>784 x 128 + 128 = 100,480</td><td>Depends on filters, but far fewer</td></tr>
         </tbody>
     </table>
@@ -24,6 +24,7 @@ from tensorflow import keras
 
 # Load MNIST
 (X_train, y_train), (X_test, y_test) = keras.datasets.mnist.load_data()
+X_train, y_train = X_train[:6000], y_train[:6000]   # as in the lab
 X_train = X_train.reshape(-1, 784).astype('float32') / 255.0
 X_test  = X_test.reshape(-1, 784).astype('float32') / 255.0
 
@@ -34,8 +35,8 @@ perm = np.random.permutation(784)
 X_train_shuffled = X_train[:, perm]
 X_test_shuffled  = X_test[:, perm]
 
-# Dense model gets ~97.8% on normal AND shuffled images
-# CNN would collapse from ~99.2% to ~random on shuffled images</code></pre>
+# Dense model gets about 91% on normal AND shuffled images
+# A CNN falls from about 97% to about 88% on shuffled images</code></pre>
 </div>
 
 <div class="card">
@@ -50,12 +51,12 @@ X_test_shuffled  = X_test[:, perm]
         </tbody>
     </table>
 
-    <p style="margin-top:12px;">The Conv2D layer achieves comparable feature extraction with <strong>314x fewer parameters</strong> because it reuses the same 3x3 filter at every position (weight sharing).</p>
+    <p style="margin-top:12px;">The Conv2D layer needs <strong>314x fewer parameters</strong> because it reuses the same 3x3 filter at every position (weight sharing).</p>
 </div>
 
 <div class="card">
     <h3>When does Dense still work?</h3>
-    <p>Dense layers still get ~97-98% on MNIST because the dataset is simple: centred, normalised digits with little variation. The statistical correlations alone are sufficient. But on harder image tasks (CIFAR-10, medical imaging, malware visualisation), Dense performance degrades sharply while CNNs maintain accuracy.</p>
+    <p>Dense layers still get about 91% in the lab (6,000 training images, 3 epochs) and about 96% with all 60,000 images, because the dataset is simple: centred, normalised digits with little variation. The statistical correlations alone are sufficient. But on harder image tasks (CIFAR-10, medical imaging, malware visualisation), Dense performance degrades sharply while CNNs maintain accuracy.</p>
 </div>
 {% endblock %}
 

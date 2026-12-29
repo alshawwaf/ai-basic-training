@@ -3,15 +3,15 @@
 <div class="card step7-compact">
     <h3>The accuracy trap</h3>
     <p class="step7-intro">
-        A real <code>LogisticRegression</code> model is trained on the digits every time you move the slider.
+        A real <code>LogisticRegression</code> model is trained to find one digit, once for every position of the slider.
         As you remove samples of one class, the dataset becomes increasingly imbalanced — and the four metrics below diverge.
-        <strong>Accuracy stays near 100%. Recall collapses toward 0%.</strong> The gap between them <em>is</em> the trap.
+        For digit 8, <strong>accuracy stays near 100% while recall collapses to 0%.</strong> The gap between them <em>is</em> the trap. Then try other digits: 0 and 2 are so easy to recognise that recall survives.
     </p>
 
     <div class="controls">
         <label>Target class:
             <select id="sel-class" onchange="loadMetrics()">
-                {% for d in range(10) %}<option value="{{ d }}" {{ 'selected' if d == 9 }}>Digit {{ d }}</option>{% endfor %}
+                {% for d in range(10) %}<option value="{{ d }}" {{ 'selected' if d == 8 }}>Digit {{ d }}</option>{% endfor %}
             </select>
         </label>
         <div class="slider-group">
@@ -52,7 +52,7 @@
         <h3>Metric trajectories</h3>
         <p class="chart-hint">
             Each dot is one model trained at that imbalance level. <strong>Watch the green line</strong> (accuracy) stay flat near the top while
-            <strong>the red line</strong> (recall) crashes downward. A model evaluated only on accuracy looks fine all the way to 95% removal — but it has long since stopped finding the target class.
+            <strong>the red line</strong> (recall) crashes downward. The line jumps, because few target samples are left in the test set. A model evaluated only on accuracy looks fine all the way to 95% removal — but by then it no longer finds a single 8.
         </p>
         <div class="chart-wrap"><canvas id="line-chart"></canvas></div>
     </div>

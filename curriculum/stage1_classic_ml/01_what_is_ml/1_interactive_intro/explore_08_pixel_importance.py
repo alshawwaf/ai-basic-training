@@ -2,19 +2,21 @@
 Explore 08 — Which Pixels Carry the Signal?
 ===========================================
 Forget images. Treat each of the 64 pixels as a feature column. Some
-columns are strongly correlated with the digit label; others are noise.
+columns rise or fall with the digit label; others show no straight-line
+link to it.
 
 Drag the slider to set a *correlation threshold*. Pixels at or above
 the threshold light up green and overlay the average digit. Hit "Show
-top-10" to print the most predictive pixel positions.
+top-10" to print the pixels with the strongest link.
 
-This is exactly the kind of feature ranking you'd run on a real dataset
-before training — keep the columns that matter, drop the rest.
+This is a quick feature ranking you'd run on a real dataset before
+training. It is a hint, not a reason to drop the rest: on the 47 pixels
+below 0.15 alone, a LogisticRegression still gets over 90% right.
 
 CHALLENGES:
-1. The most predictive pixels cluster in two regions of the image.
-   Where? What does that say about how digits 0-9 differ?
-2. Push the slider above 0.4. How many pixels survive? Could a model
+1. Where in the image do the most label-correlated pixels sit? What
+   does that say about how digits 0-9 differ?
+2. Push the slider to 0.2. How many pixels survive? Could a model
    actually classify with that few features?
 3. Compare the highlight pattern to the variance map from
    explore_04_useless_pixels.py. High-variance != high-correlation.
@@ -27,7 +29,7 @@ import matplotlib.pyplot as plt
 from matplotlib.widgets import Slider, Button
 from sklearn.datasets import load_digits
 
-if "agg" in plt.get_backend().lower():
+if plt.get_backend().lower() == "agg":
     print("ERROR: Non-interactive matplotlib backend detected.")
     print("Run from a normal terminal: python explore_08_pixel_importance.py")
     sys.exit(1)
@@ -37,7 +39,8 @@ df = pd.DataFrame(digits.data, columns=[f"pixel_{i}" for i in range(64)])
 df["target"] = digits.target
 
 # correlation of each pixel with the (numeric) label
-correlations = df.corr()["target"].drop("target").abs().values  # (64,)
+# (three pixels are 0 in every image: their correlation is undefined, count it as 0)
+correlations = df.corr()["target"].drop("target").abs().fillna(0).values  # (64,)
 corr_grid = correlations.reshape(8, 8)
 mean_image = digits.images.mean(axis=0)
 
@@ -49,7 +52,7 @@ for rank, idx in enumerate(order[:5], 1):
           f"|corr| = {correlations[int(idx)]:.3f}")
 
 fig = plt.figure(figsize=(11, 5.5))
-fig.suptitle("Pixel Importance — drag the slider to highlight signal pixels",
+fig.suptitle("Pixel Importance — drag the slider to highlight correlated pixels",
              fontsize=12)
 
 ax_avg = fig.add_axes([0.05, 0.30, 0.27, 0.55])
@@ -84,7 +87,7 @@ def redraw(threshold):
     overlay[..., 1] = 0.85  # green
     overlay[..., 3] = keep * 0.75  # alpha mask
     ax_overlay.imshow(overlay)
-    ax_overlay.set_title(f"signal pixels = {n_keep} / 64")
+    ax_overlay.set_title(f"pixels at or above = {n_keep} / 64")
     ax_overlay.axis("off")
     fig.canvas.draw_idle()
 
@@ -109,9 +112,11 @@ redraw(0.15)
 plt.show()
 
 print()
-print("Takeaway: feature importance is the same idea whether you're")
+print("Takeaway: ranking features is the same idea whether you're")
 print("looking at pixel positions, network packet fields, or sensor")
-print("readings. Some columns carry signal, most don't. A good first")
-print("step on any dataset is to ask 'which features actually matter?'")
+print("readings. A good first step on any dataset is to ask 'which")
+print("features actually matter?' Correlation gives a first hint. It")
+print("misses links that are not a straight line, so do not drop a")
+print("column only because its correlation is low.")
 print()
 print("Next: explore_09_model_eye_view.py")

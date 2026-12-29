@@ -306,22 +306,22 @@ While this session focuses on how competitors position their AI, it's equally im
 | Layer | Product | What It Does | AI Under the Hood |
 |-------|---------|-------------|-------------------|
 | Threat Intelligence | ThreatCloud AI | Real-time threat verdicts across all enforcement points | Gradient-boosted trees for malware classification, deep learning for zero-day detection, NLP for phishing |
-| AI Governance | Workforce AI Security | Monitors and governs employee AI tool usage | NLP content classification, sensitive data detection, application fingerprinting |
-| AI Application Security | AI Guardrails | Protects LLM applications against prompt injection, jailbreaks | NLP classifiers, semantic embedding analysis, pattern matching |
-| AI Agent Security | AI Agent Security | Secures autonomous AI agents and MCP tool access | Behavioural analysis, anomaly detection on agent invocations |
+| AI Governance | Workforce AI Security | Monitors and governs employee AI tool usage | Pattern rules and AI classification for sensitive data, policy actions per user, application and data type |
+| AI Application Security | AI Guardrails | Protects LLM applications against prompt injection, jailbreaks | Machine learning and language models with rule-based filters |
+| AI Agent Security | AI Agent Security | Secures autonomous AI agents and MCP tool access | Agent discovery, risk rating of each agent, AI Guardrails as the runtime layer (early access release) |
 
 ### How to Position Against Each Competitor
 
 | Competitor Claim | Our Response |
 |-----------------|-------------|
-| "CrowdStrike Charlotte AI is the most advanced security copilot" | "Charlotte is an investigation assistant — it helps analysts ask questions faster. It doesn't govern employee AI usage, protect LLM applications, or secure AI agents. Our AI Security suite covers all three." |
-| "Microsoft Copilot for Security uses GPT-4 for threat analysis" | "Copilot for Security is Microsoft-only — it doesn't cover ChatGPT, Claude, or open-source models. Workforce AI Security governs ALL AI tools, not just Microsoft's." |
-| "Palo Alto XSIAM uses AI for autonomous SOC operations" | "XSIAM automates SOC workflows — but who secures the AI agents doing the automating? AI Agent Security provides the governance layer for autonomous AI operations." |
-| "Darktrace uses unsupervised AI to detect unknown threats" | "Darktrace detects network anomalies — a different problem. We're talking about securing the AI tools and applications themselves. Workforce AI Security + AI Guardrails is a new category they don't play in." |
+| "CrowdStrike Charlotte AI is the most advanced security copilot" | "Charlotte is an investigation assistant — it helps analysts ask questions faster. Governing employee AI usage, protecting LLM applications and securing AI agents are different jobs. Our AI Security suite covers all three. CrowdStrike has Falcon Guardian for AI security, so compare that product, not Charlotte." |
+| "Microsoft Copilot for Security uses GPT-4 for threat analysis" | "Copilot for Security helps analysts investigate. Governing employee AI use is a different job: that is Microsoft Purview, which also covers ChatGPT, Claude and Gemini. Let's compare the details: billing for AI apps of other companies, devices that are not onboarded, and the AI apps you build yourself." |
+| "Palo Alto XSIAM uses AI for autonomous SOC operations" | "XSIAM automates SOC workflows — but who secures the AI agents doing the automating? AI Agent Security finds the agents on the platforms you connect and rates the risk of each one. Palo Alto Networks sells agent security too (Prisma AIRS), so compare the details." |
+| "Darktrace uses unsupervised AI to detect unknown threats" | "Detecting network anomalies is a different problem from securing the AI tools and applications themselves. For that, Darktrace has sold a separate product, [Darktrace / SECURE AI](https://www.darktrace.com/products/secure-ai), since September 2026. Compare that product with Workforce AI Security and AI Agent Security, detail by detail." |
 
 ### The Key Differentiator
 
-After completing this program, you can do something no competitor's SE can: explain how AI actually works — classification, embeddings, retrieval, neural networks — and connect it directly to how our products use those techniques. That technical depth is the ultimate competitive advantage.
+After completing this program, you can do something many SEs cannot: explain how AI actually works — classification, embeddings, retrieval, neural networks — and connect it to the problems our products solve. That technical depth is a real competitive advantage.
 
 ---
 

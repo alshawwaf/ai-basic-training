@@ -63,7 +63,7 @@ for r in results:
 
 <div class="card">
     <h3>Evaluating Retrieval Quality</h3>
-    <p>Before connecting retrieval to an LLM, verify that the right chunks come back for your expected queries:</p>
+    <p>Before connecting retrieval to an LLM, verify that the right chunks come back for your expected queries. The scores can be low: compare them inside one query, and look at the rank:</p>
     <table class="info-table">
         <thead><tr><th>Test query</th><th>Expected top chunk</th><th>Pass?</th></tr></thead>
         <tbody>
@@ -79,7 +79,7 @@ for r in results:
 {% block security %}
 <div class="security-callout">
     <strong>Cybersecurity tie-in:</strong> Retrieval is the most critical component of a RAG security assistant.
-    If the wrong chunk is retrieved, the LLM will confidently generate an answer based on irrelevant context --
+    If the wrong chunk is retrieved, the LLM may generate a confident answer from irrelevant context --
     potentially giving incorrect remediation advice during an active incident. Always evaluate retrieval quality
     independently before trusting the full pipeline. A wrong answer from a trusted tool is more dangerous than
     no answer at all.

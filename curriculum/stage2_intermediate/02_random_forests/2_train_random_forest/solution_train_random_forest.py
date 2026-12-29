@@ -11,60 +11,41 @@ from sklearn.ensemble import RandomForestClassifier
 from sklearn.model_selection import train_test_split
 from sklearn.metrics import accuracy_score, classification_report
 
+# ── Generate synthetic PE file features (same block as in the lab) ───────────
 np.random.seed(42)
-
-# ── Generate synthetic PE file features (self-contained) ─────────────────────
-n = 3000
-
-def make_pe_features(n_samples, malware=False):
-    if malware:
-        return {
-            'file_entropy':       np.random.normal(7.2, 0.5, n_samples).clip(4, 8),
-            'num_sections':       np.random.poisson(6, n_samples).clip(2, 20),
-            'num_imports':        np.random.poisson(15, n_samples).clip(0, 60),
-            'num_exports':        np.random.poisson(2, n_samples).clip(0, 20),
-            'has_debug_info':     np.random.binomial(1, 0.05, n_samples),
-            'virtual_size_ratio': np.random.normal(3.5, 1, n_samples).clip(1, 10),
-            'uses_network_dlls':  np.random.binomial(1, 0.75, n_samples),
-            'uses_crypto_dlls':   np.random.binomial(1, 0.60, n_samples),
-            'file_size_kb':       np.random.lognormal(7, 1.5, n_samples).clip(10, 20000),
-            'code_section_size':  np.random.lognormal(9, 1, n_samples).clip(100, 500000),
-            'suspicious_strings': np.random.poisson(8, n_samples).clip(0, 40),
-            'has_valid_signature':np.random.binomial(1, 0.08, n_samples),
-            'packer_detected':    np.random.binomial(1, 0.65, n_samples),
-        }
-    else:
-        return {
-            'file_entropy':       np.random.normal(5.5, 0.8, n_samples).clip(2, 7.5),
-            'num_sections':       np.random.poisson(4, n_samples).clip(1, 8),
-            'num_imports':        np.random.poisson(80, n_samples).clip(10, 250),
-            'num_exports':        np.random.poisson(30, n_samples).clip(0, 150),
-            'has_debug_info':     np.random.binomial(1, 0.60, n_samples),
-            'virtual_size_ratio': np.random.normal(1.2, 0.3, n_samples).clip(0.8, 3),
-            'uses_network_dlls':  np.random.binomial(1, 0.30, n_samples),
-            'uses_crypto_dlls':   np.random.binomial(1, 0.20, n_samples),
-            'file_size_kb':       np.random.lognormal(9, 1.2, n_samples).clip(50, 200000),
-            'code_section_size':  np.random.lognormal(11, 1, n_samples).clip(1000, 10000000),
-            'suspicious_strings': np.random.poisson(1, n_samples).clip(0, 5),
-            'has_valid_signature':np.random.binomial(1, 0.80, n_samples),
-            'packer_detected':    np.random.binomial(1, 0.05, n_samples),
-        }
-
-malware_df = pd.DataFrame(make_pe_features(n // 2, malware=True))
-malware_df['label'] = 1
-benign_df  = pd.DataFrame(make_pe_features(n // 2, malware=False))
-benign_df['label']  = 0
-
-df = pd.concat([malware_df, benign_df], ignore_index=True).sample(frac=1, random_state=42)
-
-feature_cols = [c for c in df.columns if c != 'label']
-X = df[feature_cols].astype(float)
+n = 8000
+# Shared "build style" of each file: it moves entropy, virtual size and code size together
+style = np.random.normal(0, 1, n)
+s_ben, s_mal = style[:n//2], style[n//2:]
+benign = pd.DataFrame({
+    'file_entropy': (5.7 + 0.75*s_ben + np.random.normal(0, 0.25, n//2)).clip(3, 8),
+    'num_sections': np.random.poisson(4, n//2).clip(2, 15),
+    'num_imports': np.random.normal(80, 30, n//2).clip(0, 200).astype(int),
+    'has_packer_sig': (np.random.rand(n//2) < 0.05).astype(int),
+    'virtual_size_ratio': (1.6 + 0.55*s_ben + np.random.normal(0, 0.2, n//2)).clip(0.5, 8),
+    'code_section_size': (50000 + 19000*s_ben + np.random.normal(0, 6000, n//2)).clip(500, 200000).astype(int),
+    'import_entropy': np.random.normal(4.2, 0.8, n//2).clip(0.5, 6),
+    'label': 0
+})
+malware = pd.DataFrame({
+    'file_entropy': (6.7 + 0.75*s_mal + np.random.normal(0, 0.25, n//2)).clip(3, 8),
+    'num_sections': np.random.poisson(5, n//2).clip(2, 15),
+    'num_imports': np.random.normal(55, 30, n//2).clip(0, 200).astype(int),
+    'has_packer_sig': (np.random.rand(n//2) < 0.68).astype(int),
+    'virtual_size_ratio': (2.3 + 0.55*s_mal + np.random.normal(0, 0.2, n//2)).clip(0.5, 8),
+    'code_section_size': (35000 + 19000*s_mal + np.random.normal(0, 6000, n//2)).clip(500, 200000).astype(int),
+    'import_entropy': np.random.normal(3.6, 0.8, n//2).clip(0.5, 6),
+    'label': 1
+})
+df = pd.concat([benign, malware], ignore_index=True)
+# Label noise: about 15% of the files carry the wrong verdict, as can happen in real feeds
+wrong = np.random.rand(n) < 0.15
+df.loc[wrong, 'label'] = 1 - df.loc[wrong, 'label']
+df = df.sample(frac=1, random_state=42)
+FEATURES = ['file_entropy', 'num_sections', 'num_imports', 'has_packer_sig',
+            'virtual_size_ratio', 'code_section_size', 'import_entropy']
+X = df[FEATURES]
 y = df['label']
-
-# Add per-feature Gaussian noise so classes overlap (otherwise everything scores 1.000).
-rng = np.random.default_rng(13)
-X = X + rng.normal(0, X.std(axis=0).values * 1.4, X.shape)
-
 X_train, X_test, y_train, y_test = train_test_split(
     X, y, test_size=0.2, random_state=42, stratify=y
 )
@@ -143,14 +124,14 @@ results_df['p_malware']  = proba
 benign_results = results_df[results_df['true_label'] == 0].sort_values('p_malware', ascending=False)
 print("Top 5 false positives (benign files the model thinks are malware):")
 for i, (_, row) in enumerate(benign_results.head(5).iterrows()):
-    print(f"  {i+1}. entropy={row['file_entropy']:.1f}, packer={int(row['packer_detected'])}, "
-          f"signature={int(row['has_valid_signature'])}, P(malware)={row['p_malware']:.3f}")
+    print(f"  {i+1}. entropy={row['file_entropy']:.2f}, packer={int(row['has_packer_sig'])}, "
+          f"vsize_ratio={row['virtual_size_ratio']:.1f}, P(malware)={row['p_malware']:.3f}")
 
 # Top 5 hard-to-detect malware: actual malware with lowest P(malware)
 malware_results = results_df[results_df['true_label'] == 1].sort_values('p_malware', ascending=True)
 print("\nTop 5 hardest-to-detect malware (lowest P(malware) among actual malware):")
 for i, (_, row) in enumerate(malware_results.head(5).iterrows()):
-    print(f"  {i+1}. entropy={row['file_entropy']:.1f}, packer={int(row['packer_detected'])}, "
-          f"signature={int(row['has_valid_signature'])}, P(malware)={row['p_malware']:.3f}")
+    print(f"  {i+1}. entropy={row['file_entropy']:.2f}, packer={int(row['has_packer_sig'])}, "
+          f"vsize_ratio={row['virtual_size_ratio']:.1f}, P(malware)={row['p_malware']:.3f}")
 
 print("\n--- Exercise 2 complete. Move to ../3_feature_importance/solution_feature_importance.py ---")

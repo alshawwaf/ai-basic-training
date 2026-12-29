@@ -21,7 +21,7 @@
     <div class="btn-group">
         <button class="btn btn-sm" onclick="setScenario(5, 0)">Balanced</button>
         <button class="btn btn-sm" onclick="setScenario(5, 50)">Mild imbalance</button>
-        <button class="btn btn-sm" onclick="setScenario(5, 85)">Real-world security</button>
+        <button class="btn btn-sm" onclick="setScenario(5, 85)">Strong imbalance</button>
         <button class="btn btn-sm" onclick="setScenario(5, 95)">Extreme (needle in haystack)</button>
     </div>
 
@@ -35,7 +35,7 @@
 {% block security %}
 <div class="security-callout">
     <strong>Cybersecurity tie-in:</strong> In real-world security data, attacks are the rare class.
-    99.9% of traffic is normal. A model that says "normal" every time gets 99.9% accuracy — but
+    Suppose 99.9% of traffic is normal. A model that says "normal" every time gets 99.9% accuracy — but
     catches zero attacks. This is why class balance matters.
 </div>
 {% endblock %}
@@ -62,7 +62,8 @@
         const majority = Math.max(...counts);
         const minority = Math.min(...counts);
         const ratio = majority / minority;
-        const naiveAcc = majority / counts.reduce((a, b) => a + b, 0);
+        // Accuracy of a detector for this digit that always answers "no"
+        const naiveAcc = 1 - counts[cls] / counts.reduce((a, b) => a + b, 0);
 
         // Render bars
         const barsEl = document.getElementById('balance-bars');
@@ -82,12 +83,12 @@
 
         document.getElementById('balance-info').innerHTML =
             `Imbalance ratio: <strong>${ratio.toFixed(1)}:1</strong>` +
-            (ratio > 10 ? ` — that's extreme!` : '');
+            (ratio > 10 ? ` — that's severe!` : '');
 
         const warnEl = document.getElementById('balance-warn');
         if (ratio > 5) {
             warnEl.innerHTML =
-                `A lazy model that always guesses the majority class gets <strong>${(naiveAcc * 100).toFixed(0)}%</strong> accuracy — while catching <strong>0%</strong> of digit ${cls}.`;
+                `A lazy detector that always says "not a ${cls}" gets <strong>${(naiveAcc * 100).toFixed(1)}%</strong> accuracy — while catching <strong>0%</strong> of digit ${cls}.`;
             warnEl.classList.remove('hidden');
             if (ratio > 20) warnEl.classList.add('pulse');
             else warnEl.classList.remove('pulse');

@@ -21,7 +21,7 @@ Walk through the pipeline:
 | 3. Retrieve | The user's question is embedded and matched to the closest chunks; the model gets the documents they come from | "We find the documents most relevant to the question" |
 | 4. Generate | The LLM answers using only the retrieved documents as context | "The AI writes an answer grounded in your actual docs — not its training data" |
 
-> "The key insight: the LLM never answers from memory. It only uses what we retrieve. That's what eliminates hallucination."
+> "The key insight: the LLM is told to use only what we retrieve, and to name its source. That lowers the risk of hallucination, and you can check every answer against the document."
 
 ## Live Demo (1:30 - 4:00)
 
@@ -35,7 +35,7 @@ What is credential dumping and how do I detect it?
 **Talking points:**
 - Point out that the answer pulls indicators from the credential dumping guide — LSASS access, SAM export, DCSync.
 - Highlight that it includes specific Sysmon event IDs and MITRE technique IDs.
-- Note: "Every fact in this answer traces back to a document your team wrote."
+- Note: "You can check every fact in this answer against the document it names."
 
 ### Query 2: Runbook-style response
 
@@ -70,15 +70,15 @@ How do I detect SQL injection attacks?
 
 **Talking points:**
 - The assistant should say that it has no general guidance. The corpus covers SQL injection only for one product, MOVEit, so it may show those indicators.
-- "This is a feature, not a bug. The system knows what it knows and what it doesn't. It won't make something up."
+- "This is a feature, not a bug. The system knows what it knows and what it doesn't. It is told to say so instead of making something up."
 
 ## Value and Next Steps (4:00 - 5:00)
 
-> "What you've just seen is a working prototype built on five detection guides. Now imagine this loaded with your full runbook library — hundreds of documents covering every alert type your SOC handles.
+> "What you've just seen is a working prototype built on 31 documents: CVE advisories, threat actor profiles, runbooks and detection guides. Now imagine this loaded with your full runbook library — hundreds of documents covering every alert type your SOC handles.
 >
 > To scale this to production, the path looks like this:
 > 1. **Expand the corpus** — add your runbooks, threat intel, and compliance docs.
 > 2. **Add a vector database** — swap the in-memory search for something like Chroma or Qdrant for persistent, fast retrieval.
-> 3. **Deploy internally** — this can run entirely on-premise. No data leaves your network. With Ollama, it can even run air-gapped.
+> 3. **Deploy internally** — with a local model through Ollama this can run entirely on-premise, even air-gapped. Then no data leaves your network.
 >
 > The assistant gets smarter every time your team writes a new runbook. Your documentation becomes a living, queryable knowledge base."

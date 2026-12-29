@@ -62,8 +62,8 @@
 <div class="security-callout">
     <strong>Cybersecurity tie-in:</strong> Now imagine a network intrusion model.
     Instead of pixel values, it receives:<br>
-    <code>[1048576, 443, 2.4, 14, 0, 3, 1, 0.87, 2048, ...]</code><br>
-    bytes_sent, dest_port, duration, packets, flags, protocol, is_encrypted, entropy, payload_size...
+    <code>[1048576, 443, 2.4, 1024, 0, 3, 1, 0.87, 1024, ...]</code><br>
+    bytes_sent, dest_port, duration, packets, rst_flags, syn_flags, fin_flags, entropy, packet_size...
     <br>Same idea. Different domain. <strong>Just numbers in a row.</strong>
 </div>
 {% endblock %}

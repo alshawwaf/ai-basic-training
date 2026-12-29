@@ -50,12 +50,12 @@ QUIZ = [
         "q": "You train a phishing detector with <code>batch_size=1024</code> on 10,000 samples (~10 updates per epoch). What's the likely problem?",
         "options": [
             "Nothing &mdash; bigger batches always help",
-            "Very smooth gradients that may converge to a sharp minimum that generalises poorly; few updates per epoch reduces variety; try batch_size=32 or 64 for noisier gradients that escape sharp minima",
+            "Very few weight updates: after the same number of epochs the model has learned much less, and its smooth gradients may settle in a sharp minimum that generalises poorly; try batch_size=32 or 64",
             "The model will train too slowly",
             "scikit-learn won't allow it",
         ],
         "answer": 1,
-        "explanation": "Tiny batch counts per epoch produce very smooth gradients that find <em>sharp minima</em> &mdash; areas of low training loss but poor generalisation. Smaller batches add gradient noise that helps the model escape sharp minima and find <strong>flatter, better-generalising</strong> ones.",
+        "explanation": "With a fixed number of epochs, fewer updates mean <strong>undertraining</strong>: in the lab, 30 epochs reach about 0.90 with batch size 32 (1,500 updates), but about 0.73 with the full batch (30 updates). Smaller batches also add gradient noise that can help the model find <strong>flatter, better-generalising</strong> minima.",
     },
     {
         "q": "Your grid search tests <strong>3 widths &times; 3 depths &times; 3 learning rates &times; 3 batch sizes = 81 models</strong>, each taking 2 minutes. What's a faster alternative that often finds equally good hyperparameters?",
@@ -93,7 +93,7 @@ CHALLENGES = {
     },
     2: {
         "q": "You train a phishing detector with batch_size=1024 on 10,000 samples. That is only ~10 gradient updates per epoch. What problem might this cause, and what batch size would you try instead?",
-        "a": "With only 10 updates per epoch, the gradient is very <strong>smooth but may converge to a sharp minimum</strong> that generalises poorly. The model also sees very little variety per update. Try <strong>batch_size=32 or 64</strong> — giving 156-312 updates per epoch. The noisier gradients help escape sharp minima and often find <strong>flatter minima that generalise better</strong> to unseen phishing samples.",
+        "a": "With only 10 updates per epoch, the model is likely to be <strong>undertrained</strong> when training stops: it needs many more epochs to make the same number of updates. Try <strong>batch_size=32 or 64</strong>, which gives 157-313 updates per epoch. The noisier gradients can also help the model find <strong>flatter minima that generalise better</strong> to unseen phishing samples.",
     },
     3: {
         "q": "Your grid search tests 3 widths x 3 depths x 3 learning rates x 3 batch sizes = 81 models. Each takes 2 minutes to train. How long does this take, and what is a faster alternative?",

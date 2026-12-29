@@ -1,6 +1,6 @@
 # Lab — Exercise 2: Embeddings: Tokens as Vectors
 
-> Follow each step in order. Write the code into your script file as you go. By the final step you will have a complete, runnable Python script.
+> **How to use this page:** Read the [lecture](lecture.md) first. Then follow each step in order and write the code into your script file as you go. By the final step you have a complete, runnable Python script.
 
 ---
 
@@ -29,39 +29,40 @@ vocab = {
 
 ## Step 3: Build the embedding matrix
 
-Each row in this 20×4 matrix is the embedding vector for one token. Hand-crafted values make threat words (malicious, suspicious, attack) cluster together, and benign/normal cluster in the opposite direction.
+Each row in this 20×4 matrix is the embedding vector for one token. The values are hand-crafted for this lab: threat words (malicious, suspicious, attack) cluster together, network words (network, traffic, port, firewall) form a second cluster, and benign/normal point away from the threat words. The four columns stand roughly for threat level, network, allowed or blocked, and detection. In a real model a single number has no such clear meaning.
 
 Add this to your file:
 
 ```python
 embeddings = np.array([
-    [ 0.00,  0.00,  0.00,  0.00],  # <UNK>
-    [ 0.10, -0.20,  0.05,  0.10],  # the
-    [ 0.70,  0.20, -0.30,  0.60],  # network
-    [ 0.65,  0.25, -0.25,  0.55],  # connection
-    [ 0.08, -0.15,  0.03,  0.08],  # is
-    [ 0.90,  0.10, -0.50,  0.75],  # suspicious
-    [ 0.92,  0.08, -0.52,  0.78],  # malicious
-    [-0.85, -0.10,  0.48, -0.70],  # benign
-    [ 0.60,  0.40, -0.20,  0.50],  # port
-    [ 0.75,  0.35, -0.40,  0.65],  # scan
-    [ 0.55,  0.45, -0.15,  0.45],  # firewall
-    [ 0.50,  0.30, -0.10,  0.40],  # blocked
-    [-0.45, -0.25,  0.08, -0.35],  # allowed
-    [ 0.60,  0.35, -0.18,  0.50],  # traffic
-    [ 0.80,  0.20, -0.45,  0.70],  # alert
-    [ 0.65,  0.30, -0.28,  0.55],  # endpoint
-    [ 0.72,  0.18, -0.38,  0.62],  # detected
-    [ 0.93,  0.05, -0.55,  0.80],  # attack
-    [-0.80, -0.08,  0.45, -0.65],  # normal
-    [ 0.00,  0.01,  0.00,  0.00],  # <EOS>
+    [ 0.00,  0.00,  0.00,  0.00], # <UNK>
+    [-0.06, -0.01, -0.01,  0.07], # the
+    [ 0.20,  0.90,  0.10,  0.30], # network
+    [ 0.15,  0.85,  0.20,  0.20], # connection
+    [-0.05, -0.01, -0.01,  0.06], # is
+    [ 0.85,  0.30, -0.40,  0.70], # suspicious
+    [ 0.90,  0.25, -0.50,  0.65], # malicious
+    [-0.70,  0.10,  0.60, -0.30], # benign
+    [ 0.10,  0.80,  0.30,  0.20], # port
+    [ 0.40,  0.70,  0.50,  0.60], # scan
+    [ 0.05,  0.85, -0.20,  0.40], # firewall
+    [ 0.10,  0.50, -0.60,  0.30], # blocked
+    [-0.10,  0.50,  0.60, -0.10], # allowed
+    [ 0.15,  0.80,  0.10,  0.25], # traffic
+    [ 0.60,  0.40,  0.20,  0.85], # alert
+    [ 0.30,  0.50,  0.10,  0.50], # endpoint
+    [ 0.50,  0.30,  0.40,  0.80], # detected
+    [ 0.95,  0.40, -0.30,  0.50], # attack
+    [-0.50,  0.20,  0.50, -0.20], # normal
+    [ 0.00,  0.00,  0.00,  0.00], # <EOS>
 ])
 
 print("Embedding matrix shape:", embeddings.shape)
 ```
 
 Run your file. You should see:
-```
+
+```text
 Embedding matrix shape: (20, 4)
 ```
 
@@ -70,8 +71,6 @@ Embedding matrix shape: (20, 4)
 ## Step 4: Look up embeddings for individual words
 
 The `get_embedding` function converts a word to its ID and returns the corresponding row of the embedding matrix.
-
-Add this to your file:
 
 ```python
 def get_embedding(word):
@@ -84,31 +83,30 @@ for word in ["malicious", "benign", "attack"]:
     print(f"  {word:<10}: {vec}")
 ```
 
-Run your file. You should see:
-```
+Output:
+
+```text
 Word embeddings:
-  malicious : [ 0.92  0.08 -0.52  0.78]
-  benign    : [-0.85 -0.10  0.48 -0.70]
-  attack    : [ 0.93  0.05 -0.55  0.80]
+  malicious : [ 0.9   0.25 -0.5   0.65]
+  benign    : [-0.7  0.1  0.6 -0.3]
+  attack    : [ 0.95  0.4  -0.3   0.5 ]
 ```
 
 ---
 
 ## Step 5: Compute cosine similarity
 
-Cosine similarity measures the angle between two vectors: +1 means identical direction (same meaning), -1 means opposite, 0 means unrelated. Threat words should score near +1 with each other and near -1 with benign/normal words.
-
-Add this to your file:
+Cosine similarity measures the angle between two vectors: +1 means identical direction (same meaning), -1 means opposite, 0 means unrelated. Threat words should score near +1 with each other and clearly below 0 with benign/normal words. The tiny `1e-8` prevents a division by zero for `<UNK>`, whose vector is all zeros.
 
 ```python
 def cosine_sim(a, b):
-    return np.dot(a, b) / (np.linalg.norm(a) * np.linalg.norm(b))
+    return np.dot(a, b) / (np.linalg.norm(a) * np.linalg.norm(b) + 1e-8)
 
 pairs = [
     ("malicious", "suspicious"),
     ("malicious", "benign"),
-    ("firewall",  "traffic"),
-    ("the",       "attack"),
+    ("firewall", "traffic"),
+    ("the", "attack"),
 ]
 
 print("\nCosine similarities:")
@@ -117,22 +115,23 @@ for w1, w2 in pairs:
     print(f"  {w1:<10} vs {w2:<10} : {score:.4f}")
 ```
 
-Run your file. You should see (approximate values):
-```
+Run your file. You should see:
+
+```text
 Cosine similarities:
-  malicious  vs suspicious  : 0.9957
-  malicious  vs benign      : -0.9991
-  firewall   vs traffic     : 0.9981
-  the        vs attack      : 0.2341
+  malicious  vs suspicious : 0.9946
+  malicious  vs benign     : -0.9080
+  firewall   vs traffic    : 0.9308
+  the        vs attack     : -0.2082
 ```
+
+The two pairs that belong together score above 0.9 and the opposites score -0.91. "the" and "attack" have nothing to do with each other, so their score is much closer to 0.
 
 ---
 
-## Step 6: Find most similar words (Bonus Task 4)
+## Step 6: Find most similar words (bonus)
 
 This function computes cosine similarity between a query word and every word in the vocabulary, then returns the top N matches. Special tokens and the query itself are excluded.
-
-Add this to your file:
 
 ```python
 def most_similar(query_word, top_n=5):
@@ -146,27 +145,43 @@ def most_similar(query_word, top_n=5):
     scores.sort(key=lambda x: x[1], reverse=True)
     return scores[:top_n]
 
-print(f"\nTop 5 words most similar to 'attack':")
-for rank, (word, score) in enumerate(most_similar("attack"), 1):
-    print(f"  {rank}. {word:<12} {score:.4f}")
+for query in ["attack", "network"]:
+    print(f"\nTop 5 words most similar to '{query}':")
+    for rank, (word, score) in enumerate(most_similar(query), 1):
+        print(f"  {rank}. {word:<12} {score:.4f}")
 
-print("\n--- Exercise 2 complete. Move to 03_attention.py ---")
+print("\n--- Exercise 2 complete. Next: Exercise 3, attention ---")
 ```
 
-Run your file. You should see:
-```
+Output:
+
+```text
 Top 5 words most similar to 'attack':
-  1. malicious     0.9993
-  2. suspicious    0.9957
-  3. alert         0.9946
-  4. scan          0.9935
-  5. detected      0.9927
+  1. suspicious   0.9758
+  2. malicious    0.9714
+  3. alert        0.8165
+  4. endpoint     0.7685
+  5. detected     0.6920
 
---- Exercise 2 complete. Move to 03_attention.py ---
+Top 5 words most similar to 'network':
+  1. traffic      0.9993
+  2. connection   0.9884
+  3. port         0.9642
+  4. firewall     0.9334
+  5. endpoint     0.8874
+
+--- Exercise 2 complete. Next: Exercise 3, attention ---
 ```
+
+The two lists show the two clusters. "attack" has the other two threat words on top and "network" has the network words on top. Only "endpoint" appears in both, because its vector lies between the clusters.
 
 ---
 
 ## Your completed script
 
-At this point your file contains all the working code. Compare it against the matching solution file (`solution_embeddings.py`) if anything looks different.
+At this point your file contains all the working code. If anything looks different, compare it with [solution_embeddings.py](solution_embeddings.py). The solution uses the same data and prints the same lines, with a heading above each task.
+
+**Next step**
+
+- [Exercise 3: Attention: Which Words Matter to Which](../3_attention/lecture.md)
+- Back to the [lesson index](../README.md)

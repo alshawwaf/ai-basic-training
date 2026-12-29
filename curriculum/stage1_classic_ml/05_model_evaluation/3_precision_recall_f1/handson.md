@@ -31,7 +31,7 @@ from sklearn.metrics import (precision_score, recall_score, f1_score,
 
 ## Step 3: Set up the dataset
 
-This code creates the data for this exercise. Add it after the imports:
+This code creates the data for this exercise. Attack traffic overlaps with benign traffic, and 20 of the 10,000 labels are wrong, as in real alert data. All five labs of this lesson use the same data. Add the code after the imports:
 
 ```python
 np.random.seed(42)
@@ -42,12 +42,15 @@ benign_data = np.column_stack([
     np.random.poisson(3, n_benign)
 ])
 attack_data = np.column_stack([
-    np.random.normal(80, 30, n_attack),
-    np.random.normal(500, 300, n_attack),
-    np.random.poisson(30, n_attack)
+    np.random.normal(18, 6, n_attack),
+    np.random.normal(2800, 1200, n_attack),
+    np.random.poisson(8, n_attack)
 ])
 X = np.vstack([benign_data, attack_data])
 y = np.array([0]*n_benign + [1]*n_attack)
+# 20 labels are wrong, as in real alert data: 10 benign events logged as attack, 10 attacks as benign
+y[:10] = 1
+y[-10:] = 0
 idx = np.random.permutation(len(y))
 X, y = X[idx], y[idx]
 X_train, X_test, y_train, y_test = train_test_split(
@@ -73,7 +76,7 @@ print("=" * 60)
 dummy = DummyClassifier(strategy='most_frequent').fit(X_train, y_train)
 lr    = LogisticRegression(max_iter=1000, random_state=42).fit(X_tr_sc, y_train)
 dt    = DecisionTreeClassifier(max_depth=5, random_state=42).fit(X_train, y_train)
-#
+
 models_and_preds = [
     ("DummyClassifier",     dummy.predict(X_test)),
     ("LogisticRegression",  lr.predict(X_te_sc)),
@@ -89,20 +92,22 @@ for name, y_pred in models_and_preds:
 ```
 
 Run your file. You should see:
+
+```text
+Model                     Precision  Recall      F1
+-------------------------------------------------------
+DummyClassifier               0.000   0.000   0.000
+LogisticRegression            0.928   0.770   0.842
+DecisionTree                  0.878   0.790   0.832
 ```
-Model                   Precision  Recall     F1
-DummyClassifier             0.000   0.000  0.000
-LogisticRegression          ~0.857  ~0.720 ~0.783
-DecisionTree                ~0.812  ~0.780 ~0.796
-```
+
+> **Two models, two profiles:** LogisticRegression raises more trustworthy alerts (precision 0.928 against 0.878). The tree catches slightly more attacks (recall 0.790 against 0.770). The dummy scores zero on all three metrics, although its accuracy is 0.950.
 
 ---
 
 ## Step 5: Full Classification Report for LogisticRegression
 
-Print the full classification_report for LogisticRegression. Then answer in print statements: a) Which metric would you focus on to catch every attack?
-
-Add this to your file:
+Print the full classification_report for LogisticRegression. Then answer in print statements: a) Which metric would you focus on to catch every attack? b) Which one to minimise false alarms?
 
 ```python
 print("\n" + "=" * 60)
@@ -114,12 +119,18 @@ print("To catch every attack: optimise RECALL for attack class")
 print("To minimise false alarms: optimise PRECISION for attack class")
 ```
 
-Run your file. You should see:
-```
-precision  recall  f1-score  support
-benign          ~0.994   ~0.994    ~0.994     1900
-attack          ~0.857   ~0.720    ~0.783      100
-accuracy                           ~0.980     2000
+```text
+              precision    recall  f1-score   support
+
+      benign       0.99      1.00      0.99      1900
+      attack       0.93      0.77      0.84       100
+
+    accuracy                           0.99      2000
+   macro avg       0.96      0.88      0.92      2000
+weighted avg       0.98      0.99      0.98      2000
+
+To catch every attack: optimise RECALL for attack class
+To minimise false alarms: optimise PRECISION for attack class
 ```
 
 ---
@@ -127,8 +138,6 @@ accuracy                           ~0.980     2000
 ## Step 6: Precision-Recall vs Threshold
 
 For LogisticRegression, compute precision and recall at thresholds: [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9] Plot both as lines with threshold on the x-axis.
-
-Add this to your file:
 
 ```python
 print("\n" + "=" * 60)
@@ -154,13 +163,13 @@ plt.grid(True, alpha=0.3)
 plt.show()
 ```
 
+The two lines cross. As the threshold rises from 0.1 to 0.9, precision climbs from 0.617 to 0.984 and recall falls from 0.920 to 0.600. You cannot have both: every threshold is a choice. Lab 5 prints the full table.
+
 ---
 
 ## Step 7: TASK 4 (BONUS) — F2 Score
 
 Compute the F2 score (beta=2) for each model. F2 weights recall twice as much as precision. Print F1 and F2 side by side for all three models.
-
-Add this to your file:
 
 ```python
 print("\n" + "=" * 60)
@@ -172,20 +181,32 @@ for name, y_pred in models_and_preds:
     f1 = f1_score(y_test, y_pred, zero_division=0)
     f2 = fbeta_score(y_test, y_pred, beta=2, zero_division=0)
     print(f"{name:25s} {f1:>7.3f} {f2:>7.3f}")
+
 # F2 is better for security tools where missing an attack
 # (low recall) is more costly than investigating a false alarm (low precision).
 ```
 
-Run your file. You should see:
+```text
+Model                          F1      F2
+------------------------------------------
+DummyClassifier             0.000   0.000
+LogisticRegression          0.842   0.797
+DecisionTree                0.832   0.806
 ```
-Model                       F1      F2
-DummyClassifier           0.000   0.000
-LogisticRegression        ~0.783  ~0.745 (F2 lower because recall isn't great)
-DecisionTree              ~0.796  ~0.789
-```
+
+F2 is lower than F1 for both models because recall is their weaker side. The ranking also flips: LogisticRegression wins on F1 and the tree wins on F2, because the tree catches two more attacks. The differences are small, so do not read them as proof that one model is better.
 
 ---
 
 ## Your completed script
 
-At this point your file contains all the working code. Compare it against the matching solution file `solution_precision_recall_f1.py` if anything looks different.
+At this point your file contains all the working code. Compare it against the matching solution file [solution_precision_recall_f1.py](solution_precision_recall_f1.py) if anything looks different.
+
+---
+
+## Where next
+
+- **Read the lecture:** [Exercise 3: Precision, Recall, and F1](lecture.md)
+- **Solution script:** [solution_precision_recall_f1.py](solution_precision_recall_f1.py)
+- **Next exercise:** [ROC Curve and AUC](../4_roc_and_auc/lecture.md)
+- **Lesson index:** [Lesson 1.5: Model Evaluation](../README.md)

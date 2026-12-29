@@ -15,7 +15,7 @@ Retrieval-Augmented Generation (RAG) is an architecture that grounds LLM respons
 | 1. Chunk | Source documents are split by section into small parts of at most 120 words; each part carries its document's title | Python text splitter |
 | 2. Embed | Each chunk is converted to a dense vector (384-dimensional) | `sentence-transformers` (`all-MiniLM-L6-v2`) |
 | 3. Retrieve | The user query is embedded and compared against all chunk vectors using cosine similarity; the 3 documents with the closest chunks are returned whole (of a document over 1,500 words, only its best chunks) | `numpy` cosine similarity |
-| 4. Generate | Retrieved documents are injected into the LLM prompt as context; the model generates an answer grounded only in those documents | Claude, GPT, or Gemini via API |
+| 4. Generate | Retrieved documents are injected into the LLM prompt as context; the prompt tells the model to answer only from those documents | Claude, GPT, or Gemini via API |
 
 ## Data Flow
 
@@ -42,8 +42,8 @@ User query
 
 | Concern | How RAG Addresses It |
 |---------|---------------------|
-| Data residency | All documents stay local. Embeddings are computed on the host machine. No data is sent to third parties for indexing. |
-| Model training | Commercial LLM APIs (Claude, GPT, Gemini) do not train on API inputs. Your documents are not absorbed into the model. |
+| Data residency | Documents and embeddings are stored on the host machine, and nothing is sent to third parties for indexing. With a cloud LLM, the question and the retrieved documents are sent to its provider for each answer. |
+| Model training | The paid APIs of Claude, GPT and Gemini do not train on your inputs by default; check the current terms of your contract. The free tier of Gemini is different: Google uses what you send to improve its products. |
 | Air-gapped deployment | Replace the cloud LLM with Ollama running a local model (e.g. Llama 3, Mistral). The entire pipeline runs offline. |
 | Access control | The retrieval layer can be extended with document-level permissions so users only retrieve documents they are authorised to see. |
 
@@ -54,5 +54,5 @@ User query
 | Vector store | In-memory numpy array | Chroma, Qdrant, or Weaviate |
 | Embedding model | `all-MiniLM-L6-v2` (384-dim) | `bge-large-en-v1.5` (1024-dim) or domain-fine-tuned model |
 | Retrieval | Cosine similarity, top-k | Hybrid search (dense + BM25) with cross-encoder reranking |
-| Corpus size | 5 documents | Thousands of runbooks, threat reports, and advisories |
+| Corpus size | 31 documents | Thousands of runbooks, threat reports, and advisories |
 | Interface | CLI | Web UI with authentication, audit logging, and citation links |

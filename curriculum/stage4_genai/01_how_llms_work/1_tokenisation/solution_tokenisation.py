@@ -31,7 +31,7 @@ vocab["<EOS>"] = 19
 
 print(f"\nVocabulary ({len(vocab)} tokens):")
 for word, token_id in vocab.items():
-    print(f"  {token_id:>3}: {word}")
+    print(f"  {token_id:2d}: {word}")
 
 
 # ============================================================
@@ -59,10 +59,9 @@ test_sentences = [
     "port scan detected on endpoint",
 ]
 
+print()
 for sentence in test_sentences:
-    ids = encode(sentence)
-    print(f'\n  "{sentence}"')
-    print(f"  -> {ids}")
+    print(f'"{sentence}" -> {encode(sentence)}')
 
 
 # ============================================================
@@ -81,18 +80,14 @@ def decode(ids):
     return " ".join(id_to_word.get(i, "<UNK>") for i in ids)
 
 
-# Round-trip test: encode then decode should recover the original words
-# (unknown words will appear as <UNK> in both directions)
-for sentence in test_sentences:
-    ids = encode(sentence)
-    reconstructed = decode(ids)
-    print(f"\n  {ids}")
-    print(f'  -> "{reconstructed}"')
-
-# Verify round-trip on a sentence with no unknown words
-clean = "the network connection is suspicious"
-round_trip_ok = decode(encode(clean)) == clean + " <EOS>"
-print(f"\n  Round-trip successful (no OOV words): {round_trip_ok}")
+# Round-trip test on a sentence with no unknown words: decode gives back the
+# original text plus the <EOS> token that encode added.
+# (The second sentence would come back with <UNK> in place of "on".)
+clean = test_sentences[0]
+encoded = encode(clean)
+decoded = decode(encoded)
+print(f'\n{encoded} -> "{decoded}"')
+print(f"Round-trip successful: {decoded == clean + ' <EOS>'}")
 
 
 # ============================================================
@@ -108,12 +103,15 @@ oov_sentence = "the ransomware encrypted all files on the endpoint"
 oov_ids = encode(oov_sentence)
 oov_decoded = decode(oov_ids)
 
-print(f'\n  Original : "{oov_sentence}"')
-print(f"  Encoded  : {oov_ids}")
-print(f'  Decoded  : "{oov_decoded}"')
-print("\n  Key insight: with a tiny vocabulary, most meaning is lost.")
-print("  Real LLMs use ~100,000 subword tokens to avoid this problem.")
-print("  Subword tokenisation (BPE) splits rare words into known pieces,")
-print('  e.g. "ransomware" -> ["ran", "som", "ware"].')
+print(f"\nOriginal : {oov_sentence}")
+print(f"Encoded : {oov_ids}")
+print(f"Decoded : {oov_decoded}")
+print("Note: ransomware, encrypted, all, files, on -> all become <UNK> (ID 0). "
+      "The model cannot distinguish between these unknown words.")
 
-print("\n--- Exercise 1 complete. Move to ../2_embeddings/solution_embeddings.py ---")
+# Real LLMs avoid this with a much larger vocabulary of subword pieces:
+# 50,257 tokens for GPT-2, about 200,000 for GPT-4o. A word that is not in the
+# vocabulary is split into pieces that are, so no text is lost. For example,
+# GPT-4o's tokeniser (o200k_base) splits "ransomware" into r + ansom + ware.
+
+print("\n--- Exercise 1 complete. Next: Exercise 2, embeddings ---")

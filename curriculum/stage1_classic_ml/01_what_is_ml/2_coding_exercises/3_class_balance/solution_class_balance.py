@@ -1,6 +1,11 @@
+import sys
 import numpy as np
 import pandas as pd
 from sklearn.datasets import load_digits
+
+# A Windows pipe cannot write "█" in its default encoding, so print UTF-8
+if hasattr(sys.stdout, "reconfigure"):
+    sys.stdout.reconfigure(encoding="utf-8")
 
 digits = load_digits()
 df = pd.DataFrame(digits.data, columns=[f"pixel_{i}" for i in range(64)])

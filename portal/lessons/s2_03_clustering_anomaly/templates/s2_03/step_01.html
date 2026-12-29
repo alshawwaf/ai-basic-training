@@ -67,6 +67,17 @@ plt.scatter(X_2d[:, 0], X_2d[:, 1],
             c=y_true, cmap='Set1', alpha=0.6, s=15)
 plt.title("True labels overlaid on PCA projection")</code></pre>
     <p>If clusters align well with true labels, K-Means has discovered the same groups that human analysts would identify. If they don't, the features may need engineering or K may be wrong.</p>
+    <p>Lab result with K=4:</p>
+    <table class="info-table">
+        <thead><tr><th>Cluster</th><th>Size</th><th>Dominant class</th><th>Purity</th><th>Attacks inside</th></tr></thead>
+        <tbody>
+            <tr><td>0</td><td>931</td><td>web</td><td>96.7%</td><td>28 port scans</td></tr>
+            <tr><td>1</td><td>832</td><td>dns</td><td>96.2%</td><td>30 DoS, 2 port scans</td></tr>
+            <tr><td>2</td><td>651</td><td>remote_admin</td><td>99.5%</td><td>none</td></tr>
+            <tr><td>3</td><td>586</td><td>file_transfer</td><td>94.9%</td><td>30 exfiltrations</td></tr>
+        </tbody>
+    </table>
+    <p>K-Means recovers the four normal behaviours. The 90 attacks are too rare to get a cluster of their own, so they join the behaviour they imitate. The cluster label alone never flags them; their distance from the centroid can.</p>
 </div>
 {% endblock %}
 

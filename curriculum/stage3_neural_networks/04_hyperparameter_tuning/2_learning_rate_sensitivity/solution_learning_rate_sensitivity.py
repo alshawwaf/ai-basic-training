@@ -7,6 +7,9 @@
 #
 # Prerequisite: pip install tensorflow scikit-learn
 
+import os
+os.environ['TF_ENABLE_ONEDNN_OPTS'] = '0'   # set before importing tensorflow: fewer differences between PCs
+
 import numpy as np
 import tensorflow as tf
 from tensorflow import keras
@@ -18,12 +21,13 @@ print("=" * 60)
 print("EXERCISE 2 — Learning Rate Sensitivity")
 print("=" * 60)
 
-np.random.seed(42)
-tf.random.set_seed(42)
+keras.utils.set_random_seed(42)                  # Python, NumPy and TensorFlow seeds
+tf.config.experimental.enable_op_determinism()   # same run, same numbers
 
 # ── Dataset setup ─────────────────────────────────────────────────────────────
 X, y = make_classification(n_samples=2000, n_features=20, n_informative=10,
-                            n_redundant=5, random_state=42)
+                            n_redundant=5, n_clusters_per_class=4,
+                            random_state=42)
 X_train, X_val, y_train, y_val = train_test_split(X, y, test_size=0.2, random_state=42)
 scaler = StandardScaler()
 X_train = scaler.fit_transform(X_train)
@@ -31,8 +35,7 @@ X_val   = scaler.transform(X_val)
 
 def build_model(learning_rate):
     """Build and compile the same architecture with a given learning rate."""
-    tf.random.set_seed(42)
-    np.random.seed(42)
+    keras.utils.set_random_seed(42)
     m = keras.Sequential([
         keras.layers.Dense(64, activation='relu', input_shape=(20,)),
         keras.layers.Dense(32, activation='relu'),
@@ -75,7 +78,9 @@ history2 = model2.fit(X_train, y_train, epochs=EPOCHS,
                       validation_data=(X_val, y_val), verbose=0)
 val_acc2 = history2.history['val_accuracy'][-1]
 print(f"lr=0.100000 | final val_accuracy: {val_acc2:.4f}")
-print(f"Loss trajectory: erratic, may spike upward mid-training")
+ups2 = (np.diff(history2.history['loss']) > 0).sum()
+print(f"Loss trajectory: went up in {ups2} of 29 epoch-to-epoch steps, "
+      f"ended at {history2.history['loss'][-1]:.2f}")
 
 # ── TASK 3 — Too small: lr = 0.00001 ─────────────────────────────────────────
 # With lr=0.00001, each step is 100x smaller than the baseline.
@@ -90,11 +95,12 @@ history3 = model3.fit(X_train, y_train, epochs=EPOCHS,
                       validation_data=(X_val, y_val), verbose=0)
 val_acc3 = history3.history['val_accuracy'][-1]
 print(f"lr=0.000010 | final val_accuracy: {val_acc3:.4f}")
-print(f"Loss trajectory: almost flat — very slow descent")
+print(f"Loss trajectory: almost flat, from "
+      f"{history3.history['loss'][0]:.2f} to {history3.history['loss'][-1]:.2f}")
 
 # ── TASK 4 (BONUS) — Compare loss trajectories ──────────────────────────────
 # Side-by-side comparison at key epochs shows how each learning rate
-# progresses. The "just right" rate (0.001) reaches low loss fastest.
+# progresses. The "just right" rate (0.001) reaches the lowest loss.
 print("\n" + "=" * 60)
 print("TASK 4 (BONUS) — Compare loss trajectories")
 print("=" * 60)
@@ -112,7 +118,7 @@ for ep in checkpoints:
     print(f"{ep+1:>7}", end="")
     for lr, h in histories.items():
         loss = h.history['loss'][ep]
-        print(f" | {loss:<14.4f}", end="")
+        print(f" | {loss:<13.4f}", end="")
     print()
 
 print(f"\nFinal val_accuracy:")

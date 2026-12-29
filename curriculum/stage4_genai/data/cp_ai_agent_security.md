@@ -2,7 +2,7 @@
 
 ## Overview
 
-AI Agent Security provides visibility, governance, and threat protection for autonomous AI agents operating within an organisation. Unlike copilots that assist human analysts, AI agents act independently — they observe their environment, reason about the next step, execute actions through tools, and evaluate results. This autonomy introduces a new class of security risks: agents with excessive permissions, unmonitored data flows, and tool access that bypasses traditional security controls.
+AI Agent Security, an early access release, discovers the AI agents that an organisation builds and deploys, rates the risk of each agent's configuration, and protects agent behaviour at runtime. Unlike copilots that assist human analysts, AI agents act independently — they observe their environment, reason about the next step, execute actions through tools, and evaluate results. This autonomy introduces a new class of security risks: agents with excessive permissions, unmonitored data flows, and tool access that bypasses traditional security controls.
 
 ## The Agent Loop
 
@@ -19,11 +19,11 @@ Each phase of this loop introduces potential security risks that AI Agent Securi
 
 | Capability | Description |
 |-----------|-------------|
-| Agent Inventory | Discovers and catalogues all AI agents running in the environment, including their identity, model, and tool bindings |
-| Invocation Monitoring | Tracks every tool call an agent makes — what was called, with what parameters, and what data was returned |
-| Data Flow Tracking | Maps the flow of sensitive data between agents, tools, and external systems to identify potential exfiltration paths |
-| Behavioural Analysis | Establishes baselines for normal agent behaviour and flags anomalous invocation patterns or privilege escalation attempts |
-| Least-Privilege Enforcement | Restricts agent tool access to the minimum required set, preventing agents from invoking capabilities beyond their intended scope |
+| Agent Inventory | Discovers agents on connected platforms (Amazon Bedrock and AgentCore, Google Cloud, Microsoft Copilot Studio, Salesforce Agentforce, n8n, Relevance AI) and records their owner, model, tools, and MCP servers |
+| Invocation Monitoring | AI Guardrails, the runtime layer, screens the prompts, tool calls, tool responses, and outputs that the application sends to the Guard API |
+| Risk Assessment | Rates each agent Critical, High, Medium, or Low from its configuration, including tools that can carry sensitive data outward and toxic combinations of capabilities |
+| Behavioural Analysis | The Dangerous Deviation detector (beta) judges each tool call against the conversation and flags data leakage, privilege escalation, or destruction that nothing in the user or system messages asked for |
+| Least-Privilege Enforcement | The Tool Allow/Deny List controls which tools an agent may call at runtime; the risk assessment reports agents with more tools or permissions than their task needs |
 
 ## Threat Landscape
 

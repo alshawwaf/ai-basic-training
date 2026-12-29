@@ -16,45 +16,72 @@ from sklearn.cluster import KMeans
 from sklearn.metrics import silhouette_score, silhouette_samples
 from sklearn.preprocessing import StandardScaler
 
-np.random.seed(42)
-
 # ── Generate network traffic dataset (self-contained) ────────────────────────
-n_per = 750
-
+np.random.seed(42)
+# 4 normal behaviours = 2910 rows (97%), 3 attack types x 30 = 90 rows (3%)
+n_web, n_dns, n_admin, n_files, n_attack = 900, 800, 650, 560, 30
 def make_full_dataset():
-    benign = pd.DataFrame({
-        'connection_rate': np.random.normal(10, 3, n_per).clip(1, 25),
-        'bytes_sent': np.random.normal(5000, 1500, n_per).clip(100, 15000),
-        'bytes_received': np.random.normal(8000, 2000, n_per).clip(100, 20000),
-        'unique_dest_ports': np.random.poisson(3, n_per).clip(1, 10),
-        'duration_seconds': np.random.normal(30, 10, n_per).clip(1, 120),
-        'failed_connections': np.random.poisson(0.5, n_per),
-        'true_label': 0})
-    port_scan = pd.DataFrame({
-        'connection_rate': np.random.normal(25, 8, n_per).clip(5, 60),
-        'bytes_sent': np.random.normal(500, 200, n_per).clip(50, 2000),
-        'bytes_received': np.random.normal(300, 100, n_per).clip(0, 1000),
-        'unique_dest_ports': np.random.normal(45, 10, n_per).clip(20, 100).astype(int),
-        'duration_seconds': np.random.normal(5, 2, n_per).clip(1, 20),
-        'failed_connections': np.random.poisson(8, n_per),
-        'true_label': 1})
-    exfil = pd.DataFrame({
-        'connection_rate': np.random.normal(8, 2, n_per).clip(1, 20),
-        'bytes_sent': np.random.normal(80000, 25000, n_per).clip(20000, 250000),
-        'bytes_received': np.random.normal(1000, 300, n_per).clip(100, 5000),
-        'unique_dest_ports': np.random.poisson(2, n_per).clip(1, 5),
-        'duration_seconds': np.random.normal(180, 60, n_per).clip(60, 600),
-        'failed_connections': np.random.poisson(0.2, n_per),
-        'true_label': 2})
-    dos = pd.DataFrame({
-        'connection_rate': np.random.normal(200, 40, n_per).clip(80, 500),
-        'bytes_sent': np.random.normal(200, 80, n_per).clip(40, 600),
-        'bytes_received': np.random.normal(100, 40, n_per).clip(0, 400),
-        'unique_dest_ports': np.random.poisson(2, n_per).clip(1, 5),
-        'duration_seconds': np.random.normal(0.5, 0.2, n_per).clip(0.1, 2),
-        'failed_connections': np.random.poisson(3, n_per),
-        'true_label': 3})
-    return pd.concat([benign, port_scan, exfil, dos],
+    web = pd.DataFrame({
+        'connection_rate': np.random.normal(12, 3, n_web).clip(1, None),
+        'bytes_sent': np.random.normal(8000, 2500, n_web).clip(100, None),
+        'bytes_received': np.random.normal(40000, 9000, n_web).clip(100, None),
+        'unique_dest_ports': np.random.poisson(4, n_web).clip(1, None),
+        'duration_seconds': np.random.normal(40, 15, n_web).clip(1, None),
+        'failed_connections': np.random.poisson(0.5, n_web),
+        'true_label': 0, 'true_class': 'web'})
+    dns = pd.DataFrame({
+        'connection_rate': np.random.normal(35, 7, n_dns).clip(1, None),
+        'bytes_sent': np.random.normal(900, 300, n_dns).clip(40, None),
+        'bytes_received': np.random.normal(2000, 700, n_dns).clip(40, None),
+        'unique_dest_ports': np.random.poisson(1, n_dns).clip(1, None),
+        'duration_seconds': np.random.normal(2, 1, n_dns).clip(0.1, None),
+        'failed_connections': np.random.poisson(0.5, n_dns),
+        'true_label': 0, 'true_class': 'dns'})
+    remote_admin = pd.DataFrame({
+        'connection_rate': np.random.normal(4, 1.5, n_admin).clip(1, None),
+        'bytes_sent': np.random.normal(12000, 4000, n_admin).clip(100, None),
+        'bytes_received': np.random.normal(15000, 5000, n_admin).clip(100, None),
+        'unique_dest_ports': np.random.poisson(2, n_admin).clip(1, None),
+        'duration_seconds': np.random.normal(260, 60, n_admin).clip(10, None),
+        'failed_connections': np.random.poisson(0.7, n_admin),
+        'true_label': 0, 'true_class': 'remote_admin'})
+    file_transfer = pd.DataFrame({
+        'connection_rate': np.random.normal(5, 2, n_files).clip(1, None),
+        'bytes_sent': np.random.normal(65000, 14000, n_files).clip(100, None),
+        'bytes_received': np.random.normal(6000, 2000, n_files).clip(100, None),
+        'unique_dest_ports': np.random.poisson(2, n_files).clip(1, None),
+        'duration_seconds': np.random.normal(110, 30, n_files).clip(5, None),
+        'failed_connections': np.random.poisson(0.5, n_files),
+        'true_label': 0, 'true_class': 'file_transfer'})
+    # Each attack starts from a normal behaviour and adds a random push per
+    # feature: near 0 it hides in normal traffic, near 1 it is loud.
+    def push():
+        return np.random.uniform(0, 1, n_attack)
+    port_scan = pd.DataFrame({   # starts from web
+        'connection_rate': np.random.normal(12, 3, n_attack).clip(1, None) + 15 * push(),
+        'bytes_sent': np.random.normal(8000, 2500, n_attack).clip(100, None) * (1 - 0.9 * push()),
+        'bytes_received': np.random.normal(40000, 9000, n_attack).clip(100, None) * (1 - 0.9 * push()),
+        'unique_dest_ports': np.random.poisson(4 + 10 * push()).clip(1, None),
+        'duration_seconds': np.random.normal(40, 15, n_attack).clip(1, None) * (1 - 0.9 * push()),
+        'failed_connections': np.random.poisson(0.5 + 3 * push()),
+        'true_label': 1, 'true_class': 'port_scan'})
+    exfil = pd.DataFrame({       # starts from file_transfer
+        'connection_rate': np.random.normal(5, 2, n_attack).clip(1, None),
+        'bytes_sent': np.random.normal(65000, 14000, n_attack).clip(100, None) + 160000 * push(),
+        'bytes_received': np.random.normal(6000, 2000, n_attack).clip(100, None),
+        'unique_dest_ports': np.random.poisson(2, n_attack).clip(1, None),
+        'duration_seconds': np.random.normal(110, 30, n_attack).clip(5, None) + 400 * push(),
+        'failed_connections': np.random.poisson(0.5, n_attack),
+        'true_label': 2, 'true_class': 'exfil'})
+    dos = pd.DataFrame({         # starts from dns
+        'connection_rate': np.random.normal(35, 7, n_attack).clip(1, None) + 100 * push(),
+        'bytes_sent': np.random.normal(900, 300, n_attack).clip(40, None),
+        'bytes_received': np.random.normal(2000, 700, n_attack).clip(40, None) * (1 - 0.9 * push()),
+        'unique_dest_ports': np.random.poisson(1, n_attack).clip(1, None),
+        'duration_seconds': np.random.normal(2, 1, n_attack).clip(0.1, None),
+        'failed_connections': np.random.poisson(0.5 + 3 * push()),
+        'true_label': 3, 'true_class': 'DoS'})
+    return pd.concat([web, dns, remote_admin, file_transfer, port_scan, exfil, dos],
                      ignore_index=True).sample(frac=1, random_state=42)
 
 df_full = make_full_dataset()
@@ -66,11 +93,6 @@ true_labels = df_full['true_label'].values
 
 scaler = StandardScaler()
 X_scaled = scaler.fit_transform(X)
-
-# Add Gaussian noise to scaled features so the four traffic classes overlap.
-# Without this, every K=4 cluster has 100% purity and the elbow is artificially sharp.
-rng = np.random.default_rng(13)
-X_scaled = X_scaled + rng.normal(0, 0.8, X_scaled.shape)
 
 # ============================================================
 # TASK 1 — Elbow method (inertia vs K)
@@ -98,7 +120,7 @@ plt.ylabel('Inertia')
 plt.title('Elbow Method')
 plt.grid(True, alpha=0.3)
 plt.tight_layout()
-plt.savefig('lesson3_ex3_elbow.png')
+plt.savefig('lesson2_3_ex3_elbow.png')
 plt.show()
 print("Elbow plot saved.")
 
@@ -131,7 +153,7 @@ plt.ylabel('Silhouette Score')
 plt.title('Silhouette Score vs K')
 plt.grid(True, alpha=0.3)
 plt.tight_layout()
-plt.savefig('lesson3_ex3_silhouette.png')
+plt.savefig('lesson2_3_ex3_silhouette.png')
 plt.show()
 print("Silhouette plot saved.")
 
@@ -139,7 +161,7 @@ print("Silhouette plot saved.")
 # TASK 3 — Chosen K and justification
 # ============================================================
 # Combine evidence from the elbow and silhouette methods plus
-# domain knowledge (4 traffic types) to choose K.
+# domain knowledge (4 normal behaviours) to choose K.
 print("\n" + "=" * 60)
 print("TASK 3 — Chosen K and justification")
 print("=" * 60)
@@ -149,7 +171,7 @@ print(f"Chosen K: {chosen_k}")
 print(f"Justification:")
 print(f"  Elbow method: clear bend around K=4")
 print(f"  Silhouette: highest score at K=4")
-print(f"  Domain knowledge: 4 traffic types (benign, scan, exfil, DoS)")
+print(f"  Domain knowledge: 4 normal behaviours (web, DNS, remote admin, file transfer)")
 
 # ============================================================
 # TASK 4 (BONUS) — Silhouette diagram for K=4
@@ -179,7 +201,7 @@ for c in range(4):
     size_c = len(cluster_sil)
     y_upper = y_lower + size_c
     ax.barh(range(y_lower, y_upper), cluster_sil, height=1.0, alpha=0.7)
-    ax.text(-0.05, y_lower + size_c / 2, f'C{c}', fontsize=9, va='center')
+    ax.text(0.01, y_lower + size_c / 2, f'C{c}', fontsize=9, va='center')
     y_lower = y_upper
 
 ax.axvline(np.mean(sil_vals), color='black', linestyle='--', label='Mean')
@@ -188,7 +210,7 @@ ax.set_ylabel('Samples (grouped by cluster)')
 ax.set_title('Silhouette Diagram (K=4, 500-sample subset)')
 ax.legend()
 plt.tight_layout()
-plt.savefig('lesson3_ex3_silhouette_diagram.png')
+plt.savefig('lesson2_3_ex3_silhouette_diagram.png')
 plt.show()
 print("Silhouette diagram created (sample of 500 points).")
 

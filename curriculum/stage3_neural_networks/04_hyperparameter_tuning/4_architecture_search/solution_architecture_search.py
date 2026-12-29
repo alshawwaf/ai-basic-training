@@ -7,6 +7,9 @@
 #
 # Prerequisite: pip install tensorflow scikit-learn pandas
 
+import os
+os.environ['TF_ENABLE_ONEDNN_OPTS'] = '0'   # set before importing tensorflow: fewer differences between PCs
+
 import numpy as np
 import pandas as pd
 import tensorflow as tf
@@ -19,12 +22,13 @@ print("=" * 60)
 print("EXERCISE 4 — Architecture Search")
 print("=" * 60)
 
-np.random.seed(42)
-tf.random.set_seed(42)
+keras.utils.set_random_seed(42)                  # Python, NumPy and TensorFlow seeds
+tf.config.experimental.enable_op_determinism()   # same run, same numbers
 
 # ── Dataset setup ─────────────────────────────────────────────────────────────
 X, y = make_classification(n_samples=2000, n_features=20, n_informative=10,
-                            n_redundant=5, random_state=42)
+                            n_redundant=5, n_clusters_per_class=4,
+                            random_state=42)
 X_train, X_val, y_train, y_val = train_test_split(X, y, test_size=0.2, random_state=42)
 scaler = StandardScaler()
 X_train = scaler.fit_transform(X_train)
@@ -34,8 +38,7 @@ EPOCHS = 30
 
 def build_model(units, depth):
     """Build a model with `depth` hidden layers each containing `units` neurons."""
-    tf.random.set_seed(42)
-    np.random.seed(42)
+    keras.utils.set_random_seed(42)
     m = keras.Sequential()
     m.add(keras.layers.Input(shape=(20,)))
     for _ in range(depth):

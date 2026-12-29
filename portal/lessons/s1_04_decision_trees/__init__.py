@@ -43,7 +43,7 @@ QUIZ = [
             "A list of memorised training examples",
         ],
         "answer": 1,
-        "explanation": "A trained tree is a hierarchy of <strong>if/else rules</strong> like <em>'if connection_rate &gt; 50.5 then go left, else go right'</em>. Each split is chosen to maximise information gain. That's it &mdash; no weights, no gradients.",
+        "explanation": "A trained tree is a hierarchy of <strong>if/else rules</strong> like <em>'if connection_rate &lt;= 49.37 then go left, else go right'</em>. Each split is chosen to maximise information gain. That's it &mdash; no weights, no gradients.",
     },
     {
         "q": "A node has <strong>60 benign and 40 attack</strong> samples. What is its Gini impurity?",
@@ -99,15 +99,15 @@ CHALLENGES = {
     },
     1: {
         "q": "Export the tree as text and find the first rule. Could you explain this rule to a non-technical SOC analyst?",
-        "a": "Example: <em>'If connection_rate > 50.5 and unique_dest_ports > 20, classify as port_scan.'</em> This is why decision trees are valuable in security \u2014 you can <strong>explain every prediction</strong> to a human. Try doing that with a neural network. Interpretability builds trust with analysts and auditors.",
+        "a": "Example: <em>'If connection_rate is at most 49, unique_dest_ports is above 8 and duration_seconds is at most 38, classify as port_scan.'</em> This is why decision trees are valuable in security \u2014 you can <strong>explain every prediction</strong> to a human. Try doing that with a neural network. Interpretability builds trust with analysts and auditors.",
     },
     2: {
         "q": "If you remove the top feature (connection_rate) and retrain, what happens to accuracy? Does the second feature become more important?",
-        "a": "Accuracy drops because you removed the most discriminative signal. The second feature (<code>bytes_sent</code>) absorbs some of the lost signal and its importance score increases. This reveals <strong>feature redundancy</strong> \u2014 correlated features can partially substitute for each other.",
+        "a": "In the lab accuracy hardly changes: 0.860 without <code>connection_rate</code>, 0.858 with it. Other features take over: the importance of <code>duration_seconds</code> jumps from 0.062 to 0.281 (DoS connections are very short) and <code>bytes_sent</code> becomes number one with 0.406. This reveals <strong>feature redundancy</strong> \u2014 a feature can rank first and still be replaceable, because others carry the same signal.",
     },
     3: {
         "q": "Plot training and test accuracy for depths 1\u201320. At what depth does the gap between them start growing fast?",
-        "a": "Typically around depth 5\u20137. Training accuracy keeps rising toward 100%, but test accuracy plateaus or drops. The growing gap is the <strong>overfitting signal</strong>. In production security models, you'd pick the depth just before the gap starts widening \u2014 maximising generalisation to new, unseen traffic.",
+        "a": "In the lab the gap stays below 0.02 up to depth 7, reaches 0.076 at depth 10 and 0.170 at depth 15. Training accuracy keeps rising toward 100%, but test accuracy plateaus from depth 6 and drops from depth 10. The growing gap is the <strong>overfitting signal</strong>. In production security models, you'd pick the depth just before the gap starts widening \u2014 maximising generalisation to new, unseen traffic.",
     },
 }
 

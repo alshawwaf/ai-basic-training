@@ -6,10 +6,11 @@
     <table class="info-table">
         <thead><tr><th>Component</th><th>Role</th><th>Example</th></tr></thead>
         <tbody>
-            <tr><td><strong>MCP Client</strong></td><td>The AI application</td><td>Claude Desktop, a custom agent</td></tr>
-            <tr><td><strong>MCP Server</strong></td><td>Exposes tools via standard protocol</td><td>Check Point Management MCP, Jira MCP</td></tr>
-            <tr><td><strong>Tools</strong></td><td>Specific capabilities</td><td><code>list_firewalls</code>, <code>get_policy</code></td></tr>
-            <tr><td><strong>Resources</strong></td><td>Data the server provides</td><td>Firewall logs, threat intelligence</td></tr>
+            <tr><td><strong>MCP Host</strong></td><td>The AI application. It runs the agent and its clients</td><td>Claude Desktop, Cursor, n8n</td></tr>
+            <tr><td><strong>MCP Client</strong></td><td>A connector inside the host, one per server</td><td>The MCP Client Tool node in n8n</td></tr>
+            <tr><td><strong>MCP Server</strong></td><td>Exposes tools and data via a standard protocol</td><td>Check Point's Management server, GitHub's server</td></tr>
+            <tr><td><strong>Tools</strong></td><td>Functions the model can call</td><td><code>show_access_rulebase</code>, <code>run_logs_query</code>, <code>reputation_ip</code></td></tr>
+            <tr><td><strong>Resources</strong></td><td>Data the application can add to the context</td><td>File contents, a database schema</td></tr>
         </tbody>
     </table>
 </div>
@@ -29,17 +30,18 @@
 
 <div class="card">
     <h3>Available Check Point MCP Servers</h3>
-    <p>The cp-agentic-mcp-playground includes 13 MCP servers covering:</p>
+    <p>The cp-agentic-mcp-playground (private repository, ask the program lead for access) includes 14 MCP servers. Five of them:</p>
     <table class="info-table">
-        <thead><tr><th>MCP Server</th><th>Product</th><th>Risk Level</th></tr></thead>
+        <thead><tr><th>MCP Server</th><th>Product</th><th>What It Can Do</th></tr></thead>
         <tbody>
-            <tr><td>Reputation Service</td><td>ThreatCloud</td><td style="color:var(--green);">Low (read-only)</td></tr>
-            <tr><td>Management Logs</td><td>SmartLog</td><td style="color:var(--green);">Low (read-only)</td></tr>
-            <tr><td>Threat Emulation</td><td>SandBlast</td><td>Medium (file submission)</td></tr>
-            <tr><td>Quantum Management</td><td>Security Mgmt</td><td style="color:var(--red);">High (rule changes)</td></tr>
-            <tr><td>Gateway CLI</td><td>Quantum GWs</td><td style="color:var(--red);">High (CLI commands)</td></tr>
+            <tr><td>Reputation Service</td><td>Reputation Service in the cloud</td><td style="color:var(--green);">Looks up a URL, an IP address or a file hash</td></tr>
+            <tr><td>Management Logs</td><td>Security Management logs</td><td style="color:var(--green);">Only reads: connection and audit logs</td></tr>
+            <tr><td>Threat Emulation</td><td>Threat Emulation cloud service</td><td>Uploads a file to the cloud, returns a verdict</td></tr>
+            <tr><td>Management</td><td>Security Management</td><td>Only reads, but reads the whole policy: rules, objects, gateways</td></tr>
+            <tr><td>Gateway CLI</td><td>Security Gateways</td><td>Runs 26 fixed diagnostics, no free commands</td></tr>
         </tbody>
     </table>
+    <p>None of the 14 changes a rule or installs a policy. Gateway Connection Analysis can start a debug session, which can slow a gateway down. What an agent can reach also depends on the API key behind the server, so give that key the smallest permission profile that still works.</p>
 </div>
 {% endblock %}
 
@@ -47,6 +49,6 @@
 <div class="security-callout">
     <strong>Key insight:</strong> MCP is the new attack surface. Every MCP connection is a capability grant.
     Least-privilege applies to agents just like it applies to human users &mdash; an investigation agent
-    should NOT have gateway management access.
+    should get only the servers and tools that its task needs.
 </div>
 {% endblock %}

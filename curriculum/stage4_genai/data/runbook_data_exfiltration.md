@@ -37,9 +37,9 @@
 
 ## Phase 5: Post-Incident
 - Complete regulatory notification requirements:
-  - **GDPR:** Notify supervisory authority within 72 hours of becoming aware; notify affected data subjects "without undue delay" if high risk.
-  - **CCPA/CPRA:** Notify affected California residents "in the most expedient time possible and without unreasonable delay."
-  - **HIPAA:** Notify HHS within 60 days if PHI of 500+ individuals is breached; notify affected individuals within 60 days.
+  - **GDPR:** Notify supervisory authority within 72 hours of becoming aware; notify affected data subjects "without undue delay" if high risk ([Articles 33 and 34 (gdpr-info.eu)](https://gdpr-info.eu/art-33-gdpr/)).
+  - **California Civil Code 1798.82:** Notify affected California residents within 30 calendar days of discovering the breach. If more than 500 residents are affected, send the Attorney General a sample notice within 15 calendar days of notifying them ([SB 446 (hunton.com)](https://www.hunton.com/privacy-and-cybersecurity-law-blog/california-updates-data-breach-notification-timeline-requirements)).
+  - **HIPAA:** Notify affected individuals without unreasonable delay and within 60 days of discovery. Notify HHS at the same time if 500+ individuals are affected, otherwise within 60 days after the end of the calendar year ([45 CFR 164.408 (law.cornell.edu)](https://www.law.cornell.edu/cfr/text/45/164.408)).
   - **SEC:** Publicly traded companies must disclose material cybersecurity incidents on Form 8-K within 4 business days of determining materiality.
 - Engage external counsel for breach notification letters and regulatory filings.
 - Conduct root cause analysis: why was this data accessible to this user? Were access controls appropriate? Was DLP coverage adequate?

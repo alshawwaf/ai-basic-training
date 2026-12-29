@@ -1,18 +1,23 @@
 # Stage 2 — Intermediate Machine Learning
 
+Stage 2 deals with real security data: messy logs, no labels, and models that look good until they meet new traffic. Four lessons cover features, ensembles, clustering and honest evaluation, then a project puts them together.
+
+---
+
 ## Goal
+
 Handle real-world messiness: engineer features from raw logs, build more powerful models, detect overfitting, and work with unsupervised data.
 
 ---
 
 ## What's New in Stage 2
 
-| Concept | Why it matters |
-|---------|---------------|
-| Feature engineering | Raw logs are useless to ML — you must extract signal |
-| Random Forests | More powerful and robust than a single decision tree |
-| Unsupervised learning | Detect anomalies without labelled attack data |
-| Cross-validation | Reliably measure model performance without overfitting your evaluation |
+| Concept               | Why it matters                                                         |
+|:----------------------|:-----------------------------------------------------------------------|
+| Feature engineering   | Raw logs are useless to ML — you must extract signal                   |
+| Random Forests        | More powerful and robust than a single decision tree                   |
+| Unsupervised learning | Detect anomalies without labelled attack data                          |
+| Cross-validation      | Reliably measure model performance without overfitting your evaluation |
 
 ---
 
@@ -26,20 +31,18 @@ This is where **unsupervised learning** comes in — the model finds unusual pat
 
 ## Lessons
 
-### Lesson 2.1 — [Feature Engineering](01_feature_engineering/README.md)
-Turn raw log lines into ML-ready numerical features.
+| Lesson | What you do | Exercises | Slides |
+|:--|:--|:--|:--|
+| [Lesson 2.1: Feature Engineering](01_feature_engineering/README.md) | Turn raw log lines into ML-ready numerical features | 4 | [Light](01_feature_engineering/Lecture-6-Feature-Engineering.pptx) · [Dark](01_feature_engineering/Lecture-6-Feature-Engineering-dark.pptx) |
+| [Lesson 2.2: Random Forests](02_random_forests/README.md) | An ensemble of decision trees: more accurate and less prone to overfitting | 4 | [Light](02_random_forests/Lecture-7-Random-Forests.pptx) · [Dark](02_random_forests/Lecture-7-Random-Forests-dark.pptx) |
+| [Lesson 2.3: k-Means Clustering (Unsupervised Learning)](03_clustering_anomaly/README.md) | Find anomalous network behaviour without needing attack labels | 4 | [Light](03_clustering_anomaly/Lecture-8-Clustering-Anomaly-Detection.pptx) · [Dark](03_clustering_anomaly/Lecture-8-Clustering-Anomaly-Detection-dark.pptx) |
+| [Lesson 2.4: Cross-Validation & Overfitting](04_overfitting_crossval/README.md) | Reliably estimate real-world model performance | 4 | [Light](04_overfitting_crossval/Lecture-9-Overfitting-CrossValidation.pptx) · [Dark](04_overfitting_crossval/Lecture-9-Overfitting-CrossValidation-dark.pptx) |
 
-### Lesson 2.2 — [Random Forests](02_random_forests/README.md)
-Ensemble of decision trees — more accurate and less prone to overfitting.
+**Stage project:** [Network Intrusion Detector](project/intrusion_detector.py), a full pipeline on generated connections with KDD Cup-style features. The classes overlap, so the result is good but not perfect:
 
-### Lesson 2.3 — [Clustering & Anomaly Detection](03_clustering_anomaly/README.md)
-Find anomalous network behaviour without needing attack labels.
-
-### Lesson 2.4 — [Overfitting & Cross-Validation](04_overfitting_crossval/README.md)
-Reliably estimate real-world model performance.
-
-### Project — [Network Intrusion Detector](project/intrusion_detector.py)
-Full pipeline on KDD Cup-style network intrusion data.
+- **Attack or normal:** test AUC of 0.986 and an accuracy of 0.96.
+- **Which attack:** 98% of the DoS connections are found, but only half of the R2L sessions. R2L is the rarest class, and such a session looks almost like a normal login. The overall accuracy of 0.95 hides that.
+- **Threshold:** moving it from 0.50 to 0.30 raises the attacks caught from 90.9% to 95.4%. The price is 64 false alarms per 1,000 normal connections instead of 11.
 
 ---
 
@@ -48,3 +51,11 @@ Full pipeline on KDD Cup-style network intrusion data.
 ```bash
 pip install pandas scikit-learn matplotlib seaborn
 ```
+
+---
+
+## Where next
+
+- **Next stage:** [Stage 3: Neural networks](../stage3_neural_networks/README.md)
+- **Previous stage:** [Stage 1: Classic ML](../stage1_classic_ml/README.md)
+- **Course overview:** [README of the project](../../README.md)

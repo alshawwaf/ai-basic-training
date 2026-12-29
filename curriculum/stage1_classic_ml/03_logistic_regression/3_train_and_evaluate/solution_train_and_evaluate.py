@@ -1,7 +1,6 @@
 import numpy as np
 import pandas as pd
 import matplotlib.pyplot as plt
-import seaborn as sns
 from sklearn.linear_model import LogisticRegression
 from sklearn.preprocessing import StandardScaler
 from sklearn.model_selection import train_test_split
@@ -12,25 +11,25 @@ np.random.seed(42)
 n, half = 1000, 500
 def make_urls(n_legit, n_phish):
     legit = pd.DataFrame({
-        'url_length':     np.random.normal(45, 12, n_legit).clip(10, 100).astype(int),
+        'url_length':     np.random.normal(50, 15, n_legit).clip(10, 100).astype(int),
         'num_dots':       np.random.poisson(2.1, n_legit),
         'has_at_symbol':  (np.random.rand(n_legit) < 0.05).astype(int),
         'uses_https':     (np.random.rand(n_legit) < 0.82).astype(int),
         'num_subdomains': np.random.poisson(0.8, n_legit),
         'has_ip_address': (np.random.rand(n_legit) < 0.02).astype(int),
-        'num_hyphens':    np.random.poisson(0.3, n_legit),
-        'path_length':    np.random.normal(15, 8, n_legit).clip(0, 60).astype(int),
+        'num_hyphens':    np.random.poisson(0.4, n_legit),
+        'path_length':    np.random.normal(18, 10, n_legit).clip(0, 60).astype(int),
         'is_phishing':    0
     })
     phish = pd.DataFrame({
-        'url_length':     np.random.normal(98, 25, n_phish).clip(30, 250).astype(int),
-        'num_dots':       np.random.poisson(4.8, n_phish),
-        'has_at_symbol':  (np.random.rand(n_phish) < 0.31).astype(int),
+        'url_length':     np.random.normal(80, 25, n_phish).clip(30, 250).astype(int),
+        'num_dots':       np.random.poisson(3.8, n_phish),
+        'has_at_symbol':  (np.random.rand(n_phish) < 0.20).astype(int),
         'uses_https':     (np.random.rand(n_phish) < 0.61).astype(int),
-        'num_subdomains': np.random.poisson(2.5, n_phish),
-        'has_ip_address': (np.random.rand(n_phish) < 0.21).astype(int),
-        'num_hyphens':    np.random.poisson(2.1, n_phish),
-        'path_length':    np.random.normal(48, 18, n_phish).clip(0, 150).astype(int),
+        'num_subdomains': np.random.poisson(1.8, n_phish),
+        'has_ip_address': (np.random.rand(n_phish) < 0.12).astype(int),
+        'num_hyphens':    np.random.poisson(1.4, n_phish),
+        'path_length':    np.random.normal(35, 18, n_phish).clip(0, 150).astype(int),
         'is_phishing':    1
     })
     return pd.concat([legit, phish], ignore_index=True).sample(frac=1, random_state=42)
@@ -87,6 +86,7 @@ print(f"Actual Legit       {cm[0,0]:3d} (TN)         {cm[0,1]:3d} (FP)")
 print(f"Actual Phish       {cm[1,0]:3d} (FN)         {cm[1,1]:3d} (TP)")
 #
 # Optional: seaborn heatmap
+# import seaborn as sns
 # sns.heatmap(cm, annot=True, fmt='d', xticklabels=['Legit','Phish'],
 #             yticklabels=['Legit','Phish'])
 # plt.show()
@@ -102,7 +102,8 @@ with warnings.catch_warnings(record=True) as w:
     model_unscaled.fit(X_train, y_train)
     if w:
         print(f"Warning: {w[-1].message}")
-# Compare accuracy: scaling often helps the optimiser converge to a better solution
+# Compare accuracy: here it is almost the same. Scaling helps the optimiser converge
+# and makes the coefficients comparable
 acc_scaled   = model.score(X_test_scaled, y_test)
 acc_unscaled = model_unscaled.score(X_test, y_test)
 print(f"Scaled model accuracy:   {acc_scaled:.3f}")

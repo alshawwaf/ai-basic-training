@@ -2,8 +2,8 @@
 {% block content %}
 <div class="card">
     <h3>Find the useless pixels</h3>
-    <p>Some pixels never change across all 1,797 samples — they carry zero information.
-       Drag the slider to set a minimum variance threshold and watch useless pixels disappear.</p>
+    <p>Three pixels never change across all 1,797 samples — they carry zero information. Others hardly ever change.
+       Drag the slider to set a minimum standard deviation threshold and watch the quietest pixels disappear.</p>
 
     <div class="controls">
         <div class="slider-group">
@@ -17,11 +17,11 @@
 
     <div class="grids-row">
         <div class="grid-container">
-            <div class="label">Pixel variance (std dev)</div>
+            <div class="label">Pixel standard deviation</div>
             <div class="digit-grid medium" id="grid-std"></div>
         </div>
         <div class="grid-container">
-            <div class="label">Useful pixels</div>
+            <div class="label">Pixels you keep</div>
             <div class="digit-grid medium" id="grid-mask"></div>
         </div>
         <div class="grid-container hidden" id="masked-digit-area">
@@ -38,7 +38,7 @@
 <div class="security-callout">
     <strong>Cybersecurity tie-in:</strong> In security logs, this is equivalent to a field that's always
     empty — like a TTL column that's always 64, or a protocol field that's always TCP. Removing useless
-    features makes models faster and often more accurate.
+    features makes models faster, at no cost in accuracy.
 </div>
 {% endblock %}
 

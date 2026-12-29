@@ -33,7 +33,7 @@ except ImportError:
 
 ## Step 3: Set up the dataset
 
-This code creates the data for this exercise. Add it after the imports:
+This code creates the data for this exercise. Attack traffic overlaps with benign traffic, and 20 of the 10,000 labels are wrong, as in real alert data. All five labs of this lesson use the same data. Add the code after the imports:
 
 ```python
 np.random.seed(42)
@@ -44,12 +44,15 @@ benign_data = np.column_stack([
     np.random.poisson(3, n_benign)
 ])
 attack_data = np.column_stack([
-    np.random.normal(80, 30, n_attack),
-    np.random.normal(500, 300, n_attack),
-    np.random.poisson(30, n_attack)
+    np.random.normal(18, 6, n_attack),
+    np.random.normal(2800, 1200, n_attack),
+    np.random.poisson(8, n_attack)
 ])
 X = np.vstack([benign_data, attack_data])
 y = np.array([0]*n_benign + [1]*n_attack)
+# 20 labels are wrong, as in real alert data: 10 benign events logged as attack, 10 attacks as benign
+y[:10] = 1
+y[-10:] = 0
 idx = np.random.permutation(len(y))
 X, y = X[idx], y[idx]
 X_train, X_test, y_train, y_test = train_test_split(
@@ -87,12 +90,14 @@ print(f"\nTotal: {TP+TN+FP+FN} (should be {len(y_test)})")
 ```
 
 Run your file. You should see:
-```
-True Negatives  (TN) = 1888  — benign correctly ignored
-False Positives (FP) =   12  — benign falsely flagged
-False Negatives (FN) =   28  — ATTACKS MISSED!
-True Positives  (TP) =   72  — attacks correctly caught
-Total: 2000
+
+```text
+True Negatives  (TN) = 1894  — benign correctly ignored
+False Positives (FP) =    6  — benign falsely flagged (alert fatigue)
+False Negatives (FN) =   23  — ATTACKS MISSED! (most dangerous)
+True Positives  (TP) =   77  — attacks correctly caught
+
+Total: 2000 (should be 2000)
 ```
 
 ---
@@ -100,8 +105,6 @@ Total: 2000
 ## Step 5: Verify with sklearn
 
 Use sklearn's confusion_matrix() to get the 2x2 array. Print it as a labelled table. Verify it matches Task 1's values.
-
-Add this to your file:
 
 ```python
 print("\n" + "=" * 60)
@@ -115,11 +118,11 @@ matches = (cm[0,0]==TN and cm[0,1]==FP and cm[1,0]==FN and cm[1,1]==TP)
 print(f"\nMatches manual calculation: {matches} {'✓' if matches else '✗'}")
 ```
 
-Run your file. You should see:
-```
-Predicted Benign  Predicted Attack
-Actual Benign        1888               12
-Actual Attack          28               72
+```text
+              Predicted Benign  Predicted Attack
+Actual Benign        1894                 6
+Actual Attack          23                77
+
 Matches manual calculation: True ✓
 ```
 
@@ -129,17 +132,15 @@ Matches manual calculation: True ✓
 
 Using only TP, TN, FP, FN (the variables from Task 1), compute: accuracy, precision, recall, specificity, F1 Print each with its formula as a comment.
 
-Add this to your file:
-
 ```python
 print("\n" + "=" * 60)
 print("TASK 3 — Metrics derived from confusion matrix")
 print("=" * 60)
-accuracy    = (TP + TN) / (TP + TN + FP + FN)
-precision   = TP / (TP + FP)
-recall      = TP / (TP + FN)
+accuracy = (TP + TN) / (TP + TN + FP + FN)
+precision = TP / (TP + FP)
+recall = TP / (TP + FN)
 specificity = TN / (TN + FP)
-f1          = 2 * precision * recall / (precision + recall)
+f1 = 2 * precision * recall / (precision + recall)
 print(f"Accuracy    = (TP+TN)/(TP+TN+FP+FN) = {accuracy:.3f}")
 print(f"Precision   = TP/(TP+FP)             = {precision:.3f}")
 print(f"Recall      = TP/(TP+FN)             = {recall:.3f}")
@@ -147,22 +148,21 @@ print(f"Specificity = TN/(TN+FP)             = {specificity:.3f}")
 print(f"F1          = 2*P*R/(P+R)            = {f1:.3f}")
 ```
 
-Run your file. You should see:
+```text
+Accuracy    = (TP+TN)/(TP+TN+FP+FN) = 0.986
+Precision   = TP/(TP+FP)             = 0.928
+Recall      = TP/(TP+FN)             = 0.770
+Specificity = TN/(TN+FP)             = 0.997
+F1          = 2*P*R/(P+R)            = 0.842
 ```
-Accuracy    = 0.980
-Precision   = 0.857
-Recall      = 0.720
-Specificity = 0.994
-F1          = 0.783
-```
+
+> **Errors in both directions:** The model makes 29 mistakes: 6 false alarms and 23 missed attacks. Accuracy (0.986) and specificity (0.997) look excellent because 1,900 of the 2,000 events are benign. Recall (0.770) is the number that shows the missed attacks.
 
 ---
 
 ## Step 7: TASK 4 (BONUS) — Confusion Matrix Heatmap
 
 Create a seaborn heatmap of the confusion matrix. Annotate each cell with its count AND percentage of total. Label axes: "Predicted" (x) and "Actual" (y).
-
-Add this to your file:
 
 ```python
 print("\n" + "=" * 60)
@@ -190,4 +190,13 @@ else:
 
 ## Your completed script
 
-At this point your file contains all the working code. Compare it against the matching solution file `solution_confusion_matrix.py` if anything looks different.
+At this point your file contains all the working code. Compare it against the matching solution file [solution_confusion_matrix.py](solution_confusion_matrix.py) if anything looks different.
+
+---
+
+## Where next
+
+- **Read the lecture:** [Exercise 2: Confusion Matrix](lecture.md)
+- **Solution script:** [solution_confusion_matrix.py](solution_confusion_matrix.py)
+- **Next exercise:** [Precision, Recall, and F1](../3_precision_recall_f1/lecture.md)
+- **Lesson index:** [Lesson 1.5: Model Evaluation](../README.md)

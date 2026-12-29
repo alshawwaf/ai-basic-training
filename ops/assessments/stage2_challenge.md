@@ -73,10 +73,10 @@ Create **at least 2 new features** derived from existing ones. Examples (you may
 
 Print the updated feature list and shape after engineering.
 
-### Step 3 — Preprocessing and Split (5 min)
+### Step 3 — Split and Preprocessing (5 min)
 
-- Apply `StandardScaler` to all numeric features
 - Split into 80% train / 20% test using `train_test_split` with `stratify=y` and `random_state=42`
+- Fit `StandardScaler` on the training set only, then apply it to both sets
 - Print the class distribution in both train and test sets to confirm stratification
 
 ### Step 4 — Train Two Models (10 min)

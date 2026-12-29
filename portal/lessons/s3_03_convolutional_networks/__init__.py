@@ -39,12 +39,12 @@ QUIZ = [
         "q": "If you randomly shuffle every pixel in an MNIST image, Dense accuracy barely changes. What does that prove?",
         "options": [
             "Dense is robust to noise",
-            "Dense has zero spatial awareness &mdash; it sees the same statistical distribution regardless of pixel positions; a CNN would collapse to random because its filters depend on adjacency",
+            "Dense has zero spatial awareness &mdash; it sees the same statistical distribution regardless of pixel positions; a CNN would lose its advantage because its filters depend on adjacency",
             "Pixel shuffling is a security feature",
             "MNIST is too easy",
         ],
         "answer": 1,
-        "explanation": "If shuffling pixels doesn't break a model, that model never used spatial structure to begin with. CNNs <em>would</em> collapse on shuffled inputs because their 3&times;3 filters need adjacent pixels to detect edges. This is why CNNs win on images.",
+        "explanation": "If shuffling pixels doesn't break a model, that model never used spatial structure to begin with. A CNN <em>does</em> suffer: trained on shuffled digits, the lab's CNN falls from about 0.97 to about 0.88, below the Dense model, because its 3&times;3 filters need real neighbours to detect edges. This is why CNNs win on images.",
     },
     {
         "q": "A <code>Conv2D(32, (3,3))</code> layer on a 28&times;28&times;1 input has only ~320 parameters, while a Dense(676) layer on the same input has ~530,000. Why so few?",
@@ -55,7 +55,7 @@ QUIZ = [
             "Conv layers can only have 32 parameters",
         ],
         "answer": 1,
-        "explanation": "A CNN learns one small filter and slides it across the entire image. This <strong>weight sharing</strong> is why CNNs have far fewer parameters than Dense networks &mdash; and why they generalise so well to images: a 'curve detector' is useful no matter where in the image the curve appears.",
+        "explanation": "A CNN learns one small filter and slides it across the entire image. This <strong>weight sharing</strong> is why a convolutional layer needs far fewer parameters than a Dense layer &mdash; and why CNNs generalise so well to images: a 'curve detector' is useful no matter where in the image the curve appears.",
     },
     {
         "q": "A malware analyst asks: <em>'Why not just use file hashes?'</em> What's the fundamental advantage of CNN-based malware visualisation?",
@@ -85,15 +85,15 @@ QUIZ = [
 CHALLENGES = {
     0: {
         "q": "You shuffle every pixel in an MNIST image randomly. Dense accuracy barely changes. Why does this prove Dense ignores spatial structure?",
-        "a": "Dense treats the image as a <strong>flat vector of 784 independent numbers</strong>. Shuffling changes pixel positions but not the statistical distribution of values — Dense still sees the same correlations. A CNN would <strong>collapse to random chance</strong> because its 3x3 filters rely on adjacent pixels forming local patterns (edges, curves). This proves Dense has <strong>zero spatial awareness</strong>.",
+        "a": "Dense treats the image as a <strong>flat vector of 784 independent numbers</strong>. Shuffling changes pixel positions but not the statistical distribution of values — Dense still sees the same correlations. A CNN trained on shuffled digits <strong>loses its advantage</strong> (about 0.88 instead of 0.97 in the lab setup) because its 3x3 filters rely on adjacent pixels forming local patterns (edges, curves). This proves Dense has <strong>zero spatial awareness</strong>.",
     },
     1: {
         "q": "A Conv2D(32, (3,3)) on a 28x28 input creates 32 feature maps of size 26x26. How many parameters does this layer have compared to a Dense(676) layer on the same flattened input?",
-        "a": "Conv2D: each filter has 3x3x1 = 9 weights + 1 bias = 10 params, times 32 filters = <strong>320 parameters</strong>. Dense(676) on 784 inputs: 784 x 676 + 676 = <strong>530,260 parameters</strong>. The Conv layer achieves similar expressive power with <strong>1,657x fewer parameters</strong> through weight sharing — the same 3x3 filter is reused at every position.",
+        "a": "Conv2D: each filter has 3x3x1 = 9 weights + 1 bias = 10 params, times 32 filters = <strong>320 parameters</strong>. Dense(676) on 784 inputs: 784 x 676 + 676 = <strong>530,260 parameters</strong>. The Conv layer has <strong>1,657x fewer parameters</strong> through weight sharing — the same 3x3 filter is reused at every position.",
     },
     2: {
-        "q": "Your CNN hits 99.2% on MNIST but your Dense baseline hits 97.8%. Is the 1.4% gap worth the added complexity? When would it be?",
-        "a": "For MNIST digits, probably not — 97.8% is already excellent. But in security, that 1.4% gap could mean <strong>hundreds of missed detections</strong> at scale. If your NIDS processes 1 million events/day, 1.4% fewer false negatives = <strong>14,000 more correctly caught threats</strong>. The gap matters when the cost of misclassification is high.",
+        "q": "In the lab, your CNN reaches about 97% on MNIST and your Dense baseline about 91%. Is the gap of 6 points worth the longer training? When would it matter most?",
+        "a": "The CNN cuts the error rate from about 9% to about 3%, <strong>two thirds of the mistakes</strong>. For sorting digits by hand you might live with either. In security it adds up: if your NIDS classifies 1 million events/day, 6 points mean <strong>about 60,000 more events classified correctly</strong> every day. The gap matters most when the volume or the cost of a misclassification is high.",
     },
     3: {
         "q": "A malware analyst asks: 'Can we just use file hashes instead of this image stuff?' What is the fundamental limitation of hash-based detection that CNN-based visualisation addresses?",

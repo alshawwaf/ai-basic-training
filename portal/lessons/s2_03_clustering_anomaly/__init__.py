@@ -65,7 +65,7 @@ QUIZ = [
             "It doesn't matter",
         ],
         "answer": 1,
-        "explanation": "<strong>Silhouette score</strong> measures how well-separated and cohesive each cluster is &mdash; it's a much more direct quality measure than inertia. The elbow plot always slopes downward as K grows, so the 'elbow' is sometimes ambiguous. Trust silhouette when they disagree.",
+        "explanation": "<strong>Silhouette score</strong> measures how well-separated and cohesive each cluster is &mdash; it's a much more direct quality measure than inertia. The elbow plot always slopes downward as K grows, so the 'elbow' is sometimes ambiguous. Trust silhouette when they disagree, and check the result against the behaviours you know from your network.",
     },
     {
         "q": "How does an anomaly score work in K-Means-based detection?",
@@ -76,7 +76,7 @@ QUIZ = [
             "It compares against a fixed threshold of 0.5",
         ],
         "answer": 1,
-        "explanation": "Normal traffic clusters tightly around centroids. An anomalous connection lands <strong>far</strong> from every centroid &mdash; that distance is its anomaly score. Set a percentile threshold (e.g. 95th percentile of distances) and alert on anything above it.",
+        "explanation": "Normal traffic clusters tightly around centroids. Most anomalous connections land <strong>far</strong> from every centroid &mdash; that distance is the anomaly score. Set a percentile threshold (e.g. 95th percentile of distances) and alert on anything above it. In the lab this finds 63 of 90 attacks; the quiet ones stay below the threshold.",
     },
     {
         "q": "You set your anomaly threshold at the 95th percentile and a week later <strong>20%</strong> of connections are being flagged. What likely happened?",
@@ -99,11 +99,11 @@ CHALLENGES = {
     },
     1: {
         "q": "After running K-Means with K=4, you project to 2D with PCA and see that two clusters overlap heavily. What does this mean?",
-        "a": "It could mean two things. First, the clusters may genuinely overlap in the <strong>two principal components</strong> but be well-separated in the full 6D space -- PCA only shows a projection, not the full picture. Second, K may be <strong>too large</strong> and those two clusters should actually be one. Check the silhouette score for those clusters -- if samples in the overlapping region have low or negative silhouette scores, the split is not justified.",
+        "a": "It could mean two things. First, the clusters may genuinely overlap in the <strong>two principal components</strong> but be well-separated in the full 6D space -- PCA only shows a projection, not the full picture. That is what happens in the lab: remote admin and file transfer overlap in the picture, because it keeps only 60% of the variance, yet K-Means separates them. Second, K may be <strong>too large</strong> and those two clusters should actually be one. Check the silhouette score for those clusters -- if samples in the overlapping region have low or negative silhouette scores, the split is not justified.",
     },
     2: {
         "q": "The elbow method suggests K=3 but the silhouette score peaks at K=4. Which do you choose and why?",
-        "a": "In security, prefer <strong>K=4</strong>. The silhouette score directly measures cluster quality (how well-separated and cohesive each cluster is). The elbow method only measures total inertia, which always decreases with more K. A higher silhouette at K=4 means there is a <strong>genuine fourth behavioural group</strong> in the traffic. In a SOC context, that fourth cluster might separate DNS traffic from ICMP, giving you finer-grained baseline profiles for anomaly detection.",
+        "a": "In security, prefer <strong>K=4</strong>. The silhouette score directly measures cluster quality (how well-separated and cohesive each cluster is). The elbow method only measures total inertia, which always decreases with more K. A higher silhouette at K=4 means there is a <strong>genuine fourth behavioural group</strong> in the traffic. Check it against what you know about the network: in the lab the four clusters are web, DNS, remote admin and file transfer. In a SOC context, separating them gives you finer-grained baseline profiles for anomaly detection.",
     },
     3: {
         "q": "You set your anomaly threshold at the 95th percentile of centroid distances. A week later, 20% of connections are flagged. What happened?",

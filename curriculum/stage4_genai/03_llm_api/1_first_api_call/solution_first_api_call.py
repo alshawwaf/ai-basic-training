@@ -30,7 +30,7 @@ print("=" * 60)
 # a (provider_name, client) tuple with a unified .chat() interface
 provider, client = get_client()
 if client is None:
-    print("No API key configured. See instructions above.")
+    print("No provider set. Set ANTHROPIC_API_KEY, OPENAI_API_KEY, GOOGLE_API_KEY or OLLAMA_MODEL.")
     exit(1)
 
 print(f"\nProvider: {provider}")
@@ -47,17 +47,15 @@ print("=" * 60)
 # Every LLM API call has three key parameters:
 #   system     — sets the model's role/persona (invisible to the user)
 #   messages   — the conversation history as a list of role/content dicts
-#   max_tokens — hard cap on response length (100 tokens ~ 75 words)
+#   max_tokens — hard cap on response length (100 tokens ~ 55 to 80 words)
+question = "What is lateral movement? Explain in 2 sentences."
 response = client.chat(
     system="You are a concise cybersecurity instructor.",
-    messages=[{
-        "role": "user",
-        "content": "What is lateral movement in cybersecurity? Explain in 2 sentences.",
-    }],
+    messages=[{"role": "user", "content": question}],
     max_tokens=200,
 )
 
-print(f"\nQ: What is lateral movement in 2 sentences?")
+print(f"\nQ: {question}")
 print(f"A: {response}")
 
 
@@ -71,16 +69,17 @@ print("=" * 60)
 log_entry = "Failed login for root from 45.33.32.156 (198 attempts in 60 seconds)"
 
 response = client.chat(
-    system="You are a senior SOC analyst. Identify threats concisely, in under 150 words.",
-    messages=[{
-        "role": "user",
-        "content": f"Analyse this log entry and identify the threat:\n{log_entry}",
-    }],
-    max_tokens=600,
+    system=(
+        "You are a SOC analyst. When given a log entry, identify the threat type, "
+        "severity (Critical/High/Medium/Low), and one recommended action. "
+        "Be concise — 3 short bullet points maximum."
+    ),
+    messages=[{"role": "user", "content": f"Analyse this log entry:\n{log_entry}"}],
+    max_tokens=400,
 )
 
 print(f"\nLog: {log_entry}")
-print(f"\nAnalysis:\n{response}")
+print(f"Analysis:\n{response}")
 
 
 # ============================================================
@@ -91,24 +90,19 @@ print("  TASK 4 (Bonus): Token Limit Experiment")
 print("=" * 60)
 
 # The same question with two different max_tokens values.
-# A low limit forces the model to truncate mid-sentence.
-question = "Explain the MITRE ATT&CK framework and list 5 tactics, in under 120 words."
-
+# A reply that needs more than the limit is cut off where the limit falls.
 for limit in [50, 400]:
     response = client.chat(
-        system="You are a cybersecurity instructor.",
-        messages=[{"role": "user", "content": question}],
+        system="You are a SOC analyst. Give a threat analysis in under 120 words.",
+        messages=[{"role": "user", "content": f"Analyse this log entry:\n{log_entry}"}],
         max_tokens=limit,
     )
-    # Show response length and whether it looks complete
-    word_count = len(response.split())
-    truncated = "likely truncated" if limit <= 50 else "likely complete"
-    print(f"\n  max_tokens={limit:>3}  |  {word_count} words  |  {truncated}")
-    print(f"  Response: {response[:200]}{'...' if len(response) > 200 else ''}")
+    print(f"\n--- max_tokens={limit} ---")
+    print(response)
 
-print("\nKey takeaway: max_tokens controls the hard upper limit on output length.")
-print("Too low and the response is cut off mid-sentence. The model does not know the")
-print("limit, so ask for a short answer in the prompt and leave some room above it.")
-print("You pay only for the tokens it writes. 200-600 is a good default here.")
+print("\nKey takeaway: max_tokens is a hard upper limit on output length.")
+print("Too low and the response is cut off, usually mid-sentence. The model does not know")
+print("the limit, so ask for a short answer in the prompt and leave some room above it.")
+print("You pay for the tokens the model writes, not for the limit.")
 
 print("\n--- Exercise 1 complete. Move to ../2_system_prompts/solution_system_prompts.py ---")

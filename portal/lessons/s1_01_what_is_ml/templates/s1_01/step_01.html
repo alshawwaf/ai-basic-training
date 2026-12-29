@@ -40,6 +40,8 @@
     <!-- Live similarity meter -->
     <div class="sim-meter" id="sim-meter"></div>
 
+    <div style="text-align:center; font-size:12px; color:var(--text-dim);">Similarity = how much of the ink sits in the same place in both grids</div>
+
     <!-- Toggle diff overlay -->
     <div style="text-align:center; margin-top:8px;">
         <button class="btn btn-sm" id="btn-diff" onclick="toggleDiff()">Show difference</button>
@@ -124,9 +126,32 @@
             `<br><br><span style="color:var(--text-dim)">${nonzero} of 64 pixels are non-zero</span>`;
     }
 
+    // Share of the ink that both grids have in the same place: 0 = none, 1 = identical.
+    // A plain pixel difference does not work here. Most pixels of a digit are blank,
+    // so even an empty grid would score about 70%.
+    function inkOverlap(a, b) {
+        let shared = 0, total = 0;
+        for (let i = 0; i < 8; i++) {
+            for (let j = 0; j < 8; j++) {
+                shared += Math.min(a[i][j], b[i][j]);
+                total  += Math.max(a[i][j], b[i][j]);
+            }
+        }
+        return total > 0 ? shared / total : 0;
+    }
+
     function updateSimilarity() {
-        const sim = similarity(myDigit, realDigit);
-        updateSimMeter('sim-meter', sim);
+        const el = document.getElementById('sim-meter');
+        const empty = myDigit.flat().every(v => v === 0);
+        const pct = Math.round(inkOverlap(myDigit, realDigit) * 100);
+        const color = empty ? 'var(--text-dim)' : pct >= 60 ? 'var(--green)' : pct >= 35 ? 'var(--orange)' : 'var(--red)';
+        el.innerHTML = `
+            <span style="font-size:13px; color:var(--text-dim); min-width:70px;">Similarity</span>
+            <div class="meter-track">
+                <div class="meter-fill" style="width:${empty ? 0 : pct}%; background:${color};"></div>
+            </div>
+            <span class="meter-label" style="color:${color}; white-space:nowrap;">${empty ? 'Draw something first' : pct + '%'}</span>
+        `;
     }
 
     function toggleDiff() {

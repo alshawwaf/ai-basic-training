@@ -12,8 +12,9 @@ CHALLENGES:
 1. Drop class 0 to 10 samples. What's the new imbalance ratio?
 2. Try dropping different classes — does the *worst* class matter, or
    only the *rarest*?
-3. At what point does the chart stop being a chart and start being a
-   single dominant bar? That's the moment a "naive" model wins big.
+3. Shrink one class to a single sample. Why does the "naive" accuracy
+   stay near 11%? (Hint: the other nine classes are still full. In
+   explore_06 there are only two classes, and it climbs above 99%.)
 """
 import sys
 import numpy as np
@@ -21,7 +22,7 @@ import matplotlib.pyplot as plt
 from matplotlib.widgets import Slider, RadioButtons
 from sklearn.datasets import load_digits
 
-if "agg" in plt.get_backend().lower():
+if plt.get_backend().lower() == "agg":
     print("ERROR: Non-interactive matplotlib backend detected.")
     print("Run from a normal terminal: python explore_05_class_balance.py")
     sys.exit(1)

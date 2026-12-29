@@ -10,10 +10,10 @@ Setup (security-style binary task):
   - Report: accuracy, attack-recall, attack-precision
 
 Drag the slider from "all 180 attack samples" down to "5 samples".
-- Accuracy barely moves.
+- Accuracy stays high. It even goes up, from about 97% to 99.6%.
 - Attack recall collapses.
-- The model learns to ignore the rare class entirely. 95% accuracy.
-  Catches zero attacks.
+- The model learns to ignore the rare class. Over 99% accuracy, and
+  most of the time it catches no attack at all.
 
 CHALLENGES:
 1. At 5 attack samples, what's the accuracy? What's the recall?
@@ -21,8 +21,8 @@ CHALLENGES:
    actually matters?
 2. Push the slider back up. At what point does recall recover?
 3. The model always retrains from scratch. Why is it making this
-   choice? (Hint: the loss function rewards correct *counts*,
-   not correct *kinds*.)
+   choice? (Hint: the loss adds up the error of every sample, and
+   each sample weighs the same, whatever its class.)
 """
 import sys
 import warnings
@@ -36,7 +36,7 @@ from sklearn.metrics import accuracy_score, recall_score, precision_score
 
 warnings.filterwarnings("ignore")
 
-if "agg" in plt.get_backend().lower():
+if plt.get_backend().lower() == "agg":
     print("ERROR: Non-interactive matplotlib backend detected.")
     print("Run from a normal terminal: python explore_06_accuracy_trap.py")
     sys.exit(1)
@@ -101,7 +101,7 @@ def redraw(n):
     res = train_with(n)
 
     msg = (
-        f"Training set has {len(normal_idx)} 'normal' + {n} 'attack' samples\n"
+        f"Dataset has {len(normal_idx)} 'normal' + {n} 'attack' samples\n"
         f"Imbalance ratio       : {len(normal_idx) / max(n, 1):6.1f} : 1\n"
         f"\n"
         f"--- evaluated on a 30% test split ---\n"

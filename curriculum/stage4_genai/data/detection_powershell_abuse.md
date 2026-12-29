@@ -11,44 +11,56 @@ PowerShell is one of the most commonly abused living-off-the-land tools in moder
 | Sysmon Event 1 | Command line contains `-enc`, `-EncodedCommand`, or Base64 strings | Attackers encode commands to evade static string matching |
 | PowerShell 4104 (ScriptBlock) | Script text contains `AmsiUtils`, `amsiInitFailed`, or reflection to patch AMSI | AMSI bypass disables anti-malware scanning of in-memory scripts |
 | PowerShell 4104 | Script text contains `IEX`, `Invoke-Expression`, `Invoke-WebRequest`, or `Net.WebClient` | Download cradle pattern — fetches and executes remote payloads in memory |
-| Sysmon Event 1 | `powershell.exe` launched with `-nop -sta -w 1` flags | Common Cobalt Strike and Empire launcher flags |
-| PowerShell 4104 | Script text references `LanguageMode` or `FullLanguage` | Attempt to escape Constrained Language Mode, a security boundary |
+| Sysmon Event 1 | `powershell.exe` launched with `-nop -sta -w 1` or `-nop -w hidden` flags | Default launcher flags of Empire (first form) and Cobalt Strike (second form) |
+| PowerShell 4104 | Script text references `LanguageMode` or `FullLanguage` | Attempt to escape Constrained Language Mode, which only holds when App Control for Business enforces it |
 
 ## Detection Rules
 
+The rules use [Sigma (sigmahq.io)](https://sigmahq.io/docs/basics/rules.html) syntax. Only the `detection` and `level` parts are shown; a full rule also needs a `title` and a `logsource`.
+
 **Rule 1 — Encoded PowerShell command execution**
-```
-filter:
-  EventID: 1
-  Image|endswith: '\powershell.exe'
-  CommandLine|contains:
-    - '-enc'
-    - '-EncodedCommand'
-    - '-ec '
-condition: decoded Base64 content is not in whitelist of known admin scripts
+
+```yaml
+detection:
+  selection:
+    EventID: 1
+    Image|endswith: '\powershell.exe'
+    CommandLine|contains:
+      - '-enc '
+      - '-EncodedCommand '
+      - '-ec '
+  condition: selection # then decode the Base64 text and compare it with your approved admin scripts
 level: high
 ```
 
 **Rule 2 — AMSI bypass attempt**
-```
-filter:
-  EventID: 4104
-  ScriptBlockText|contains:
-    - 'AmsiUtils'
-    - 'amsiInitFailed'
-    - 'SetValue($null,$true)'
-    - 'Amsi.dll'
+
+```yaml
+detection:
+  selection:
+    EventID: 4104
+    ScriptBlockText|contains:
+      - 'AmsiUtils'
+      - 'amsiInitFailed'
+      - 'SetValue($null,$true)'
+      - 'Amsi.dll'
+  condition: selection
 level: critical
 ```
 
 **Rule 3 — Download cradle execution**
-```
-filter:
-  EventID: 4104
-  ScriptBlockText|contains|all:
-    - 'Net.WebClient'
-    - 'DownloadString'
-  OR ScriptBlockText|re: 'IEX\s*\(.*Invoke-WebRequest'
+
+```yaml
+detection:
+  selection_webclient:
+    EventID: 4104
+    ScriptBlockText|contains|all:
+      - 'Net.WebClient'
+      - 'DownloadString'
+  selection_webrequest:
+    EventID: 4104
+    ScriptBlockText|re|i: 'IEX\s*\(.*Invoke-WebRequest'
+  condition: 1 of selection_*
 level: high
 ```
 
@@ -57,7 +69,7 @@ level: high
 | Technique ID | Name |
 |-------------|------|
 | T1059.001 | Command and Scripting Interpreter: PowerShell |
-| T1562.001 | Impair Defenses: Disable or Modify Tools (AMSI bypass) |
+| T1685 | Disable or Modify Tools (AMSI bypass, formerly T1562.001) |
 | T1027 | Obfuscated Files or Information (Base64 encoding) |
 | T1105 | Ingress Tool Transfer (download cradles) |
 

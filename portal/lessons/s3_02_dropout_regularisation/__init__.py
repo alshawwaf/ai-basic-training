@@ -25,10 +25,10 @@ STEPS = [
 
 QUIZ = [
     {
-        "q": "A neural network has <strong>134,000 parameters</strong> trained on <strong>1,600 samples</strong>. Why is this dangerous for a security model?",
+        "q": "A neural network has <strong>134,000 parameters</strong> trained on <strong>1,280 samples</strong>. Why is this dangerous for a security model?",
         "options": [
             "More parameters always help",
-            "84 parameters per sample &mdash; the network can memorise every training example, including noise; the IDS will recognise exact training attacks but miss novel variants",
+            "About 105 parameters per sample &mdash; the network can memorise every training example, including noise; the IDS will recognise exact training attacks but miss novel variants",
             "Training will be too slow",
             "scikit-learn won't allow it",
         ],
@@ -55,7 +55,7 @@ QUIZ = [
             "Only if you call .train() first",
         ],
         "answer": 1,
-        "explanation": "Dropout is a <strong>training-only</strong> regulariser. At inference, all neurons are active and their outputs are scaled to compensate. Keras handles this via the <code>training</code> flag automatically. If neurons were still dropped during inference, predictions would be random and inconsistent &mdash; unacceptable for a SOC alerting pipeline.",
+        "explanation": "Dropout is a <strong>training-only</strong> regulariser. At inference, all neurons are active and their outputs are used unchanged, because Keras already scaled the surviving outputs up during training. Keras handles this via the <code>training</code> flag automatically. If neurons were still dropped during inference, predictions would be random and inconsistent &mdash; unacceptable for a SOC alerting pipeline.",
     },
     {
         "q": "Without Batch Normalisation, layer 2's input distribution shifts during training (mean=0.5 at epoch 1, mean=2.1 at epoch 10). What's the practical cost?",
@@ -84,8 +84,8 @@ QUIZ = [
 
 CHALLENGES = {
     0: {
-        "q": "A network has 134,000 parameters but only 1,600 training samples. What ratio does that give, and why is it a problem for a security ML model?",
-        "a": "<strong>84 parameters per sample</strong> — the network can memorise every training example, including noise. In security, an overfit IDS memorises exact attack signatures from training but <strong>misses novel attack variants</strong> because it never learned the underlying pattern (e.g. high connection rate + many failed logins = brute force).",
+        "q": "A network has 134,000 parameters but only 1,280 training samples. What ratio does that give, and why is it a problem for a security ML model?",
+        "a": "<strong>About 105 parameters per sample</strong> — the network can memorise every training example, including noise. In security, an overfit IDS memorises exact attack signatures from training but <strong>misses novel attack variants</strong> because it never learned the underlying pattern (e.g. high connection rate + many failed logins = brute force).",
     },
     1: {
         "q": "A SOC deploys a model with Dropout(0.5). During inference on live traffic, are neurons still being dropped? What would happen if they were?",

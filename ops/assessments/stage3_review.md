@@ -67,10 +67,10 @@ The engineer reports:
 
 | Metric | Training Set | Production Test (100 new samples) |
 |--------|-------------|----------------------------------|
-| Accuracy | 99.8% | 61.2% |
+| Accuracy | 99.8% | 61% |
 | Loss (final epoch) | 0.001 | 2.34 |
 
-> "The model gets 99.8% on training data but only 61.2% on new production data. I've tried training for more epochs but it doesn't help. What's wrong?"
+> "The model gets 99.8% on training data but only 61% on new production data. I've tried training for more epochs but it doesn't help. What's wrong?"
 
 ---
 
@@ -118,7 +118,7 @@ Use this format for each issue you identify:
 
 **What's wrong:** The loss function is `mean_squared_error`, which is for regression tasks.
 
-**Why it's a problem:** MSE is designed for continuous outputs, not binary classification. It doesn't properly penalise confident wrong predictions. The gradients are weak for probabilities near 0.5, making training slow and unstable.
+**Why it's a problem:** MSE is designed for continuous outputs, not binary classification. It doesn't properly penalise confident wrong predictions. With a sigmoid output its gradients become very weak exactly when a prediction is confident and wrong, which makes training slow.
 
 **Fix:** Change to `loss='binary_crossentropy'`, which is the correct loss for binary classification with a sigmoid output.
 
@@ -136,7 +136,7 @@ Use this format for each issue you identify:
 
 ### Issue 4: Network is massively overparameterised
 
-**What's wrong:** Four hidden layers of 512 neurons each for a dataset of only 1,200 samples with 30 features. The model has approximately 800,000+ parameters for 1,200 training samples.
+**What's wrong:** Four hidden layers of 512 neurons each for a dataset of only 1,200 samples with 30 features. The model has 804,353 parameters for 1,080 training samples.
 
 **Why it's a problem:** The model has far more capacity than needed, making it trivially easy to memorise the training data (hence 99.8% training accuracy). It cannot generalise because it learned noise and sample-specific patterns, not real signal.
 
@@ -168,7 +168,7 @@ Use this format for each issue you identify:
 
 **What's wrong:** `test_size=0.1` with only 1,200 samples means the test set has approximately 120 samples.
 
-**Why it's a problem:** 120 samples is too few for a reliable performance estimate. With binary classification, random chance variation on 120 samples can swing accuracy by 5-10%. The 61.2% production accuracy may not even be statistically meaningful. Additionally, using only 10% for testing means the model is evaluated on a narrow slice of the data distribution.
+**Why it's a problem:** 120 samples is too few for a reliable performance estimate. With binary classification, random chance variation on 120 samples can swing accuracy by 5-10%. The 61% production accuracy, measured on only 100 samples, may not even be statistically meaningful. Additionally, using only 10% for testing means the model is evaluated on a narrow slice of the data distribution.
 
 **Fix:** Use `test_size=0.2` (standard 80/20 split). For a 1,200-sample dataset, 240 test samples provides a more reliable estimate. Consider k-fold cross-validation for even more robust evaluation.
 

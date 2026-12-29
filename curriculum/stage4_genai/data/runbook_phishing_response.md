@@ -14,7 +14,7 @@
 6. Determine scope: query the email gateway for all recipients of emails matching the sender, subject, or attachment hash.
 
 ## Phase 2: Containment (15 min - 1 hr)
-1. Quarantine the phishing email from all recipient mailboxes using the email security platform's retroactive purge (e.g., Microsoft Purge, Proofpoint TRAP).
+1. Quarantine the phishing email from all recipient mailboxes using the email security platform's retroactive purge (e.g., [zero-hour auto purge (learn.microsoft.com)](https://learn.microsoft.com/en-us/defender-office-365/zero-hour-auto-purge) and Threat Explorer in Microsoft Defender for Office 365, or Proofpoint TRAP).
 2. Block the sender address, sending domain, and extracted URLs/IPs at the email gateway and web proxy.
 3. If a user clicked a link: force a password reset for the user's account, revoke active sessions and OAuth tokens, and re-enrol MFA.
 4. If an attachment was opened: isolate the endpoint from the network, capture a memory image, and initiate EDR investigation.
@@ -22,7 +22,7 @@
 
 ## Phase 3: Eradication (1-24 hr)
 1. Confirm complete quarantine by re-querying the email gateway for any remaining copies across all mailboxes.
-2. For compromised accounts: review mailbox rules for attacker-created forwarding rules, review Azure AD/Okta sign-in logs for lateral access, and check for newly registered MFA devices.
+2. For compromised accounts: review mailbox rules for attacker-created forwarding rules, review Microsoft Entra ID/Okta sign-in logs for lateral access, and check for newly registered MFA devices.
 3. For endpoints with malware execution: perform full forensic triage, identify persistence mechanisms, and re-image if necessary.
 4. Update email gateway rules with new detection signatures based on campaign-specific patterns (subject line templates, sender infrastructure, URL patterns).
 

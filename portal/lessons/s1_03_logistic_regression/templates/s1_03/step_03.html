@@ -35,7 +35,7 @@ print(f"Lower   (0.3): {(probs >= 0.3).sum()} flagged")</code></pre>
         <tbody>
             <tr><td>Email phishing gateway</td><td>Don't miss threats (high recall)</td><td>Low (0.2&ndash;0.4)</td></tr>
             <tr><td>Auto-blocking firewall rule</td><td>Minimal false positives (high precision)</td><td>High (0.7&ndash;0.9)</td></tr>
-            <tr><td>Balanced triage queue</td><td>Equal weight to both</td><td>F1-optimal (~0.5)</td></tr>
+            <tr><td>Balanced triage queue</td><td>Equal weight to both</td><td>F1-optimal (0.74 in the lab)</td></tr>
         </tbody>
     </table>
     <pre><code class="language-python">from sklearn.metrics import precision_recall_curve
@@ -57,8 +57,8 @@ print(f"Recall:    {recalls[best_idx]:.3f}")</code></pre>
 {% block security %}
 <div class="security-callout">
     <strong>Cybersecurity tie-in:</strong> Threshold tuning is the difference between a useful security tool
-    and a noisy one. A phishing detector with 99% recall but 50% precision generates twice as many false alarms
-    as real detections &mdash; analysts stop trusting it. The <strong>right threshold depends on your SOC's capacity</strong>,
+    and a noisy one. A phishing detector with 99% recall but 50% precision raises one false alarm
+    for every real detection &mdash; analysts stop trusting it. The <strong>right threshold depends on your SOC's capacity</strong>,
     not just the model's metrics.
 </div>
 {% endblock %}

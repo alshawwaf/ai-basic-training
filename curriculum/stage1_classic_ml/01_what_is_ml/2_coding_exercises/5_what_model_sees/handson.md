@@ -15,14 +15,14 @@ Create a new file called `05_what_model_sees.py` in this folder.
 Add these imports to the top of your file:
 
 ```python
-import numpy as np                          # NumPy: fast numeric arrays
-import pandas as pd                         # pandas: tabular data with labels
-import matplotlib.pyplot as plt             # matplotlib: standard Python plotting library
-from sklearn.datasets import load_digits    # built-in 8x8 handwritten digits dataset
+import numpy as np
+import pandas as pd
+import matplotlib.pyplot as plt
+from sklearn.datasets import load_digits
 
-digits = load_digits()                       # Bunch with .data, .target, .images, ...
-df = pd.DataFrame(digits.data, columns=[f"pixel_{i}" for i in range(64)])  # 1797 x 64 table
-df["target"] = digits.target                 # add the label column (digit 0..9)
+digits = load_digits()
+df = pd.DataFrame(digits.data, columns=[f"pixel_{i}" for i in range(64)])
+df["target"] = digits.target
 ```
 
 ---
@@ -32,15 +32,15 @@ df["target"] = digits.target                 # add the label column (digit 0..9)
 The model never sees a picture — it sees a flat row of numbers. `f"{v:2d}"` formats an integer as exactly 2 characters wide so columns align. Add this to your file:
 
 ```python
-image = digits.images[0].astype(int)         # cast 0..16 floats to ints for clean printing
+image = digits.images[0].astype(int)
 print(f"Image index 0 — label: {digits.target[0]}")
-for row in image:                             # each row is one of the 8 horizontal scanlines
-    # f"{v:2d}" pads each integer to 2 chars wide so columns line up vertically
+for row in image:
     print("  ".join(f"{v:2d}" for v in row))
 ```
 
 Run your file. You should see:
-```
+
+```text
 Image index 0 — label: 0
  0   0   5  13   9   1   0   0
  0   0  13  15  10  15   5   0
@@ -56,41 +56,48 @@ Image index 0 — label: 0
 
 ## Step 4: Print examples of digit 1 and digit 7 as number grids
 
-These two digits are often confused. Printing them side by side reveals where they differ. Add this to your file:
+These two digits look alike to a person. Printing their numbers one after the other shows where they differ. Add this to your file:
 
 ```python
 for digit in [1, 7]:
-    # Boolean mask: keep only images of this class, then take the first one
     example = digits.images[digits.target == digit][0].astype(int)
     print(f"\n--- Digit {digit} ---")
     for row in example:
-        print("  ".join(f"{v:2d}" for v in row))    # same 2-char-wide formatting as before
+        print("  ".join(f"{v:2d}" for v in row))
 ```
 
-Run your file and look for which rows differ between 1 and 7.
+Run your file and look for which rows differ between 1 and 7. In these two samples the 1 is thick from top to bottom, while the 7 has a wide top row and a stroke that moves left in the last rows.
 
 ---
 
 ## Step 5: Find the most informative pixels
 
-Features with higher absolute correlation to the target carry more predictive information. Add this to your file:
+Correlation shows which features rise or fall in a straight line with the target. It is a quick first filter. Add this to your file:
 
 ```python
-# .corr() = pairwise correlations between every column; ["target"] = just the label column;
-# .abs() flips negatives so strong positive AND negative correlations both rank high
 correlations = df.corr()["target"].abs().drop("target").sort_values(ascending=False)
 print("\nTop 10 pixels most correlated with digit label:")
-print(correlations.head(10).round(2))         # the 10 most predictive pixels in the image
+print(correlations.head(10).round(2))
 ```
 
-Run your file. You should see something like:
-```
+Run your file. You should see:
+
+```text
 Top 10 pixels most correlated with digit label:
-pixel_43    0.55
-pixel_34    0.53
-pixel_26    0.52
-...
+pixel_52    0.39
+pixel_27    0.28
+pixel_35    0.27
+pixel_12    0.24
+pixel_28    0.23
+pixel_33    0.22
+pixel_29    0.22
+pixel_14    0.21
+pixel_6     0.20
+pixel_60    0.20
+Name: target, dtype: float64
 ```
+
+Even the best pixel reaches only 0.39. No single pixel predicts the digit, so the model has to combine many of them. The digit label is also a category, not a quantity, so a low value here does not prove that a pixel is useless. The lecture shows an example.
 
 ---
 
@@ -123,4 +130,13 @@ print("  3. Move to Lesson 1.2: ../../../02_linear_regression/")
 
 ## Your completed script
 
-At this point your file contains all the working code. Compare it against the matching solution file (`solution_what_model_sees.py`) if anything looks different.
+At this point your file contains all the working code. Compare it against the matching solution file ([solution_what_model_sees.py](solution_what_model_sees.py)) if anything looks different. It uses the same data and prints the same numbers. The solution also prints lines that start with `##SECTION:`. They are markers for the training portal.
+
+---
+
+## Where next
+
+- **Read the lecture:** [What the Model Actually Sees](lecture.md)
+- **Solution script:** [solution_what_model_sees.py](solution_what_model_sees.py)
+- **Next lesson:** [Lesson 1.2: Linear Regression](../../../02_linear_regression/README.md)
+- **Lesson index:** [Lesson 1.1: What is Machine Learning?](../../README.md)

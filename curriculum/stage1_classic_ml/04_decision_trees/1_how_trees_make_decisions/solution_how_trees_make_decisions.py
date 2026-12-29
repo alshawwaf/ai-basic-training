@@ -7,54 +7,51 @@ n_per_class = 500
 
 # Simulate benign traffic: moderate rate, normal byte volumes, few ports
 benign = pd.DataFrame({
-    'connection_rate':    np.random.normal(10, 3, n_per_class).clip(1, 25),
-    'bytes_sent':         np.random.normal(5000, 1500, n_per_class).clip(100, 15000),
-    'bytes_received':     np.random.normal(8000, 2000, n_per_class).clip(100, 20000),
-    'unique_dest_ports':  np.random.poisson(3, n_per_class).clip(1, 10),
-    'duration_seconds':   np.random.normal(30, 10, n_per_class).clip(1, 120),
-    'failed_connections': np.random.poisson(0.5, n_per_class),
+    'connection_rate':    np.random.normal(15, 6, n_per_class).clip(1, 60),
+    'bytes_sent':         np.random.normal(5000, 2500, n_per_class).clip(100, 20000),
+    'bytes_received':     np.random.normal(8000, 3000, n_per_class).clip(100, 20000),
+    'unique_dest_ports':  np.random.poisson(4, n_per_class).clip(1, 20),
+    'duration_seconds':   np.random.normal(30, 15, n_per_class).clip(1, 120),
+    'failed_connections': np.random.poisson(1, n_per_class),
     'label': 0
 })
 # Port scan: higher rate, many destination ports, lots of failed connections
 port_scan = pd.DataFrame({
-    'connection_rate':    np.random.normal(25, 8, n_per_class).clip(5, 60),
-    'bytes_sent':         np.random.normal(500, 200, n_per_class).clip(50, 2000),
-    'bytes_received':     np.random.normal(300, 100, n_per_class).clip(0, 1000),
-    'unique_dest_ports':  np.random.normal(45, 10, n_per_class).clip(20, 100).astype(int),
-    'duration_seconds':   np.random.normal(5, 2, n_per_class).clip(1, 20),
-    'failed_connections': np.random.poisson(8, n_per_class),
+    'connection_rate':    np.random.normal(25, 10, n_per_class).clip(1, 100),
+    'bytes_sent':         np.random.normal(2500, 1500, n_per_class).clip(50, 15000),
+    'bytes_received':     np.random.normal(5000, 2500, n_per_class).clip(0, 15000),
+    'unique_dest_ports':  np.random.normal(15, 6, n_per_class).clip(1, 60).astype(int),
+    'duration_seconds':   np.random.normal(12, 8, n_per_class).clip(0.1, 60),
+    'failed_connections': np.random.poisson(4, n_per_class),
     'label': 1
 })
 # Data exfiltration: low rate but huge bytes_sent, long duration
 exfil = pd.DataFrame({
-    'connection_rate':    np.random.normal(8, 2, n_per_class).clip(1, 20),
-    'bytes_sent':         np.random.normal(80000, 25000, n_per_class).clip(20000, 250000),
-    'bytes_received':     np.random.normal(1000, 300, n_per_class).clip(100, 5000),
-    'unique_dest_ports':  np.random.poisson(2, n_per_class).clip(1, 5),
-    'duration_seconds':   np.random.normal(180, 60, n_per_class).clip(60, 600),
-    'failed_connections': np.random.poisson(0.2, n_per_class),
+    'connection_rate':    np.random.normal(12, 5, n_per_class).clip(1, 60),
+    'bytes_sent':         np.random.normal(15000, 6000, n_per_class).clip(1000, 60000),
+    'bytes_received':     np.random.normal(5000, 2500, n_per_class).clip(100, 15000),
+    'unique_dest_ports':  np.random.poisson(3, n_per_class).clip(1, 20),
+    'duration_seconds':   np.random.normal(60, 30, n_per_class).clip(1, 300),
+    'failed_connections': np.random.poisson(0.7, n_per_class),
     'label': 2
 })
 # Denial-of-service: extremely high connection rate, tiny payloads, very short duration
 dos = pd.DataFrame({
-    'connection_rate':    np.random.normal(200, 40, n_per_class).clip(80, 500),
-    'bytes_sent':         np.random.normal(200, 80, n_per_class).clip(40, 600),
-    'bytes_received':     np.random.normal(100, 40, n_per_class).clip(0, 400),
-    'unique_dest_ports':  np.random.poisson(2, n_per_class).clip(1, 5),
-    'duration_seconds':   np.random.normal(0.5, 0.2, n_per_class).clip(0.1, 2),
+    'connection_rate':    np.random.normal(90, 30, n_per_class).clip(5, 300),
+    'bytes_sent':         np.random.normal(1500, 1000, n_per_class).clip(40, 10000),
+    'bytes_received':     np.random.normal(3000, 2000, n_per_class).clip(0, 10000),
+    'unique_dest_ports':  np.random.poisson(3, n_per_class).clip(1, 20),
+    'duration_seconds':   np.random.normal(6, 5, n_per_class).clip(0.1, 40),
     'failed_connections': np.random.poisson(3, n_per_class),
     'label': 3
 })
 # Combine all classes and shuffle so the model doesn't see them in order
 df = pd.concat([benign, port_scan, exfil, dos], ignore_index=True).sample(
     frac=1, random_state=42
-).reset_index(drop=True)
-# Inject 10% label noise — real network captures always have mislabelled flows.
-# Without this the four classes are too cleanly separable and the depth sweep
-# in Exercise 4 shows no overfitting at all.
-rng = np.random.default_rng(7)
-noise_mask = rng.random(len(df)) < 0.10
-df.loc[noise_mask, 'label'] = rng.integers(0, 4, noise_mask.sum())
+)
+# About 8% of the rows get a random label, as in messy real alert data
+flip = np.random.rand(len(df)) < 0.08
+df.loc[flip, 'label'] = np.random.randint(0, 4, flip.sum())
 FEATURES = ['connection_rate', 'bytes_sent', 'bytes_received',
             'unique_dest_ports', 'duration_seconds', 'failed_connections']
 CLASS_NAMES = ['benign', 'port_scan', 'exfil', 'DoS']
@@ -119,3 +116,15 @@ connections = [
 print("\n" + "=" * 60)
 print("TASK 4 (BONUS) — Manual rule-based classification")
 print("=" * 60)
+# Walk the rules from top to bottom: the first question answered yes gives the verdict
+for conn in connections:
+    if conn["connection_rate"] > 100:
+        verdict = "DoS"
+    elif conn["unique_dest_ports"] > 20:
+        verdict = "port_scan"
+    elif conn["bytes_sent"] > 100000:
+        verdict = "exfil"
+    else:
+        verdict = "benign"
+    print(f"Connection {conn['name']} (rate={conn['connection_rate']}, ports={conn['unique_dest_ports']}, "
+          f"bytes={conn['bytes_sent']}): {verdict}")

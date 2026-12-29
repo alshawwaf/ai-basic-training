@@ -27,61 +27,43 @@ from sklearn.model_selection import train_test_split
 
 ## Step 3: Set up the dataset
 
-This code creates the data for this exercise. Add it after the imports:
+This code creates the data for this exercise, the same as in lab 1. Add it after the imports:
 
 ```python
 np.random.seed(42)
-n = 3000
-
-def make_pe_features(n_samples, malware=False):
-    if malware:
-        return {
-            'file_entropy':       np.random.normal(7.2, 0.5, n_samples).clip(4, 8),
-            'num_sections':       np.random.poisson(6, n_samples).clip(2, 20),
-            'num_imports':        np.random.poisson(15, n_samples).clip(0, 60),
-            'num_exports':        np.random.poisson(2, n_samples).clip(0, 20),
-            'has_debug_info':     np.random.binomial(1, 0.05, n_samples),
-            'virtual_size_ratio': np.random.normal(3.5, 1, n_samples).clip(1, 10),
-            'uses_network_dlls':  np.random.binomial(1, 0.75, n_samples),
-            'uses_crypto_dlls':   np.random.binomial(1, 0.60, n_samples),
-            'file_size_kb':       np.random.lognormal(7, 1.5, n_samples).clip(10, 20000),
-            'code_section_size':  np.random.lognormal(9, 1, n_samples).clip(100, 500000),
-            'suspicious_strings': np.random.poisson(8, n_samples).clip(0, 40),
-            'has_valid_signature':np.random.binomial(1, 0.08, n_samples),
-            'packer_detected':    np.random.binomial(1, 0.65, n_samples),
-        }
-    else:
-        return {
-            'file_entropy':       np.random.normal(5.5, 0.8, n_samples).clip(2, 7.5),
-            'num_sections':       np.random.poisson(4, n_samples).clip(1, 8),
-            'num_imports':        np.random.poisson(80, n_samples).clip(10, 250),
-            'num_exports':        np.random.poisson(30, n_samples).clip(0, 150),
-            'has_debug_info':     np.random.binomial(1, 0.60, n_samples),
-            'virtual_size_ratio': np.random.normal(1.2, 0.3, n_samples).clip(0.8, 3),
-            'uses_network_dlls':  np.random.binomial(1, 0.30, n_samples),
-            'uses_crypto_dlls':   np.random.binomial(1, 0.20, n_samples),
-            'file_size_kb':       np.random.lognormal(9, 1.2, n_samples).clip(50, 200000),
-            'code_section_size':  np.random.lognormal(11, 1, n_samples).clip(1000, 10000000),
-            'suspicious_strings': np.random.poisson(1, n_samples).clip(0, 5),
-            'has_valid_signature':np.random.binomial(1, 0.80, n_samples),
-            'packer_detected':    np.random.binomial(1, 0.05, n_samples),
-        }
-
-malware_df = pd.DataFrame(make_pe_features(n // 2, malware=True))
-malware_df['label'] = 1
-benign_df  = pd.DataFrame(make_pe_features(n // 2, malware=False))
-benign_df['label']  = 0
-
-df = pd.concat([malware_df, benign_df], ignore_index=True).sample(frac=1, random_state=42)
-
-FEATURES = [c for c in df.columns if c != 'label']
-X = df[FEATURES].astype(float)
+n = 8000
+# Shared "build style" of each file: it moves entropy, virtual size and code size together
+style = np.random.normal(0, 1, n)
+s_ben, s_mal = style[:n//2], style[n//2:]
+benign = pd.DataFrame({
+    'file_entropy': (5.7 + 0.75*s_ben + np.random.normal(0, 0.25, n//2)).clip(3, 8),
+    'num_sections': np.random.poisson(4, n//2).clip(2, 15),
+    'num_imports': np.random.normal(80, 30, n//2).clip(0, 200).astype(int),
+    'has_packer_sig': (np.random.rand(n//2) < 0.05).astype(int),
+    'virtual_size_ratio': (1.6 + 0.55*s_ben + np.random.normal(0, 0.2, n//2)).clip(0.5, 8),
+    'code_section_size': (50000 + 19000*s_ben + np.random.normal(0, 6000, n//2)).clip(500, 200000).astype(int),
+    'import_entropy': np.random.normal(4.2, 0.8, n//2).clip(0.5, 6),
+    'label': 0
+})
+malware = pd.DataFrame({
+    'file_entropy': (6.7 + 0.75*s_mal + np.random.normal(0, 0.25, n//2)).clip(3, 8),
+    'num_sections': np.random.poisson(5, n//2).clip(2, 15),
+    'num_imports': np.random.normal(55, 30, n//2).clip(0, 200).astype(int),
+    'has_packer_sig': (np.random.rand(n//2) < 0.68).astype(int),
+    'virtual_size_ratio': (2.3 + 0.55*s_mal + np.random.normal(0, 0.2, n//2)).clip(0.5, 8),
+    'code_section_size': (35000 + 19000*s_mal + np.random.normal(0, 6000, n//2)).clip(500, 200000).astype(int),
+    'import_entropy': np.random.normal(3.6, 0.8, n//2).clip(0.5, 6),
+    'label': 1
+})
+df = pd.concat([benign, malware], ignore_index=True)
+# Label noise: about 15% of the files carry the wrong verdict, as can happen in real feeds
+wrong = np.random.rand(n) < 0.15
+df.loc[wrong, 'label'] = 1 - df.loc[wrong, 'label']
+df = df.sample(frac=1, random_state=42)
+FEATURES = ['file_entropy', 'num_sections', 'num_imports', 'has_packer_sig',
+            'virtual_size_ratio', 'code_section_size', 'import_entropy']
+X = df[FEATURES]
 y = df['label']
-
-# Add per-feature Gaussian noise so classes overlap (otherwise everything scores 1.000).
-rng = np.random.default_rng(13)
-X = X + rng.normal(0, X.std(axis=0).values * 1.4, X.shape)
-
 X_train, X_test, y_train, y_test = train_test_split(
     X, y, test_size=0.2, random_state=42, stratify=y
 )
@@ -115,40 +97,39 @@ for n_est in n_list:
 ```
 
 Run your file. You should see:
-```
+
+```text
  n_estimators |  Test Acc |  Time (s)
 --------------------------------------
-            1 |     0.823 |      0.18
-            5 |     0.903 |      0.07
-           10 |     0.918 |      0.10
-           25 |     0.930 |      0.14
-           50 |     0.933 |      0.29
-          100 |     0.940 |      0.44
-          200 |     0.938 |      0.84
-          500 |     0.942 |      2.12
+            1 |     0.733 |      0.05
+            5 |     0.792 |      0.07
+           10 |     0.817 |      0.09
+           25 |     0.838 |      0.17
+           50 |     0.842 |      0.27
+          100 |     0.844 |      0.51
+          200 |     0.844 |      0.91
+          500 |     0.845 |      2.22
 ```
 
-The times depend on your computer.
+Your times will differ with your machine and its load. The accuracies will not.
 
 ---
 
 ## Step 5: Find the Elbow
 
-From the results in Task 1, identify the smallest n_estimators where the accuracy improvement over the next step is < 0.001 (0.1%). Print this as the "recommended minimum".
-
-Add this to your file:
+From the results in Task 1, identify the smallest n_estimators whose accuracy is less than 0.005 (0.5%) below the best one. Print this as the "recommended minimum". Comparing with the best score is safer than stopping at the first small step, because one flat step can be chance.
 
 ```python
 print("\n" + "=" * 60)
 print("TASK 2 — Find the elbow of the learning curve")
 print("=" * 60)
-for i in range(1, len(accs)):
-    gain = accs[i] - accs[i-1]
-    if gain < 0.001:
-        print(f"From {n_list[i-1]} to {n_list[i]} trees the improvement is below 0.1%")
-        print(f"Recommended minimum n_estimators: {n_list[i-1]}")
+best = max(accs)
+for n_est, acc in zip(n_list, accs):
+    if best - acc < 0.005:
+        print(f"Elbow at n_estimators={n_est}: {acc:.3f} is within 0.5% of the best ({best:.3f})")
+        print(f"Recommended minimum n_estimators: {n_est}")
         break
-#
+
 plt.figure(figsize=(9, 5))
 plt.plot(n_list, accs, 'b-o', markersize=5)
 plt.xlabel('n_estimators')
@@ -159,62 +140,66 @@ plt.xscale('log')
 plt.show()
 ```
 
-Run your file. You should see:
+```text
+Elbow at n_estimators=50: 0.842 is within 0.5% of the best (0.845)
+Recommended minimum n_estimators: 50
 ```
-From 100 to 200 trees the improvement is below 0.1%
-Recommended minimum n_estimators: 100
-```
+
+50 trees is the minimum for this data. 100, the scikit-learn default, sits just past the elbow and gives a score that depends less on the seed. More trees cost time but do not overfit, so reading this one setting from the test set does little harm. The next setting needs a fairer judge.
 
 ---
 
 ## Step 6: max_features Comparison
 
-For n_estimators=100, train forests with max_features in: [1, 2, 3, 4, 5, 'sqrt', 'log2'] Print test accuracy for each. Identify which is best.
-
-Add this to your file:
+For n_estimators=100, train forests with max_features in: [1, 2, 3, 4, 5, 'sqrt', 'log2', None]. `None` offers all 7 features at every split, which is plain bagging. For each setting, print the average accuracy of one tree alone, the OOB score and the test accuracy. Identify which is best by OOB score, so that the test set is not used for tuning.
 
 ```python
 print("\n" + "=" * 60)
 print("TASK 3 — max_features comparison")
 print("=" * 60)
-mf_options = [1, 2, 3, 4, 5, 'sqrt', 'log2']
+mf_options = [1, 2, 3, 4, 5, 'sqrt', 'log2', None]
 results = []
 for mf in mf_options:
-    rf = RandomForestClassifier(n_estimators=100, max_features=mf,
+    rf = RandomForestClassifier(n_estimators=100, max_features=mf, oob_score=True,
                                  random_state=42, n_jobs=-1)
     rf.fit(X_train, y_train)
-    acc = rf.score(X_test, y_test)
-    results.append((str(mf), acc))
-results.sort(key=lambda x: x[1], reverse=True)
-print(f"{'max_features':>12} | {'Accuracy':>9}")
-print("-" * 26)
-for mf_str, acc in results:
-    marker = " ← best" if acc == results[0][1] else ""
-    print(f"{mf_str:>12} | {acc:>9.3f}{marker}")
+    # Average accuracy of the 100 trees taken one at a time
+    one_tree = np.mean([t.score(X_test.values, y_test) for t in rf.estimators_])
+    results.append((str(mf), one_tree, rf.oob_score_, rf.score(X_test, y_test)))
+results.sort(key=lambda x: x[2], reverse=True)  # rank on OOB, not on the test set
+print(f"{'max_features':>12} | {'One tree':>9} | {'OOB':>9} | {'Test':>9}")
+print("-" * 50)
+for mf_str, one_tree, oob, acc in results:
+    marker = " ← best" if oob == results[0][2] else ""
+    print(f"{mf_str:>12} | {one_tree:>9.3f} | {oob:>9.3f} | {acc:>9.3f}{marker}")
 ```
 
-Run your file. You should see:
-```
-max_features |  Accuracy
---------------------------
-           2 |     0.943 ← best
-           4 |     0.942
-           3 |     0.940
-        sqrt |     0.940
-        log2 |     0.940
-           5 |     0.937
-           1 |     0.935
+```text
+max_features |  One tree |       OOB |      Test
+--------------------------------------------------
+           3 |     0.722 |     0.839 |     0.842 ← best
+           4 |     0.724 |     0.838 |     0.842
+           2 |     0.721 |     0.837 |     0.844
+        sqrt |     0.721 |     0.837 |     0.844
+        log2 |     0.721 |     0.837 |     0.844
+           5 |     0.723 |     0.837 |     0.841
+        None |     0.722 |     0.834 |     0.837
+           1 |     0.708 |     0.834 |     0.846
 ```
 
-With 13 features, `sqrt` and `log2` both mean 3 features per split, so these three rows are the same.
+Read the first two number columns together:
+
+- With 1 feature per split, one tree alone is weakest (0.708), and the forest has the lowest OOB score.
+- With all 7 features (`None`), one tree alone is as good as the others (0.722), but the trees are too alike and the forest drops to the bottom of the table as well.
+- With 2 to 5 features the OOB scores are best. `sqrt` and `log2` both mean 2 features here, so those three rows are identical.
+
+The gaps between forests are small, under one percentage point. The test column alone would even put 1 on top, because 1,600 test files are too few to rank such close scores. The OOB score uses all 6,400 training files, so it is the steadier judge.
 
 ---
 
 ## Step 7: TASK 4 (BONUS) — Accuracy vs Training Time Scatter
 
 Using the Task 1 results, create a scatter plot: x-axis: training time (seconds) y-axis: test accuracy
-
-Add this to your file:
 
 ```python
 print("\n" + "=" * 60)
@@ -239,4 +224,17 @@ plt.show()
 
 ## Your completed script
 
-At this point your file contains all the working code. Compare it against the matching solution file (`solution_tune_the_forest.py`) if anything looks different.
+At this point your file contains all the working code. Compare it with the solution file [solution_tune_the_forest.py](solution_tune_the_forest.py) to check your approach and your numbers.
+
+The solution uses the same data block, the same models and the same seeds as this lab, so its accuracies match yours and it also recommends 50 trees as the minimum. Only the training times differ. It also saves the plot as `lesson2_2_tune_forest.png` in the folder you run it from.
+
+The sample outputs printed in this lab come from a real run of the lab code. It scores 0.733 with 1 tree, 0.817 with 10, 0.842 with 50 and 0.844 with 100. The elbow rule recommends at least 50 trees. For `max_features`, 3 has the best OOB score (0.839), and the default `sqrt` is close behind (0.837).
+
+---
+
+## Where next
+
+- **Read the lecture:** [Exercise 4: Tune the Forest](lecture.md)
+- **Solution script:** [solution_tune_the_forest.py](solution_tune_the_forest.py)
+- **Next lesson:** [Lesson 2.3: k-Means Clustering (Unsupervised Learning)](../../03_clustering_anomaly/README.md)
+- **Lesson index:** [Lesson 2.2: Random Forests](../README.md)

@@ -5,7 +5,10 @@
 # are chosen by the engineer BEFORE training begins. Different hyperparameter
 # choices can produce dramatically different model performance.
 #
-# Prerequisite: pip install tensorflow scikit-learn
+# Prerequisite: pip install tensorflow scikit-learn pandas
+
+import os
+os.environ['TF_ENABLE_ONEDNN_OPTS'] = '0'   # set before importing tensorflow: fewer differences between PCs
 
 import numpy as np
 import pandas as pd
@@ -19,16 +22,16 @@ print("=" * 60)
 print("EXERCISE 1 — What Are Hyperparameters?")
 print("=" * 60)
 
-np.random.seed(42)
-tf.random.set_seed(42)
+keras.utils.set_random_seed(42)                  # Python, NumPy and TensorFlow seeds
+tf.config.experimental.enable_op_determinism()   # same run, same numbers
 
 # ── Dataset setup ─────────────────────────────────────────────────────────────
 # Imbalanced binary classification (90/10 split) — common in security
 # scenarios like malware detection where malicious samples are rare.
 X, y = make_classification(n_samples=2000, n_features=10, n_informative=6,
-                            weights=[0.9, 0.1], random_state=42)
+                            weights=[0.9, 0.1], flip_y=0.05, random_state=42)
 X_train, X_test, y_train, y_test = train_test_split(
-    X, y, test_size=0.2, random_state=42)
+    X, y, test_size=0.2, random_state=42, stratify=y)
 scaler = StandardScaler()
 X_train = scaler.fit_transform(X_train)
 X_test  = scaler.transform(X_test)
@@ -42,6 +45,7 @@ print("\n" + "=" * 60)
 print("TASK 1 — Weights before and after training")
 print("=" * 60)
 
+keras.utils.set_random_seed(42)
 model = keras.Sequential([
     keras.layers.Dense(8, activation='relu', input_shape=(10,)),
     keras.layers.Dense(1, activation='sigmoid')
@@ -112,8 +116,7 @@ print("\n" + "=" * 60)
 print("TASK 3 — Different hyperparameters, different results")
 print("=" * 60)
 
-np.random.seed(42)
-tf.random.set_seed(42)
+keras.utils.set_random_seed(42)
 
 model_a = keras.Sequential([
     keras.layers.Dense(8, activation='relu', input_shape=(10,)),
@@ -124,6 +127,7 @@ model_a.compile(optimizer=keras.optimizers.Adam(learning_rate=0.001),
 model_a.fit(X_train, y_train, epochs=20, batch_size=32, verbose=0)
 _, acc_a = model_a.evaluate(X_test, y_test, verbose=0)
 
+keras.utils.set_random_seed(42)
 model_b = keras.Sequential([
     keras.layers.Dense(64, activation='relu', input_shape=(10,)),
     keras.layers.Dense(32, activation='relu'),
@@ -162,9 +166,9 @@ acc2 = make_model_and_train()
 print(f"Without seed: {acc1:.4f}, {acc2:.4f} — same? {abs(acc1-acc2) < 0.001}")
 
 # With seed — results identical
-tf.random.set_seed(99); np.random.seed(99)
+keras.utils.set_random_seed(99)
 acc3 = make_model_and_train()
-tf.random.set_seed(99); np.random.seed(99)
+keras.utils.set_random_seed(99)
 acc4 = make_model_and_train()
 print(f"With seed:    {acc3:.4f}, {acc4:.4f} — same? {abs(acc3-acc4) < 0.001}")
 

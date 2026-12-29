@@ -9,26 +9,26 @@ half = n // 2
 def make_urls(n_legit, n_phish):
     # Legit URLs: shorter, fewer dots/subdomains, mostly HTTPS, rarely use @ or raw IPs
     legit = pd.DataFrame({
-        'url_length':     np.random.normal(45, 12, n_legit).clip(10, 100).astype(int),
+        'url_length':     np.random.normal(50, 15, n_legit).clip(10, 100).astype(int),
         'num_dots':       np.random.poisson(2.1, n_legit),
         'has_at_symbol':  (np.random.rand(n_legit) < 0.05).astype(int),
         'uses_https':     (np.random.rand(n_legit) < 0.82).astype(int),
         'num_subdomains': np.random.poisson(0.8, n_legit),
         'has_ip_address': (np.random.rand(n_legit) < 0.02).astype(int),
-        'num_hyphens':    np.random.poisson(0.3, n_legit),
-        'path_length':    np.random.normal(15, 8, n_legit).clip(0, 60).astype(int),
+        'num_hyphens':    np.random.poisson(0.4, n_legit),
+        'path_length':    np.random.normal(18, 10, n_legit).clip(0, 60).astype(int),
         'is_phishing':    0
     })
     # Phishing URLs: longer, more dots/subdomains, more @ symbols and raw IP addresses
     phish = pd.DataFrame({
-        'url_length':     np.random.normal(98, 25, n_phish).clip(30, 250).astype(int),
-        'num_dots':       np.random.poisson(4.8, n_phish),
-        'has_at_symbol':  (np.random.rand(n_phish) < 0.31).astype(int),
+        'url_length':     np.random.normal(80, 25, n_phish).clip(30, 250).astype(int),
+        'num_dots':       np.random.poisson(3.8, n_phish),
+        'has_at_symbol':  (np.random.rand(n_phish) < 0.20).astype(int),
         'uses_https':     (np.random.rand(n_phish) < 0.61).astype(int),
-        'num_subdomains': np.random.poisson(2.5, n_phish),
-        'has_ip_address': (np.random.rand(n_phish) < 0.21).astype(int),
-        'num_hyphens':    np.random.poisson(2.1, n_phish),
-        'path_length':    np.random.normal(48, 18, n_phish).clip(0, 150).astype(int),
+        'num_subdomains': np.random.poisson(1.8, n_phish),
+        'has_ip_address': (np.random.rand(n_phish) < 0.12).astype(int),
+        'num_hyphens':    np.random.poisson(1.4, n_phish),
+        'path_length':    np.random.normal(35, 18, n_phish).clip(0, 150).astype(int),
         'is_phishing':    1
     })
     # Merge and shuffle so rows aren't grouped by class
@@ -52,7 +52,7 @@ print("=" * 60)
 # Compare average feature values between legit (0) and phishing (1) classes
 means = df.groupby('is_phishing')[FEATURES].mean()
 print(means.T.to_string())
-# Rank features by how much their means differ between classes — bigger gap = more useful
+# Rank features by how much their means differ between classes (raw gaps, so large-valued features win)
 diff = (means.loc[1] - means.loc[0]).abs().sort_values(ascending=False)
 print(f"\nTop 3 most discriminative features:")
 print(diff.head(3))

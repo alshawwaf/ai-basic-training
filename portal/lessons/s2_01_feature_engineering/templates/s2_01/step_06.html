@@ -7,7 +7,7 @@
     <div class="feature-toggles" id="feature-toggles">
         <div class="ft-group">
             <div class="ft-label">Raw columns</div>
-            {% for f in ['bytes_sent', 'bytes_recv', 'packets', 'duration'] %}
+            {% for f in ['bytes_sent', 'bytes_received', 'packets', 'duration'] %}
             <label class="ft-toggle">
                 <input type="checkbox" value="{{ f }}" checked onchange="retrain()">
                 <span class="ft-name">{{ f }}</span>
@@ -141,7 +141,7 @@
     }
 
     function presetRaw() {
-        setCheckboxes(['bytes_sent', 'bytes_recv', 'packets', 'duration']);
+        setCheckboxes(['bytes_sent', 'bytes_received', 'packets', 'duration']);
     }
     function presetAll() {
         setCheckboxes({{ all_features | tojson }});

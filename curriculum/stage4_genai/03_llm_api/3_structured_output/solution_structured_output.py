@@ -23,7 +23,7 @@ from llm_client import get_client
 
 provider, client = get_client()
 if client is None:
-    print("No API key found. Set ANTHROPIC_API_KEY, OPENAI_API_KEY, or GOOGLE_API_KEY.")
+    print("No provider set. Set ANTHROPIC_API_KEY, OPENAI_API_KEY, GOOGLE_API_KEY or OLLAMA_MODEL.")
     exit(1)
 
 print(f"Provider: {provider}\n")
@@ -141,8 +141,8 @@ print("\nSeverity   | Technique  | Conf | Summary")
 print("-----------+------------+------+" + "-" * 58)
 for r in results:
     if r is None:
-        print("  [no usable answer]")
+        print("[no usable answer]")
         continue
-    print(f"  {r['severity']:<10} | {r['technique_id']:<10} | {r['confidence']:.2f} | {r['summary'][:55]}")
+    print(f"{r['severity']:<10} | {r['technique_id']:<10} | {r['confidence']:.2f} | {r['summary'][:55]}")
 
 print("\n--- Exercise 3 complete. Move to ../4_conversation/solution_conversation.py ---")

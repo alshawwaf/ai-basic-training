@@ -8,7 +8,7 @@
 
 - [ ] Reviewed the lecture slides and all 4 exercise guides
 - [ ] Prepared a whiteboard diagram of the CNN pipeline: Input → Conv → Pool → Conv → Pool → Flatten → Dense → Output
-- [ ] Run through the "why dense fails on images" exercise — confirmed the accuracy gap between dense and CNN is clearly visible
+- [ ] Run through Exercises 1 and 3 — confirmed the accuracy gap between dense (about 0.91) and CNN (about 0.97) is clearly visible
 - [ ] Reviewed the malware visualisation context exercise — be ready to explain how binary files can be converted to greyscale images
 
 ---
@@ -18,8 +18,8 @@
 | Time | Section | Activity |
 |------|---------|----------|
 | 0:00 – 0:05 | Recap | Quick: "Last session we fought overfitting. Today we tackle a new question: what if the data has spatial structure — pixels next to each other, bytes in sequence? Can a flat dense layer capture that?" Let participants think about why position matters. |
-| 0:05 – 0:15 | Why dense fails on images | Walk through Exercise 1 concepts. A dense layer treats every pixel independently — it has no concept of "next to." Shuffling pixel order would not change the dense layer's output. Ask: "If I scrambled every pixel in a photo, could you still recognise it? Neither can a dense network." |
-| 0:15 – 0:25 | The convolution operation | Draw a 3x3 filter sliding across a small grid on the whiteboard. Show how it computes a weighted sum at each position. Key insight: "The same filter slides everywhere — it detects the same pattern regardless of position. That's translation invariance." Use a simple edge-detection filter as the example. |
+| 0:05 – 0:15 | Why dense fails on images | Walk through Exercise 1 concepts. A dense layer treats every pixel independently — it has no concept of "next to." If you shuffle the pixels of all images in the same way and retrain, its accuracy stays about the same. Ask: "If I scrambled every pixel in a photo, could you still recognise it? You could not, but a dense network trained on scrambled photos does just as well as before. What does that tell you?" |
+| 0:15 – 0:25 | The convolution operation | Draw a 3x3 filter sliding across a small grid on the whiteboard. Show how it computes a weighted sum at each position. Key insight: "The same filter slides everywhere — it detects the same pattern regardless of position. That's weight sharing." Use a simple edge-detection filter as the example. |
 | 0:25 – 0:35 | CNN architecture: Conv → Pool → Dense | Walk through the full pipeline on the whiteboard. Conv layers detect local patterns (edges, textures). Pooling layers shrink the spatial dimensions and make the model more robust to small shifts. Dense layers at the end combine the detected patterns into a classification. |
 | 0:35 – 0:50 | Hands-on exercises | Participants work through Exercises 2-4: conv and pooling, build and train CNN, malware visualisation context. Exercise 1 (why dense fails) was discussed — participants can revisit. Circulate and help — shape mismatches are the most common error in CNN exercises. |
 | 0:50 – 0:55 | Security applications | Facilitate discussion on the malware visualisation angle: "Malware researchers convert binary executables to greyscale images and classify them with CNNs. Why does this work?" Answer: malware families share structural patterns in their binaries — code sections, packing routines, resource layouts — that appear as visual textures. |
@@ -31,7 +31,7 @@
 
 1. **Convolution exploits local spatial structure** — a convolutional filter detects the same pattern at every position in the input. This is fundamentally different from a dense layer, which treats every input element independently. For any data where neighbouring elements are related (pixels, bytes, time steps), convolution is the right inductive bias.
 2. **The CNN pipeline follows a clear hierarchy: detect → shrink → classify** — convolutional layers detect local patterns, pooling layers reduce spatial size and add robustness, and dense layers at the end make the final decision. Understanding this pipeline makes it easy to read and modify any CNN architecture.
-3. **Malware binary visualisation is a real and active area of security research** — converting executables to greyscale images and classifying them with CNNs is not a toy example. It is used in production by security vendors and has been published in peer-reviewed security conferences. This technique works because malware families share structural byte patterns that manifest as visual textures.
+3. **Malware binary visualisation is a real and active area of security research** — converting executables to greyscale images and classifying them with CNNs is not a toy example. It has been published in peer-reviewed research since 2011, and in 2020 Microsoft and Intel tested it on 2.2 million Windows program files (research project STAMINA). This technique works because malware families share structural byte patterns that manifest as visual textures.
 
 ---
 

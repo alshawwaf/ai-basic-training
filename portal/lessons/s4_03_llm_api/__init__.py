@@ -49,7 +49,7 @@ QUIZ = [
         "q": "What is the purpose of the <strong>system prompt</strong>?",
         "options": [
             "It's the same as the user prompt",
-            "It sets the model's persona, role, and behavioural rules &mdash; the most powerful control you have over LLM output without retraining",
+            "It sets the model's persona, role, and behavioural rules &mdash; your main control over LLM output without retraining",
             "It logs API errors",
             "It chooses which model to call",
         ],
@@ -95,11 +95,11 @@ QUIZ = [
 CHALLENGES = {
     0: {
         "q": "Make an API call with max_tokens=10, then the same prompt with max_tokens=500. How does the response change? What happens to the cost?",
-        "a": "With <strong>max_tokens=10</strong>, the response is cut off mid-sentence -- the model stops generating even if its answer is incomplete. With <strong>max_tokens=500</strong>, you get a complete answer but pay for more output tokens. In a security pipeline processing thousands of alerts per hour, this difference matters: <strong>token limits are a cost and latency control</strong>. Set them as low as possible while still getting usable output.",
+        "a": "With <strong>max_tokens=10</strong>, the response is cut off mid-sentence -- the model stops generating even if its answer is incomplete. With <strong>max_tokens=500</strong>, you get a complete answer, as long as it needs fewer tokens, but pay for more output tokens. In a security pipeline processing thousands of alerts per hour, this difference matters: <strong>token limits are a cost and latency control</strong>. The model does not know the limit, so ask for a short answer in the prompt and leave some room above it.",
     },
     1: {
         "q": "Write two system prompts for the same log entry: one for a 'junior SOC analyst' persona and one for a 'CISO briefing'. How do the outputs differ in tone, detail, and recommended actions?",
-        "a": "The junior SOC prompt produces <strong>step-by-step technical detail</strong> (check this IP, run this query, escalate if X). The CISO prompt produces a <strong>high-level risk summary</strong> (business impact, threat category, strategic recommendation). The system prompt is the most powerful security control you have over LLM output -- it determines <strong>who the model is talking to</strong> and shapes everything from vocabulary to actionability.",
+        "a": "The junior SOC prompt produces <strong>step-by-step technical detail</strong> (check this IP, run this query, escalate if X). The CISO prompt produces a <strong>high-level risk summary</strong> (business impact, threat category, strategic recommendation). The system prompt tells the model <strong>who it is talking to</strong>, and that shapes everything from vocabulary to actionability. It is guidance, not a security boundary: check inputs and outputs in your own code.",
     },
     2: {
         "q": "Send a log entry and ask for JSON output. Then send a malformed log entry (random garbage text). Does the model still return valid JSON? What are the implications for an automated pipeline?",

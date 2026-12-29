@@ -47,7 +47,7 @@ def binary_to_image(file_path, img_size=32):
         <thead><tr><th>Binary section</th><th>Visual pattern</th><th>Why</th></tr></thead>
         <tbody>
             <tr><td>.text (code)</td><td>Fine-grained texture with regular patterns</td><td>Compiled instructions have structured byte patterns</td></tr>
-            <tr><td>.data (initialised data)</td><td>Smooth gradients or blocks of similar values</td><td>Strings, constants, and configuration data</td></tr>
+            <tr><td>.data (initialised data)</td><td>Mixed grey textures</td><td>Strings, tables, constants, and configuration data</td></tr>
             <tr><td>.rsrc (resources)</td><td>Distinct blocks, sometimes recognisable icons</td><td>Embedded images, dialogs, version info</td></tr>
             <tr><td>Packed/encrypted</td><td>High-entropy noise (random-looking)</td><td>Packing destroys structure, producing uniform randomness</td></tr>
         </tbody>
@@ -73,6 +73,6 @@ def binary_to_image(file_path, img_size=32):
 
 {% block security %}
 <div class="security-callout">
-    <strong>Cybersecurity tie-in:</strong> Malware visualisation with CNNs is actively used in production security systems. Microsoft's research on malware-as-image classification demonstrated that CNNs trained on binary visualisations can <strong>classify malware families with over 98% accuracy</strong>, even on previously unseen samples from the same family. This approach complements traditional signature-based detection by catching variants that change their hash but preserve their structural DNA.
+    <strong>Cybersecurity tie-in:</strong> Malware visualisation has been tested at scale. In 2020 the research project STAMINA of Microsoft and Intel turned <strong>2.2 million Windows program files into images</strong> and classified them with a CNN. This approach can complement traditional signature-based detection by catching variants that change their hash but preserve their structural DNA.
 </div>
 {% endblock %}

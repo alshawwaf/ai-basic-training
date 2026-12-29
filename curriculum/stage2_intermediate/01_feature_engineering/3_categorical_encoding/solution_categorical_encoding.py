@@ -10,25 +10,42 @@ from sklearn.linear_model import LogisticRegression
 from sklearn.model_selection import train_test_split
 from sklearn.metrics import accuracy_score
 
-np.random.seed(42)
-
 # ── Rebuild the raw log with a binary label (self-contained) ─────────────────
-n = 200
-n_attack = 30  # 15% attack rate
+# The same 2,000 connections are used in all four exercises of this lesson
+np.random.seed(42)
+n = 2000
+timestamps = pd.date_range('2024-01-15 08:00', periods=n, freq='45min')
+off_hours = (timestamps.hour < 9) | (timestamps.hour > 17) | (timestamps.dayofweek > 4)
+# Some connections are hostile, and a larger share of them arrive off hours
+hostile = np.random.rand(n) < np.where(off_hours, 0.35, 0.15)
+
+def pick(values, p_normal, p_hostile):
+    return np.where(hostile, np.random.choice(values, n, p=p_hostile),
+                             np.random.choice(values, n, p=p_normal))
+
+protocols = pick(['TCP', 'UDP', 'ICMP'], [0.88, 0.08, 0.04], [0.25, 0.40, 0.35])
+dst_ports = pick([80, 443, 22, 3389, 8080, 53], [0.30, 0.40, 0.05, 0.03, 0.10, 0.12],
+                                                [0.10, 0.15, 0.25, 0.25, 0.10, 0.15])
+durations = np.random.exponential(2, n).round(2)
+# Hostile traffic moves faster and sends more than it receives
+bytes_sent = (60 + durations * np.random.lognormal(np.where(hostile, 8.7, 8.0), 0.8)).astype(int)
+bytes_received = (bytes_sent * np.random.lognormal(np.where(hostile, -0.4, 0.4), 0.8)).astype(int)
+packets = 1 + np.random.poisson(durations * np.random.lognormal(np.where(hostile, 2.8, 2.0), 0.6))
+# The firewall blocks hostile traffic and gets 5% of its decisions wrong
+actions = np.where(hostile ^ (np.random.rand(n) < 0.05), 'BLOCK', 'ALLOW')
 
 raw_df = pd.DataFrame({
-    'dst_port':     np.random.choice([80, 443, 22, 53, 3389], n,
-                                     p=[0.30, 0.30, 0.15, 0.15, 0.10]),
-    'protocol':     np.random.choice(['TCP', 'UDP', 'ICMP'], n, p=[0.7, 0.25, 0.05]),
-    'bytes_sent':   np.random.lognormal(7, 1.2, n).astype(int).clip(100, 100000),
-    'bytes_recv':   np.random.lognormal(8, 1.5, n).astype(int).clip(100, 500000),
-    'packets':      np.random.poisson(40, n).clip(1, 200),
-    'duration':     np.random.exponential(15, n).clip(0.05, 300),
+    'bytes_sent': bytes_sent,
+    'bytes_received': bytes_received,
+    'packets': packets,
+    'duration': durations.clip(0.01),
+    'protocol': protocols,
+    'dst_port': dst_ports,
+    'action': actions
 })
 
-# Simple binary label: connections with high bytes_sent and low duration are "attacks"
-raw_df['label'] = ((raw_df['bytes_sent'] > raw_df['bytes_sent'].quantile(0.85)) &
-                   (raw_df['duration'] < raw_df['duration'].quantile(0.30))).astype(int)
+# Binary label: 1 = the firewall blocked the connection
+raw_df['label'] = (raw_df['action'] == 'BLOCK').astype(int)
 
 # ============================================================
 # TASK 1 — LabelEncoder on protocol
@@ -71,9 +88,9 @@ ohe_feature_names = ohe.get_feature_names_out(['protocol'])
 
 print(f"Feature names: {list(ohe_feature_names)}")
 print(f"Dropped reference category: {ohe.categories_[0][0]}")
-print(f"\nFirst 5 encoded rows:")
+print(f"\nOne encoded row per protocol:")
 ohe_df = pd.DataFrame(protocol_encoded, columns=ohe_feature_names)
-print(ohe_df.head().to_string())
+print(ohe_df.drop_duplicates().to_string())
 
 # ============================================================
 # TASK 3 — pd.get_dummies comparison
@@ -85,8 +102,8 @@ print("TASK 3 — pd.get_dummies comparison")
 print("=" * 60)
 
 dummies = pd.get_dummies(raw_df['protocol'], prefix='proto', drop_first=True)
-print("pd.get_dummies result (first 5 rows):")
-print(dummies.head().to_string())
+print("pd.get_dummies result (one row per protocol):")
+print(dummies.drop_duplicates().to_string())
 
 # Compare: get_dummies should produce the same binary matrix as OHE
 # (column names differ in prefix, but values should match)
@@ -105,7 +122,7 @@ print("TASK 4 (BONUS) — Encoding comparison demo")
 print("=" * 60)
 
 y = raw_df['label']
-base_features = ['bytes_sent', 'bytes_recv', 'packets', 'duration']
+base_features = ['bytes_sent', 'packets', 'duration']
 
 # LabelEncoded features — protocol as a single integer column
 X_label = raw_df[base_features + ['protocol_label']].copy()
@@ -116,12 +133,13 @@ X_onehot = pd.concat([raw_df[base_features], ohe_df], axis=1)
 results = {}
 for name, X in [('LabelEncoded', X_label), ('OneHotEncoded', X_onehot)]:
     X_tr, X_te, y_tr, y_te = train_test_split(X, y, test_size=0.2,
-                                               random_state=42, stratify=y)
-    model = LogisticRegression(max_iter=500, random_state=42)
+                                               random_state=42)
+    model = LogisticRegression(max_iter=1000)
     model.fit(X_tr, y_tr)
     acc = accuracy_score(y_te, model.predict(X_te))
     results[name] = acc
     print(f"  {name:<20} accuracy: {acc:.3f}")
+print(f"  {'Always ALLOW':<20} accuracy: {(y_te == 0).mean():.3f}")
 
 diff = results['OneHotEncoded'] - results['LabelEncoded']
 print(f"\n  Difference: {diff:+.3f}  ({'OHE is better' if diff > 0 else 'LabelEncoded is better' if diff < 0 else 'Same'})")

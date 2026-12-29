@@ -7,14 +7,14 @@
 
 ## Phase 1: Detection and Triage (0-15 min)
 1. Identify the detection source: EDR alert, user report, or ransom note discovery. Record the exact timestamp and affected hostname(s).
-2. Determine the ransomware variant from the ransom note, encrypted file extension, or EDR detection signature. Check No More Ransom (nomoreransom.org) for available decryptors.
+2. Determine the ransomware variant from the ransom note, encrypted file extension, or EDR detection signature. Check [No More Ransom (nomoreransom.org)](https://www.nomoreransom.org/) for available decryptors.
 3. Assess blast radius: query EDR console for additional endpoints showing the same binary hash, similar file modification patterns, or related C2 connections.
 4. Identify Patient Zero: trace the infection chain backwards using EDR telemetry, email gateway logs, and VPN/RDP authentication logs to determine initial access vector.
 5. Determine if data exfiltration occurred before encryption by reviewing DLP alerts, firewall logs for large outbound transfers, and any attacker communication referencing stolen data.
 
 ## Phase 2: Containment (15 min - 1 hr)
 1. Immediately isolate confirmed infected systems at the network level: disable switch ports, apply host-based firewall deny-all rules via EDR, or remove from VLAN.
-2. Disable compromised accounts and service accounts identified in the attack chain. Reset the KRBTGT account twice (with a 12-hour interval) if domain compromise is suspected.
+2. Disable compromised accounts and service accounts identified in the attack chain. Reset the KRBTGT account twice if domain compromise is suspected, with an interval longer than the maximum ticket lifetime ([10 hours by default (learn.microsoft.com)](https://learn.microsoft.com/en-us/windows-server/identity/ad-ds/manage/forest-recovery-guide/ad-forest-recovery-reset-the-krbtgt-password)).
 3. Block all identified C2 infrastructure (IPs, domains) at the perimeter firewall and DNS resolver.
 4. If encryption is actively spreading, consider temporarily isolating network segments or shutting down file-sharing services (SMB) at the network level.
 5. Preserve evidence: do NOT reboot affected systems. Capture memory images from key systems before any remediation.
@@ -32,10 +32,10 @@
 2. Rebuild and harden domain controllers if domain compromise occurred; consider standing up a new forest if Golden Ticket or KRBTGT compromise is confirmed.
 3. Reconnect restored systems to the network incrementally, monitoring each for re-infection indicators.
 4. Validate that business applications, databases, and file shares are functional and data-consistent after restoration.
-5. Ransom payment decision framework: engage legal counsel, cyber insurer, and law enforcement before any payment decision. Document that payment does not guarantee decryption and may violate OFAC sanctions if the actor is on the SDN list.
+5. Ransom payment decision framework: engage legal counsel, cyber insurer, and law enforcement before any payment decision. Document that payment does not guarantee decryption and may violate [OFAC sanctions (ofac.treasury.gov)](https://ofac.treasury.gov/media/912981/download?inline=) if the actor is on the SDN list.
 
 ## Phase 5: Post-Incident
-- Notify law enforcement (FBI IC3, CISA, or national CERT) regardless of payment decision.
+- Notify law enforcement (FBI IC3) and CISA or your national CERT regardless of payment decision.
 - File regulatory notifications if PII or protected data was exfiltrated (timelines vary by jurisdiction).
 - Conduct a full lessons-learned review within 14 days covering detection gaps, response bottlenecks, and backup effectiveness.
 - Implement identified hardening measures: network segmentation, EDR coverage gaps, backup isolation improvements, and privileged access management.

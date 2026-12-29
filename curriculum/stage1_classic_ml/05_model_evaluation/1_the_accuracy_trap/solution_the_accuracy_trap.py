@@ -1,3 +1,4 @@
+import sys
 import numpy as np
 import pandas as pd
 from sklearn.dummy import DummyClassifier
@@ -5,6 +6,10 @@ from sklearn.linear_model import LogisticRegression
 from sklearn.model_selection import train_test_split
 from sklearn.metrics import classification_report, recall_score
 from sklearn.preprocessing import StandardScaler
+
+# A Windows pipe cannot write "←" in its default encoding, so print UTF-8
+if hasattr(sys.stdout, "reconfigure"):
+    sys.stdout.reconfigure(encoding="utf-8")
 
 # Generate synthetic network traffic: 3 features (e.g. packet rate, bytes, connections)
 # Benign and attack traffic have different distributions so a model can learn to separate them
@@ -18,18 +23,17 @@ benign_data = np.column_stack([
     np.random.poisson(3, n_benign)
 ])
 attack_data = np.column_stack([
-    np.random.normal(80, 30, n_attack),
-    np.random.normal(500, 300, n_attack),
-    np.random.poisson(30, n_attack)
+    np.random.normal(18, 6, n_attack),
+    np.random.normal(2800, 1200, n_attack),
+    np.random.poisson(8, n_attack)
 ])
 
 # Combine benign + attack, then shuffle so samples aren't in class order
 X = np.vstack([benign_data, attack_data])
 y = np.array([0]*n_benign + [1]*n_attack)
-# Add per-feature Gaussian noise so classes overlap the way real captures do —
-# without it the synthetic distributions are perfectly separable.
-rng = np.random.default_rng(7)
-X = X + rng.normal(0, X.std(axis=0) * 1.9, X.shape)
+# 20 labels are wrong, as in real alert data: 10 benign events logged as attack, 10 attacks as benign
+y[:10] = 1
+y[-10:] = 0
 idx = np.random.permutation(len(y))
 X, y = X[idx], y[idx]
 
@@ -82,7 +86,7 @@ print("-" * 52)
 print(f"{'DummyClassifier':25s} {dummy_acc:>10.3f} {0.0:>14.3f}")
 print(f"{'LogisticRegression':25s} {lr_acc:>10.3f} {lr_recall:>14.3f}")
 caught_dummy = 0
-caught_lr    = int(lr_recall * 100)
+caught_lr    = round(lr_recall * 100)
 print(f"\nOf 100 test attacks: Dummy caught {caught_dummy}, LR caught ~{caught_lr}")
 
 print("\n" + "=" * 60)
@@ -94,5 +98,5 @@ attack_rate   = 0.05
 daily_attacks = int(daily_events * attack_rate)
 print(f"Daily attacks (5% of {daily_events:,}): {daily_attacks}")
 for name, recall in [("DummyClassifier", 0.0), ("LogisticRegression", lr_recall)]:
-    missed = int(daily_attacks * (1 - recall))
+    missed = round(daily_attacks * (1 - recall))
     print(f"  {name:25s}: {missed:3d} / {daily_attacks} missed ({(1-recall)*100:.0f}%)")

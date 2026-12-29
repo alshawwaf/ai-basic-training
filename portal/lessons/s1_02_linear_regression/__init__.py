@@ -77,13 +77,13 @@ QUIZ = [
             "To save memory during fitting",
         ],
         "answer": 2,
-        "explanation": "The test set simulates data the model has never seen. If train R&sup2; is much higher than test R&sup2;, the model has memorised the training rows and will fail in production &mdash; classic <strong>overfitting</strong>.",
+        "explanation": "The test set simulates data the model has never seen. If train R&sup2; is much higher than test R&sup2;, the model has memorised training rows and will do worse on new data &mdash; classic <strong>overfitting</strong>.",
     },
     {
         "q": "Your response-time model reports <strong>RMSE = 15 ms</strong>. What does that mean?",
         "options": [
             "The model is wrong 15% of the time",
-            "Predictions are off by roughly 15 ms on average",
+            "Predictions are typically off by about 15 ms",
             "There are 15 outliers in the dataset",
             "Training took 15 milliseconds",
         ],
@@ -106,24 +106,24 @@ QUIZ = [
 
 CHALLENGES = {
     0: {
-        "q": "Change the data range from 0\u2013200 rps to 0\u20132000 rps. Does the scatter plot still look linear? What does that tell you about the model's assumptions?",
-        "a": "At very high loads, real servers saturate \u2014 response times spike exponentially. The scatter would curve upward, and a straight line would under-predict at high loads. This is why <strong>linear regression only works when the true relationship is approximately linear</strong>. For non-linear patterns you need polynomial features or a different model.",
+        "q": "Change the data range from 5\u2013200 rps to 5\u20132000 rps. Does the scatter plot still look linear? Would a real server behave like that?",
+        "a": "The plot stays a straight line, because the formula that makes this synthetic data has no limit. A real server saturates at high load, and its response times shoot up. The scatter would curve upward, and a straight line would under-predict at high loads. This is why <strong>linear regression only works when the true relationship is approximately linear</strong>. For non-linear patterns you need polynomial features or a different model.",
     },
     1: {
-        "q": "Run <code>explore_model_knobs.py</code>. By hand, try to push the RMSE below 20 ms. Then click \"Let the algorithm do it\". By how much did the algorithm beat your best score, and why?",
-        "a": "Most learners can get the RMSE into the 20\u201340 ms range by eye. The algorithm typically lands at <strong>~15 ms</strong> \u2014 better, but not by orders of magnitude. The algorithm wins because it solves the optimal <code>w</code>, <code>b</code> analytically (the <em>normal equation</em>) instead of guessing. The key insight isn't that the algorithm is smart \u2014 it's that <strong>the model is just those two numbers</strong>, and the algorithm's only job is picking them. Once it has, the algorithm is done; you ship the numbers.",
+        "q": "Run <code>explore_model_knobs.py</code>. By hand, try to push the RMSE below 20 ms (it starts at about 89 ms). Then click \"Let the algorithm do it\". By how much did the algorithm beat your best score, and why?",
+        "a": "With some patience you can get close by eye. The algorithm lands at <strong>15.1 ms</strong>, and no straight line can do better on this data. The algorithm wins because it solves the optimal <code>w</code>, <code>b</code> analytically (the <em>normal equation</em>) instead of guessing. The key insight isn't that the algorithm is smart \u2014 it's that <strong>the model is just those two numbers</strong>, and the algorithm's only job is picking them. Once it has, the algorithm is done; you ship the numbers.",
     },
     2: {
         "q": "What happens if you evaluate the model on the training data instead of the test set? Try it \u2014 is R\u00b2 higher or lower?",
-        "a": "Training R\u00b2 is almost always higher (better) than test R\u00b2 because the model has already memorised the training examples. The gap between them is the <strong>overfitting indicator</strong>. In security ML, this means your malware detector may look perfect in the lab but fail on live traffic.",
+        "a": "Slightly higher: <strong>0.980</strong> on the training data and <strong>0.979</strong> on the test set. The gap between them is the <strong>overfitting indicator</strong>. It is tiny here, because a line with two numbers cannot memorise 400 rows. A flexible model can, and then a malware detector looks perfect in the lab and fails on live traffic.",
     },
     3: {
         "q": "The slope is ~1.82 ms per rps. If you doubled the server's CPU, what would you expect to happen to the slope? What about the intercept?",
         "a": "A faster server would have a <strong>lower slope</strong> (less added latency per extra request) and possibly a <strong>lower intercept</strong> (less baseline overhead). The model's parameters have physical meaning \u2014 that's the power of interpretable models in security. You can explain to a SOC analyst <em>why</em> the alert fired.",
     },
     4: {
-        "q": "At k=2\u03c3, you flag ~7% of observations. At k=3\u03c3, you flag ~2%. A SOC analyst can handle 10 alerts per day from this system. Which threshold should you choose?",
-        "a": "If normal volume is 1440 observations/day (one per minute), k=2\u03c3 produces ~100 alerts and k=3\u03c3 produces ~29. Neither fits 10 alerts. You'd need k\u22483.5\u03c3. This is <strong>threshold tuning</strong> \u2014 balancing detection rate against analyst capacity. Too many alerts = alert fatigue = real threats get ignored.",
+        "q": "With normal noise, a 2\u03c3 threshold flags about 2.3% of normal observations and a 3\u03c3 threshold about 0.14%. A SOC analyst can handle 10 alerts per day from this system. Which threshold should you choose?",
+        "a": "If normal volume is 1440 observations/day (one per minute), 2\u03c3 produces about 34 false alarms and 3\u03c3 about 2. The lowest threshold that fits is about <strong>2.5\u03c3</strong>, with about 9 per day. In the lab it catches 39 of 50 simulated attacks, against 34 at 3\u03c3. This is <strong>threshold tuning</strong> \u2014 balancing detection rate against analyst capacity. Too many alerts = alert fatigue = real threats get ignored.",
     },
 }
 

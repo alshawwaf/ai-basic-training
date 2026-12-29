@@ -6,6 +6,9 @@
 #
 # Prerequisite: pip install tensorflow scikit-learn matplotlib
 
+import os
+os.environ['TF_ENABLE_ONEDNN_OPTS'] = '0'   # set before importing tensorflow: fewer differences between PCs
+
 import numpy as np
 import matplotlib.pyplot as plt
 import tensorflow as tf
@@ -20,13 +23,13 @@ print("=" * 60)
 print("EXERCISE 4 — Evaluate and Improve")
 print("=" * 60)
 
-np.random.seed(42)
-tf.random.set_seed(42)
+keras.utils.set_random_seed(42)                  # Python, NumPy and TensorFlow seeds
+tf.config.experimental.enable_op_determinism()   # same run, same numbers
 
 # ── Dataset setup (same binary classification problem) ───────────────────────────
 X, y = make_classification(
-    n_samples=5000, n_features=12, n_informative=8, n_redundant=2,
-    weights=[0.88, 0.12], flip_y=0.03, random_state=42
+    n_samples=2000, n_features=10, n_informative=6,
+    weights=[0.9, 0.1], flip_y=0.05, random_state=42
 )
 X_train, X_test, y_train, y_test = train_test_split(
     X, y, test_size=0.2, random_state=42, stratify=y
@@ -39,9 +42,10 @@ print(f"Training samples: {len(X_train)} | Test samples: {len(X_test)}")
 print(f"Attack rate: {y.mean()*100:.1f}%")
 
 # ── Build, compile, and train ────────────────────────────────────────────────────
+keras.utils.set_random_seed(42)
 model = keras.Sequential([
-    keras.layers.Dense(32, activation='relu', input_shape=(X_train_s.shape[1],)),
-    keras.layers.Dense(16, activation='relu'),
+    keras.layers.Dense(64, activation='relu', input_shape=(X_train_s.shape[1],)),
+    keras.layers.Dense(32, activation='relu'),
     keras.layers.Dense(1,  activation='sigmoid')
 ], name='intrusion_detector')
 
@@ -50,9 +54,9 @@ model.compile(optimizer='adam', loss='binary_crossentropy', metrics=['accuracy']
 print("\nTraining...")
 history = model.fit(
     X_train_s, y_train,
-    epochs=60,
-    batch_size=64,
-    validation_split=0.15,
+    epochs=20,
+    batch_size=32,
+    validation_split=0.2,
     verbose=0
 )
 print(f"Trained for {len(history.history['loss'])} epochs.")
@@ -72,17 +76,17 @@ print(f"Test accuracy: {test_acc:.4f}")
 # ── TASK 2 — Classification Report ──────────────────────────────────────────────
 # model.predict returns raw probabilities (shape (n,1) for binary).
 # .flatten() converts to 1D so it works with sklearn metrics.
-# Threshold 0.5: P >= 0.5 → predict "attack"; P < 0.5 → predict "benign".
+# Threshold 0.5: P > 0.5 → predict "attack"; otherwise predict "benign".
 print("\n" + "=" * 60)
 print("TASK 2 — Classification Report")
 print("=" * 60)
 
 y_proba = model.predict(X_test_s, verbose=0).flatten()
-y_pred  = (y_proba >= 0.5).astype(int)
+y_pred  = (y_proba > 0.5).astype(int)
 
 # classification_report shows precision, recall, F1 per class
 # Focus on the minority class (attack/label=1) — the interesting one
-print(classification_report(y_test, y_pred, target_names=['Benign', 'Attack']))
+print(classification_report(y_test, y_pred, target_names=['benign', 'attack']))
 
 nn_auc = roc_auc_score(y_test, y_proba)
 print(f"Neural Network ROC AUC: {nn_auc:.4f}")
@@ -119,13 +123,12 @@ print("\n" + "=" * 60)
 print("TASK 4 (BONUS) — Deeper Network")
 print("=" * 60)
 
-np.random.seed(42)
-tf.random.set_seed(42)
+keras.utils.set_random_seed(42)
 
 model_deep = keras.Sequential([
     keras.layers.Dense(64, activation='relu', input_shape=(X_train_s.shape[1],)),
+    keras.layers.Dense(64, activation='relu'),   # additional hidden layer
     keras.layers.Dense(32, activation='relu'),
-    keras.layers.Dense(16, activation='relu'),   # additional hidden layer
     keras.layers.Dense(1,  activation='sigmoid')
 ], name='deeper_detector')
 
@@ -133,8 +136,8 @@ model_deep.compile(optimizer='adam', loss='binary_crossentropy', metrics=['accur
 
 model_deep.fit(
     X_train_s, y_train,
-    epochs=60, batch_size=64,
-    validation_split=0.15, verbose=0
+    epochs=20, batch_size=32,
+    validation_split=0.2, verbose=0
 )
 
 y_proba_deep = model_deep.predict(X_test_s, verbose=0).flatten()
@@ -164,8 +167,8 @@ axes[1].set_ylabel('Val loss - Train loss')
 axes[1].set_title('Generalisation Gap (0 = perfect, rising = overfitting)')
 
 plt.tight_layout()
-plt.savefig('lesson9_ex4_evaluate.png')
+plt.savefig('lesson3_1_ex4_evaluate.png')
 plt.show()
-print("\nPlot saved to lesson9_ex4_evaluate.png")
+print("\nPlot saved to lesson3_1_ex4_evaluate.png")
 
-print("\n--- Lesson 9 done. All exercises complete! ---")
+print("\n--- Lesson 3.1 done. All exercises complete! ---")

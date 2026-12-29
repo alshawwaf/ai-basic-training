@@ -38,17 +38,17 @@
     <div class="pt-loss-block">
         <div class="pt-loss-row">
             <span class="pt-loss-label">cross-entropy loss</span>
-            <span class="pt-loss-value" id="pt-loss">10.8</span>
+            <span class="pt-loss-value" id="pt-loss">11.5</span>
         </div>
         <div class="pt-loss-bar"><div class="pt-loss-bar-fill" id="pt-loss-bar"></div></div>
         <div class="pt-loss-scale">
             <span>0 (perfect)</span>
-            <span>~11 (random over 100k vocab)</span>
+            <span>~11.5 (random over 100k vocab)</span>
         </div>
     </div>
 
     <div class="pt-takeaway" id="pt-takeaway">
-        <strong>Drag the slider.</strong> Nothing about the architecture is changing across these stages &mdash; only the values of the billions of weights, after billions of "predict, compare, nudge" updates. Reasoning, world knowledge, and coding ability are all emergent side-effects of getting good at one thing: predicting the next token.
+        <strong>Drag the slider.</strong> Nothing about the architecture is changing across these stages &mdash; only the values of the billions of weights, after trillions of "predict and compare" examples. The outputs and loss values here are an illustration, not the log of a real run. Reasoning, world knowledge, and coding ability are all emergent side-effects of getting good at one thing: predicting the next token.
     </div>
 </div>
 
@@ -68,10 +68,10 @@
 
     <div class="pt-loss-calc">
         <strong>Cross-entropy loss for this example:</strong><br>
-        <code>loss = -log(P[correct]) = -log(0.03) &approx; 3.51</code>
+        <code>loss = -ln(P[correct]) = -ln(0.03) &approx; 3.51</code>
     </div>
 
-    <p>That single number drives <strong>backpropagation</strong>: the gradient of the loss with respect to every weight is computed, and each weight is nudged a tiny step in the direction that would have made <code>malicious</code> slightly more likely (and <code>door</code> slightly less likely) the next time. After <strong>one</strong> update, this change is invisible. After <strong>a trillion</strong> updates, the weights have absorbed the entire structure of human language.</p>
+    <p>That single number drives <strong>backpropagation</strong>: the gradient of the loss with respect to every weight is computed, and each weight is nudged a tiny step in the direction that would have made <code>malicious</code> slightly more likely (and <code>door</code> slightly less likely) the next time. After <strong>one</strong> update, this change is invisible. A large model gets about <strong>a million</strong> updates, each one averaged over millions of tokens. After that, the weights have absorbed much of the structure of human language.</p>
 </div>
 
 <div class="card">
@@ -84,13 +84,13 @@
             <tr>
                 <td><strong>Pretraining</strong></td>
                 <td>Big labs only<br><small>(OpenAI, Anthropic, Google, Meta)</small></td>
-                <td>$50M&ndash;$200M<br><small>2&ndash;6 months on 10k+ H100s</small></td>
+                <td>Tens to hundreds of millions of dollars<br><small>Llama 3.1 405B: about 90 days on up to 16,000 H100s, est. $170M</small></td>
                 <td>A <strong>base model</strong> that knows language but is not yet a chatbot</td>
             </tr>
             <tr>
                 <td><strong>Fine-tuning</strong></td>
                 <td>Same labs, or you on a small open-weight model</td>
-                <td>$1k&ndash;$10M<br><small>per dataset</small></td>
+                <td>A small fraction of that<br><small>per dataset</small></td>
                 <td>A model specialised for a domain or aligned to instructions</td>
             </tr>
             <tr>
@@ -103,14 +103,14 @@
     </table>
 
     <div class="info-box blue compact-info" style="margin-top:14px;">
-        <strong>What this means for you:</strong> when you call an LLM API, you are renting the output of a $100M training run. You cannot change the weights &mdash; the only levers you have are the <em>tokens you put in front of the model</em>. Prompting, system prompts, and retrieval (RAG) are the only tools you actually control. Every later lesson in this stage is downstream of that fact.
+        <strong>What this means for you:</strong> when you call an LLM API, you are renting the output of a very expensive training run. The Stanford AI Index 2025 estimates $79M for GPT-4 and $170M for Llama 3.1 405B. You cannot change the weights &mdash; the only levers you have are the <em>tokens you put in front of the model</em>. Prompting, system prompts, and retrieval (RAG) are the only tools you actually control. Every later lesson in this stage is downstream of that fact.
     </div>
 </div>
 {% endblock %}
 
 {% block security %}
 <div class="security-callout">
-    <strong>Cybersecurity tie-in:</strong> A pretrained model's knowledge has a hard cutoff at the date training ended. It does not know about a CVE published yesterday, the patch your team shipped this morning, or the policy your CISO updated last week. <strong>RAG</strong> (Lesson 4.4) exists specifically to inject fresh threat intel and internal docs at inference time, without retraining anything &mdash; because retraining costs nine figures.
+    <strong>Cybersecurity tie-in:</strong> A pretrained model's knowledge has a hard cutoff at the date training ended. It does not know about a CVE published yesterday, the patch your team shipped this morning, or the policy your CISO updated last week. <strong>RAG</strong> (Lesson 4.4) exists specifically to inject fresh threat intel and internal docs at inference time, without retraining anything &mdash; because a new pretraining run costs tens to hundreds of millions of dollars.
 </div>
 {% endblock %}
 
@@ -122,7 +122,7 @@ const PT_STAGES = [
         sub: 'random initialisation',
         completion: 'qz $$ k7 ;; xx vv',
         completion_sub: 'pure random token IDs from the vocabulary',
-        loss: 10.8,
+        loss: 11.5,
         takeaway: '<strong>Stage 1 &mdash; random init.</strong> The weights are literally <code>numpy.random.randn(...)</code>. The model has no idea English exists. Output is random tokens drawn from the ~100k vocabulary.'
     },
     {
@@ -163,7 +163,7 @@ const PT_STAGES = [
         completion: 'the malicious traffic on port 443 and triggered alert ID 1042',
         completion_sub: 'specific, technical, contextually correct &mdash; this is what you call from an API',
         loss: 1.7,
-        takeaway: '<strong>Stage 6 &mdash; frontier model.</strong> Loss has plateaued near the "irreducible" lower bound (~1.7) &mdash; language is inherently uncertain, so the loss can never reach zero. From here, fine-tuning and RLHF turn the base model into a polite, instruction-following chatbot.'
+        takeaway: '<strong>Stage 6 &mdash; frontier model.</strong> The loss falls only slowly now. It can never reach zero, because there is almost always more than one reasonable next token. From here, fine-tuning and RLHF turn the base model into a polite, instruction-following chatbot.'
     },
 ];
 
@@ -177,8 +177,8 @@ function ptUpdate() {
     document.getElementById('pt-completion-sub').textContent = s.completion_sub;
     document.getElementById('pt-loss').textContent = s.loss.toFixed(1);
 
-    // Loss bar fills proportionally to where loss sits between 0 and 11
-    const pct = Math.min(100, Math.max(0, (s.loss / 11) * 100));
+    // Loss bar fills proportionally to where loss sits between 0 and 11.5
+    const pct = Math.min(100, Math.max(0, (s.loss / 11.5) * 100));
     document.getElementById('pt-loss-bar').style.width = pct + '%';
 
     document.getElementById('pt-takeaway').innerHTML = s.takeaway;

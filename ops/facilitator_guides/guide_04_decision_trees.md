@@ -6,7 +6,7 @@
 
 ## Pre-Session Checklist
 
-- [ ] Reviewed the lecture slides (20 slides) and all 4 exercise guides
+- [ ] Reviewed the lecture slides (22 slides) and all 4 exercise guides
 - [ ] Run through the tree visualisation exercise — confirmed `plot_tree` renders correctly
 - [ ] Prepared an example of a security decision as a tree (e.g., "Is the source IP internal? → Is the port above 1024? → Is it during business hours?")
 - [ ] Reviewed Gini impurity at a high level — be ready to explain it without formulas
@@ -30,7 +30,7 @@
 ## Key Points to Emphasise
 
 1. **Decision trees are the most interpretable ML model** — you can print the tree and trace exactly why any prediction was made. In regulated industries and incident response, this explainability is a genuine competitive advantage.
-2. **Feature importance tells you what matters** — a tree trained on network data might reveal that destination port and packet size are the top two features. This guides threat hunting: if the model says port matters most, analysts know where to look.
+2. **Feature importance tells you what matters** — the tree in the lab ranks connection rate and the number of destination ports as its top two features. This guides threat hunting: if the model says connection rate matters most, analysts know where to look.
 3. **Overfitting is visible and controllable** — an unlimited tree perfectly fits training data but fails on new data. max_depth is a single knob that controls the trade-off. This is the most intuitive introduction to the bias-variance trade-off.
 
 ---

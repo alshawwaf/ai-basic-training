@@ -1,13 +1,13 @@
 # Security Analyst Assistant — Demo Kit
 
-This is a packaged version of the Stage 4 Security Analyst Assistant designed for customer demonstrations. It shows how Retrieval-Augmented Generation (RAG) can give SOC analysts instant, source-grounded answers to security questions — without the hallucination risk of a raw LLM.
+This is a packaged version of the Stage 4 Security Analyst Assistant designed for customer demonstrations. It shows how Retrieval-Augmented Generation (RAG) can give SOC analysts quick, source-grounded answers to security questions — with a lower risk of hallucination than a raw LLM.
 
 ## What's in the Kit
 
 | File | Purpose |
 |------|---------|
 | `demo_assistant.py` | The RAG assistant application (Stage 4 capstone) |
-| [`curriculum/stage4_genai/data/`](../../curriculum/stage4_genai/data/) | Detection engineering guides used as the retrieval corpus (shared with Stage 4) |
+| [`curriculum/stage4_genai/data/`](../../curriculum/stage4_genai/data/) | The retrieval corpus, shared with Stage 4: 31 documents (CVE advisories, threat actor profiles, runbooks, detection guides, Check Point products) |
 | `demo_script.md` | A 5-minute customer-facing presentation script |
 | `architecture.md` | One-page RAG architecture explainer for technical buyers |
 | `demo_queries.md` | 10 pre-built demo queries with expected behaviour notes |
@@ -18,7 +18,7 @@ This is a packaged version of the Stage 4 Security Analyst Assistant designed fo
 - **One API key** (set as an environment variable):
   - `ANTHROPIC_API_KEY` — for Claude models, or
   - `OPENAI_API_KEY` — for GPT models, or
-  - `GOOGLE_API_KEY` — for Gemini models
+  - `GOOGLE_API_KEY` — for Gemini models. On the free tier Google uses what you send to improve its products, so do not use it with customer documents
 - **pip packages:**
   ```
   pip install sentence-transformers numpy
@@ -55,7 +55,7 @@ This is a packaged version of the Stage 4 Security Analyst Assistant designed fo
    python demo_assistant.py
    ```
 
-The assistant will automatically load and embed every `.md` file in the `curriculum/stage4_genai/data/` folder, then present an interactive prompt where you can ask security questions.
+The assistant will automatically load and embed every `.md` file in the `curriculum/stage4_genai/data/` folder (except its README), then present an interactive prompt where you can ask security questions.
 
 ## How to Customise
 

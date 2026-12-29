@@ -1,5 +1,9 @@
 # Build the Network
 
+> Read this guide fully before opening the lab.
+
+---
+
 ## What You Will Learn
 
 - How to choose activation functions for hidden layers vs output layers
@@ -23,6 +27,7 @@ Activation functions determine what kind of signal flows through the network.
 `relu(x) = max(0, x)` — flat at zero for any negative input, then a straight 45° ramp upward for positive input. No saturation at the top, no expensive `exp()`.
 
 Why ReLU for hidden layers?
+
 - Computationally cheap
 - Does not suffer from the vanishing gradient problem (unlike sigmoid in hidden layers)
 - Sparse activation — many neurons output 0, which acts as implicit regularisation
@@ -33,10 +38,10 @@ Why ReLU for hidden layers?
 
 ### Softmax — for multi-class output
 
-Softmax takes a vector of raw scores and converts them to probabilities that sum to 1.0:
+Softmax takes a vector of raw scores and converts them to probabilities that sum to 1.0.
 
 ```python
-softmax([2.0, 1.0, 0.1]) → [0.66, 0.24, 0.10]  # sums to 1.0
+softmax([2.0, 1.0, 0.1])  # → [0.66, 0.24, 0.10], sums to 1.0
 ```
 
 Use when your problem has 3+ mutually exclusive classes.
@@ -47,26 +52,26 @@ Use when your problem has 3+ mutually exclusive classes.
 
 ## Concept: Output Layer Design
 
-| Problem type | Output units | Activation | Loss function |
-|-------------|--------------|------------|---------------|
-| Binary classification | 1 | sigmoid | binary_crossentropy |
-| Multi-class (N classes) | N | softmax | sparse_categorical_crossentropy |
-| Regression | 1 | none (linear) | mse or mae |
+| Problem type            | Output units | Activation    | Loss function                   |
+|:------------------------|:------------:|:--------------|:--------------------------------|
+| Binary classification   |      1       | sigmoid       | binary_crossentropy             |
+| Multi-class (N classes) |      N       | softmax       | sparse_categorical_crossentropy |
+| Regression              |      1       | none (linear) | mse or mae                      |
 
-The number of output units must match the number of classes in your problem.
+With softmax, the number of output units must match the number of classes in your problem. A binary problem needs only one sigmoid unit, because P(benign) = 1 - P(attack).
 
 <div class="lecture-visual">
   <img src="/static/lecture_assets/nn_output_heads.png" alt="Two side-by-side network diagrams sharing the same cyan hidden layer of three neurons labelled Dense(64, relu). Left panel labelled 'Binary classification': hidden layer connects to a single red sigmoid neuron labelled Dense(1, sigmoid), with output box showing '0.82' and caption 'P(attack)'; below it 'loss: binary_crossentropy'. Right panel labelled 'Multi-class (3 classes)': hidden layer connects to three coloured neurons (violet, orange, cyan) labelled Dense(3, softmax), with output box showing 0.66, 0.24, 0.10 and caption 'sums to 1.00'; below it 'loss: sparse_categorical_crossentropy'.">
   <div class="vis-caption">Same hidden network, two different output heads. Pick the head and loss to match the number of mutually exclusive classes in your problem — one sigmoid neuron for binary, N softmax neurons for N-class.</div>
 </div>
 
-| | Binary classification | Multi-class (3 classes) |
-|---|---|---|
-| Hidden layer | `Dense(64, relu)` | `Dense(64, relu)` |
-| Output layer | `Dense(1, sigmoid)` | `Dense(3, softmax)` |
-| Output shape | `(batch, 1)` | `(batch, 3)` |
+|                               | Binary classification          | Multi-class (3 classes)            |
+|:------------------------------|:-------------------------------|:-----------------------------------|
+| Hidden layer                  | `Dense(64, relu)`              | `Dense(64, relu)`                  |
+| Output layer                  | `Dense(1, sigmoid)`            | `Dense(3, softmax)`                |
+| Output shape                  | `(batch, 1)`                   | `(batch, 3)`                       |
 | Example output for one sample | `0.82` (probability of attack) | `[0.66, 0.24, 0.10]` (sums to 1.0) |
-| Loss function | `binary_crossentropy` | `sparse_categorical_crossentropy` |
+| Loss function                 | `binary_crossentropy`          | `sparse_categorical_crossentropy`  |
 
 ---
 
@@ -76,9 +81,9 @@ The number of output units must match the number of classes in your problem.
 
 ```python
 model.compile(
-    optimizer='adam',           # how to update weights
-    loss='binary_crossentropy', # what to minimise
-    metrics=['accuracy']        # what to display during training
+    optimizer='adam',  # how to update weights
+    loss='binary_crossentropy',  # what to minimise
+    metrics=['accuracy']  # what to display during training
 )
 ```
 
@@ -92,16 +97,20 @@ model.compile(
 
 ## What Each Task Asks You to Do
 
-### Task 1 — Build the Binary Classifier
+### Task 1: Build the Binary Classifier
+
 Build a 3-layer network for the binary classification dataset. Input has 10 features. Hidden layers use relu; output uses sigmoid. Call `model.summary()` and understand each row.
 
-### Task 2 — Parameter Count Breakdown
+### Task 2: Parameter Count Breakdown
+
 Calculate the parameter count for all three layers manually. The formula is `(inputs × units) + units` per layer. Verify your total matches `model.count_params()`.
 
-### Task 3 — Compile the Model
+### Task 3: Compile the Model
+
 Call `model.compile()` with adam, binary_crossentropy, and accuracy. The model is now ready to train. Print confirmation.
 
 ### Task 4 (BONUS) — 3-Class Architecture
+
 Create a 3-class dataset and rebuild the model with `Dense(3, softmax)` as the output. Switch the loss to `sparse_categorical_crossentropy`. Observe how the output layer changes from 1 unit to 3 units.
 
 ---
@@ -112,3 +121,12 @@ Create a 3-class dataset and rebuild the model with `Dense(3, softmax)` as the o
 - **Wrong loss for the problem**: `binary_crossentropy` only works for 2-class output. Use `sparse_categorical_crossentropy` for 3+ classes with integer labels.
 - **Output units don't match classes**: Dense(1) with softmax makes no mathematical sense. Binary = Dense(1, sigmoid). N-class = Dense(N, softmax).
 - **Not scaling input features**: Neural networks train much better on standardised input. The dataset setup already calls `StandardScaler` — don't skip this step.
+
+---
+
+## Where next
+
+- **Do the lab:** [Lab 2: Build the Network](handson.md)
+- **Solution script:** [solution_build_the_network.py](solution_build_the_network.py)
+- **Next exercise:** [Compile and Train](../3_compile_and_train/lecture.md)
+- **Lesson index:** [Lesson 3.1: Your First Neural Network in Keras](../README.md)

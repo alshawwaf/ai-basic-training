@@ -45,17 +45,18 @@ plt.show()</code></pre>
 
 rules = export_text(model, feature_names=FEATURES)
 print(rules)</code></pre>
-    <p>Output looks like:</p>
-    <pre><code>|--- connection_rate <= 50.50
-|   |--- class: benign
-|--- connection_rate >  50.50
-|   |--- unique_dest_ports <= 20.50
-|   |   |--- bytes_sent <= 100000.00
-|   |   |   |--- class: benign
-|   |   |--- bytes_sent >  100000.00
-|   |   |   |--- class: exfiltration
-|   |--- unique_dest_ports >  20.50
-|   |   |--- class: port_scan</code></pre>
+    <p>The first lines of the lab's tree (class 0 is benign, 1 is port_scan, 2 is exfil, 3 is DoS):</p>
+    <pre><code>|--- connection_rate <= 49.37
+|   |--- unique_dest_ports <= 8.50
+|   |   |--- bytes_sent <= 9834.48
+|   |   |   |--- duration_seconds <= 64.76
+|   |   |   |   |--- class: 0
+|   |   |   |--- duration_seconds >  64.76
+|   |   |   |   |--- class: 2
+|   |   |--- bytes_sent >  9834.48
+|   |   |   |--- bytes_sent <= 11667.31
+|   |   |   |   |--- class: 2
+...</code></pre>
     <p>You can turn these rules directly into firewall policies or SIEM alerts.</p>
 </div>
 {% endblock %}
@@ -63,7 +64,7 @@ print(rules)</code></pre>
 {% block security %}
 <div class="security-callout">
     <strong>Cybersecurity tie-in:</strong> Tree rules can be directly translated into detection rules.
-    <code>connection_rate > 50 AND unique_dest_ports > 20 → ALERT: possible port scan</code>
+    <code>connection_rate <= 50 AND unique_dest_ports > 8 → ALERT: possible port scan</code>
     is a rule your SIEM can execute. The model writes detection logic for you.
 </div>
 {% endblock %}

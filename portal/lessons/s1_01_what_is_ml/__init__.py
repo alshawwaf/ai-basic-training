@@ -33,7 +33,8 @@ pixel_std = digits.data.std(axis=0).reshape(8, 8).tolist()
 
 df = pd.DataFrame(digits.data, columns=[f"pixel_{i}" for i in range(64)])
 df["target"] = digits.target
-corr_flat = df.corr()["target"].abs().drop("target").values
+# Three pixels are 0 in every image: their correlation is undefined, count it as 0
+corr_flat = df.corr()["target"].abs().drop("target").fillna(0).values
 correlations = corr_flat.reshape(8, 8).tolist()
 
 class_counts = [(digits.target == d).sum().item() for d in range(10)]
@@ -103,7 +104,7 @@ def compute_trap_metrics(cls, pct):
 
 
 for pct in range(0, 100, 5):
-    compute_trap_metrics(9, pct)
+    compute_trap_metrics(8, pct)
 
 # ── Step metadata ───────────────────────────────────────────────────────────
 
@@ -148,29 +149,29 @@ QUIZ = [
         "explanation": "This is the <strong>accuracy trap</strong>. With 1% positives, predicting 'benign' for everything yields 99% accuracy and 0% recall. Always check <em>recall</em> when classes are imbalanced &mdash; what fraction of real threats did you actually catch?",
     },
     {
-        "q": "In the digits dataset, the <strong>corner pixels</strong> are almost always zero. What does this tell you about them as features?",
+        "q": "In the digits dataset, the pixels on the <strong>left edge</strong> are almost always zero. What does this tell you about them as features?",
         "options": [
             "They are the most important features",
-            "They have near-zero variance and carry no signal &mdash; they could be dropped",
+            "They have near-zero variance and carry almost no signal &mdash; they could be dropped",
             "They prevent overfitting",
             "They are required for image reconstruction",
         ],
         "answer": 1,
-        "explanation": "Features with <strong>zero variance</strong> never change between samples, so they cannot help the model distinguish classes. Dropping them is a basic form of <em>feature selection</em> &mdash; fewer features means faster training and less noise.",
+        "explanation": "A feature with <strong>zero variance</strong> never changes between samples, so it cannot help the model tell classes apart. Three pixels here never change at all, and the rest of the left edge almost never does. Dropping them is a basic form of <em>feature selection</em>: fewer features, faster training, the same accuracy.",
     },
     {
-        "q": "When you average all the '3' digits and all the '8' digits and look at the prototypes side by side, they look very similar. What does this predict about the model?",
+        "q": "When you average all the '1' digits and all the '8' digits and compare the two prototypes pixel by pixel, the difference is one of the smallest of all pairs. What does this predict about the model?",
         "options": [
-            "The model will perfectly distinguish 3s from 8s",
-            "3s and 8s will be a frequent source of confusion in the confusion matrix",
+            "The model will perfectly distinguish 1s from 8s",
+            "1s and 8s are likely to be confused more often than most other pairs",
             "The model will refuse to predict either class",
             "Accuracy will be exactly 50% for those two classes",
         ],
         "answer": 1,
-        "explanation": "When prototypes <strong>overlap visually</strong>, the decision boundary between those classes is thin and error-prone. You will see this exact pattern as confused cells in the model's confusion matrix &mdash; 3s mistaken for 8s and vice versa.",
+        "explanation": "When prototypes <strong>overlap</strong>, few pixels separate the two classes. Over 20 train/test splits a logistic regression confused 1 and 8 more often than any other pair: 39 of 267 mistakes. It is a tendency, not a rule: 5 and 9 came second, although their prototypes are less alike.",
     },
     {
-        "q": "You want to know which features matter most for predicting digit class. Which technique gives you the answer fastest?",
+        "q": "You want a first idea of which features matter for predicting the digit class. Which technique gives you a hint fastest?",
         "options": [
             "Train a giant neural network and hope",
             "Compute the correlation between each pixel and the target label",
@@ -178,7 +179,7 @@ QUIZ = [
             "Drop all the features and see what happens",
         ],
         "answer": 1,
-        "explanation": "<strong>Feature&ndash;target correlation</strong> is a quick, model-free way to rank features by signal. High correlation means the pixel value tracks the label (predictive); low correlation means it is noise. In security ML this is how you decide which fields in a log are worth feeding to the model.",
+        "explanation": "<strong>Feature&ndash;target correlation</strong> is a quick, model-free way to rank features. A high value means the pixel rises or falls with the label. A low value is <em>not</em> proof of noise, because correlation only finds straight-line links: <code>pixel_43</code> has a correlation of 0.01, yet it is bright for a 4 and dark for a 9. Use it as a first filter for log fields too, not as a verdict.",
     },
 ]
 
@@ -194,31 +195,31 @@ CHALLENGES = {
     },
     2: {
         "q": "In the Explore tab, find the digit pair with the highest similarity. Now find the pair with the lowest. Why?",
-        "a": "Digits that share structural elements (like 3 and 8 — both have curves) are hard to separate. Digits that are structurally different (like 0 and 1) are easy. A model's <strong>confusion matrix</strong> mirrors this.",
+        "a": "The highest pair is <strong>3 and 9</strong> (90%): they share the top curve and the right side. The lowest is <strong>3 and 4</strong> (75%): a 3 leaves the left side empty, where a 4 has its first stroke. Pairs with a high similarity tend to be the ones a model mixes up in its <strong>confusion matrix</strong>.",
     },
     3: {
         "q": "In the Explore tab, try entering index 1797. What happens? Why?",
-        "a": "<code>Index out of range</code> — there are only 1,797 samples (indices 0–1796). In production, your model only knows what it was trained on. Data outside that range is <strong>out of distribution</strong>.",
+        "a": "You get <code>Index must be 0–1796</code>. There are 1,797 samples, and Python counts from 0, so the last one has index 1796. Counting from 0 is behind many small mistakes in data code.",
     },
     4: {
         "q": "In the Explore tab, drag the variance slider to max. How many pixels survive? Could a model still work with just those?",
-        "a": "At high thresholds, only ~10-15 center pixels remain — and yes, a model can still classify reasonably well. This is <strong>dimensionality reduction</strong>: fewer features can mean faster training and less overfitting.",
+        "a": "At 6.0 only <strong>11 of 64 pixels</strong> remain. A logistic regression on those 11 still gets about 86% right, against about 96% on all 64. At 3.0 it keeps 44 pixels and loses less than one point. This is <strong>feature selection</strong>: you can drop the quietest features for free, and after that you pay with accuracy.",
     },
     5: {
-        "q": "In the Explore tab, remove 95% of digit 5. What would happen if a model just guessed the most common digit every time?",
-        "a": "With ~9 samples of digit 5 vs ~1,600 of everything else, a model that <strong>never predicts 5</strong> gets ~99.5% accuracy. This sets up the accuracy trap in Step 6.",
+        "q": "In the Explore tab, remove 95% of digit 5. What accuracy would a detector for digit 5 get if it always answered 'not a 5'?",
+        "a": "With 9 samples of digit 5 and 1,615 of everything else, a detector that <strong>never says 5</strong> gets 99.4% accuracy and finds none of them. This sets up the accuracy trap in the next step.",
     },
     6: {
-        "q": "In the Explore tab, at what removal % does recall drop below 50% while accuracy stays above 90%?",
-        "a": "The trap springs around 70-80% removal. Accuracy barely moves because the majority class dominates. <strong>Recall collapses</strong> because the model stops finding the rare class. A malware detector with 99% accuracy but 10% recall misses 9 out of 10 threats.",
+        "q": "In the Explore tab, keep digit 8 selected. At what removal % does recall drop below 50% while accuracy stays above 90%?",
+        "a": "At <strong>85% removal</strong> recall is 38% while accuracy is 98%. At 95% recall is 0% and accuracy is 99%. Accuracy even rises, because the majority class dominates. <strong>Recall collapses</strong> because the model stops finding the rare class. Other digits are easier to recognise: digit 0 keeps its recall even at 95%, so always measure. A malware detector with 99% accuracy but 10% recall misses 9 out of 10 threats.",
     },
     7: {
-        "q": "In the Explore tab, click 'Rank all pairs.' Which pair is most similar? Go back to Step 3 — do the results agree?",
-        "a": "Yes — the most similar prototypes match the hardest-to-distinguish pairs. Prototypes are what the model learns. When prototypes overlap, the <strong>decision boundary</strong> becomes thin and error-prone.",
+        "q": "In the Explore tab, click 'Rank all pairs.' Which pair is most similar? Go back to Step 3 (Spot the Difference) — do the results agree?",
+        "a": "<strong>3 and 9</strong> are first with 90%, just ahead of 1 and 8 with 89%. Both steps compare the same average images, so they agree. When prototypes overlap, few pixels separate the two classes, and the <strong>decision boundary</strong> between them is error-prone.",
     },
     8: {
-        "q": "In the Explore tab, set the correlation threshold to 0.5 and click 'Show on digit' several times. Can you still recognize the digits?",
-        "a": "Usually yes — center pixels carry almost all the signal. This is <strong>feature selection</strong>: drop noisy columns (like TTL or source MAC) and keep the signal (entropy, byte distribution, timing patterns).",
+        "q": "In the Explore tab, set the correlation threshold to 0.20 and click 'Show on digit' several times. Can you still recognize the digits?",
+        "a": "Hardly ever. Only 8 pixels are left, and a logistic regression on those 8 gets about 69% right, against about 96% on all 64. The 47 pixels <em>below</em> 0.15 alone still give about 93%. So correlation is a <strong>quick hint</strong> for feature selection. A low value does not prove that a column is noise.",
     },
     9: {
         "q": "In the Explore tab, try to get 5/5 in the guessing game. If you can't, what would make it easier?",
@@ -399,7 +400,7 @@ def api_sample(idx):
 
 @bp.route("/api/trap-all")
 def api_trap_all():
-    cls = int(request.args.get("cls", 9))
+    cls = int(request.args.get("cls", 8))
     results = {}
     for pct in range(0, 100, 5):
         results[str(pct)] = compute_trap_metrics(cls, pct)

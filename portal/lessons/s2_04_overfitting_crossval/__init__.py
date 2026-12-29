@@ -99,7 +99,7 @@ CHALLENGES = {
     },
     1: {
         "q": "A depth-1 tree and a depth-50 tree both fail in production, but for opposite reasons. Explain what each gets wrong.",
-        "a": "The <strong>depth-1 tree</strong> (high bias) is too simple -- it uses a single split and misses most attack patterns. Both training and test accuracy are around 73%. The <strong>depth-50 tree</strong> (high variance) memorises every training sample, including noise. It scores 100% on training data but drops to ~82% on new data. In security, the depth-1 tree misses most attacks outright; the depth-50 tree catches training-set attacks but fails on new attack variants.",
+        "a": "The <strong>depth-1 tree</strong> (high bias) is too simple -- it uses a single split and misses most attack patterns. In the lab both training and validation accuracy are under 80%. The <strong>depth-50 tree</strong> (high variance) memorises every training sample, including noise. It scores 100% on training data but drops to about 79% on new data. In security, the depth-1 tree misses many attacks outright (about one in three in the lab); the depth-50 tree catches training-set attacks but fails on new attack variants.",
     },
     2: {
         "q": "You get cross-validation scores of [0.98, 0.71, 0.95, 0.96, 0.94]. One fold is much lower. Should you worry?",
@@ -107,7 +107,7 @@ CHALLENGES = {
     },
     3: {
         "q": "The validation curve shows that max_depth=5 gives the best validation score. Your manager asks you to use max_depth=15 because 'more is better.' How do you respond?",
-        "a": "Show the validation curve plot. At depth 15, training accuracy is 100% but validation accuracy has <strong>dropped below the peak</strong>. The curve proves that extra depth memorises training noise rather than learning real patterns. In a security context, the depth-15 model would produce more <strong>false positives</strong> on benign traffic (because it learned noise patterns) and miss <strong>novel attacks</strong> (because it overfit to specific training examples). The validation curve is your evidence -- data beats opinions.",
+        "a": "Show the validation curve plot. At depth 15, training accuracy is close to 100% but validation accuracy has <strong>dropped below the peak</strong>. The curve proves that extra depth memorises training noise rather than learning real patterns. In a security context, the depth-15 model would produce more <strong>false positives</strong> on benign traffic (because it learned noise patterns) and miss <strong>novel attacks</strong> (because it overfit to specific training examples). The validation curve is your evidence -- data beats opinions.",
     },
 }
 

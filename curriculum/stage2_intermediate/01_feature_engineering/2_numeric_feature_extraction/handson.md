@@ -27,38 +27,53 @@ Add this data-generation block. Do not modify it — all tasks build on top of i
 
 ```python
 np.random.seed(42)
-n = 200
-np.random.seed(42)
-protocols  = np.random.choice(['TCP', 'UDP', 'ICMP'], n, p=[0.6, 0.3, 0.1])
-actions    = np.random.choice(['ALLOW', 'BLOCK'], n, p=[0.8, 0.2])
-src_ips    = [f"192.168.{np.random.randint(0,5)}.{np.random.randint(1,254)}"
+n = 2000
+timestamps = pd.date_range('2024-01-15 08:00', periods=n, freq='45min')
+off_hours = (timestamps.hour < 9) | (timestamps.hour > 17) | (timestamps.dayofweek > 4)
+# Some connections are hostile, and a larger share of them arrive off hours
+hostile = np.random.rand(n) < np.where(off_hours, 0.35, 0.15)
+
+def pick(values, p_normal, p_hostile):
+    return np.where(hostile, np.random.choice(values, n, p=p_hostile),
+                             np.random.choice(values, n, p=p_normal))
+
+protocols = pick(['TCP', 'UDP', 'ICMP'], [0.88, 0.08, 0.04], [0.25, 0.40, 0.35])
+dst_ports = pick([80, 443, 22, 3389, 8080, 53], [0.30, 0.40, 0.05, 0.03, 0.10, 0.12],
+                                                [0.10, 0.15, 0.25, 0.25, 0.10, 0.15])
+durations = np.random.exponential(2, n).round(2)
+# Hostile traffic moves faster and sends more than it receives
+bytes_sent = (60 + durations * np.random.lognormal(np.where(hostile, 8.7, 8.0), 0.8)).astype(int)
+bytes_received = (bytes_sent * np.random.lognormal(np.where(hostile, -0.4, 0.4), 0.8)).astype(int)
+packets = 1 + np.random.poisson(durations * np.random.lognormal(np.where(hostile, 2.8, 2.0), 0.6))
+# The firewall blocks hostile traffic and gets 5% of its decisions wrong
+actions = np.where(hostile ^ (np.random.rand(n) < 0.05), 'BLOCK', 'ALLOW')
+
+src_ips = [f"192.168.{np.random.randint(0,5)}.{np.random.randint(1,254)}"
               if np.random.rand() < 0.7 else
               f"{np.random.randint(1,223)}.{np.random.randint(0,255)}.{np.random.randint(0,255)}.{np.random.randint(1,254)}"
               for _ in range(n)]
-dst_ips    = [f"{np.random.randint(1,223)}.{np.random.randint(0,255)}.0.{np.random.randint(1,254)}"
+dst_ips = [f"{np.random.randint(1,223)}.{np.random.randint(0,255)}.0.{np.random.randint(1,254)}"
               for _ in range(n)]
-durations  = [f"{round(np.random.exponential(2), 2)}s" for _ in range(n)]
 
 raw_df = pd.DataFrame({
-    'timestamp':      pd.date_range('2024-01-15 08:00', periods=n, freq='45min').astype(str),
-    'src_ip':         src_ips,
-    'dst_ip':         dst_ips,
-    'src_port':       np.random.randint(1024, 65535, n),
-    'dst_port':       np.random.choice([80, 443, 22, 3389, 8080, 53], n,
-                                        p=[0.3, 0.3, 0.1, 0.08, 0.12, 0.1]),
-    'protocol':       protocols,
-    'bytes_sent':     np.random.exponential(5000, n).astype(int),
-    'bytes_received': np.random.exponential(8000, n).astype(int),
-    'packets':        np.random.poisson(15, n),
-    'duration_str':   durations,
-    'action':         actions
+    'timestamp': timestamps.astype(str),
+    'src_ip': src_ips,
+    'dst_ip': dst_ips,
+    'src_port': np.random.randint(1024, 65535, n),
+    'dst_port': dst_ports,
+    'protocol': protocols,
+    'bytes_sent': bytes_sent,
+    'bytes_received': bytes_received,
+    'packets': packets,
+    'duration_str': [f"{d}s" for d in durations],
+    'action': actions
 })
 feat_df = pd.DataFrame()
 ```
 
 ---
 
-## Step 4: Task 1 — Parse duration and compute bytes_per_second
+## Step 4: Task 1: Parse duration and compute bytes_per_second
 
 Add this to your file:
 
@@ -83,23 +98,23 @@ print(feat_df['bytes_per_second'].describe().round(1))
 
 Run your file. You should see:
 
-```
+```text
 TASK 1 — Parse duration, compute bytes_per_second
-============================================================
+
 duration_str  bytes_sent  duration_parsed  bytes_per_second
-       1.65s        1082             1.65        655.757576
+       0.94s        1758             0.94       1870.212766
 ...
 bytes_per_second stats:
-mean       9346.1
 ...
-max      217244.4
+mean      5298.5
+...
+max      89626.8
+...
 ```
 
 ---
 
-## Step 5: Task 2 — Derive packet_rate and bytes_ratio
-
-Add this to your file:
+## Step 5: Task 2: Derive packet_rate and bytes_ratio
 
 ```python
 print("\n" + "=" * 60)
@@ -114,63 +129,60 @@ feat_df['packet_rate'] = np.where(
 feat_df['bytes_ratio'] = raw_df['bytes_sent'] / (raw_df['bytes_received'] + 1)
 print("packet_rate stats:")
 print(feat_df['packet_rate'].describe().round(2))
-print("\nbytes_ratio stats (sent/received):")
+print("\nbytes_ratio stats (sent / received):")
 print(feat_df['bytes_ratio'].describe().round(2))
+
 # packet_rate — high values (>50) may indicate SYN flood
 # bytes_ratio — high values (>10) may indicate data exfiltration
 ```
 
-Run your file. You should see:
-
-```
+```text
 TASK 2 — packet_rate and bytes_ratio
-============================================================
-packet_rate stats:
-mean      33.13
-...
-max      750.00
 
-bytes_ratio stats (sent/received):
-mean       2.66
+packet_rate stats:
 ...
-max       48.92
+mean       15.65
+...
+max       200.00
+...
+bytes_ratio stats (sent / received):
+...
+mean        1.25
+...
+max        14.22
+...
 ```
 
 ---
 
-## Step 6: Task 3 — Create port_risk_score
-
-Add this to your file:
+## Step 6: Task 3: Create port_risk_score
 
 ```python
 print("\n" + "=" * 60)
 print("TASK 3 — Port risk score")
 print("=" * 60)
 
-port_risk_map = {80: 1, 443: 1, 53: 2, 22: 3, 8080: 2, 3389: 5}
-feat_df['port_risk_score'] = raw_df['dst_port'].map(port_risk_map).fillna(2).astype(int)
+port_risk_map = {80: 1, 443: 1, 53: 2, 8080: 2, 22: 3, 21: 4, 3389: 5}
+# Ports outside the map: 3 below 1024, otherwise 1, as in the lecture's table
+feat_df['port_risk_score'] = raw_df['dst_port'].apply(lambda p: port_risk_map.get(p, 3 if p < 1024 else 1))
 print("port_risk_score distribution:")
 for score, count in feat_df['port_risk_score'].value_counts().sort_index().items():
-    print(f"  Risk={score}: {count:3d} connections")
+    print(f" Risk={score}: {count:3d} connections")
 ```
 
-Run your file. You should see:
-
-```
+```text
 TASK 3 — Port risk score
-============================================================
+
 port_risk_score distribution:
-  Risk=1: 118 connections  (HTTP/HTTPS — normal)
-  Risk=2:  46 connections  (DNS/8080/unknown)
-  Risk=3:  27 connections  (SSH)
-  Risk=5:   9 connections  (RDP — risky!)
+ Risk=1: 1174 connections
+ Risk=2: 419 connections
+ Risk=3: 223 connections
+ Risk=5: 184 connections
 ```
 
 ---
 
 ## Step 7: Task 4 (BONUS) — Extract timestamp features
-
-Add this to your file:
 
 ```python
 print("\n" + "=" * 60)
@@ -178,21 +190,60 @@ print("TASK 4 (BONUS) — Timestamp features")
 print("=" * 60)
 
 dt = pd.to_datetime(raw_df['timestamp'])
-feat_df['hour_of_day']  = dt.dt.hour
-feat_df['day_of_week']  = dt.dt.dayofweek
+feat_df['hour_of_day'] = dt.dt.hour
+feat_df['day_of_week'] = dt.dt.dayofweek
 feat_df['is_biz_hours'] = ((feat_df['hour_of_day'].between(9, 17)) &
                             (feat_df['day_of_week'] <= 4)).astype(int)
-biz     = feat_df[feat_df['is_biz_hours']==1]['bytes_per_second'].mean()
+biz = feat_df[feat_df['is_biz_hours']==1]['bytes_per_second'].mean()
 off_hrs = feat_df[feat_df['is_biz_hours']==0]['bytes_per_second'].mean()
 print(f"Mean bytes/sec during business hours: {biz:.0f}")
-print(f"Mean bytes/sec off hours:             {off_hrs:.0f}")
+print(f"Mean bytes/sec off hours: {off_hrs:.0f}")
 print(f"(Higher off-hours activity may indicate malicious behaviour)")
+
+# Which columns move with the label? Raw fields first, then derived ones
+is_block = (raw_df['action'] == 'BLOCK').astype(int)
+print("\nCorrelation with BLOCK:")
+for col in ['bytes_sent', 'bytes_received', 'packets', 'dst_port']:
+    print(f" raw     {col:18s} {raw_df[col].corr(is_block):.2f}")
+for col in ['bytes_per_second', 'packet_rate', 'bytes_ratio', 'port_risk_score']:
+    print(f" derived {col:18s} {feat_df[col].corr(is_block):.2f}")
 
 print("\n--- Exercise 2 complete. Move to 03_categorical_encoding.py ---")
 ```
+
+```text
+TASK 4 (BONUS) — Timestamp features
+
+Mean bytes/sec during business hours: 4700
+Mean bytes/sec off hours: 5520
+(Higher off-hours activity may indicate malicious behaviour)
+
+Correlation with BLOCK:
+ raw     bytes_sent         0.17
+ raw     bytes_received     -0.04
+ raw     packets            0.24
+ raw     dst_port           0.11
+ derived bytes_per_second   0.32
+ derived packet_rate        0.30
+ derived bytes_ratio        0.35
+ derived port_risk_score    0.44
+```
+
+A correlation runs from -1 to 1, and 0 means no straight-line link with the label. Every derived feature scores higher than every raw field in the list. `dst_port` reaches 0.11 as a plain number and 0.44 once you turn it into a risk score: same column, plus what you know about ports.
 
 ---
 
 ## Your completed script
 
-At this point your file contains all the working code. Compare it against the matching solution file (`solution_numeric_feature_extraction.py`) if anything looks different.
+At this point your file contains all the working code. Compare it with the solution file [solution_numeric_feature_extraction.py](solution_numeric_feature_extraction.py) to check your work.
+
+The solution builds the same 2,000-row log and uses the same formulas for `duration`, `bytes_per_second`, `packet_rate`, `bytes_ratio` and `port_risk_score`, so its means, maximums and correlations match yours.
+
+---
+
+## Where next
+
+- **Read the lecture:** [Exercise 2: Numeric Feature Extraction](lecture.md)
+- **Solution script:** [solution_numeric_feature_extraction.py](solution_numeric_feature_extraction.py)
+- **Next exercise:** [Categorical Encoding](../3_categorical_encoding/lecture.md)
+- **Lesson index:** [Lesson 2.1: Feature Engineering](../README.md)

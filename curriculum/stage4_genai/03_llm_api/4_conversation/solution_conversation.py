@@ -22,7 +22,7 @@ from llm_client import get_client
 
 provider, client = get_client()
 if client is None:
-    print("No API key found. Set ANTHROPIC_API_KEY, OPENAI_API_KEY, or GOOGLE_API_KEY.")
+    print("No provider set. Set ANTHROPIC_API_KEY, OPENAI_API_KEY, GOOGLE_API_KEY or OLLAMA_MODEL.")
     exit(1)
 
 print(f"Provider: {provider}\n")
@@ -42,8 +42,8 @@ print("=" * 60)
 print("  TASK 1: Two-Turn Conversation")
 print("=" * 60)
 
-# The second question uses "that technique" — a pronoun that only
-# makes sense if the model remembers the first answer.
+# The second question says "that technique", which only makes sense
+# because the first question and its answer are sent along with it.
 messages = []
 
 turn1_q = "What MITRE technique describes credential dumping from LSASS?"
@@ -98,7 +98,8 @@ print("=" * 60)
 print("\n=== Full Conversation History ===")
 for msg in messages:
     role_label = "USER   " if msg["role"] == "user" else "ANALYST"
-    print(f"[{role_label}] {msg['content'][:120]}...")
+    one_line = msg["content"].replace("\n", " ")
+    print(f"[{role_label}] {one_line[:120]}...")
 
 print(f"\nTotal turns: {len(INCIDENT_TURNS)} | Total messages: {len(messages)}")
 

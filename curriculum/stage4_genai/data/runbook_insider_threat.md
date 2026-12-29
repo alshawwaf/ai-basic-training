@@ -42,8 +42,8 @@
 
 ## Phase 5: Post-Incident
 - Compile a comprehensive investigation report for HR, Legal, and executive leadership. Clearly separate factual findings from analysis and conclusions.
-- Determine disposition in coordination with Legal: internal disciplinary action, termination, civil litigation (trade secret theft, breach of contract), or criminal referral.
-- If criminal referral is appropriate: engage with law enforcement (FBI for trade secret theft under the Economic Espionage Act or Defend Trade Secrets Act) and preserve all evidence under chain of custody.
+- Determine disposition in coordination with Legal: internal disciplinary action, termination, civil litigation (trade secret theft under the Defend Trade Secrets Act, breach of contract), or criminal referral.
+- If criminal referral is appropriate: engage with law enforcement (FBI for trade secret theft under the [Economic Espionage Act (law.cornell.edu)](https://www.law.cornell.edu/uscode/text/18/1832)) and preserve all evidence under chain of custody.
 - Review and update the Insider Threat Programme: detection rules, UEBA baselines, DLP policies, and access review processes.
 - Conduct a lessons-learned session focused on detection timeliness, legal coordination effectiveness, and evidence preservation adequacy.
 

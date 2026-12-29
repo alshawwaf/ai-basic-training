@@ -15,13 +15,13 @@ Create a new file called `02_statistics.py` in this folder.
 The dataset is loaded for you so you can focus on the statistics tasks. Add these imports to the top of your file:
 
 ```python
-import numpy as np                          # NumPy: fast numeric arrays
-import pandas as pd                         # pandas: tabular data with labels
-from sklearn.datasets import load_digits    # built-in 8x8 handwritten digits dataset
+import numpy as np
+import pandas as pd
+from sklearn.datasets import load_digits
 
-digits = load_digits()                       # Bunch object with .data, .target, .images, ...
-df = pd.DataFrame(digits.data, columns=[f"pixel_{i}" for i in range(64)])  # 1797 rows x 64 cols
-df["target"] = digits.target                 # add the label column (0..9)
+digits = load_digits()
+df = pd.DataFrame(digits.data, columns=[f"pixel_{i}" for i in range(64)])
+df["target"] = digits.target
 ```
 
 ---
@@ -31,13 +31,14 @@ df["target"] = digits.target                 # add the label column (0..9)
 Add this to your file:
 
 ```python
-print(f"Samples  : {digits.data.shape[0]}")    # shape[0] = number of rows = number of images
-print(f"Features : {digits.data.shape[1]}")    # shape[1] = number of columns = pixels per image
-print(f"Classes  : {digits.target_names}")     # the unique labels the model can predict
+print(f"Samples  : {digits.data.shape[0]}")
+print(f"Features : {digits.data.shape[1]}")
+print(f"Classes  : {digits.target_names}")
 ```
 
 Run your file. You should see:
-```
+
+```text
 Samples  : 1797
 Features : 64
 Classes  : [0 1 2 3 4 5 6 7 8 9]
@@ -50,13 +51,11 @@ Classes  : [0 1 2 3 4 5 6 7 8 9]
 `digits.data.min()` and `.max()` operate on the entire array and return a single number. Add this:
 
 ```python
-# .min() / .max() collapse the entire 1797x64 array into a single number
 print(f"\nPixel value range: min={int(digits.data.min())}, max={int(digits.data.max())}")
 print("(0 = white background, 16 = maximum ink density)")
 ```
 
-Run your file. You should see:
-```
+```text
 Pixel value range: min=0, max=16
 (0 = white background, 16 = maximum ink density)
 ```
@@ -68,35 +67,47 @@ Pixel value range: min=0, max=16
 Select a few columns to keep the output readable. Add this:
 
 ```python
-# Pick 4 pixels + label so .describe() output stays readable
-subset = df[["pixel_0", "pixel_10", "pixel_32", "pixel_63", "target"]]
+subset = df[["pixel_0", "pixel_10", "pixel_36", "pixel_63", "target"]]
 print("\nSummary statistics:")
-print(subset.describe().round(2))            # count, mean, std, min/max, quartiles per column
+print(subset.describe().round(2))
 ```
 
-Run your file. You should see a table where `pixel_0` and `pixel_63` have `std=0.00` — they never change. `pixel_10` and `pixel_32` have higher standard deviations, meaning they carry information.
+Run your file. You should see:
+
+```text
+Summary statistics:
+       pixel_0  pixel_10  pixel_36  pixel_63   target
+count   1797.0   1797.00   1797.00   1797.00  1797.00
+mean       0.0     10.38     10.30      0.36     4.49
+std        0.0      5.42      5.93      1.86     2.87
+min        0.0      0.00      0.00      0.00     0.00
+25%        0.0      6.00      6.00      0.00     2.00
+50%        0.0     12.00     13.00      0.00     4.00
+75%        0.0     15.00     16.00      0.00     7.00
+max        0.0     16.00     16.00     16.00     9.00
+```
+
+`pixel_0` has `std` 0: it never changes, so it carries no information. `pixel_63` is almost as quiet. Its median and 75th percentile are 0, so most images have no ink there, but a few do (`std` 1.86). `pixel_10` and `pixel_36` sit where the ink is. Their standard deviations are 5.42 and 5.93, so they can help tell digits apart.
 
 ---
 
 ## Step 6: Check for missing values
 
-Add this to your file:
-
 ```python
-missing = df.isnull().sum()                  # .isnull() = True/False mask, .sum() counts True per col
+missing = df.isnull().sum()
 print("\nMissing values per column (showing first 5):")
-print(missing.head())                         # first 5 columns only — full output would be 65 rows
-print(f"\nTotal missing values: {df.isnull().sum().sum()}")  # double-sum collapses to one number
+print(missing.head())
+print(f"\nTotal missing values: {df.isnull().sum().sum()}")
 ```
 
-Run your file. You should see:
-```
+```text
 Missing values per column (showing first 5):
 pixel_0    0
 pixel_1    0
 pixel_2    0
 pixel_3    0
 pixel_4    0
+dtype: int64
 
 Total missing values: 0
 ```
@@ -113,4 +124,13 @@ print("\n--- Shape, Statistics, and Missing Values — complete ---")
 
 ## Your completed script
 
-At this point your file contains all the working code. Compare it against the matching solution file (`solution_statistics.py`) if anything looks different.
+At this point your file contains all the working code. Compare it against the matching solution file ([solution_statistics.py](solution_statistics.py)) if anything looks different. It uses the same data and prints the same numbers. The solution also prints lines that start with `##SECTION:`. They are markers for the training portal.
+
+---
+
+## Where next
+
+- **Read the lecture:** [Shape, Statistics, and Missing Values](lecture.md)
+- **Solution script:** [solution_statistics.py](solution_statistics.py)
+- **Next exercise:** [Class Balance & the Accuracy Trap](../3_class_balance/lecture.md)
+- **Lesson index:** [Lesson 1.1: What is Machine Learning?](../../README.md)

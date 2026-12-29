@@ -6,7 +6,7 @@
 
 ## Pre-Session Checklist
 
-- [ ] Reviewed the lecture slides (29 slides) and all 5 exercise guides
+- [ ] Reviewed the lecture slides (27 slides) and all 5 exercise guides
 - [ ] Verified Python environment: scikit-learn, matplotlib, pandas installed and working
 - [ ] Loaded the digits dataset yourself — confirmed `load_digits()` runs without errors
 - [ ] Prepared a brief phishing example to illustrate "rules vs learning"
@@ -22,7 +22,7 @@
 | 0:15 – 0:25 | Three types of ML | Cover supervised, unsupervised, reinforcement learning. Ask: "Which type do you think most security products use?" (Answer: supervised.) |
 | 0:25 – 0:35 | ML workflow and EDA | Walk through the training loop and the full ML workflow. Introduce exploratory data analysis with the digits dataset. Demo Exercise 1 (loading data) live. |
 | 0:35 – 0:50 | Hands-on exercises | Participants work through Exercises 2-5: statistics, class balance, visualisation, what the model sees. Circulate and help with Python issues. |
-| 0:50 – 0:55 | Class imbalance discussion | Tie Exercise 3 (class balance) back to security: "In real phishing data, 99% of emails are legitimate. What does that mean for your model?" |
+| 0:50 – 0:55 | Class imbalance discussion | Tie Exercise 3 (class balance) back to security: "Suppose 99% of the emails you receive are legitimate. What does that mean for your model?" |
 | 0:55 – 1:00 | Wrap-up | Preview Session 1.2 (linear regression). Assign: "Think about a security metric you'd want to predict as a number — we'll use that next session." |
 
 ---

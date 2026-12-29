@@ -2,7 +2,7 @@
 {% block content %}
 <div class="card">
     <h3>Classify the risk: what data is at stake?</h3>
-    <p>Workforce AI Security classifies every prompt in real time. Your job: read each prompt and tag the sensitive data types. Click the prompt to reveal the answer.</p>
+    <p>Workforce AI Security classifies the prompts it monitors in real time. Your job: read each prompt and tag the sensitive data types. Click the prompt to reveal the answer.</p>
 
     <div id="prompts-list"></div>
 
@@ -44,9 +44,10 @@
 
 {% block security %}
 <div class="security-callout">
-    <strong>Cybersecurity tie-in:</strong> This classification task is exactly what Workforce AI Security does
-    <strong>automatically on every prompt</strong> — using NLP models trained on millions of examples.
-    The same supervised learning approach from Stage 1, running inline at millisecond latency.
+    <strong>Cybersecurity tie-in:</strong> This classification task is what Workforce AI Security does
+    <strong>automatically on monitored prompts</strong>. Part of it uses rules: patterns, keywords, dictionaries and templates.
+    Context data types use AI to judge the meaning of typed or pasted text. It is the classification problem
+    from Stage 1, running inline while the user waits.
 </div>
 {% endblock %}
 

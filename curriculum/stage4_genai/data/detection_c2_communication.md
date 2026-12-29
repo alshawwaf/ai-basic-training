@@ -9,18 +9,21 @@ Command and control (C2) is the channel an attacker uses to remotely operate wit
 | Source | Indicator | Description |
 |--------|-----------|-------------|
 | DNS logs | Subdomain labels with Shannon entropy > 3.5 | DNS tunnelling encodes data in subdomain strings, producing high-entropy queries |
-| DNS logs | Abnormal volume of TXT record queries to a single domain | TXT records carry larger payloads, favoured by tunnelling tools like `iodine` and `dnscat2` |
+| DNS logs | Abnormal volume of TXT or NULL record queries to a single domain | These records carry larger payloads: `dnscat2` uses TXT (also CNAME and MX), `iodine` tries NULL first |
 | Proxy/firewall logs | Consistent request intervals (e.g. every 60s +/- jitter) | Beacon-style callbacks characteristic of Cobalt Strike, Sliver, and Mythic |
-| Proxy logs | `Host` header differs from SNI or resolved IP belongs to a CDN | Domain fronting routes C2 traffic through legitimate CDN edge servers |
+| Proxy logs | `Host` header differs from the TLS SNI on a CDN address | Domain fronting routes C2 traffic through legitimate CDN edge servers |
 | Proxy logs | Non-standard or rare User-Agent strings | Many C2 frameworks ship with default or randomly generated User-Agent headers |
 
 ## Detection Rules
 
+The rules are pseudo-code, not a query language: translate them for your SIEM.
+
 **Rule 1 — DNS tunnelling (high-entropy subdomains)**
-```
+
+```text
 filter:
   log_source: dns
-  query_name: regex match '[a-z0-9]{20,}\.\w+\.\w+'
+  query_name: regex match '(?i)^[a-z0-9_-]{20,}\.'
 condition:
   entropy(subdomain_label) > 3.5
   AND query_count > 50 per 10 minutes to same base domain
@@ -28,25 +31,27 @@ level: high
 ```
 
 **Rule 2 — Beaconing interval detection**
-```
+
+```text
 filter:
   log_source: proxy
 condition:
   group connections by (src_ip, dest_domain)
   calculate inter-request intervals
-  flag if standard_deviation < 5% of mean interval
+  flag if standard_deviation < 5% of mean interval  # little jitter only; 15% also catches 20% jitter
   AND count > 30 in 1 hour
 level: medium
 ```
 
 **Rule 3 — Domain fronting detection**
-```
+
+```text
 filter:
   log_source: proxy (TLS-inspecting)
 condition:
   HTTP Host header != TLS SNI value
-  OR resolved IP belongs to known CDN range
-     AND domain is not in corporate whitelist
+  AND resolved IP belongs to known CDN range
+  AND domain is not in corporate whitelist
 level: high
 ```
 

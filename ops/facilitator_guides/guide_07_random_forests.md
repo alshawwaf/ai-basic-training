@@ -22,7 +22,7 @@
 | 0:15 – 0:25 | Tree vs forest comparison | Demo Exercise 1 live. Train a single tree and a 100-tree forest on the same data. Show side-by-side accuracy: the forest should win convincingly on test data. Ask: "Why does averaging reduce errors?" Answer: individual trees make different mistakes, so they cancel out. |
 | 0:25 – 0:35 | OOB error and feature importance | Explain OOB: each tree is trained on a bootstrap sample (~63% of data), so the remaining ~37% is a free validation set. OOB error approximates test error without needing a separate holdout. Then show feature importance — the forest ranks which features matter most across all trees. |
 | 0:35 – 0:50 | Hands-on exercises | Participants work through Exercises 2-4: train random forest, feature importance, tune the forest (n_estimators, max_depth, max_features). Circulate and help — tuning is where participants need the most guidance. |
-| 0:50 – 0:55 | Learning curve discussion | Reconvene. Ask: "As you added more trees, did accuracy keep improving? When did it plateau?" Discuss diminishing returns — going from 10 to 100 trees helps a lot, 100 to 1000 helps a little, 1000 to 10000 helps almost none. |
+| 0:50 – 0:55 | Learning curve discussion | Reconvene. Ask: "As you added more trees, did accuracy keep improving? When did it plateau?" Discuss diminishing returns — in the lab, going from 1 to 10 trees gains 8.4 points, 10 to 50 gains 2.5, and 100 to 500 only 0.1. The elbow is at 50 trees. |
 | 0:55 – 1:00 | Wrap-up | Preview Session 2.3 (clustering and anomaly detection). Key bridge: "Random forests need labels — malicious or benign. What if you don't have labels? What if the attack is something you've never seen before?" |
 
 ---
@@ -31,7 +31,7 @@
 
 1. **Ensembles beat single models because errors cancel out** — each tree overfits in its own unique way. When you average their predictions, the individual mistakes wash out and the true signal remains. This is the mathematical basis for why random forests outperform single decision trees on virtually every real-world dataset.
 2. **Random forests are the workhorse of security ML** — many production malware classifiers, network intrusion detectors, and phishing classifiers use random forests or their gradient-boosted cousins. They handle mixed feature types, tolerate missing values, and resist overfitting. When in doubt, start with a random forest.
-3. **Feature importance from a forest is more reliable than from a single tree** — a single tree's importance rankings are unstable (change with different random seeds). A forest averages importance across hundreds of trees, producing a stable and trustworthy ranking. This is a practical tool for threat hunting: "the model says bytes_per_second and dst_port are the top two features — let's investigate those."
+3. **Feature importance from a forest is more reliable than from a single tree** — a single tree's importance rankings are unstable (they change with the training sample). A forest averages importance across hundreds of trees, producing a stable and trustworthy ranking. This is a practical tool for threat hunting: "the model says bytes_per_second and dst_port are the top two features — let's investigate those."
 
 ---
 
@@ -58,7 +58,7 @@ A: Perfectly. Random forests handle numeric, binary, and encoded categorical fea
 
 ## Facilitator Notes
 
-- The single-tree vs forest comparison (Exercise 1) is the hook. Make sure the accuracy gap is visible on screen. If the gap is small on a particular dataset, increase the noise or reduce the single tree's max_depth to make the contrast starker.
+- The single-tree vs forest comparison (Exercise 1) is the hook. Make sure the accuracy gap is visible on screen. In the lab data the unlimited tree scores 0.729 on the test set and the 100-tree forest 0.844. About 15% of the labels are wrong, so no model can be expected to score much above 0.85.
 - Feature importance (Exercise 3) generates excellent security discussion. Project the importance bar chart and ask: "If you were a threat hunter, where would you focus based on this?" This connects ML output to SOC workflows.
 - Tuning (Exercise 4) can feel overwhelming — there are many hyperparameters. Focus on three: `n_estimators` (number of trees), `max_depth` (tree depth), and `max_features` (features per split). Advise participants to tune one at a time while holding others fixed.
 - Some participants will ask about XGBoost or LightGBM. Acknowledge these exist and are powerful, but redirect: "Random forests teach the core ensemble concepts. Once you understand why averaging trees works, gradient boosting is a natural next step."

@@ -2,8 +2,8 @@
 Generate visuals for the four Hyperparameter Tuning lectures (Stage 3.4).
     python portal/static/lecture_assets/_generate_hyperparameter_tuning.py
 
-Reproduces the make_classification(2000, 20) dataset used by every Stage 3.4
-solution_*.py and runs the same Adam(0.001) Dense(64,32,1) network across
+Reproduces the make_classification(2000, 20) dataset used by the Stage 3.4
+solution_*.py files of exercises 2 to 4 and runs the same Adam(0.001) Dense(64,32,1) network across
 the same learning rate, batch size, and architecture grids — so the numbers
 in the visuals match what learners see when they run the labs.
 """
@@ -55,13 +55,14 @@ def save(fig, name):
     print(f"  wrote {name}")
 
 
-# ── Reproduce the lab dataset (same as every Stage 3.4 solution) ──────────────
-np.random.seed(42)
-tf.random.set_seed(42)
+# ── Reproduce the lab dataset (same as Stage 3.4 exercises 2 to 4) ──────────────
+keras.utils.set_random_seed(42)
+tf.config.experimental.enable_op_determinism()
 
 print("  → building dataset ...")
 X, y = make_classification(n_samples=2000, n_features=20, n_informative=10,
-                           n_redundant=5, random_state=42)
+                           n_redundant=5, n_clusters_per_class=4,
+                           random_state=42)
 X_train, X_val, y_train, y_val = train_test_split(X, y, test_size=0.2, random_state=42)
 scaler = StandardScaler()
 X_train = scaler.fit_transform(X_train)
@@ -69,8 +70,7 @@ X_val   = scaler.transform(X_val)
 
 
 def build_model(lr=0.001, units=(64, 32)):
-    tf.random.set_seed(42)
-    np.random.seed(42)
+    keras.utils.set_random_seed(42)
     m = keras.Sequential()
     m.add(keras.layers.Input(shape=(20,)))
     for u in units:
@@ -83,8 +83,7 @@ def build_model(lr=0.001, units=(64, 32)):
 
 
 def build_model_search(units, depth):
-    tf.random.set_seed(42)
-    np.random.seed(42)
+    keras.utils.set_random_seed(42)
     m = keras.Sequential()
     m.add(keras.layers.Input(shape=(20,)))
     for _ in range(depth):
@@ -172,7 +171,7 @@ axes[1].set_xlabel('output unit')
 
 dvmax = abs(delta).max()
 im2 = axes[2].imshow(delta, cmap='RdBu_r', vmin=-dvmax, vmax=dvmax, aspect='auto')
-axes[2].set_title('Δ = AFTER − BEFORE  (what was learned)', color=ORANGE, fontsize=11)
+axes[2].set_title('Δ = AFTER − BEFORE', color=ORANGE, fontsize=11)
 axes[2].set_xlabel('output unit')
 
 fig.suptitle('The same 1,280 weights before and after training', y=1.02)
@@ -181,8 +180,8 @@ save(fig, "hp_weights_before_after.png")
 
 
 # 3. hp_inventory.png — categorised hyperparameter inventory
-fig, ax = plt.subplots(figsize=(11, 5.5))
-ax.set_xlim(0, 11); ax.set_ylim(0, 6)
+fig, ax = plt.subplots(figsize=(15.5, 4.6))
+ax.set_xlim(0, 15.5); ax.set_ylim(1.6, 5.8)
 ax.axis('off')
 
 categories = [
@@ -206,10 +205,10 @@ categories = [
     ]),
 ]
 
-col_w = 3.5
+col_w = 4.9
 for ci, (title, colour, items) in enumerate(categories):
-    x = 0.3 + ci * 3.6
-    box = FancyBboxPatch((x, 0.4), col_w, 5.1,
+    x = 0.2 + ci * 5.1
+    box = FancyBboxPatch((x, 1.8), col_w, 3.7,
                          boxstyle="round,pad=0.05,rounding_size=0.15",
                          facecolor='white', edgecolor=colour, linewidth=2.5)
     ax.add_patch(box)
@@ -221,7 +220,7 @@ for ci, (title, colour, items) in enumerate(categories):
         ax.text(x + 0.2, 4.2 - 0.55 * i, item, fontsize=10,
                 color=DARK, family='monospace', va='top')
 
-fig.suptitle('Hyperparameter inventory — what tuning means in practice', y=1.0)
+fig.suptitle('Hyperparameter inventory — what tuning means in practice', y=0.97)
 save(fig, "hp_inventory.png")
 
 
@@ -246,7 +245,7 @@ for _ in range(8):
     xs_small.append(xs_small[-1] - 0.05 * g)
 ys_small = [x ** 2 + 0.3 for x in xs_small]
 axes[0].plot(xs_small, ys_small, 'o-', color=RED, markersize=7, linewidth=2)
-axes[0].set_title('lr = 0.0001 (too small)\ncrawls — never reaches minimum',
+axes[0].set_title('step too small (e.g. lr = 0.0001)\nstill far from the minimum after 8 steps',
                   color=RED, fontsize=11)
 
 # lr just right — converges
@@ -256,20 +255,20 @@ for _ in range(8):
     xs_ok.append(xs_ok[-1] - 0.3 * g)
 ys_ok = [x ** 2 + 0.3 for x in xs_ok]
 axes[1].plot(xs_ok, ys_ok, 'o-', color=GREEN, markersize=7, linewidth=2)
-axes[1].set_title('lr = 0.001 (just right)\nsmooth descent to the minimum',
+axes[1].set_title('step just right (e.g. lr = 0.001)\nsmooth descent to the minimum',
                   color=GREEN, fontsize=11)
 
 # lr too large — overshoot/oscillate
 xs_big = [-2.6]
 for _ in range(8):
     g = 2 * xs_big[-1]
-    xs_big.append(xs_big[-1] - 1.05 * g)
+    xs_big.append(xs_big[-1] - 0.96 * g)
 ys_big = [x ** 2 + 0.3 for x in xs_big]
 axes[2].plot(xs_big, ys_big, 'o-', color=ORANGE, markersize=7, linewidth=2)
-axes[2].set_title('lr = 0.1 (too large)\novershoots, oscillates / diverges',
+axes[2].set_title('step too large (e.g. lr = 0.1)\njumps over the minimum on every step',
                   color=ORANGE, fontsize=11)
 
-fig.suptitle('Same loss surface, three step sizes', y=1.02)
+fig.suptitle('Same loss surface, three step sizes (illustration)', y=1.02)
 fig.tight_layout()
 save(fig, "hp_lr_step_size.png")
 
@@ -304,8 +303,9 @@ ax.plot(epochs_x, h_tiny.history['loss'], color=RED,    linewidth=2.4,
         label='lr = 0.00001 (too small)')
 ax.set_xlabel('epoch')
 ax.set_ylabel('training loss')
+ax.set_ylim(bottom=0)
 ax.set_title('Real training loss — three Adam learning rates on the same data')
-ax.legend(loc='upper right', framealpha=0.95)
+ax.legend(loc='lower left', framealpha=0.95)
 ax.grid(True, alpha=0.3)
 save(fig, "hp_lr_loss_curves.png")
 
@@ -396,9 +396,9 @@ save(fig, "hp_batch_updates.png")
 
 # 8. hp_sharp_vs_flat.png — sharp vs flat minima
 fig, ax = plt.subplots(figsize=(10.5, 4.8))
-xs2 = np.linspace(-5, 5, 800)
-sharp = 0.6 + 14 * np.exp(-((xs2 - 2.4) ** 2) / 0.08)
-flat  = 0.6 + 6  * np.exp(-((xs2 + 1.8) ** 2) / 1.4)
+xs2 = np.linspace(-5, 6, 880)
+sharp = 0.6 + 9.6 * np.exp(-((xs2 - 2.4) ** 2) / 0.08)
+flat  = 0.6 + 9.4 * np.exp(-((xs2 + 1.8) ** 2) / 1.4)
 loss_curve = 12 - sharp + (12 - flat) - 12
 loss_curve = 12 - np.maximum(sharp, flat)
 ax.plot(xs2, loss_curve, color=GREY, linewidth=2.4)
@@ -408,7 +408,7 @@ ax.fill_between(xs2, loss_curve, 12, color=LIGHT, alpha=0.4)
 ax.scatter([2.4], [12 - sharp.max()], color=RED, s=140, zorder=5,
            edgecolor='white', linewidth=2)
 ax.annotate('Sharp minimum\n(large-batch training)\npoor generalisation',
-            xy=(2.4, 12 - sharp.max()), xytext=(3.4, 8),
+            xy=(2.4, 12 - sharp.max()), xytext=(3.15, 4),
             fontsize=10, color=RED, fontweight='bold', ha='left',
             arrowprops=dict(arrowstyle='->', color=RED, lw=1.4))
 
@@ -416,14 +416,14 @@ ax.annotate('Sharp minimum\n(large-batch training)\npoor generalisation',
 ax.scatter([-1.8], [12 - flat.max()], color=GREEN, s=140, zorder=5,
            edgecolor='white', linewidth=2)
 ax.annotate('Flat minimum\n(small-batch training)\nrobust to perturbation',
-            xy=(-1.8, 12 - flat.max()), xytext=(-4.8, 4),
+            xy=(-1.8, 12 - flat.max()), xytext=(-4.8, 3),
             fontsize=10, color=GREEN, fontweight='bold', ha='left',
             arrowprops=dict(arrowstyle='->', color=GREEN, lw=1.4))
 
 ax.set_xlabel('weight space')
 ax.set_ylabel('loss')
-ax.set_title('Sharp vs flat minima — why small batches generalise better')
-ax.set_xlim(-5, 5); ax.set_ylim(0, 12)
+ax.set_title('Sharp vs flat minima — why small batches often generalise better')
+ax.set_xlim(-5, 6); ax.set_ylim(0, 12)
 ax.grid(True, alpha=0.3)
 save(fig, "hp_sharp_vs_flat.png")
 
@@ -467,7 +467,7 @@ colours = [ACCENT, VIOLET, ORANGE]
 bars = axes[0].bar(labels, accs, color=colours, edgecolor='white', linewidth=2)
 for bar, a in zip(bars, accs):
     axes[0].text(bar.get_x() + bar.get_width() / 2, a + 0.005,
-                 f'{a:.3f}', ha='center', fontsize=11, color=DARK,
+                 f'{a:.4f}', ha='center', fontsize=11, color=DARK,
                  fontweight='bold')
 axes[0].set_ylabel('val_accuracy')
 axes[0].set_title('Final validation accuracy')
@@ -530,11 +530,13 @@ ax.set_yticklabels([f'depth={d}' for d in depth_options])
 for di in range(len(depth_options)):
     for ui in range(len(units_options)):
         is_best = (di, ui) == best_idx
+        # white text on dark cells, dark text on light cells
+        light = im.norm(grid[di, ui]) < 0.55
         ax.text(ui, di - 0.12, f'{grid[di, ui]:.4f}', ha='center',
-                fontsize=12, color=DARK,
+                fontsize=12, color=DARK if light else 'white',
                 fontweight='bold' if is_best else 'normal')
         ax.text(ui, di + 0.22, f'{params_grid[di, ui]:,} params',
-                ha='center', fontsize=9, color=GREY)
+                ha='center', fontsize=9, color=DARK if light else 'white')
         if is_best:
             ax.add_patch(Rectangle((ui - 0.48, di - 0.48), 0.96, 0.96,
                                    fill=False, edgecolor=GOLD, linewidth=3.5))
@@ -561,7 +563,7 @@ ax.set_yticks(range(len(labels)))
 ax.set_yticklabels(labels)
 ax.invert_yaxis()
 ax.set_xlabel('val_accuracy')
-ax.set_xlim(min(accs) - 0.01, max(accs) + 0.012)
+ax.set_xlim(min(accs) - 0.01, max(accs) + 0.018)
 for i, (bar, a, p) in enumerate(zip(bars, accs, params)):
     ax.text(a + 0.0008, bar.get_y() + bar.get_height() / 2,
             f'{a:.4f}  ({p:,} params)',

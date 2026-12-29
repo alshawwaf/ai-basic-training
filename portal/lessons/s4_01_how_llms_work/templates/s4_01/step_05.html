@@ -2,7 +2,7 @@
 {% block content %}
 <div class="card">
     <h3>Measuring meaning with cosine similarity</h3>
-    <p>Cosine similarity measures how similar two vectors are: <strong>1.0 = identical</strong>, <strong>0.0 = unrelated</strong>, <strong>-1.0 = opposite</strong>. Pick two words to compare.</p>
+    <p>Cosine similarity measures how similar two vectors are: <strong>1.0 = same direction</strong>, <strong>0.0 = unrelated</strong>, <strong>-1.0 = opposite direction</strong>. Pick two words to compare. The scores come from the hand-written toy matrix, so they are more extreme than in a real model: there, related words rarely come close to 1 (<code>all-MiniLM-L6-v2</code> gives malicious and suspicious 0.55), and opposites do not reach -1 (malicious and benign: 0.40).</p>
 
     <div class="controls">
         <label>Word A:
@@ -35,8 +35,9 @@
 {% block security %}
 <div class="security-callout">
     <strong>Cybersecurity tie-in:</strong> Cosine similarity is the foundation of <strong>semantic search</strong> in security.
-    When you search "lateral movement" in a threat intel database, the system finds documents about
-    "network propagation" and "credential hopping" because their embeddings are similar.
+    When you search "credential theft" in a threat intel database, the system also finds text about
+    "password dumping" (0.45 with <code>all-MiniLM-L6-v2</code>), although the two share no word. An unrelated text such as
+    "quarterly budget report" scores 0.04.
 </div>
 {% endblock %}
 

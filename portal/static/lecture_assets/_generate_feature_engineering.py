@@ -2,7 +2,7 @@
 Generate visuals for the four Feature Engineering lectures (Stage 2.1).
     python portal/static/lecture_assets/_generate_feature_engineering.py
 
-Reproduces the lab dataset (200 raw firewall events) and the derived features
+Reproduces the lab dataset (2,000 raw firewall connections) and the derived features
 exactly as the four solution_*.py files do.
 """
 from pathlib import Path
@@ -38,32 +38,55 @@ plt.rcParams.update({
 
 # ── Reproduce the lab raw log (matches every Stage 2.1 solution file) ──────────
 np.random.seed(42)
-n = 200
+n = 2000
+timestamps = pd.date_range('2024-01-15 08:00', periods=n, freq='45min')
+off_hours = (timestamps.hour < 9) | (timestamps.hour > 17) | (timestamps.dayofweek > 4)
+# Some connections are hostile, and a larger share of them arrive off hours
+hostile = np.random.rand(n) < np.where(off_hours, 0.35, 0.15)
+
+def pick(values, p_normal, p_hostile):
+    return np.where(hostile, np.random.choice(values, n, p=p_hostile),
+                             np.random.choice(values, n, p=p_normal))
+
+protocols = pick(['TCP', 'UDP', 'ICMP'], [0.88, 0.08, 0.04], [0.25, 0.40, 0.35])
+dst_ports = pick([80, 443, 22, 3389, 8080, 53], [0.30, 0.40, 0.05, 0.03, 0.10, 0.12],
+                                                [0.10, 0.15, 0.25, 0.25, 0.10, 0.15])
+durations = np.random.exponential(2, n).round(2)
+# Hostile traffic moves faster and sends more than it receives
+bytes_sent = (60 + durations * np.random.lognormal(np.where(hostile, 8.7, 8.0), 0.8)).astype(int)
+bytes_received = (bytes_sent * np.random.lognormal(np.where(hostile, -0.4, 0.4), 0.8)).astype(int)
+packets = 1 + np.random.poisson(durations * np.random.lognormal(np.where(hostile, 2.8, 2.0), 0.6))
+# The firewall blocks hostile traffic and gets 5% of its decisions wrong
+actions = np.where(hostile ^ (np.random.rand(n) < 0.05), 'BLOCK', 'ALLOW')
+
+src_ips = [f"192.168.{np.random.randint(0,5)}.{np.random.randint(1,254)}"
+              if np.random.rand() < 0.7 else
+              f"{np.random.randint(1,223)}.{np.random.randint(0,255)}.{np.random.randint(0,255)}.{np.random.randint(1,254)}"
+              for _ in range(n)]
+dst_ips = [f"{np.random.randint(1,223)}.{np.random.randint(0,255)}.0.{np.random.randint(1,254)}"
+              for _ in range(n)]
+
 raw_df = pd.DataFrame({
-    'timestamp':    pd.date_range('2024-01-15 08:00', periods=n, freq='2min'),
-    'src_ip':       [f"192.168.{np.random.randint(0,10)}.{np.random.randint(1,255)}"
-                     for _ in range(n)],
-    'dst_ip':       [f"{np.random.randint(1,223)}.{np.random.randint(0,255)}."
-                     f"{np.random.randint(0,255)}.{np.random.randint(1,255)}"
-                     for _ in range(n)],
-    'src_port':     np.random.randint(49152, 65535, n),
-    'dst_port':     np.random.choice([80, 443, 22, 53, 3389, 21, 8080], n,
-                                     p=[0.30, 0.30, 0.10, 0.10, 0.05, 0.05, 0.10]),
-    'protocol':     np.random.choice(['TCP', 'UDP', 'ICMP'], n, p=[0.7, 0.25, 0.05]),
-    'bytes_sent':   np.random.lognormal(7, 1.2, n).astype(int).clip(100, 100000),
-    'bytes_recv':   np.random.lognormal(8, 1.5, n).astype(int).clip(100, 500000),
-    'packets':      np.random.poisson(40, n).clip(1, 200),
-    'duration_str': [f"{d:.2f}s" for d in np.random.exponential(15, n).clip(0.05, 300)],
-    'action':       np.random.choice(['ALLOW', 'BLOCK'], n, p=[0.85, 0.15]),
+    'timestamp': timestamps.astype(str),
+    'src_ip': src_ips,
+    'dst_ip': dst_ips,
+    'src_port': np.random.randint(1024, 65535, n),
+    'dst_port': dst_ports,
+    'protocol': protocols,
+    'bytes_sent': bytes_sent,
+    'bytes_received': bytes_received,
+    'packets': packets,
+    'duration_str': [f"{d}s" for d in durations],
+    'action': actions
 })
 raw_df['duration'] = raw_df['duration_str'].str.rstrip('s').astype(float)
 raw_df['bytes_per_second'] = np.where(raw_df['duration'] > 0,
                                       raw_df['bytes_sent'] / raw_df['duration'], 0)
 raw_df['packet_rate'] = np.where(raw_df['duration'] > 0,
                                  raw_df['packets'] / raw_df['duration'], 0)
-raw_df['bytes_ratio'] = raw_df['bytes_sent'] / (raw_df['bytes_recv'] + 1)
-raw_df['hour_of_day'] = raw_df['timestamp'].dt.hour
-raw_df['day_of_week'] = raw_df['timestamp'].dt.dayofweek
+raw_df['bytes_ratio'] = raw_df['bytes_sent'] / (raw_df['bytes_received'] + 1)
+raw_df['hour_of_day'] = timestamps.hour
+raw_df['day_of_week'] = timestamps.dayofweek
 raw_df['is_business_hours'] = ((raw_df['hour_of_day'] >= 9) &
                                (raw_df['hour_of_day'] <= 17) &
                                (raw_df['day_of_week'] < 5)).astype(int)
@@ -98,7 +121,7 @@ def viz_raw_log_dtypes():
         'duration_str': ('string', ORANGE),
     }
     fig, ax = plt.subplots(figsize=(10.4, 4.0))
-    ax.set_xlim(0, 12); ax.set_ylim(0, 7)
+    ax.set_xlim(0, 12.8); ax.set_ylim(-0.7, 7)
     ax.axis("off")
 
     headers = list(sample.columns)
@@ -128,7 +151,7 @@ def viz_raw_log_dtypes():
                (ORANGE, "string but parseable (strip 's', cast)"),
                (RED,    "string — sklearn rejects (needs encoding)")]
     for i, (c, label) in enumerate(legends):
-        x0 = 0.2 + i*4.0
+        x0 = 0.2 + (0, 3.6, 8.1)[i]
         ax.add_patch(Rectangle((x0, -0.5), 0.35, 0.35, facecolor=c, edgecolor="none"))
         ax.text(x0+0.5, -0.32, label, fontsize=9, va="center", color="#0f172a")
     plt.savefig(OUT / "fe_raw_log_dtypes.png", **SAVE); plt.close(fig)
@@ -142,7 +165,7 @@ def viz_sklearn_rejects():
     ax.set_xlim(0, 12); ax.set_ylim(0, 6); ax.axis("off")
 
     # raw frame box
-    card(ax, 0.3, 1.3, 3.4, 3.4, "raw_df\n[bytes_sent, bytes_recv,\nprotocol, packets]",
+    card(ax, 0.3, 1.3, 3.4, 3.4, "raw_df\n[bytes_sent,\nbytes_received,\nprotocol, packets]",
          fill="#f8fafc", edge=GREY)
     # arrow → model
     arrow = FancyArrowPatch((3.8, 3.0), (5.2, 3.0), arrowstyle="-|>",
@@ -179,13 +202,13 @@ def viz_transformation_plan():
         ('dst_port',    'port_risk_score lookup table',         VIOLET),
         ('protocol',    'one-hot encode (TCP / UDP / ICMP)',    VIOLET),
         ('bytes_sent',  'use directly (numeric)',               ACCENT),
-        ('bytes_recv',  'use directly (numeric)',               ACCENT),
+        ('bytes_received', 'use directly (numeric)',            ACCENT),
         ('packets',     'use directly (numeric)',               ACCENT),
         ('duration_str','strip "s", cast to float',             ORANGE),
         ('action',      'drop — this is the LABEL, not a feature', RED),
     ]
     fig, ax = plt.subplots(figsize=(10.4, 6.6))
-    ax.set_xlim(0, 12); ax.set_ylim(0, len(plan)*0.85 + 0.6); ax.axis("off")
+    ax.set_xlim(0, 12); ax.set_ylim(0, len(plan)*0.85 + 0.9); ax.axis("off")
     for i, (col, action, c) in enumerate(reversed(plan)):
         y = 0.4 + i*0.85
         ax.add_patch(FancyBboxPatch((0.2, y), 3.4, 0.65,
@@ -202,9 +225,9 @@ def viz_transformation_plan():
         ax.text(4.9, y+0.32, action, ha="left", va="center", fontsize=10,
                 color="#0f172a")
     # title row
-    ax.text(1.9, len(plan)*0.85 + 0.2, "raw column",
+    ax.text(1.9, len(plan)*0.85 + 0.45, "raw column",
             ha="center", fontsize=11, color="#475569", fontweight="bold")
-    ax.text(8.25, len(plan)*0.85 + 0.2, "transformation",
+    ax.text(8.25, len(plan)*0.85 + 0.45, "transformation",
             ha="center", fontsize=11, color="#475569", fontweight="bold")
     plt.savefig(OUT / "fe_transformation_plan.png", **SAVE); plt.close(fig)
 
@@ -214,7 +237,7 @@ def viz_transformation_plan():
 # ══════════════════════════════════════════════════════════════════════════════
 def viz_derived_features():
     row = raw_df.iloc[0]
-    bs   = int(row['bytes_sent']);   br = int(row['bytes_recv'])
+    bs   = int(row['bytes_sent']);   br = int(row['bytes_received'])
     pkts = int(row['packets']);      dur = float(row['duration'])
     bps  = bs / dur
     pr   = pkts / dur
@@ -229,7 +252,7 @@ def viz_derived_features():
         ("packet_rate",       f"= packets / duration",
          f"{pkts} / {dur:.2f}  =  {pr:.2f} pkt/s",
          "very high → SYN flood / scan", VIOLET),
-        ("bytes_ratio",       f"= bytes_sent / (bytes_recv + 1)",
+        ("bytes_ratio",       f"= bytes_sent /\n(bytes_received + 1)",
          f"{bs} / ({br} + 1)  =  {bratio:.2f}",
          ">>1 means more upload than download", ORANGE),
     ]
@@ -246,9 +269,9 @@ def viz_derived_features():
                 color="#475569", family="monospace")
         ax.add_patch(Rectangle((x0+0.25, 2.55), w-0.5, 0.95,
                                facecolor="white", edgecolor=colour, linewidth=1.2))
-        ax.text(x0 + w/2, 3.02, worked, ha="center", va="center", fontsize=10,
+        ax.text(x0 + w/2, 3.02, worked, ha="center", va="center", fontsize=9,
                 color="#0f172a", family="monospace")
-        ax.text(x0 + w/2, 1.3, intuition, ha="center", fontsize=9.2,
+        ax.text(x0 + w/2, 1.3, intuition, ha="center", fontsize=8.4,
                 color="#475569", style="italic", wrap=True)
     plt.savefig(OUT / "fe_derived_features.png", **SAVE); plt.close(fig)
 
@@ -261,12 +284,13 @@ def viz_port_risk_table():
         ("80",   "HTTP",        1, "standard web",                ACCENT),
         ("443",  "HTTPS",       1, "standard encrypted web",      ACCENT),
         ("53",   "DNS",         2, "watch for DNS tunnelling",    "#06b6d4"),
+        ("8080", "HTTP (alt)",  2, "proxies and admin panels",    "#06b6d4"),
         ("22",   "SSH",         3, "legitimate but targeted",     ORANGE),
         ("21",   "FTP",         4, "credentials in clear text",   "#f97316"),
         ("3389", "RDP",         5, "frequently exploited",        RED),
     ]
-    fig, ax = plt.subplots(figsize=(10.0, 4.6))
-    ax.set_xlim(0, 12); ax.set_ylim(0, 7.6); ax.axis("off")
+    fig, ax = plt.subplots(figsize=(10.0, 5.2))
+    ax.set_xlim(0, 12); ax.set_ylim(-0.9, 7.6); ax.axis("off")
     headers = ["dst_port", "service", "risk score", "why"]
     col_x   = [0.5, 2.6, 4.8, 7.4]
     col_w   = [2.0, 2.0, 2.4, 4.4]
@@ -288,7 +312,7 @@ def viz_port_risk_table():
         ax.add_patch(FancyBboxPatch((col_x[2]+0.7, y+0.18), 1.0, 0.50,
                                     boxstyle="round,pad=0.02,rounding_size=0.10",
                                     facecolor=c, edgecolor=c, linewidth=1))
-        ax.text(col_x[2] + col_w[2]/2 - 0.15, y+0.42, str(score),
+        ax.text(col_x[2] + col_w[2]/2, y+0.42, str(score),
                 ha="center", va="center", fontsize=12, color="white",
                 fontweight="bold")
         ax.text(col_x[3] + 0.15, y+0.42, why, ha="left", va="center",
@@ -311,7 +335,8 @@ def viz_business_hours():
     ax1.set_ylabel("# connections")
     ax1.set_title("How many events fall in each window")
     for i, v in enumerate([len(biz), len(off)]):
-        ax1.text(i, v + 1, str(v), ha="center", fontsize=11, fontweight="bold")
+        ax1.text(i, v + 12, f"{v:,}", ha="center", fontsize=11, fontweight="bold")
+    ax1.set_ylim(0, len(off) * 1.1)
     ax1.spines["top"].set_visible(False); ax1.spines["right"].set_visible(False)
     # right: mean bytes/sec
     ax2.bar(["Business hours", "Off hours"], [biz.mean(), off.mean()],
@@ -319,7 +344,8 @@ def viz_business_hours():
     ax2.set_ylabel("mean bytes_per_second")
     ax2.set_title("Average traffic intensity per window")
     for i, v in enumerate([biz.mean(), off.mean()]):
-        ax2.text(i, v + 30, f"{v:,.0f}", ha="center", fontsize=11, fontweight="bold")
+        ax2.text(i, v + 50, f"{v:,.0f}", ha="center", fontsize=11, fontweight="bold")
+    ax2.set_ylim(0, off.mean() * 1.1)
     ax2.spines["top"].set_visible(False); ax2.spines["right"].set_visible(False)
     plt.tight_layout()
     plt.savefig(OUT / "fe_business_hours.png", **SAVE); plt.close(fig)
@@ -447,44 +473,37 @@ def viz_dummy_trap():
 # ══════════════════════════════════════════════════════════════════════════════
 def viz_encoding_accuracy():
     # Reproduce the TASK 4 comparison from solution_categorical_encoding.py
-    np.random.seed(42)
-    nn = 200
-    df = pd.DataFrame({
-        'dst_port':   np.random.choice([80, 443, 22, 53, 3389], nn,
-                                       p=[0.30, 0.30, 0.15, 0.15, 0.10]),
-        'protocol':   np.random.choice(['TCP', 'UDP', 'ICMP'], nn, p=[0.7, 0.25, 0.05]),
-        'bytes_sent': np.random.lognormal(7, 1.2, nn).astype(int).clip(100, 100000),
-        'bytes_recv': np.random.lognormal(8, 1.5, nn).astype(int).clip(100, 500000),
-        'packets':    np.random.poisson(40, nn).clip(1, 200),
-        'duration':   np.random.exponential(15, nn).clip(0.05, 300),
-    })
-    df['label'] = ((df['bytes_sent'] > df['bytes_sent'].quantile(0.85)) &
-                   (df['duration']   < df['duration'].quantile(0.30))).astype(int)
-    le = LabelEncoder(); df['protocol_label'] = le.fit_transform(df['protocol'])
+    df = raw_df[['bytes_sent', 'packets', 'protocol']].copy()
+    df['duration'] = raw_df['duration'].clip(0.01)
+    df['protocol_label'] = LabelEncoder().fit_transform(df['protocol'])
     ohe = OneHotEncoder(sparse_output=False, drop='first')
     enc = ohe.fit_transform(df[['protocol']])
     enc_df = pd.DataFrame(enc, columns=ohe.get_feature_names_out(['protocol']))
-    base = ['bytes_sent', 'bytes_recv', 'packets', 'duration']
-    yy = df['label']
+    base = ['bytes_sent', 'packets', 'duration']
+    yy = (raw_df['action'] == 'BLOCK').astype(int)
     accs = {}
     for name, X in [('LabelEncoded', df[base + ['protocol_label']]),
                     ('OneHotEncoded', pd.concat([df[base], enc_df], axis=1))]:
-        Xtr, Xte, ytr, yte = train_test_split(X, yy, test_size=0.2,
-                                              random_state=42, stratify=yy)
-        m = LogisticRegression(max_iter=500, random_state=42).fit(Xtr, ytr)
+        Xtr, Xte, ytr, yte = train_test_split(X, yy, test_size=0.2, random_state=42)
+        m = LogisticRegression(max_iter=1000).fit(Xtr, ytr)
         accs[name] = accuracy_score(yte, m.predict(Xte))
+    always_allow = (yte == 0).mean()
 
     fig, ax = plt.subplots(figsize=(8.4, 4.2))
     names = list(accs.keys())
     vals  = [accs[k] for k in names]
     colours = [RED, GREEN]
-    bars = ax.bar(names, vals, color=colours, edgecolor="white", linewidth=2)
+    bars = ax.bar(names, vals, width=0.6, color=colours, edgecolor="white", linewidth=2)
     ax.set_ylim(0, 1.05); ax.set_ylabel("test-set accuracy")
     ax.set_title("Same model, same features, only the encoding differs")
     for b, v in zip(bars, vals):
         ax.text(b.get_x() + b.get_width()/2, v + 0.02, f"{v:.3f}",
                 ha="center", fontsize=12, fontweight="bold")
     ax.spines["top"].set_visible(False); ax.spines["right"].set_visible(False)
+    ax.axhline(always_allow, color=GREY, linestyle="--", linewidth=1.4)
+    ax.set_xlim(-0.5, 1.75)
+    ax.text(1.72, always_allow + 0.015, f"always ALLOW\n{always_allow:.3f}", ha="right",
+            fontsize=9.5, color=GREY, fontweight="bold")
     diff = accs['OneHotEncoded'] - accs['LabelEncoded']
     ax.text(0.5, -0.18, f"Δ accuracy = {diff:+.3f}  (one-hot wins for linear models)",
             ha="center", transform=ax.transAxes, fontsize=10.5,
@@ -497,7 +516,9 @@ def viz_encoding_accuracy():
 # 10. fe_scaler_compare — StandardScaler vs MinMaxScaler with outlier
 # ══════════════════════════════════════════════════════════════════════════════
 def viz_scaler_compare():
-    bps = raw_df[['bytes_per_second']].values
+    # The training rows of lab 4 (zero durations clipped to 0.01 s, as the lab does)
+    bps = (raw_df['bytes_sent'] / raw_df['duration'].clip(0.01)).to_frame().values
+    bps, _ = train_test_split(bps, test_size=0.2, random_state=42)
     ss = StandardScaler();  bps_s = ss.fit_transform(bps).flatten()
     mm = MinMaxScaler();    bps_m = mm.fit_transform(bps).flatten()
 
@@ -507,7 +528,7 @@ def viz_scaler_compare():
     ax1.set_xlabel("B/s")
     ax1.spines["top"].set_visible(False); ax1.spines["right"].set_visible(False)
     ax1.text(0.95, 0.95,
-             f"max = {bps.max():,.0f}\n(extreme outlier)",
+             f"median = {np.median(bps):,.0f}\nmax = {bps.max():,.0f}\n(long tail)",
              transform=ax1.transAxes, ha="right", va="top",
              fontsize=9, color=RED, family="monospace",
              bbox=dict(facecolor="white", edgecolor=RED, boxstyle="round,pad=0.3"))
@@ -528,7 +549,7 @@ def viz_scaler_compare():
     ax3.set_xlabel("scaled to [0, 1]")
     ax3.spines["top"].set_visible(False); ax3.spines["right"].set_visible(False)
     ax3.text(0.95, 0.95,
-             f"range\n[{bps_m.min():.2f}, {bps_m.max():.2f}]\nmedian {np.median(bps_m):.3f}\n← squashed!",
+             f"range\n[{bps_m.min():.2f}, {bps_m.max():.2f}]\nmedian {np.median(bps_m):.3f}",
              transform=ax3.transAxes, ha="right", va="top",
              fontsize=9, color=ORANGE, family="monospace",
              bbox=dict(facecolor="white", edgecolor=ORANGE, boxstyle="round,pad=0.3"))

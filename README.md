@@ -118,7 +118,7 @@ Five stages, ordered by difficulty and tier. Each ends with a capstone project.
 |---|---|---|
 | 5.1 | [Workforce AI Security](curriculum/stage5_cp_ai_security/01_workforce_ai_security/README.md) | Dashboard exploration, policy design |
 | 5.2 | [AI Agent Security + MCP](curriculum/stage5_cp_ai_security/02_ai_agent_security/README.md) | [cp-agentic-mcp-playground](https://github.com/alshawwaf/cp-agentic-mcp-playground) |
-| 5.3 | [AI Guardrails](curriculum/stage5_cp_ai_security/03_ai_guardrails/README.md) | [Lakera-Demo](https://github.com/alshawwaf/Lakera-Demo) |
+| 5.3 | [AI Guardrails](curriculum/stage5_cp_ai_security/03_ai_guardrails/README.md) | [ai-guardrails-demo](https://github.com/alshawwaf/ai-guardrails-demo) |
 | 5.4 | [Positioning Check Point AI Security](curriculum/stage5_cp_ai_security/04_positioning_cp_ai/README.md) | Customer demo rehearsal |
 
 </details>

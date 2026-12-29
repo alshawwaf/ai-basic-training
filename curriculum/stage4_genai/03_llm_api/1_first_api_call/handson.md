@@ -1,6 +1,6 @@
 # Lab — Exercise 1: Your First LLM API Call
 
-> Follow each step in order. Write the code into your script file as you go. By the final step you will have a complete, runnable Python script.
+> **How to use this page:** Read the [lecture](lecture.md) first. Then follow each step in order and write the code into your script file as you go. By the final step you have a complete, runnable Python script.
 
 ---
 
@@ -8,18 +8,20 @@
 
 Create a new file called `01_first_api_call.py` in this folder.
 
-> Requires at least one API key, set in the terminal in which you start your file. For Claude (recommended):
-> - PowerShell: `$env:ANTHROPIC_API_KEY="your-key-here"`
-> - Command Prompt: `set ANTHROPIC_API_KEY=your-key-here`
-> - Mac/Linux: `export ANTHROPIC_API_KEY="your-key-here"`
+> Requires one of these set in your environment. The [lesson index](../README.md) shows how for each system:
 >
-> For OpenAI the name is `OPENAI_API_KEY`, for Gemini `GOOGLE_API_KEY`. The **Run** button of the training site never passes a key on.
+> - `ANTHROPIC_API_KEY` (Claude, recommended)
+> - `OPENAI_API_KEY`
+> - `GOOGLE_API_KEY`
+> - `OLLAMA_MODEL`, for example `huihui_ai/qwen3.5-abliterated:2B` (local, no key needed)
+>
+> The **Run** button of the training site never passes a key on, so start your file in your own terminal.
 
 ---
 
 ## Step 2: Add the imports
 
-The `sys.path` fix allows Python to find `llm_client.py`, which sits two levels up in `stage4_genai/`. `get_client()` auto-detects whichever API key you have set.
+The `sys.path` fix allows Python to find `llm_client.py`, which sits two levels up in `stage4_genai/`. `get_client()` auto-detects whichever provider you have set.
 
 ```python
 import sys, os
@@ -31,22 +33,24 @@ from llm_client import get_client
 
 ## Step 3: Load the client
 
-`get_client()` returns a `(provider, client)` tuple. If no API key is found, `client` is `None` and you should exit early rather than receive a cryptic error later.
+`get_client()` returns a `(provider, client)` tuple. If nothing is configured, `client` is `None` and you should exit early rather than receive a cryptic error later.
 
 Add this to your file:
 
 ```python
 provider, client = get_client()
 if client is None:
-    print("No API key found. Set ANTHROPIC_API_KEY, OPENAI_API_KEY, or GOOGLE_API_KEY.")
+    print("No provider set. Set ANTHROPIC_API_KEY, OPENAI_API_KEY, GOOGLE_API_KEY or OLLAMA_MODEL.")
     exit(1)
 
 print(f"Provider: {provider}")
 print("Client loaded successfully.")
 ```
 
-Run your file. You should see:
-```
+Run your file. The first line is printed by `get_client()` itself, the other two by your code. With another provider the names change. With Claude you should see:
+
+```text
+Provider: Claude (Anthropic)
 Provider: claude
 Client loaded successfully.
 ```
@@ -57,34 +61,30 @@ Client loaded successfully.
 
 `client.chat()` takes three parameters: `system` (the model's persona), `messages` (the conversation so far), and `max_tokens` (the hard output limit). It returns a plain string.
 
-Add this to your file:
-
 ```python
 question = "What is lateral movement? Explain in 2 sentences."
 response = client.chat(
     system="You are a concise cybersecurity instructor.",
     messages=[{"role": "user", "content": question}],
-    max_tokens=150,
+    max_tokens=200,
 )
 
 print(f"\nQ: {question}")
 print(f"A: {response}")
 ```
 
-Run your file. You should see something like:
-```
+Run your file. The labels are always the same. The words after `A:` are the model's own and differ on every run:
+
+```text
 Q: What is lateral movement? Explain in 2 sentences.
-A: Lateral movement refers to techniques attackers use to progressively move
-   through a network after gaining initial access...
+A: <two sentences written by the model>
 ```
 
 ---
 
 ## Step 5: Analyse a security log entry
 
-A well-designed system prompt constrains the output format. The three-bullet format makes it easy to extract threat type, severity, and action programmatically.
-
-Add this to your file:
+A well-designed system prompt sets the output format. Asking for three bullets keeps the answer short and in a fixed order, so it is quick to read. When a program has to read the answer, ask for JSON instead, as [lab 3](../3_structured_output/handson.md) does.
 
 ```python
 LOG_ENTRY = "Failed login for root from 45.33.32.156 (198 attempts in 60 seconds)"
@@ -103,22 +103,21 @@ print(f"\nLog: {LOG_ENTRY}")
 print(f"Analysis:\n{analysis}")
 ```
 
-Run your file. You should see something like:
-```
+Output (the analysis is worded differently on every run):
+
+```text
 Log: Failed login for root from 45.33.32.156 (198 attempts in 60 seconds)
 Analysis:
-• Threat: SSH brute-force attack (MITRE T1110)
-• Severity: High
-• Action: Block IP 45.33.32.156 at firewall; review successful logins from this IP
+<up to three bullet points from the model: threat type, severity, one action>
 ```
+
+Check the answer before you trust it. 198 failed logins for one account in a minute is a brute-force attack, [T1110](https://attack.mitre.org/techniques/T1110/) in MITRE ATT&CK. The log line does not say which service was attacked, so if the model writes "SSH", it filled that in by itself.
 
 ---
 
-## Step 6: Token limit experiment (Bonus Task 4)
+## Step 6: Token limit experiment (bonus)
 
-Setting `max_tokens` too low cuts the response mid-sentence. This demonstrates that the limit is a hard ceiling, not a target length. The model does not know the limit, so ask for a short answer in the prompt and leave some room above it.
-
-Add this to your file:
+A reply that needs more than `max_tokens` is cut off where the limit falls. The limit is a hard ceiling, not a target length, and the model does not know it. So ask for a short answer in the prompt and leave some room above it.
 
 ```python
 for limit in [50, 400]:
@@ -133,10 +132,15 @@ for limit in [50, 400]:
 print("\n--- Exercise 1 complete. Move to 02_system_prompts.py ---")
 ```
 
-Run your file. The 50-token response will be cut short; the 400-token response will be complete.
+Run your file. An analysis takes more than 50 tokens, so the first reply stops where the limit falls, usually in the middle of a sentence. The second reply should be complete, because 120 words fit into 400 tokens. If it also stops mid-sentence, the model wrote more than you asked for.
 
 ---
 
 ## Your completed script
 
-At this point your file contains all the working code. Compare it against the matching solution file (`solution_first_api_call.py`) if anything looks different.
+At this point your file contains all the working code. If anything looks different, compare it with [solution_first_api_call.py](solution_first_api_call.py). The solution sends the same prompts with the same limits and adds a banner line above each task. The model's words differ on every run.
+
+**Next step**
+
+- [Exercise 2: System Prompt Design](../2_system_prompts/lecture.md)
+- Back to the [lesson index](../README.md)

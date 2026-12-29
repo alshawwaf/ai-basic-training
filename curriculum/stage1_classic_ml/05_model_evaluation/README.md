@@ -1,5 +1,7 @@
 # Model Evaluation
 
+When attacks are rare, accuracy misleads: a model that never raises an alert can still score 95%. This lesson builds the metrics that expose it (confusion matrix, precision, recall, F1, ROC AUC) and ends with choosing a threshold for a real SOC.
+
 ---
 
 ## Why Accuracy Is Misleading in Security
@@ -14,48 +16,52 @@ This is the **class imbalance problem**, and it's everywhere in security. You ne
 
 Every prediction falls into one of four buckets:
 
-|                    | Predicted: Attack | Predicted: Benign |
-|--------------------|-------------------|-------------------|
-| **Actual: Attack** | True Positive (TP) | False Negative (FN) — missed attack |
-| **Actual: Benign** | False Positive (FP) — false alarm | True Negative (TN) |
+|                    | Predicted: Attack                 | Predicted: Benign                   |
+|:-------------------|:----------------------------------|:------------------------------------|
+| **Actual: Attack** | True Positive (TP)                | False Negative (FN) — missed attack |
+| **Actual: Benign** | False Positive (FP) — false alarm | True Negative (TN)                  |
 
 ---
 
 ## The Metrics
 
 ### Precision
+
 > "Of all the alerts my model fires, how many are real attacks?"
 
-```
+```text
 Precision = TP / (TP + FP)
 ```
 
 Low precision = analyst fatigue from false alarms. High precision = every alert is worth investigating.
 
 ### Recall (Sensitivity)
+
 > "Of all real attacks, how many did my model catch?"
 
-```
+```text
 Recall = TP / (TP + FN)
 ```
 
 Low recall = attacks slipping through. In security, this is often the more critical metric.
 
 ### F1 Score
+
 > The harmonic mean of precision and recall — a single number that balances both.
 
-```
+```text
 F1 = 2 × (Precision × Recall) / (Precision + Recall)
 ```
 
 Use F1 when you need to balance catching attacks vs generating false alarms.
 
 ### ROC AUC
+
 > Measures how well the model separates the two classes across *all* thresholds.
 
 - AUC = 1.0: perfect separation
 - AUC = 0.5: no better than random (coin flip)
-- A good model: AUC > 0.85
+- Rule of thumb: above 0.80 is good, above 0.90 is excellent
 
 ---
 
@@ -63,13 +69,13 @@ Use F1 when you need to balance catching attacks vs generating false alarms.
 
 Lowering the decision threshold catches more attacks (higher recall) but generates more false alarms (lower precision):
 
-As you lower the decision threshold, recall increases but precision decreases:
+| Threshold    | Precision | Recall | Behaviour                               |
+|:-------------|:----------|:-------|:----------------------------------------|
+| High (0.9)   | 0.984     | 0.600  | Catch fewer, but be almost certain      |
+| Medium (0.5) | 0.928     | 0.770  | Balanced                                |
+| Low (0.1)    | 0.617     | 0.920  | Catch most attacks, accept false alarms |
 
-| Threshold | Precision | Recall | Behaviour |
-|-----------|-----------|--------|-----------|
-| High (0.9) | Very high | Low | Catch few, but be certain |
-| Medium (0.5) | Moderate | Moderate | Balanced |
-| Low (0.1) | Low | Very high | Catch everything, accept false alarms |
+These are the numbers from exercise 5.
 
 The right balance depends on your organisation:
 
@@ -93,7 +99,7 @@ from sklearn.metrics import (classification_report, confusion_matrix,
 
 print(classification_report(y_test, y_pred))
 print(f"ROC AUC: {roc_auc_score(y_test, y_proba):.4f}")
-RocCurveDisplay.from_predictions(y_test, y_proba).plot()
+RocCurveDisplay.from_predictions(y_test, y_proba)  # draws the curve
 ```
 
 ---
@@ -105,44 +111,36 @@ RocCurveDisplay.from_predictions(y_test, y_proba).plot()
 3. The ROC curve — the further into the top-left corner, the better
 4. The threshold sensitivity table — see how precision/recall shift
 
----
-
-## Next: Stage Project
-
-**[phishing_detector.py](../project/phishing_detector.py):** Put it all together — full pipeline from raw features to a trained, evaluated phishing URL classifier.
+The lab data makes these questions real. Attacks and benign traffic overlap, and 20 of the 10,000 labels are wrong. LogisticRegression scores 0.986 accuracy, yet at the default threshold it misses 23 of the 100 attacks in the test set and raises 6 false alarms.
 
 ---
 
-## Ready for the Workshop?
+## Workshop: Model Evaluation on Imbalanced Security Data
 
-You have covered the concepts. Now build it yourself.
+In this workshop you will discover why accuracy is a dangerous metric for imbalanced security datasets, build a complete evaluation toolkit (confusion matrix, precision, recall, F1, ROC/AUC), and learn how to tune decision thresholds based on operational priorities. The dataset has a 5% attack rate — a realistic proportion for many security monitoring scenarios. All five labs use the same data.
 
-**[Open README.md](README.md)**
+Read each lecture, do its lab, then compare your script with the solution.
 
-# Lesson 1.5 — Workshop Guide
-## Model Evaluation on Imbalanced Security Data
+| # | Exercise | What it covers | Read | Do | Check |
+|:--|:--|:--|:--|:--|:--|
+| 1 | **The Accuracy Trap** | DummyClassifier, 95% accuracy that catches 0 attacks | [Lecture](1_the_accuracy_trap/lecture.md) | [Lab](1_the_accuracy_trap/handson.md) | [Solution](1_the_accuracy_trap/solution_the_accuracy_trap.py) |
+| 2 | **Confusion Matrix** | TP/TN/FP/FN for security, compute manually and with sklearn | [Lecture](2_confusion_matrix/lecture.md) | [Lab](2_confusion_matrix/handson.md) | [Solution](2_confusion_matrix/solution_confusion_matrix.py) |
+| 3 | **Precision, Recall, and F1** | Precision, recall, F1, security tradeoffs | [Lecture](3_precision_recall_f1/lecture.md) | [Lab](3_precision_recall_f1/handson.md) | [Solution](3_precision_recall_f1/solution_precision_recall_f1.py) |
+| 4 | **ROC Curve and AUC** | ROC curve, AUC, compare three models | [Lecture](4_roc_and_auc/lecture.md) | [Lab](4_roc_and_auc/handson.md) | [Solution](4_roc_and_auc/solution_roc_and_auc.py) |
+| 5 | **Threshold Tuning for Your Use Case** | Threshold sensitivity, pick for use case | [Lecture](5_threshold_tuning/lecture.md) | [Lab](5_threshold_tuning/handson.md) | [Solution](5_threshold_tuning/solution_threshold_tuning.py) |
 
-> Read first: [README.md](README.md)
-> Reference: Each exercise has a matching solution file (e.g. `1_the_accuracy_trap/solution_the_accuracy_trap.py`)
+### Run a solution
 
-## What This Workshop Covers
-
-In this workshop you will discover why accuracy is a dangerous metric for imbalanced security datasets, build a complete evaluation toolkit (confusion matrix, precision, recall, F1, ROC/AUC), and learn how to tune decision thresholds based on operational priorities. The dataset has a 5% attack rate — a realistic proportion for many security monitoring scenarios.
-
-## Exercise Overview
-
-| # | Guide | Lab | Topic |
-|---|-------|---------------|-------|
-| 1 | [lecture.md](1_the_accuracy_trap/lecture.md) | [handson.md](1_the_accuracy_trap/handson.md) | DummyClassifier, 95% accuracy that catches 0 attacks |
-| 2 | [lecture.md](2_confusion_matrix/lecture.md) | [handson.md](2_confusion_matrix/handson.md) | TP/TN/FP/FN for security, compute manually and with sklearn |
-| 3 | [lecture.md](3_precision_recall_f1/lecture.md) | [handson.md](3_precision_recall_f1/handson.md) | Precision, recall, F1, security tradeoffs |
-| 4 | [lecture.md](4_roc_and_auc/lecture.md) | [handson.md](4_roc_and_auc/handson.md) | ROC curve, AUC, compare three models |
-| 5 | [lecture.md](5_threshold_tuning/lecture.md) | [handson.md](5_threshold_tuning/handson.md) | Threshold sensitivity, pick for use case |
-
-## Running a Solution
-
-Start it in the main folder of the project, the one that holds `curriculum`:
+Start the script in the main folder of the project, the one that holds `curriculum`:
 
 ```bash
 python curriculum/stage1_classic_ml/05_model_evaluation/1_the_accuracy_trap/solution_the_accuracy_trap.py
 ```
+
+---
+
+## Where next
+
+- **Stage project:** [phishing_detector.py](../project/phishing_detector.py)
+- **Next stage:** [Stage 2: Intermediate ML](../../stage2_intermediate/README.md)
+- **Stage index:** [Stage 1: Classic ML](../README.md)

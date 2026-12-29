@@ -15,12 +15,11 @@ Create a new file called `04_evaluate_regression.py` in this folder.
 Add these imports to the top of your file:
 
 ```python
-import numpy as np                          # NumPy: array math
-import pandas as pd                         # pandas: tabular data
-import matplotlib.pyplot as plt             # matplotlib: plotting
-from sklearn.linear_model import LinearRegression       # the linear regression algorithm
-from sklearn.model_selection import train_test_split    # holdout-set helper
-# Three regression metrics: MSE = mean squared error, MAE = mean absolute error, R² = coefficient of determination
+import numpy as np
+import pandas as pd
+import matplotlib.pyplot as plt
+from sklearn.linear_model import LinearRegression
+from sklearn.model_selection import train_test_split
 from sklearn.metrics import mean_squared_error, mean_absolute_error, r2_score
 ```
 
@@ -31,7 +30,7 @@ from sklearn.metrics import mean_squared_error, mean_absolute_error, r2_score
 This code creates the data for this exercise. Add it after the imports:
 
 ```python
-np.random.seed(42)                           # fix the RNG for reproducible results
+np.random.seed(42)
 n = 500
 requests_per_second = np.random.uniform(5, 200, n)
 response_time_ms = 1.8 * requests_per_second + 30 + np.random.normal(0, 15, n)
@@ -39,15 +38,15 @@ df = pd.DataFrame({
     "requests_per_second": requests_per_second,
     "response_time_ms": response_time_ms
 })
-X = df[["requests_per_second"]]              # 2D feature matrix
-y = df["response_time_ms"]                   # 1D label vector
+X = df[["requests_per_second"]]
+y = df["response_time_ms"]
 X_train, X_test, y_train, y_test = train_test_split(
-    X, y, test_size=0.2, random_state=42     # 80/20 holdout
+    X, y, test_size=0.2, random_state=42
 )
-model = LinearRegression()                   # empty model
-model.fit(X_train, y_train)                  # learn slope + intercept
-y_pred_train = model.predict(X_train)        # predictions on training data (for the baseline σ later)
-y_pred_test  = model.predict(X_test)         # predictions on held-out data (for honest evaluation)
+model = LinearRegression()
+model.fit(X_train, y_train)
+y_pred_train = model.predict(X_train)
+y_pred_test  = model.predict(X_test)
 ```
 
 ---
@@ -62,33 +61,35 @@ Add this to your file:
 print("=" * 60)
 print("TASK 1 — Regression metrics on test set")
 print("=" * 60)
-# Manual calculation — proves what each formula actually does:
-mse_manual  = np.mean((y_test.values - y_pred_test) ** 2)         # mean squared error
-rmse_manual = np.sqrt(mse_manual)                                  # root MSE — same units as y
-mae_manual  = np.mean(np.abs(y_test.values - y_pred_test))         # mean absolute error (less harsh than MSE)
-# R² = 1 - (sum of squared errors) / (variance around the mean) — fraction of variance explained
+
+# Manual calculation:
+mse_manual  = np.mean((y_test.values - y_pred_test) ** 2)
+rmse_manual = np.sqrt(mse_manual)
+mae_manual  = np.mean(np.abs(y_test.values - y_pred_test))
 r2_manual   = 1 - np.sum((y_test.values - y_pred_test)**2) / \
                   np.sum((y_test.values - y_test.mean())**2)
-# sklearn verification — should match the manual numbers exactly:
+
+# sklearn verification:
 mse_sk  = mean_squared_error(y_test, y_pred_test)
 mae_sk  = mean_absolute_error(y_test, y_pred_test)
 r2_sk   = r2_score(y_test, y_pred_test)
-# Print all values with units (squared ms for MSE, ms for RMSE/MAE, dimensionless for R²)
+
+# Print all values with units
 print(f"MSE:   {mse_manual:.1f} ms²")
 print(f"RMSE:  {rmse_manual:.1f} ms")
 print(f"MAE:   {mae_manual:.1f} ms")
 print(f"R²:    {r2_manual:.3f}")
-# np.isclose handles tiny floating-point differences between manual + sklearn
 print(f"sklearn values match manual values: "
       f"{np.isclose(mse_manual, mse_sk) and np.isclose(r2_manual, r2_sk)}")
 ```
 
 Run your file. You should see:
-```
-MSE:   ~228 ms²
-RMSE:  ~15.1 ms
-MAE:   ~12.0 ms
-R²:    ~0.973
+
+```text
+MSE:   234.9 ms²
+RMSE:  15.3 ms
+MAE:   12.2 ms
+R²:    0.979
 sklearn values match manual values: True
 ```
 
@@ -96,97 +97,117 @@ sklearn values match manual values: True
 
 ## Step 5: Residual Analysis
 
-Compute residuals for the test set (`residual = actual - predicted`). Print the mean residual (should be near 0), the standard deviation, and the 5 largest positive residuals (actual >> predicted).
-
-Add this to your file:
+Compute residuals for the test set (`residual = actual - predicted`). Print the mean residual (should be near 0 compared with the spread), the standard deviation, and the 5 largest positive residuals (actual >> predicted).
 
 ```python
 print("\n" + "=" * 60)
 print("TASK 2 — Residual analysis")
 print("=" * 60)
-test_df = X_test.copy()                       # start from the test feature rows
-test_df['actual']    = y_test.values          # add the true y
-test_df['predicted'] = y_pred_test            # add the model's y
-test_df['residual']  = y_test.values - y_pred_test  # error per row (positive = under-predicted)
-# nlargest(5, 'residual') = the 5 rows where the model most underestimated reality
+test_df = X_test.copy()
+test_df['actual']    = y_test.values
+test_df['predicted'] = y_pred_test
+test_df['residual']  = y_test.values - y_pred_test
+print(f"Mean residual: {test_df['residual'].mean():.1f} ms")
+print(f"Std residual:  {test_df['residual'].std():.1f} ms")
+print("Top 5 largest positive residuals:")
 top5 = test_df.nlargest(5, 'residual')
 print(top5.to_string(index=False))
 ```
 
-Run your file. You should see:
-```
-Mean residual: ~0.0 ms
-Std residual:  ~15.1 ms
+```text
+Mean residual: 1.1 ms
+Std residual:  15.4 ms
 Top 5 largest positive residuals:
-rps     actual  predicted  residual
-...      ...      ...        ...
+ requests_per_second     actual  predicted  residual
+           75.100774 203.781791 164.595286 39.186506
+           95.421189 239.662127 201.535881 38.126245
+          131.596009 303.702318 267.298289 36.404029
+          127.373826 289.425954 259.622758 29.803196
+          113.001585 260.341019 233.495382 26.845636
 ```
 
 ---
 
 ## Step 6: Build the Security Baseline (3σ Alert Threshold)
 
-1. Compute training residuals: y_train - y_pred_train 2. Compute the standard deviation of training residuals (sigma) 3. Set alert_threshold = 3 * sigma
-
-Add this to your file:
+1. Compute training residuals: y_train - y_pred_train
+2. Compute the standard deviation of training residuals (sigma)
+3. Set alert_threshold = 3 * sigma
+4. Count alerts on two sets: the normal test set, where every alert is a false alarm, and 50 simulated attack measurements, where the server is 20 to 120 ms slower than its load explains
 
 ```python
 print("\n" + "=" * 60)
 print("TASK 3 — Security baseline anomaly detection")
 print("=" * 60)
-train_residuals = y_train.values - y_pred_train     # learn what "normal noise" looks like
-sigma = np.std(train_residuals)                     # standard deviation = typical error size
-alert_threshold = 3 * sigma                         # 3σ rule: ~99.7% of normal traffic stays below this
-test_residuals  = y_test.values - y_pred_test       # apply the rule to fresh data
-flagged = np.sum(test_residuals > alert_threshold)  # how many test rows look anomalous
+train_residuals = y_train.values - y_pred_train
+sigma = np.std(train_residuals)
+alert_threshold = 3 * sigma
+test_residuals  = y_test.values - y_pred_test
+flagged = np.sum(test_residuals > alert_threshold)
+# Simulate 50 measurements during an attack: the same line plus 20 to 120 ms of extra delay
+attack_rps = np.random.uniform(5, 200, 50)
+attack_ms  = 1.8 * attack_rps + 30 + np.random.normal(0, 15, 50) + np.random.uniform(20, 120, 50)
+attack_residuals = attack_ms - model.predict(pd.DataFrame({"requests_per_second": attack_rps}))
+caught = np.sum(attack_residuals > alert_threshold)
 print(f"Training σ:             {sigma:.1f} ms")
 print(f"Alert threshold (3σ):   {alert_threshold:.1f} ms")
-print(f"Anomalies flagged:      {flagged} / {len(y_test)}")
+print(f"Normal traffic flagged: {flagged} / {len(y_test)}")
+print(f"Attack traffic caught:  {caught} / {len(attack_residuals)}")
 ```
 
-Run your file. You should see:
+```text
+Training σ:             15.0 ms
+Alert threshold (3σ):   45.0 ms
+Normal traffic flagged: 0 / 100
+Attack traffic caught:  34 / 50
 ```
-Training σ:             ~15.2 ms
-Alert threshold (3σ):   ~45.6 ms
-Anomalies flagged:      ~2 / 100
-```
+
+The detector raises no false alarm on the 100 normal rows and catches 34 of the 50 attacks. The 16 it misses are the milder ones: their extra delay stays close to the normal noise.
 
 ---
 
 ## Step 7: TASK 4 (BONUS) — Threshold Sensitivity Table
 
-Vary k from 1.5 to 4.0 in steps of 0.5. For each k, compute threshold = k * sigma and count how many test observations are flagged (residual > threshold).
-
-Add this to your file:
+Vary k from 1.5 to 4.0 in steps of 0.5. For each k, compute threshold = k * sigma and count how many normal test observations are flagged (false alarms) and how many of the 50 attack measurements are caught.
 
 ```python
 print("\n" + "=" * 60)
 print("TASK 4 (BONUS) — Threshold sensitivity analysis")
 print("=" * 60)
-print(f"{'k':>5} {'threshold':>14} {'flagged':>10} {'flag_rate':>10}")
-print("-" * 45)
-# Sweep k from 1.5 to 4.0 — lower k = more sensitive (more alerts), higher k = stricter
+print(f"{'k':>5} {'threshold':>14} {'flagged':>10} {'flag_rate':>10} {'caught':>8}")
+print("-" * 51)
 for k in np.arange(1.5, 4.1, 0.5):
-    thresh  = k * sigma                             # the threshold for this sensitivity level
-    flagged = np.sum(test_residuals > thresh)       # alerts at this threshold
-    rate    = flagged / len(test_residuals)         # % of test rows that would alert
-    print(f"{k:>5.1f} {thresh:>12.1f} ms {flagged:>8} {rate:>9.1%}")
+    thresh  = k * sigma
+    flagged = np.sum(test_residuals > thresh)
+    rate    = flagged / len(test_residuals)
+    caught  = np.sum(attack_residuals > thresh)
+    print(f"{k:>5.1f} {thresh:>12.1f} ms {flagged:>8} {rate:>9.1%} {caught:>8}")
 ```
 
-Run your file. You should see:
+```text
+    k      threshold    flagged  flag_rate   caught
+---------------------------------------------------
+  1.5         22.5 ms       13     13.0%       45
+  2.0         30.0 ms        3      3.0%       42
+  2.5         37.5 ms        2      2.0%       39
+  3.0         45.0 ms        0      0.0%       34
+  3.5         52.5 ms        0      0.0%       31
+  4.0         60.0 ms        0      0.0%       28
 ```
-k      threshold    flagged  flag_rate
------------------------------------------------
-1.5          22.8 ms       14     14.0%
-2.0          30.4 ms        7      7.0%
-2.5          38.0 ms        4      4.0%
-3.0          45.6 ms        2      2.0%
-3.5          53.2 ms        1      1.0%
-4.0          60.8 ms        0      0.0%
-```
+
+This is the tradeoff in one table. A low threshold (k = 1.5) catches 45 of 50 attacks but flags 13 of 100 normal measurements. A high threshold (k = 4.0) gives no false alarms but catches only 28.
 
 ---
 
 ## Your completed script
 
-At this point your file contains all the working code. Compare it against the matching `solution_evaluate_regression.py` file if anything looks different.
+At this point your file contains all the working code. Compare it against the matching [solution_evaluate_regression.py](solution_evaluate_regression.py) file if anything looks different. It uses the same data and prints the same numbers.
+
+---
+
+## Where next
+
+- **Read the lecture:** [Exercise 4: Evaluate Regression and Build a Security Baseline](lecture.md)
+- **Solution script:** [solution_evaluate_regression.py](solution_evaluate_regression.py)
+- **Next lesson:** [Lesson 1.3: Logistic Regression](../../03_logistic_regression/README.md)
+- **Lesson index:** [Lesson 1.2: Linear Regression](../README.md)

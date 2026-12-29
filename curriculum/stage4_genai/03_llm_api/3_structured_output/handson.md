@@ -1,6 +1,6 @@
 # Lab — Exercise 3: Structured JSON Output
 
-> Follow each step in order. Write the code into your script file as you go. By the final step you will have a complete, runnable Python script.
+> **How to use this page:** Read the [lecture](lecture.md) first. Then follow each step in order and write the code into your script file as you go. By the final step you have a complete, runnable Python script.
 
 ---
 
@@ -22,7 +22,7 @@ from llm_client import get_client
 
 provider, client = get_client()
 if client is None:
-    print("No API key found. Set ANTHROPIC_API_KEY, OPENAI_API_KEY, or GOOGLE_API_KEY.")
+    print("No provider set. Set ANTHROPIC_API_KEY, OPENAI_API_KEY, GOOGLE_API_KEY or OLLAMA_MODEL.")
     exit(1)
 
 print(f"Provider: {provider}\n")
@@ -84,8 +84,6 @@ def parse_json_response(text):
 
 This confirms the model follows the JSON schema before you loop over all logs. Printing each field individually makes it easy to verify the response is correctly parsed. If the answer cannot be used, the script says why and goes on.
 
-Add this to your file:
-
 ```python
 raw = client.chat(
     system=JSON_SYSTEM,
@@ -103,23 +101,24 @@ except (ValueError, TypeError) as err:
     print(f"Raw response: {raw}")
 ```
 
-Run your file. You should see:
-```
+Run your file. Your code prints the field names. The values come from the model and can differ on every run:
+
+```text
 --- Log 1 ---
-  threat_type  : brute_force
-  technique_id : T1110
-  severity     : High
-  confidence   : 0.95
-  summary      : SSH brute-force attack targeting root account from 45.33.32.156
+  threat_type  : <short identifier>
+  technique_id : <MITRE ATT&CK ID>
+  severity     : <Critical, High, Medium or Low>
+  confidence   : <number from 0.0 to 1.0>
+  summary      : <one sentence>
 ```
+
+If the answer cannot be used, you see a warning with the reason and the raw response instead.
 
 ---
 
 ## Step 5: Process all 4 logs
 
 Looping over all logs with a progress indicator helps track where you are during the API calls, which can take a few seconds each.
-
-Add this to your file:
 
 ```python
 results = []
@@ -140,13 +139,16 @@ for i, log in enumerate(LOGS, 1):
         results.append(None)
 ```
 
-Run your file. You should see:
-```
+Output:
+
+```text
 Processing log 1/4...
 Processing log 2/4...
 Processing log 3/4...
 Processing log 4/4...
 ```
+
+If a response is not valid JSON or a field is missing, the loop prints a warning and the raw text, then goes on with the next log. To see that happen, set `max_tokens=20` in this step for one run. A complete answer takes about 50 tokens or more, so all four responses are cut off and none of them can be parsed.
 
 ---
 
@@ -154,34 +156,37 @@ Processing log 4/4...
 
 Aligning columns with f-string format specifiers (`:<10`, `:.2f`) makes the table easy to scan across all four logs at once.
 
-Add this to your file:
-
 ```python
 print("\nSeverity   | Technique  | Conf | Summary")
 print("-----------+------------+------+" + "-" * 58)
 for r in results:
     if r is None:
-        print("  [no usable answer]")
+        print("[no usable answer]")
         continue
-    print(f"  {r['severity']:<10} | {r['technique_id']:<10} | {r['confidence']:.2f} | {r['summary'][:55]}")
+    print(f"{r['severity']:<10} | {r['technique_id']:<10} | {r['confidence']:.2f} | {r['summary'][:55]}")
 
 print("\n--- Exercise 3 complete. Move to 04_conversation.py ---")
 ```
 
-Run your file. You should see:
-```
+Output (the values in the rows can differ on every run):
+
+```text
 Severity   | Technique  | Conf | Summary
 -----------+------------+------+----------------------------------------------------------
-  High       | T1110      | 0.95 | SSH brute-force attack targeting root account
-  Critical   | T1059.001  | 0.92 | Encoded PowerShell execution spawned by Word process
-  Low        | none       | 0.45 | Scheduled backup task completed without errors
-  High       | T1046      | 0.88 | Network port scan from internal host across /24 subnet
+<one row for each of the four logs, filled in by the model>
 
 --- Exercise 3 complete. Move to 04_conversation.py ---
 ```
+
+Valid JSON can still hold a wrong answer, so compare the technique IDs with MITRE ATT&CK: [T1110](https://attack.mitre.org/techniques/T1110/) (Brute Force) for log 1, [T1059.001](https://attack.mitre.org/techniques/T1059/001/) (PowerShell) for log 2, none for the backup job and [T1046](https://attack.mitre.org/techniques/T1046/) (Network Service Discovery) for log 4. Another ID is not always wrong: log 2 also fits [T1204.002](https://attack.mitre.org/techniques/T1204/002/) (Malicious File). The `confidence` value is the model's own estimate, not a measured probability.
 
 ---
 
 ## Your completed script
 
-At this point your file contains all the working code. Compare it against the matching solution file (`solution_structured_output.py`) if anything looks different.
+At this point your file contains all the working code. If anything looks different, compare it with [solution_structured_output.py](solution_structured_output.py). The solution uses the same logs and prompt and adds a banner line above each task.
+
+**Next step**
+
+- [Exercise 4: Multi-Turn Conversation](../4_conversation/lecture.md)
+- Back to the [lesson index](../README.md)

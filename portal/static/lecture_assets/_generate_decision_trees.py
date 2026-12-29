@@ -29,47 +29,46 @@ np.random.seed(42)
 n_per_class = 500
 
 benign = pd.DataFrame({
-    'connection_rate':    np.random.normal(10, 3, n_per_class).clip(1, 25),
-    'bytes_sent':         np.random.normal(5000, 1500, n_per_class).clip(100, 15000),
-    'bytes_received':     np.random.normal(8000, 2000, n_per_class).clip(100, 20000),
-    'unique_dest_ports':  np.random.poisson(3, n_per_class).clip(1, 10),
-    'duration_seconds':   np.random.normal(30, 10, n_per_class).clip(1, 120),
-    'failed_connections': np.random.poisson(0.5, n_per_class),
+    'connection_rate':    np.random.normal(15, 6, n_per_class).clip(1, 60),
+    'bytes_sent':         np.random.normal(5000, 2500, n_per_class).clip(100, 20000),
+    'bytes_received':     np.random.normal(8000, 3000, n_per_class).clip(100, 20000),
+    'unique_dest_ports':  np.random.poisson(4, n_per_class).clip(1, 20),
+    'duration_seconds':   np.random.normal(30, 15, n_per_class).clip(1, 120),
+    'failed_connections': np.random.poisson(1, n_per_class),
     'label': 0,
 })
 port_scan = pd.DataFrame({
-    'connection_rate':    np.random.normal(25, 8, n_per_class).clip(5, 60),
-    'bytes_sent':         np.random.normal(500, 200, n_per_class).clip(50, 2000),
-    'bytes_received':     np.random.normal(300, 100, n_per_class).clip(0, 1000),
-    'unique_dest_ports':  np.random.normal(45, 10, n_per_class).clip(20, 100).astype(int),
-    'duration_seconds':   np.random.normal(5, 2, n_per_class).clip(1, 20),
-    'failed_connections': np.random.poisson(8, n_per_class),
+    'connection_rate':    np.random.normal(25, 10, n_per_class).clip(1, 100),
+    'bytes_sent':         np.random.normal(2500, 1500, n_per_class).clip(50, 15000),
+    'bytes_received':     np.random.normal(5000, 2500, n_per_class).clip(0, 15000),
+    'unique_dest_ports':  np.random.normal(15, 6, n_per_class).clip(1, 60).astype(int),
+    'duration_seconds':   np.random.normal(12, 8, n_per_class).clip(0.1, 60),
+    'failed_connections': np.random.poisson(4, n_per_class),
     'label': 1,
 })
 exfil = pd.DataFrame({
-    'connection_rate':    np.random.normal(8, 2, n_per_class).clip(1, 20),
-    'bytes_sent':         np.random.normal(80000, 25000, n_per_class).clip(20000, 250000),
-    'bytes_received':     np.random.normal(1000, 300, n_per_class).clip(100, 5000),
-    'unique_dest_ports':  np.random.poisson(2, n_per_class).clip(1, 5),
-    'duration_seconds':   np.random.normal(180, 60, n_per_class).clip(60, 600),
-    'failed_connections': np.random.poisson(0.2, n_per_class),
+    'connection_rate':    np.random.normal(12, 5, n_per_class).clip(1, 60),
+    'bytes_sent':         np.random.normal(15000, 6000, n_per_class).clip(1000, 60000),
+    'bytes_received':     np.random.normal(5000, 2500, n_per_class).clip(100, 15000),
+    'unique_dest_ports':  np.random.poisson(3, n_per_class).clip(1, 20),
+    'duration_seconds':   np.random.normal(60, 30, n_per_class).clip(1, 300),
+    'failed_connections': np.random.poisson(0.7, n_per_class),
     'label': 2,
 })
 dos = pd.DataFrame({
-    'connection_rate':    np.random.normal(200, 40, n_per_class).clip(80, 500),
-    'bytes_sent':         np.random.normal(200, 80, n_per_class).clip(40, 600),
-    'bytes_received':     np.random.normal(100, 40, n_per_class).clip(0, 400),
-    'unique_dest_ports':  np.random.poisson(2, n_per_class).clip(1, 5),
-    'duration_seconds':   np.random.normal(0.5, 0.2, n_per_class).clip(0.1, 2),
+    'connection_rate':    np.random.normal(90, 30, n_per_class).clip(5, 300),
+    'bytes_sent':         np.random.normal(1500, 1000, n_per_class).clip(40, 10000),
+    'bytes_received':     np.random.normal(3000, 2000, n_per_class).clip(0, 10000),
+    'unique_dest_ports':  np.random.poisson(3, n_per_class).clip(1, 20),
+    'duration_seconds':   np.random.normal(6, 5, n_per_class).clip(0.1, 40),
     'failed_connections': np.random.poisson(3, n_per_class),
     'label': 3,
 })
 df = pd.concat([benign, port_scan, exfil, dos], ignore_index=True).sample(
-    frac=1, random_state=42).reset_index(drop=True)
-# Inject 10% label noise — matches the lab solution files
-rng = np.random.default_rng(7)
-noise_mask = rng.random(len(df)) < 0.10
-df.loc[noise_mask, 'label'] = rng.integers(0, 4, noise_mask.sum())
+    frac=1, random_state=42)
+# About 8% of the rows get a random label (matches the lab solution files)
+flip = np.random.rand(len(df)) < 0.08
+df.loc[flip, 'label'] = np.random.randint(0, 4, flip.sum())
 FEATURES = ['connection_rate', 'bytes_sent', 'bytes_received',
             'unique_dest_ports', 'duration_seconds', 'failed_connections']
 X = df[FEATURES].values
@@ -104,7 +103,7 @@ plt.close(fig)
 
 # ── 2. Information gain split visualisation ─────────────────────────────
 # Hand-built example (matches the lecture's worked numbers exactly):
-# 100 samples (60 benign, 40 DoS).  Split on connection_rate ≤ 55:
+# 100 samples (60 benign, 40 DoS).  Split on connection_rate ≤ 50:
 #   left  child:  58 benign,  2 DoS
 #   right child:   2 benign, 38 DoS
 def gini_counts(c):
@@ -130,24 +129,24 @@ panels = [
     (parent_counts, f"Parent (all data)\nGini = {g_p:.3f}",
      f"{n_p} samples"),
     (left_counts,
-     f"Left: rate ≤ 55\nGini = {g_l:.3f}",
+     f"Left: rate ≤ 50\nGini = {g_l:.3f}",
      f"{sum(left_counts)} samples"),
     (right_counts,
-     f"Right: rate > 55\nGini = {g_r:.3f}",
+     f"Right: rate > 50\nGini = {g_r:.3f}",
      f"{sum(right_counts)} samples"),
 ]
 for ax, (counts, title, sub_title) in zip(axes, panels):
     bars = ax.bar(["benign", "DoS"], counts, color=[ACCENT, RED],
                   edgecolor="#222", linewidth=0.8)
     for b, v in zip(bars, counts):
-        ax.text(b.get_x() + b.get_width() / 2, v + 8, str(v),
+        ax.text(b.get_x() + b.get_width() / 2, v + 1.5, str(v),
                 ha="center", fontsize=9, family="monospace", weight="bold")
     ax.set_title(title, fontsize=10, family="monospace")
     ax.set_xlabel(sub_title, fontsize=8, family="monospace")
     ax.set_ylim(0, max(parent_counts) * 1.18)
     ax.grid(axis="y", alpha=0.3)
 fig.suptitle(
-    f"Splitting on connection_rate ≤ 55 → Information gain = "
+    f"Splitting on connection_rate ≤ 50 → Information gain = "
     f"{g_p:.3f} − {weighted:.3f} = {gain:.3f}",
     fontsize=11, family="monospace")
 plt.tight_layout()
@@ -167,7 +166,7 @@ ax.set_xscale("log")
 ax.set_yscale("log")
 ax.set_xlabel("connection_rate (log)", family="monospace")
 ax.set_ylabel("bytes_sent (log)", family="monospace")
-ax.set_title("Two features separate the four classes — log axes",
+ax.set_title("Two features pull the four classes apart, with overlap (log axes)",
              fontsize=11, family="monospace")
 ax.legend(loc="lower left", fontsize=9, framealpha=0.95)
 ax.grid(alpha=0.3, which="both")
@@ -178,14 +177,14 @@ plt.close(fig)
 
 # ── 4. Trained tree (depth=4) plot_tree ─────────────────────────────────
 tree4 = DecisionTreeClassifier(max_depth=4, random_state=42).fit(X_train, y_train)
-fig, ax = plt.subplots(figsize=(20, 11))
+fig, ax = plt.subplots(figsize=(23, 11))
 plot_tree(
     tree4,
     feature_names=FEATURES,
     class_names=CLASS_NAMES,
     filled=True,
     rounded=True,
-    fontsize=11,
+    fontsize=9,
     ax=ax,
 )
 ax.set_title("DecisionTreeClassifier(max_depth=4) trained on the network dataset",
@@ -271,11 +270,11 @@ vals = [acc_full, acc_small]
 bars = ax.bar(labels, vals, color=[ACCENT, RED],
               edgecolor="#222", linewidth=0.8, width=0.55)
 for b, v in zip(bars, vals):
-    ax.text(b.get_x() + b.get_width() / 2, v + 0.005,
+    ax.text(b.get_x() + b.get_width() / 2, v + 0.015,
             f"{v:.3f}", ha="center", fontsize=11,
             family="monospace", weight="bold")
 ax.set_ylabel("test accuracy", family="monospace")
-ax.set_ylim(0.85, 1.005)
+ax.set_ylim(0, 1.05)
 ax.set_title(f"Dropping 3 features costs only {(acc_full - acc_small) * 100:.1f} pp",
              fontsize=10, family="monospace")
 ax.grid(axis="y", alpha=0.3)
@@ -303,9 +302,9 @@ ax.axvline(best_depth, color=VIOLET, linestyle=":", linewidth=2,
            label=f"sweet spot: depth={best_depth}")
 ax.fill_between(depths, train_acc, test_acc, color=RED, alpha=0.08)
 # Annotate the underfit and overfit zones
-ax.annotate("underfit\n(both low)", xy=(1.5, 0.7), fontsize=9,
+ax.annotate("underfit\n(both low)", xy=(2.9, 0.56), fontsize=9,
             family="monospace", color="#444", ha="center")
-ax.annotate("overfit gap →", xy=(13, 0.97), fontsize=9,
+ax.annotate("overfit gap", xy=(13.4, 0.89), fontsize=9,
             family="monospace", color=RED, ha="center")
 ax.set_xlabel("max_depth", family="monospace")
 ax.set_ylabel("accuracy", family="monospace")
@@ -314,7 +313,7 @@ ax.set_title("Depth sweep — train vs test accuracy reveals overfitting",
 ax.set_xticks(depths)
 ax.legend(loc="lower right", fontsize=9, framealpha=0.95)
 ax.grid(alpha=0.3)
-ax.set_ylim(0.6, 1.02)
+ax.set_ylim(0.4, 1.02)
 plt.tight_layout()
 plt.savefig(OUT / "dt_depth_sweep.png", **SAVE)
 plt.close(fig)

@@ -7,27 +7,49 @@
 import numpy as np
 import pandas as pd
 
-np.random.seed(42)
-
 # ── Rebuild the raw log (self-contained) ──────────────────────────────────────
-n = 200
+# The same 2,000 connections are used in all four exercises of this lesson
+np.random.seed(42)
+n = 2000
+timestamps = pd.date_range('2024-01-15 08:00', periods=n, freq='45min')
+off_hours = (timestamps.hour < 9) | (timestamps.hour > 17) | (timestamps.dayofweek > 4)
+# Some connections are hostile, and a larger share of them arrive off hours
+hostile = np.random.rand(n) < np.where(off_hours, 0.35, 0.15)
+
+def pick(values, p_normal, p_hostile):
+    return np.where(hostile, np.random.choice(values, n, p=p_hostile),
+                             np.random.choice(values, n, p=p_normal))
+
+protocols = pick(['TCP', 'UDP', 'ICMP'], [0.88, 0.08, 0.04], [0.25, 0.40, 0.35])
+dst_ports = pick([80, 443, 22, 3389, 8080, 53], [0.30, 0.40, 0.05, 0.03, 0.10, 0.12],
+                                                [0.10, 0.15, 0.25, 0.25, 0.10, 0.15])
+durations = np.random.exponential(2, n).round(2)
+# Hostile traffic moves faster and sends more than it receives
+bytes_sent = (60 + durations * np.random.lognormal(np.where(hostile, 8.7, 8.0), 0.8)).astype(int)
+bytes_received = (bytes_sent * np.random.lognormal(np.where(hostile, -0.4, 0.4), 0.8)).astype(int)
+packets = 1 + np.random.poisson(durations * np.random.lognormal(np.where(hostile, 2.8, 2.0), 0.6))
+# The firewall blocks hostile traffic and gets 5% of its decisions wrong
+actions = np.where(hostile ^ (np.random.rand(n) < 0.05), 'BLOCK', 'ALLOW')
+
+src_ips = [f"192.168.{np.random.randint(0,5)}.{np.random.randint(1,254)}"
+              if np.random.rand() < 0.7 else
+              f"{np.random.randint(1,223)}.{np.random.randint(0,255)}.{np.random.randint(0,255)}.{np.random.randint(1,254)}"
+              for _ in range(n)]
+dst_ips = [f"{np.random.randint(1,223)}.{np.random.randint(0,255)}.0.{np.random.randint(1,254)}"
+              for _ in range(n)]
 
 raw_df = pd.DataFrame({
-    'timestamp':    pd.date_range('2024-01-15 08:00', periods=n, freq='2min'),
-    'src_ip':       [f"192.168.{np.random.randint(0,10)}.{np.random.randint(1,255)}"
-                     for _ in range(n)],
-    'dst_ip':       [f"{np.random.randint(1,223)}.{np.random.randint(0,255)}."
-                     f"{np.random.randint(0,255)}.{np.random.randint(1,255)}"
-                     for _ in range(n)],
-    'src_port':     np.random.randint(49152, 65535, n),
-    'dst_port':     np.random.choice([80, 443, 22, 53, 3389, 21, 8080], n,
-                                     p=[0.30, 0.30, 0.10, 0.10, 0.05, 0.05, 0.10]),
-    'protocol':     np.random.choice(['TCP', 'UDP', 'ICMP'], n, p=[0.7, 0.25, 0.05]),
-    'bytes_sent':   np.random.lognormal(7, 1.2, n).astype(int).clip(100, 100000),
-    'bytes_recv':   np.random.lognormal(8, 1.5, n).astype(int).clip(100, 500000),
-    'packets':      np.random.poisson(40, n).clip(1, 200),
-    'duration_str': [f"{d:.2f}s" for d in np.random.exponential(15, n).clip(0.05, 300)],
-    'action':       np.random.choice(['ALLOW', 'BLOCK'], n, p=[0.85, 0.15]),
+    'timestamp': timestamps.astype(str),
+    'src_ip': src_ips,
+    'dst_ip': dst_ips,
+    'src_port': np.random.randint(1024, 65535, n),
+    'dst_port': dst_ports,
+    'protocol': protocols,
+    'bytes_sent': bytes_sent,
+    'bytes_received': bytes_received,
+    'packets': packets,
+    'duration_str': [f"{d}s" for d in durations],
+    'action': actions
 })
 
 # ============================================================
@@ -63,7 +85,7 @@ print(f"  min:   {bps.min():.1f}")
 # TASK 2 — Derive packet_rate and bytes_ratio
 # ============================================================
 # packet_rate = packets / duration  (packets per second)
-# bytes_ratio = bytes_sent / (bytes_recv + 1)  (upload-to-download ratio)
+# bytes_ratio = bytes_sent / (bytes_received + 1)  (upload-to-download ratio)
 # Add 1 to denominator to avoid division by zero.
 print("\n" + "=" * 60)
 print("TASK 2 — Derive packet_rate and bytes_ratio")
@@ -74,7 +96,7 @@ raw_df['packet_rate'] = np.where(
     raw_df['packets'] / raw_df['duration'],
     0
 )
-raw_df['bytes_ratio'] = raw_df['bytes_sent'] / (raw_df['bytes_recv'] + 1)
+raw_df['bytes_ratio'] = raw_df['bytes_sent'] / (raw_df['bytes_received'] + 1)
 
 print("packet_rate stats:")
 pr = raw_df['packet_rate']
@@ -102,6 +124,7 @@ port_risk_map = {
     80: 1,      # HTTP — standard
     443: 1,     # HTTPS — standard
     53: 2,      # DNS — watch for DNS tunnelling
+    8080: 2,    # alternate HTTP, proxies and admin panels
     22: 3,      # SSH — legitimate but targeted
     21: 4,      # FTP — credentials sent in clear text
     3389: 5,    # RDP — frequently exploited
@@ -114,13 +137,13 @@ def port_to_risk(port):
     elif port < 1024:
         return 3   # other well-known ports — potentially dangerous
     else:
-        return 1   # ephemeral ports — typically benign
+        return 1   # registered or ephemeral ports, low score by default
 
 raw_df['port_risk_score'] = raw_df['dst_port'].apply(port_to_risk)
 
 print("Port risk score distribution:")
 risk_counts = raw_df['port_risk_score'].value_counts().sort_index()
-risk_labels = {1: 'standard HTTP/HTTPS/ephemeral', 2: 'DNS', 3: 'SSH/well-known',
+risk_labels = {1: 'standard HTTP/HTTPS', 2: 'DNS and 8080', 3: 'SSH/well-known',
                4: 'FTP', 5: 'RDP'}
 for score, count in risk_counts.items():
     label = risk_labels.get(score, 'other')
@@ -135,8 +158,9 @@ print("\n" + "=" * 60)
 print("TASK 4 (BONUS) — Extract timestamp features")
 print("=" * 60)
 
-raw_df['hour_of_day']       = raw_df['timestamp'].dt.hour
-raw_df['day_of_week']       = raw_df['timestamp'].dt.dayofweek   # 0=Mon, 6=Sun
+timestamp = pd.to_datetime(raw_df['timestamp'])
+raw_df['hour_of_day']       = timestamp.dt.hour
+raw_df['day_of_week']       = timestamp.dt.dayofweek   # 0=Mon, 6=Sun
 raw_df['is_business_hours'] = (
     (raw_df['hour_of_day'] >= 9) &
     (raw_df['hour_of_day'] <= 17) &
@@ -154,5 +178,13 @@ print(f"  Business hours: {biz.mean():.1f}")
 print(f"  Off-hours:      {off.mean():.1f}")
 print(f"\nSample of timestamp features:")
 print(raw_df[['timestamp', 'hour_of_day', 'day_of_week', 'is_business_hours']].head(5).to_string())
+
+# Which columns move with the label? Raw fields first, then derived ones
+is_block = (raw_df['action'] == 'BLOCK').astype(int)
+print("\nCorrelation with BLOCK:")
+for col in ['bytes_sent', 'bytes_received', 'packets', 'dst_port']:
+    print(f"  raw     {col:<18} {raw_df[col].corr(is_block):.2f}")
+for col in ['bytes_per_second', 'packet_rate', 'bytes_ratio', 'port_risk_score']:
+    print(f"  derived {col:<18} {raw_df[col].corr(is_block):.2f}")
 
 print("\n--- Exercise 2 complete. Move to ../3_categorical_encoding/solution_categorical_encoding.py ---")

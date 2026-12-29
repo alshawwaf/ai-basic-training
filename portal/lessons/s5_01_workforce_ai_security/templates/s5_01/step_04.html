@@ -2,7 +2,7 @@
 {% block content %}
 <div class="card">
     <h3>Redaction in action</h3>
-    <p>Type or paste a prompt below. The real-time scanner highlights sensitive content and shows what gets redacted before it reaches the AI service.</p>
+    <p>Type or paste a prompt below. This demo scanner highlights sensitive content and shows what gets redacted before it reaches the AI service.</p>
 
     <textarea id="prompt-input" rows="5" style="width:100%; background:var(--input-bg); border:1px solid var(--border); border-radius:8px; padding:12px; font-size:14px; font-family:'Space Mono',monospace; color:var(--text); resize:vertical;"
         placeholder="Try: My name is John Smith, SSN 412-55-8901. Our API key is sk-prod-a8f2e1b9c4d7..."
@@ -22,12 +22,12 @@
                 <tr><td>AWS Key</td><td style="color:var(--orange);">Credentials</td><td><code>AKIA[A-Z0-9]{12,}</code></td><td>AKIA3EXAMPLE7KEY</td></tr>
                 <tr><td>IP:Port</td><td style="color:var(--violet);">Network</td><td><code>\d+\.\d+\.\d+\.\d+:\d+</code></td><td>10.0.5.23:4444</td></tr>
                 <tr><td>Email</td><td style="color:var(--red);">PII</td><td><code>[a-z.]+@[a-z]+\.[a-z]+</code></td><td>j.smith@corp.com</td></tr>
-                <tr><td>Person name</td><td style="color:var(--red);">PII</td><td>NLP entity recognition</td><td>John Smith</td></tr>
+                <tr><td>Person name</td><td style="color:var(--red);">PII</td><td>Phrase rule in this demo, e.g. "my name is ..."</td><td>John Smith</td></tr>
             </tbody>
         </table>
         <div class="info-box blue" style="margin-top:8px;">
-            Real Workforce AI Security uses ML-based NER (Named Entity Recognition) — far more sophisticated than regex.
-            These patterns are a simplified demo of the same principle.
+            This is a simplified demo. The data types in Workforce AI Security also match patterns, keywords, dictionaries or templates.
+            Context data types go further: they use AI to judge the meaning of typed or pasted text (not of files).
         </div>
     </div>
 </div>

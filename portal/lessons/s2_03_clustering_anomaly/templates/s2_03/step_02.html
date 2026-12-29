@@ -49,6 +49,7 @@ for k in K_range:
 # Pick K with the highest silhouette score
 best_k = K_range[np.argmax(scores)]
 print(f"Best K = {best_k}, silhouette = {max(scores):.3f}")</code></pre>
+    <p>In the lab the score is measured on a sample of 1,000 connections (<code>sample_size=1000</code>), which is much faster.</p>
 </div>
 
 <div class="card">
@@ -60,7 +61,18 @@ print(f"Best K = {best_k}, silhouette = {max(scores):.3f}")</code></pre>
             <tr><td>Silhouette</td><td>Cluster separation quality</td><td>Score is highest</td></tr>
         </tbody>
     </table>
-    <p>When both methods agree, you have strong evidence for that K. When they disagree, prefer the silhouette score &mdash; it measures <strong>both</strong> compactness and separation, while inertia only measures compactness.</p>
+    <p>When both methods agree, you have strong evidence for that K. When they disagree, prefer the silhouette score &mdash; it measures <strong>both</strong> compactness and separation, while inertia only measures compactness. When two scores are nearly tied, let your knowledge of the traffic decide.</p>
+    <table class="info-table">
+        <thead><tr><th>K</th><th>Inertia</th><th>Silhouette</th><th>Reading (lab data)</th></tr></thead>
+        <tbody>
+            <tr><td>2</td><td>12,980</td><td>0.302</td><td>Too few clusters</td></tr>
+            <tr><td>3</td><td>8,776</td><td>0.421</td><td>Still merges real groups</td></tr>
+            <tr><td><strong>4</strong></td><td><strong>6,773</strong></td><td><strong>0.466</strong></td><td>Elbow and highest silhouette</td></tr>
+            <tr><td>5</td><td>6,021</td><td>0.461</td><td>Close second; the fifth cluster only collects connections with two or more failures</td></tr>
+            <tr><td>6</td><td>5,299</td><td>0.415</td><td>Past the elbow</td></tr>
+        </tbody>
+    </table>
+    <p>K=4 also matches the four normal behaviours in the traffic: web, DNS, remote admin and file transfer.</p>
 </div>
 
 <div class="card">

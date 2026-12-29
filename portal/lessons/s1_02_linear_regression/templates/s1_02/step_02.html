@@ -7,10 +7,10 @@
     <ul>
         <li>The model has already "seen" those examples</li>
         <li>It can <strong>memorise</strong> specific points rather than learn patterns</li>
-        <li>Your error metric is falsely optimistic</li>
+        <li>Your error metric can be falsely optimistic</li>
         <li>The model may fail completely in production</li>
     </ul>
-    <p>This is called <strong>overfitting to the training set</strong>.</p>
+    <p>A model that memorises its training rows is <strong>overfitting</strong>. Scoring on the training data hides it.</p>
 </div>
 
 <div class="card">
@@ -57,8 +57,8 @@ print(f"Train: {X_train.shape}  Test: {X_test.shape}")
 
 {% block security %}
 <div class="security-callout">
-    <strong>Cybersecurity tie-in:</strong> Data leakage is the #1 reason security ML models fail in production.
-    A malware classifier trained with leakage can look 99% accurate in the lab but miss 90% of real threats.
+    <strong>Cybersecurity tie-in:</strong> Data leakage is a common reason why security ML models fail in production.
+    A malware classifier trained with leakage can look 99% accurate in the lab and still miss real threats.
     Always split your data <em>before</em> any preprocessing.
 </div>
 {% endblock %}

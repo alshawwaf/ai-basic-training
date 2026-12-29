@@ -19,7 +19,7 @@ import matplotlib.pyplot as plt
 from matplotlib.widgets import RadioButtons, Button
 from sklearn.datasets import load_digits
 
-if "agg" in plt.get_backend().lower():
+if plt.get_backend().lower() == "agg":
     print("ERROR: Non-interactive matplotlib backend detected.")
     print("Run from a normal terminal: python explore_07_average_digits.py")
     sys.exit(1)
@@ -111,8 +111,8 @@ plt.show()
 
 print()
 print("Takeaway: a 'nearest prototype' classifier already works pretty")
-print("well — it gets ~80% accuracy on this dataset with zero training.")
+print("well: about 90% accuracy here, and its only training is averaging.")
 print("Real classifiers are smarter, but they're solving the same shape")
-print("of problem: which class prototype is your sample closest to?")
+print("of problem: which class does your sample fit best?")
 print()
 print("Next: explore_08_pixel_importance.py")

@@ -1,6 +1,6 @@
 # Lab — Exercise 4: Multi-Turn Conversation
 
-> Follow each step in order. Write the code into your script file as you go. By the final step you will have a complete, runnable Python script.
+> **How to use this page:** Read the [lecture](lecture.md) first. Then follow each step in order and write the code into your script file as you go. By the final step you have a complete, runnable Python script.
 
 ---
 
@@ -21,7 +21,7 @@ from llm_client import get_client
 
 provider, client = get_client()
 if client is None:
-    print("No API key found. Set ANTHROPIC_API_KEY, OPENAI_API_KEY, or GOOGLE_API_KEY.")
+    print("No provider set. Set ANTHROPIC_API_KEY, OPENAI_API_KEY, GOOGLE_API_KEY or OLLAMA_MODEL.")
     exit(1)
 
 print(f"Provider: {provider}\n")
@@ -37,7 +37,7 @@ never more than 150 words in total."""
 
 ## Step 3: Two-turn conversation demonstrating context retention
 
-The second question uses "that technique" as a pronoun — it only makes sense in context. The model resolves the reference because the full conversation history is sent with every call.
+The second question says "that technique", which only makes sense in context. The model can resolve the reference because the full conversation history is sent with every call.
 
 Add this to your file:
 
@@ -61,15 +61,13 @@ print(f"[Turn 2] User: {turn2_q}")
 print(f"[Turn 2] Analyst: {reply2}")
 ```
 
-Run your file. The second response should reference T1003.001 (or the technique mentioned in turn 1) — demonstrating the model resolved "that technique" from context.
+Run your file. The right answer to turn 1 is [T1003.001](https://attack.mitre.org/techniques/T1003/001/) (OS Credential Dumping: LSASS Memory). The second call sends three messages: your first question, the model's answer and the follow-up. Check that the second response is still about LSASS, although your question does not name it. To see what the history does, send the follow-up alone with `messages=[{"role": "user", "content": turn2_q}]`: now the model cannot know which technique you mean.
 
 ---
 
 ## Step 4: Three-turn incident investigation
 
 Each turn reveals one more piece of evidence. A fresh `messages` list starts the incident investigation as a separate conversation so context from Step 3 does not bleed in.
-
-Add this to your file:
 
 ```python
 INCIDENT_TURNS = [
@@ -88,7 +86,7 @@ for i, user_turn in enumerate(INCIDENT_TURNS, 1):
     print(f"[Turn {i}] Analyst: {reply}\n")
 ```
 
-Run your file. By turn 3 the model should identify a high-confidence C2 beacon and recommend endpoint isolation.
+Run your file and check that the third response draws on all three messages. Together they point to a malicious document: Word started an encoded PowerShell command, and within 2 seconds the endpoint connected out, most likely to fetch a payload or to reach a command-and-control (C2) server. Isolating the workstation is a sensible first action. A single connection does not prove a C2 channel, so see whether the model says what still has to be confirmed.
 
 ---
 
@@ -96,37 +94,35 @@ Run your file. By turn 3 the model should identify a high-confidence C2 beacon a
 
 This lets you review the complete incident thread and verify the model built understanding progressively across all three turns.
 
-Add this to your file:
-
 ```python
 print("=== Full Conversation History ===")
 for msg in messages:
     role_label = "USER   " if msg["role"] == "user" else "ANALYST"
-    print(f"[{role_label}] {msg['content'][:120]}...")
+    one_line = msg["content"].replace("\n", " ")
+    print(f"[{role_label}] {one_line[:120]}...")
 
 print(f"\nTotal turns: {len(INCIDENT_TURNS)} | Total messages: {len(messages)}")
 ```
 
-Run your file. You should see:
-```
+Run your file. The `USER` lines are your own messages, cut at 120 characters. The `ANALYST` lines differ on every run:
+
+```text
 === Full Conversation History ===
-[USER   ] We've detected unusual outbound traffic from WORKSTATION-042...
-[ANALYST] This could indicate several threats, ranging from malware C2...
-[USER   ] Update: logs show powershell.exe was spawned by winword.exe...
-[ANALYST] This significantly changes the assessment. A Word document...
-[USER   ] Final update: the endpoint connected to 185.219.47.33...
-[ANALYST] This is a critical finding. The immediate C2 connection...
+[USER   ] We've detected unusual outbound traffic from WORKSTATION-042 in the last 30 minutes. What are the most likely explanatio...
+[ANALYST] <first 120 characters of the model's first response>...
+[USER   ] Update: logs show powershell.exe was spawned by winword.exe with an encoded base64 command. How does this change your as...
+[ANALYST] <first 120 characters of the second response>...
+[USER   ] Final update: the endpoint connected to 185.219.47.33 on port 443 within 2 seconds of the PowerShell execution. What is ...
+[ANALYST] <first 120 characters of the third response>...
 
 Total turns: 3 | Total messages: 6
 ```
 
 ---
 
-## Step 6: Interactive mode (Bonus Task 4)
+## Step 6: Interactive mode (bonus)
 
 A simple REPL that maintains conversation history lets you have an open-ended investigation session. The loop exits when you type `quit` or `exit`.
-
-Add this to your file:
 
 ```python
 if __name__ == "__main__":
@@ -144,7 +140,7 @@ if __name__ == "__main__":
         print(f"Analyst: {reply}")
 
 print("\n--- Exercise 4 complete. Workshop finished! Open solution_conversation.py to compare. ---")
-print("--- Next: stage4_genai/04_rag/README.md ---")
+print("--- Next: stage4_genai/04_rag/ ---")
 ```
 
 Run your file and type a few security questions to test the interactive loop. Type `quit` to exit.
@@ -153,4 +149,8 @@ Run your file and type a few security questions to test the interactive loop. Ty
 
 ## Your completed script
 
-At this point your file contains all the working code. Compare it against the matching solution file (`solution_conversation.py`) if anything looks different.
+At this point your file contains all the working code. If anything looks different, compare it with [solution_conversation.py](solution_conversation.py). The solution sends the same messages with the same limits and adds a banner line above each task. The model's words differ on every run.
+
+**Next step**
+
+- Back to the [lesson index](../README.md)

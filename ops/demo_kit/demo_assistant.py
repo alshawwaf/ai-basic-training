@@ -36,6 +36,8 @@ def load_corpus(data_dir: str) -> Dict[str, str]:
     """Load all .md files from the data directory into a dict of {name: content}."""
     docs = {}
     for filepath in sorted(glob.glob(os.path.join(data_dir, "*.md"))):
+        if Path(filepath).name == "README.md":  # it describes the folder and is not a source
+            continue
         name = Path(filepath).stem.replace("_", " ").title()
         with open(filepath, "r", encoding="utf-8") as f:
             content = f.read()

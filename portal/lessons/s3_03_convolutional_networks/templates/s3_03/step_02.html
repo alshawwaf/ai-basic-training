@@ -51,7 +51,7 @@ model.summary()  # check the parameter counts per layer</code></pre>
         <thead><tr><th>Layer depth</th><th>Detects</th><th>Receptive field</th></tr></thead>
         <tbody>
             <tr><td>Conv layer 1</td><td>Edges, lines, simple textures</td><td>3x3 pixels (local)</td></tr>
-            <tr><td>Conv layer 2</td><td>Corners, curves, shapes</td><td>~7x7 pixels (combining layer 1 patterns)</td></tr>
+            <tr><td>Conv layer 2</td><td>Corners, curves, shapes</td><td>8x8 pixels (combining layer 1 patterns after pooling)</td></tr>
             <tr><td>Conv layer 3+</td><td>Object parts, complex structures</td><td>Increasingly larger regions</td></tr>
         </tbody>
     </table>
@@ -59,17 +59,17 @@ model.summary()  # check the parameter counts per layer</code></pre>
 
 <div class="card">
     <h3>CNN vs Dense baseline on MNIST</h3>
-    <p>Training both on the same data with similar training time:</p>
+    <p>Both trained on the same 6,000 images, the Dense model for 3 epochs and the CNN for 5. Your last digits may differ a little:</p>
 
     <table class="info-table">
         <thead><tr><th>Model</th><th>Parameters</th><th>Test accuracy</th><th>Spatial awareness</th></tr></thead>
         <tbody>
-            <tr><td>Dense (784 -> 128 -> 10)</td><td>~101,770</td><td>~97.8%</td><td>None</td></tr>
-            <tr><td>CNN (Conv32 -> Conv64 -> Dense128)</td><td>~34,826</td><td>~99.2%</td><td>Full</td></tr>
+            <tr><td>Dense (784 -> 128 -> 10)</td><td>101,770</td><td>about 91%</td><td>None</td></tr>
+            <tr><td>CNN (Conv32 -> Conv64 -> Dense128)</td><td>225,034</td><td>about 97%</td><td>Full</td></tr>
         </tbody>
     </table>
 
-    <p style="margin-top:12px;">The CNN achieves higher accuracy with <strong>fewer parameters</strong> because weight sharing and spatial awareness let it learn more efficiently from image data.</p>
+    <p style="margin-top:12px;">The CNN is more accurate because it uses <strong>spatial structure</strong>, not because it is smaller. Its convolutional layers are cheap (320 and 18,496 parameters), but the Dense layer after Flatten adds 204,928. With all 60,000 training images the CNN reaches about 99%.</p>
 </div>
 {% endblock %}
 

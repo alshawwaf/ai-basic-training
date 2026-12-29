@@ -4,7 +4,7 @@
     <h3>A Large Language Model is a next-token predictor</h3>
     <p><strong>LLM</strong> = <strong>Large Language Model</strong> — the engine behind ChatGPT, Claude, and Gemini. Despite the name, its job is surprisingly narrow:</p>
     <blockquote class="llm-quote"><em>Given the words so far, predict what word comes next</em> — one token at a time.</blockquote>
-    <p>Everything else — reasoning, coding, summarisation — <strong>emerges</strong> from running this loop billions of times on trillions of words.</p>
+    <p>Everything else — reasoning, coding, summarisation — <strong>emerges</strong> from training this one task on trillions of tokens of text.</p>
 
     <div class="prompt-input-wrap">
         <label class="prompt-input-label" for="prompt-input">&#9998; Type or edit a sentence below — predictions update live</label>
@@ -20,7 +20,7 @@
             <button class="pred-info-btn" onclick="document.getElementById('pred-info').classList.toggle('hidden')" title="How does this work?">&#9432;</button>
         </div>
         <div id="pred-info" class="pred-info-panel hidden">
-            This is a <strong>toy demo</strong>, not a real LLM. Predictions come from a small hardcoded dictionary of ~12 keyword patterns (e.g. "injection to" → exfiltrate, bypass…) with illustrative confidence scores. A real LLM like GPT-4 has billions of parameters trained on trillions of tokens — it doesn't use keyword matching. The point here is to show the <em>concept</em>: given words so far, predict what comes next.
+            This is a <strong>toy demo</strong>, not a real LLM. Predictions come from a small hardcoded dictionary of ~12 keyword patterns (e.g. "injection to" → exfiltrate, bypass…) with illustrative confidence scores. A real LLM has billions of parameters trained on trillions of tokens — it doesn't use keyword matching. The point here is to show the <em>concept</em>: given words so far, predict what comes next.
         </div>
         <div id="predictions"></div>
     </div>

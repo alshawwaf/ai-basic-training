@@ -14,36 +14,37 @@ from sklearn.model_selection import train_test_split, validation_curve
 np.random.seed(42)
 
 # ── Generate network traffic dataset (self-contained) ────────────────────────
+# The two classes overlap on purpose, so no single feature separates them.
 n_per = 1000
 
 benign = pd.DataFrame({
-    'connection_rate': np.random.normal(10, 3, n_per).clip(1, 25),
-    'bytes_sent': np.random.normal(5000, 1500, n_per).clip(100, 15000),
-    'bytes_received': np.random.normal(8000, 2000, n_per).clip(100, 20000),
-    'unique_dest_ports': np.random.poisson(3, n_per).clip(1, 10),
+    'connection_rate': np.random.normal(20, 8, n_per).clip(1, 60),
+    'bytes_sent': np.random.normal(8000, 3000, n_per).clip(100, 30000),
+    'bytes_received': np.random.normal(8000, 2500, n_per).clip(100, 20000),
+    'unique_dest_ports': np.random.poisson(4, n_per).clip(1, 20),
     'duration_seconds': np.random.normal(30, 10, n_per).clip(1, 120),
-    'failed_connections': np.random.poisson(0.5, n_per),
+    'failed_connections': np.random.poisson(1, n_per),
     'label': 0})
 
 attack = pd.DataFrame({
-    'connection_rate': np.random.normal(80, 25, n_per).clip(10, 250),
-    'bytes_sent': np.random.normal(30000, 15000, n_per).clip(100, 200000),
-    'bytes_received': np.random.normal(2000, 1000, n_per).clip(0, 20000),
-    'unique_dest_ports': np.random.normal(20, 10, n_per).clip(1, 60).astype(int),
-    'duration_seconds': np.random.normal(10, 5, n_per).clip(0.1, 60),
-    'failed_connections': np.random.poisson(3, n_per),
+    'connection_rate': np.random.normal(35, 12, n_per).clip(1, 120),
+    'bytes_sent': np.random.normal(14000, 5000, n_per).clip(100, 60000),
+    'bytes_received': np.random.normal(5000, 2500, n_per).clip(0, 20000),
+    'unique_dest_ports': np.random.normal(10, 4, n_per).clip(1, 40).astype(int),
+    'duration_seconds': np.random.normal(18, 10, n_per).clip(0.1, 120),
+    'failed_connections': np.random.poisson(2.5, n_per),
     'label': 1})
 
 df = pd.concat([benign, attack], ignore_index=True).sample(frac=1, random_state=42)
 
+# Real labels are never perfect: about 10% of the flows are mislabelled.
+flip = np.random.rand(len(df)) < 0.10
+df.loc[flip, 'label'] = 1 - df.loc[flip, 'label']
+
 FEATURES = ['connection_rate', 'bytes_sent', 'bytes_received',
             'unique_dest_ports', 'duration_seconds', 'failed_connections']
-X = df[FEATURES].astype(float).values
-y = df['label'].values
-
-# Inject Gaussian noise so the validation curve actually shows three regions.
-rng = np.random.default_rng(13)
-X = X + rng.normal(0, X.std(axis=0) * 1.5, X.shape)
+X = df[FEATURES]
+y = df['label']
 
 X_train, X_test, y_train, y_test = train_test_split(
     X, y, test_size=0.2, random_state=42, stratify=y)
@@ -104,7 +105,7 @@ plt.title('Validation Curve — DecisionTreeClassifier (max_depth)')
 plt.legend()
 plt.grid(True, alpha=0.3)
 plt.tight_layout()
-plt.savefig('lesson4_ex4_val_curve_tree.png')
+plt.savefig('lesson2_4_ex4_val_curve_tree.png')
 plt.show()
 print("Validation curve plot saved.")
 
@@ -166,7 +167,7 @@ plt.title('Validation Curve — RandomForest (n_estimators)')
 plt.legend()
 plt.grid(True, alpha=0.3)
 plt.tight_layout()
-plt.savefig('lesson4_ex4_val_curve_rf.png')
+plt.savefig('lesson2_4_ex4_val_curve_rf.png')
 plt.show()
 print("RandomForest validation curve plot saved.")
 

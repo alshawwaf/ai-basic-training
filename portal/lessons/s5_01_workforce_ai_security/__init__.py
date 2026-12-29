@@ -106,7 +106,7 @@ STEPS = [
     {"id": 3, "title": "Policy Matrix Builder",   "sub": "Design your own policy",                           "icon": "policy-matrix"},
     {"id": 4, "title": "Redaction in Action",     "sub": "Strip sensitive data in real time",                "icon": "redact-bars"},
     {"id": 5, "title": "Dashboard Deep Dive",     "sub": "Read the metrics like a SOC analyst",              "icon": "dashboard-charts"},
-    {"id": 6, "title": "Risk Scoring",            "sub": "Anomaly detection meets AI governance",            "icon": "risk-meter"},
+    {"id": 6, "title": "Risk Scoring",            "sub": "Build a user score from AI usage events",            "icon": "risk-meter"},
     {"id": 7, "title": "The Full Picture",        "sub": "Connecting all stages to Workforce AI Security",   "icon": "puzzle-full"},
 ]
 
@@ -117,31 +117,31 @@ CHALLENGES = {
     },
     1: {
         "q": "A prompt contains a customer name AND an AWS key. Which classification matters more? Why?",
-        "a": "The <strong>credential</strong> is more critical — a leaked AWS key provides direct access to infrastructure and can be exploited within minutes by automated scanners. PII exposure is serious but typically requires social engineering to weaponise. Real systems use <strong>highest-severity-wins</strong> for multi-label classification.",
+        "a": "The <strong>credential</strong> is more critical — a leaked AWS key provides direct access to infrastructure and can be exploited within minutes by automated scanners. PII exposure is serious but typically requires social engineering to weaponise. When several Workforce AI Security policies find something in the same interaction, <strong>the strictest action applies</strong>.",
     },
     2: {
         "q": "A customer wants to start with 'Block' on everything. Why is 'Detect' a better first step?",
-        "a": "<strong>Detect mode</strong> lets you see the real usage patterns before disrupting workflows. If you block immediately, you'll face employee backlash, shadow workarounds, and you won't know what you're actually protecting against. Start with <strong>Detect → analyse → design targeted policies → enforce gradually.</strong>",
+        "a": "<strong>Detect mode</strong> lets you see the real usage patterns before disrupting workflows. If you block immediately, you'll face employee backlash, shadow workarounds, and you won't know what you're actually protecting against. The administration guide calls this <strong>discovery mode</strong>: Detect → read the events → move rules to Ask, Block or Prevent.",
     },
     3: {
         "q": "Your policy blocks PII in ChatGPT but allows it in Claude. A user asks why. What's your answer?",
-        "a": "Different AI services have different <strong>data retention policies</strong>. Claude (with a business plan) offers zero-retention by default. ChatGPT's data practices differ by tier. Policy should reflect the actual risk of each service, not apply blanket rules. This is why <strong>per-app, per-data-type policies</strong> are necessary.",
+        "a": "Different AI services, and different plans of the same service, have different <strong>data terms</strong>. OpenAI, for example, uses personal ChatGPT chats for training by default, but not content from Business, Enterprise and Edu workspaces. If the company has a contract with one vendor and staff use personal accounts with the other, the risk is not the same. This is why <strong>per-app, per-data-type policies</strong> are necessary.",
     },
     4: {
         "q": "A redacted prompt loses critical context and the AI gives a useless response. How do you handle this?",
-        "a": "This is the <strong>utility vs security trade-off</strong>. Options: 1. Use <strong>Ask</strong> action instead — let the user justify the sensitive data. 2. <strong>Replace with synthetic data</strong> (fake names, placeholder IPs) that preserves structure. 3. Use an <strong>on-prem AI</strong> for prompts requiring sensitive context. The best solution depends on the use case.",
+        "a": "This is the <strong>utility vs security trade-off</strong>. Options: 1. Use <strong>Ask</strong> action instead — let the user justify the sensitive data. 2. Let the user <strong>replace the values with synthetic data</strong> (fake names, placeholder IPs) that preserves structure. 3. Use an <strong>on-prem AI</strong> for prompts requiring sensitive context. The best solution depends on the use case.",
     },
     5: {
-        "q": "The dashboard shows 31% after-hours AI usage. Is this a risk indicator or normal? How would you investigate?",
-        "a": "It depends on context. Check: 1. <strong>Which departments?</strong> Engineering working late is normal; HR at 2am is suspicious. 2. <strong>What data types?</strong> After-hours + sensitive data = higher risk. 3. <strong>Trend</strong> — is it growing? A sudden spike may indicate a departing employee exfiltrating data. <strong>Context turns a metric into an insight.</strong>",
+        "q": "Your event data shows 31% after-hours AI usage. Is this a risk indicator or normal? How would you investigate?",
+        "a": "It depends on context. Check: 1. <strong>Which departments?</strong> Engineering working late is normal; HR at 2am is suspicious. 2. <strong>What data types?</strong> After-hours + sensitive data = higher risk. 3. <strong>Trend</strong> — is it growing? A sudden spike may indicate a departing employee exfiltrating data. <strong>Context turns a metric into an insight.</strong> This number is not a widget on the product's Overview page: you work it out from the events, for example in a SIEM.",
     },
     6: {
-        "q": "A user's risk score jumps from 15 to 78 in one day. They uploaded 50 files to ChatGPT. Is this malicious?",
-        "a": "Not necessarily. Check: 1. <strong>File types</strong> — marketing images vs source code. 2. <strong>Context</strong> — were they told to migrate docs? 3. <strong>History</strong> — is this their first spike or a pattern? Anomaly detection flags the <strong>deviation</strong>; human judgement determines the <strong>intent</strong>. This is exactly like UEBA from Stage 2.",
+        "q": "You score users in your SIEM from exported AI events. One score jumps from 15 to 78 in one day. They uploaded 50 files to ChatGPT. Is this malicious?",
+        "a": "Not necessarily. Check: 1. <strong>File types</strong> — marketing images vs source code. 2. <strong>Context</strong> — were they told to migrate docs? 3. <strong>History</strong> — is this their first spike or a pattern? Anomaly detection flags the <strong>deviation</strong>; human judgement determines the <strong>intent</strong>. This is the anomaly detection approach from Stage 2. Workforce AI Security itself gives no such user score.",
     },
     7: {
         "q": "A customer asks: 'Why do I need Workforce AI Security if I already have DLP?' What do you say?",
-        "a": "Traditional DLP inspects <strong>files and emails</strong> — it wasn't designed for AI interactions. Workforce AI Security understands: 1. <strong>AI-specific context</strong> — prompts, completions, system messages 2. <strong>Application-level visibility</strong> — which AI tool, what model, what integration 3. <strong>Inline AI traffic</strong> — real-time scanning of conversational data, not just file transfers. It's not DLP vs WAI — they're complementary layers.",
+        "a": "Be honest: the data rules of Workforce AI Security are DLP rules too. The difference is what comes with them: 1. <strong>Discovery</strong> of AI apps and agents 2. <strong>Managed and unmanaged accounts</strong> — the same tool, a different policy 3. <strong>Rules for MCP servers and tools</strong>, and detection of prompt injection 4. Checks on <strong>prompts and pasted text</strong> while the user types, with Ask and Redact as options. They are complementary layers.",
     },
 }
 
@@ -157,7 +157,7 @@ QUIZ = [
             "OpenAI rotates its IP addresses too fast to block",
         ],
         "answer": 1,
-        "explanation": "Blocking a single domain gives a false sense of security. Shadow AI enters through <strong>personal devices, mobile networks, embedded AI features</strong> in otherwise-approved tools, and API calls from developer environments. Workforce AI Security provides visibility across all these vectors &mdash; blocking one URL does not.",
+        "explanation": "Blocking a single domain gives a false sense of security. Shadow AI enters through <strong>personal devices, mobile networks, embedded AI features</strong> in otherwise-approved tools, and API calls from developer environments. Workforce AI Security shows the AI apps in the browser, on the desktop and in developer tools of the devices you manage &mdash; blocking one URL does not.",
     },
     {
         "q": "A prompt contains both a customer name and an AWS secret key. Which classification takes priority and why?",
@@ -168,7 +168,7 @@ QUIZ = [
             "Neither &mdash; the prompt should be blocked entirely regardless of classification",
         ],
         "answer": 2,
-        "explanation": "Real systems use a <strong>highest-severity-wins</strong> rule. A leaked AWS key can be exploited by automated scanners within minutes of exposure. PII is serious but typically requires additional steps to weaponise. Credential leaks are <strong>immediate, direct-access risks</strong>.",
+        "explanation": "A leaked AWS key can be exploited by automated scanners within minutes of exposure. PII is serious but typically requires additional steps to weaponise. Credential leaks are <strong>immediate, direct-access risks</strong>. When several Workforce AI Security policies find something in the same interaction, the strictest action applies.",
     },
     {
         "q": "A customer wants to start enforcement by setting every policy to <strong>Block</strong>. What do you recommend instead?",
@@ -179,10 +179,10 @@ QUIZ = [
             "Only block after a data breach occurs",
         ],
         "answer": 1,
-        "explanation": "Blocking without visibility causes employee backlash, shadow workarounds (personal devices), and you never learn what you're protecting against. The proven path is <strong>Detect &rarr; Analyse &rarr; Design targeted policies &rarr; Enforce gradually</strong>. Data-driven policy beats guesswork.",
+        "explanation": "Blocking without visibility causes employee backlash, shadow workarounds (personal devices), and you never learn what you're protecting against. The path is <strong>Detect &rarr; Analyse &rarr; Design targeted policies &rarr; Enforce gradually</strong>. The administration guide describes it as discovery mode. Data-driven policy beats guesswork.",
     },
     {
-        "q": "The dashboard shows 31% of AI usage happens after business hours. What <strong>additional context</strong> do you need before treating this as a risk?",
+        "q": "Your event data shows that 31% of AI usage happens after business hours. What <strong>additional context</strong> do you need before treating this as a risk?",
         "options": [
             "No additional context needed &mdash; after-hours usage is always suspicious",
             "Which departments, what data types are involved, and whether the trend is growing &mdash; Engineering working late is normal; HR at 2 AM with sensitive data is not",
@@ -193,7 +193,7 @@ QUIZ = [
         "explanation": "A metric without context is just a number. <strong>Department + data type + trend</strong> turns it into an insight. Engineering at midnight is likely normal; HR accessing salary data at 2 AM during notice period is a potential exfiltration indicator. Context is everything.",
     },
     {
-        "q": "A user's risk score spikes from 15 to 78 after uploading 50 files to ChatGPT. Is this malicious?",
+        "q": "You score AI usage per user in your SIEM. One score spikes from 15 to 78 after the user uploads 50 files to ChatGPT. Is this malicious?",
         "options": [
             "Yes &mdash; any score above 50 is malicious",
             "No &mdash; high volume is always fine for power users",
@@ -201,7 +201,7 @@ QUIZ = [
             "Ignore it &mdash; risk scores are unreliable",
         ],
         "answer": 2,
-        "explanation": "Risk scoring works like UEBA: it detects <strong>statistical anomalies</strong>, not malice. Uploading 50 marketing images for a campaign is benign; uploading 50 source files the week before resignation is not. The system flags the deviation &mdash; <strong>investigation determines intent</strong>.",
+        "explanation": "A score like this works like UEBA: it detects <strong>statistical anomalies</strong>, not malice. Uploading 50 marketing images for a campaign is benign; uploading 50 source files the week before resignation is not. The system flags the deviation &mdash; <strong>investigation determines intent</strong>.",
     },
 ]
 

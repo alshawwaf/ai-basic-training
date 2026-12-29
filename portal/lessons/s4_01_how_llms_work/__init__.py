@@ -27,14 +27,15 @@ WORDS = [
 VOCAB = {w: i for i, w in enumerate(WORDS)}
 
 # ── Embedding matrix (20 tokens x 4 dims) ────────────────────────────────
-# dim 0 ~ threat level, dim 1 ~ network-related, dim 2 ~ action/state, dim 3 ~ detection
+# Written by hand, the same values as in the lab (solution_embeddings.py).
+# dim 0 ~ threat level, dim 1 ~ network-related, dim 2 ~ allowed or blocked, dim 3 ~ detection
 
 EMBEDDING_MATRIX = [
     [ 0.00,  0.00,  0.00,  0.00],   #  0: <UNK>
-    [ 0.01,  0.01,  0.01,  0.01],   #  1: the
+    [-0.06, -0.01, -0.01,  0.07],   #  1: the
     [ 0.20,  0.90,  0.10,  0.30],   #  2: network
     [ 0.15,  0.85,  0.20,  0.20],   #  3: connection
-    [ 0.00,  0.00,  0.00,  0.00],   #  4: is
+    [-0.05, -0.01, -0.01,  0.06],   #  4: is
     [ 0.85,  0.30, -0.40,  0.70],   #  5: suspicious
     [ 0.90,  0.25, -0.50,  0.65],   #  6: malicious
     [-0.70,  0.10,  0.60, -0.30],   #  7: benign
@@ -108,7 +109,7 @@ QUIZ = [
             "LLMs refuse to process them",
         ],
         "answer": 1,
-        "explanation": "Common English words map to single tokens, but rare/structured strings like <code>CVE-2024-1234</code>, <code>SHA256</code> hashes, IPs, and registry paths get split into 5-10 subword tokens. <strong>Security text is token-heavy</strong> &mdash; budget for it when processing logs through LLMs.",
+        "explanation": "Common English words map to single tokens, but rare/structured strings like <code>CVE-2024-1234</code>, <code>SHA256</code> hashes, IPs, and registry paths get split into many subword tokens: 7 for this CVE ID in GPT-4's tokeniser, 35 for a SHA-256 hash. <strong>Security text is token-heavy</strong> &mdash; budget for it when processing logs through LLMs.",
     },
     {
         "q": "What does an <strong>embedding</strong> represent?",
@@ -141,13 +142,13 @@ QUIZ = [
             "The model supervises itself by checking its own answers against an oracle",
         ],
         "answer": 2,
-        "explanation": "Pretraining turns every position in every sentence into a free training example. The input is everything before the cut, and the label is the actual next token in the source text &mdash; <strong>no human ever wrote a label</strong>. That is why a 1 trillion-token corpus produces ~1 trillion training examples without any annotation cost.",
+        "explanation": "Pretraining turns every position in every sentence into a free training example. The input is everything before the cut, and the label is the actual next token in the source text &mdash; <strong>no human ever wrote a label</strong>. That is why a corpus of 1 trillion tokens gives about 1 trillion training examples without any annotation cost.",
     },
     {
         "q": "Your team has 5,000 labelled firewall logs and wants to classify them as malicious or benign. Should you use an LLM or classic ML?",
         "options": [
             "LLM &mdash; LLMs are better at everything",
-            "Classic ML (Random Forest, LogReg) &mdash; structured tabular data with labels is exactly what classic ML excels at; using GPT-4 for CSV classification is absurdly expensive and slower",
+            "Classic ML (Random Forest, LogReg) &mdash; structured tabular data with labels is exactly what classic ML excels at; using a large LLM for CSV classification is absurdly expensive and slower",
             "Neither &mdash; that task is impossible",
             "Both, then average them",
         ],
@@ -159,28 +160,28 @@ QUIZ = [
 
 CHALLENGES = {
     0: {
-        "q": "Go back to the Explore tab and type 'The attacker used' in the input box — look at the predicted next tokens. Now change it to 'The chef used'. How do the predictions change?",
-        "a": "The model predicts different next tokens based on context. 'attacker used' suggests security terms (exploit, malware), while 'chef used' suggests cooking terms (knife, oven). This is <strong>contextual prediction</strong> — the same word 'used' leads to different outputs depending on surrounding words.",
+        "q": "Go back to the Explore tab and type 'The attacker' in the input box — look at the predicted next tokens. Now change it to 'The password', then to 'The chef'. How do the predictions change?",
+        "a": "'The attacker' gives <em>used, exploited, compromised</em>, and 'The password' gives <em>was, reset, hash</em>: the words so far decide what comes next. 'The chef' only gives filler words such as <em>the, a, was</em>, because this demo is a small keyword list without any cooking words. A real LLM has read about chefs too, so it would suggest words such as 'prepared' or 'added'. This is <strong>contextual prediction</strong>.",
     },
     1: {
         "q": "In the Explore tab, encode 'CVE-2024-1234'. How many tokens does it become? Why is this expensive?",
-        "a": "With a word-level tokenizer, 'CVE-2024-1234' is a single unknown token (&lt;UNK&gt;). Real BPE tokenizers split it into ~5 tokens: 'CVE', '-', '2024', '-', '1234'. More tokens = higher API cost and more context window consumed. <strong>Security text is token-expensive</strong> because of IDs, hashes, and IPs.",
+        "a": "With a word-level tokenizer, 'CVE-2024-1234' is a single unknown token (&lt;UNK&gt;). GPT-4's tokeniser splits it into 7 tokens: 'CVE', '-', '202', '4', '-', '123', '4'. GPT-4o needs 8. More tokens = higher API cost and more context window consumed. <strong>Security text is token-expensive</strong> because of IDs, hashes, and IPs.",
     },
     2: {
         "q": "In the Explore tab, encode 'the ransomware encrypted all files' with the 20-word vocabulary. How many words survive?",
-        "a": "Only 'the' survives — 'ransomware', 'encrypted', 'all', 'files' all become &lt;UNK&gt;. <strong>4 out of 5 words lost!</strong> This is why real LLMs need 100,000+ tokens. With BPE, even rare words get broken into known subwords.",
+        "a": "Only 'the' survives — 'ransomware', 'encrypted', 'all', 'files' all become &lt;UNK&gt;. <strong>4 out of 5 words lost!</strong> This is why real LLMs need 100,000+ tokens. With BPE, a rare word is broken into known subwords, so no text is lost.",
     },
     3: {
-        "q": "The 4 dimensions are Threat, Network, Action, and Detection. Without looking at the numbers, predict which two dimensions are highest for the word 'scan'. Then check the Explore tab — the embedding is [0.40, 0.70, 0.50, 0.60].",
-        "a": "<strong>Network (0.70)</strong> and <strong>Detection (0.60)</strong> are highest. Port scanning is a network activity used for reconnaissance, and it's something security teams actively detect. The model learned this from context — 'scan' appears alongside networking and detection terms in training data. If you predicted Threat would be highest, that's reasonable — scans are often malicious. But the model sees 'scan' in many non-threat contexts (vulnerability scans, compliance scans), which keeps the Threat dimension moderate at 0.40.",
+        "q": "The 4 dimensions are Threat, Network, Action (allowed or blocked), and Detection. Without looking at the numbers, predict which two dimensions are highest for the word 'scan'. Then check the Explore tab — the embedding is [0.40, 0.70, 0.50, 0.60].",
+        "a": "<strong>Network (0.70)</strong> and <strong>Detection (0.60)</strong> are highest. Port scanning is a network activity used for reconnaissance, and it's something security teams actively detect. These values are written by hand for this lesson. If you predicted Threat would be highest, that's reasonable — scans are often malicious. But there are also many harmless scans (vulnerability scans, compliance scans), so Threat is set to a moderate 0.40. A real model learns its numbers from the contexts in which a word appears, and a single number has no such clear meaning.",
     },
     4: {
         "q": "In the Explore tab, look at the embeddings for 'malicious' vs 'benign'. They're about the same topic (security) but have very different vectors. Why?",
-        "a": "Their vectors point in <strong>opposite directions</strong> — 'malicious' has high threat level, 'benign' has negative threat level. Embeddings capture semantic relationships, and <strong>antonyms are opposite vectors</strong>, not similar ones. The model knows they're related but opposite.",
+        "a": "In this toy matrix their vectors point in almost <strong>opposite directions</strong> (cosine similarity -0.908): 'malicious' has a high threat level, 'benign' a negative one. The values are written by hand to make this easy to see. <strong>In a real model opposites are not at -1.</strong> 'malicious' and 'benign' appear in the same kind of sentences, so their real vectors point partly the same way: <code>all-MiniLM-L6-v2</code> gives them 0.40.",
     },
     5: {
         "q": "Look at the similarity matrix in the Explore tab. Which pair has the highest similarity? Which has the lowest? Does this match your security intuition?",
-        "a": "Highest: <strong>malicious ↔ suspicious</strong> (both threat indicators). Lowest: <strong>malicious ↔ benign</strong> (semantic opposites). This matches perfectly — a security analyst would group the same way. Embeddings learn the relationships humans intuitively know.",
+        "a": "Highest: <strong>network ↔ traffic</strong> (0.999), and among the threat words <strong>malicious ↔ suspicious</strong> (0.995). Lowest: <strong>malicious ↔ benign</strong> (-0.908). A security analyst would group the words the same way, because the toy values were written for that. In a real model related words also score higher than unrelated ones, but rarely close to 1, and opposites do not reach -1.",
     },
     6: {
         "q": "In the Explore tab, when processing 'blocked', the model attends to 'firewall' (0.45) and 'malicious' (0.28). Why not 'the' (0.03)?",
@@ -192,11 +193,11 @@ CHALLENGES = {
     },
     8: {
         "q": "In the Explore tab, drag the slider from 0 to 1 trillion tokens. The architecture never changes — only the values of the weights. So where do reasoning, world knowledge, and coding ability actually come from?",
-        "a": "They are <strong>emergent side-effects</strong> of getting good at one thing: predicting the next token. To predict the next token <em>well</em>, the model has to implicitly know who Marie Curie was, what TCP port 443 is for, and how a SQL injection works — because all of those facts shaped the next-token statistics in the training corpus. Nothing was explicitly programmed in. The weights just slowly absorbed the structure of human language across trillions of nudges.",
+        "a": "They are <strong>emergent side-effects</strong> of getting good at one thing: predicting the next token. To predict the next token <em>well</em>, the model has to implicitly know who Marie Curie was, what TCP port 443 is for, and how a SQL injection works — because all of those facts shaped the next-token statistics in the training corpus. Nothing was explicitly programmed in. The weights just slowly absorbed the structure of human language, prediction after prediction, across trillions of tokens.",
     },
     9: {
         "q": "Your team has 5,000 labelled firewall logs and wants to build a classifier. Should they use an LLM or classic ML?",
-        "a": "<strong>Classic ML</strong> (Random Forest, LogReg). Structured tabular data with labels is exactly what classic ML excels at. LLMs are for unstructured text. Using GPT-4 to classify CSV rows is like using a helicopter to cross the street — technically possible, absurdly expensive.",
+        "a": "<strong>Classic ML</strong> (Random Forest, LogReg). Structured tabular data with labels is exactly what classic ML excels at. LLMs are for unstructured text. Using a large LLM to classify CSV rows is like using a helicopter to cross the street — technically possible, absurdly expensive.",
     },
 }
 

@@ -547,6 +547,34 @@ async function resetAllProgressFromHome(event) {
     window.location.reload();
 }
 
+/* ── Answer dialog ─────────────────────────────────────────────
+   The result of a guess, shown over the page, so that nothing on the page moves or scrolls.
+   A step that wants one holds the two elements #answerOverlay and #answerDialog. */
+function openAnswerDialog(ok) {
+    const dlg = document.getElementById('answerDialog'), ov = document.getElementById('answerOverlay');
+    if (!dlg || !ov) return;
+    // Out of the scrolling panel, so the dialog is placed against the window.
+    if (dlg.parentNode !== document.body) { document.body.appendChild(ov); document.body.appendChild(dlg); }
+    dlg.classList.toggle('is-ok', !!ok);
+    dlg.classList.toggle('is-no', !ok);
+    ov.classList.add('is-open');
+    dlg.classList.add('is-open');
+    const go = dlg.querySelector('[data-answer-primary]');
+    if (go) go.focus({ preventScroll: true });
+}
+
+function closeAnswerDialog() {
+    const dlg = document.getElementById('answerDialog'), ov = document.getElementById('answerOverlay');
+    if (!dlg || !dlg.classList.contains('is-open')) return;
+    dlg.classList.remove('is-open');
+    if (ov) ov.classList.remove('is-open');
+    if (dlg.contains(document.activeElement)) document.activeElement.blur();
+}
+
+document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') closeAnswerDialog();
+});
+
 /* ── Color maps ──────────────────────────────────────────────────────────── */
 
 /* Default teal theme: dark → bright teal (matches dark UI) */

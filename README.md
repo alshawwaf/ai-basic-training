@@ -15,6 +15,8 @@ Part of the [Dev Hub](https://github.com/alshawwaf/dev-hub) ecosystem — deploy
 
 **6 stages · 24 lessons · 67 exercises · 4 capstone projects**
 
+<img src="ops/assets/portal_home_dark.png" alt="Home page of the portal in the dark theme: the program title, the first lesson and a ring that shows the progress through the six stages" width="100%">
+
 </div>
 
 ---
@@ -138,7 +140,18 @@ No lab equipment is needed. Every session runs in the browser.
 
 ## Screenshots
 
-_No screenshots yet. Drop a portal hero image at `ops/assets/portal_hero.png` and reference it here._
+The portal is dark by default and has a light theme. The picture at the top of this page is the home page in the dark theme.
+
+<table>
+  <tr>
+    <td width="50%"><img src="ops/assets/portal_home_light.png" alt="Home page of the portal in the light theme"><br><sub><b>Home page, light theme</b></sub></td>
+    <td width="50%"><img src="ops/assets/portal_stage_page.png" alt="Page of stage 6, AI Factories, with its three lessons"><br><sub><b>A stage page</b> with its lessons and progress</sub></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="ops/assets/portal_lesson_step.png" alt="Step 6 of lesson 1.1, Class Balance: a slider removes samples of one digit and a bar chart shows the imbalance"><br><sub><b>A lesson step:</b> explore, read, build, compare, reflect</sub></td>
+    <td width="50%"><img src="ops/assets/portal_answer_dialog.png" alt="Dialog with the answer of a guess: the digit that was shown and the 64 numbers the model receives"><br><sub><b>The answer of a guess</b> opens over the page</sub></td>
+  </tr>
+</table>
 
 ## Quick start
 

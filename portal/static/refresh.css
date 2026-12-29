@@ -2572,7 +2572,8 @@ pre[class*="language-"] code, code[class*="language-"], .code-modal-body code {
 .answer-text h3 { margin: 0 0 4px; font-size: 17px; }
 .answer-text h3::before { display: none; }
 .answer-text p { margin: 0 0 10px; font-size: 14px; color: var(--text-dim); }
-.answer-text .flat-array { margin: 0; max-height: 132px; overflow: auto; font-size: 12px; line-height: 1.6; }
+/* break the row between numbers, never inside one */
+.answer-text .flat-array { margin: 0; max-height: 132px; overflow: auto; font-size: 12px; line-height: 1.6; word-break: normal; overflow-wrap: break-word; }
 .answer-hint { margin: 16px 2px 0; font-size: 14px; color: var(--text-dim); }
 .answer-hint strong { color: var(--text); }
 .answer-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 22px; }
@@ -2583,6 +2584,7 @@ pre[class*="language-"] code, code[class*="language-"], .code-modal-body code {
     .answer-title { font-size: 28px; }
     .answer-body.answer-split { grid-template-columns: 1fr; justify-items: center; }
     .answer-text { width: 100%; }
+    .answer-text .flat-array { max-height: none; }
     .answer-actions .kbd { display: none; }
 }
 @media (prefers-reduced-motion: reduce) {

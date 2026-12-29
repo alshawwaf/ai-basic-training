@@ -13,7 +13,7 @@ Part of the [Dev Hub](https://github.com/alshawwaf/dev-hub) ecosystem — deploy
 [![HuggingFace](https://img.shields.io/badge/%F0%9F%A4%97-Transformers-FFD21E)](https://huggingface.co/)
 [![Docker](https://img.shields.io/badge/Docker-one%20command-2496ED?logo=docker&logoColor=white)](https://www.docker.com/)
 
-**5 stages · 21 lessons · 67 exercises · 4 capstone projects**
+**6 stages · 24 lessons · 67 exercises · 4 capstone projects**
 
 </div>
 
@@ -30,7 +30,7 @@ The delivery vehicle is an interactive Flask portal. Each lesson is a guided, br
 | | |
 |---|---|
 | **Interactive portal** | Flask web app that turns each lesson into a guided, browser-based experience — numbered step rail, lecture panels, live code execution, and per-lesson quizzes. |
-| **21 lessons, 5 stages** | Classic ML → Intermediate ML → Neural Networks → Generative AI → Check Point AI Security. Every lesson has a lecture, hands-on exercises, and a reference solution. |
+| **24 lessons, 6 stages** | Classic ML → Intermediate ML → Neural Networks → Generative AI → Check Point AI Security → AI Factories. Every lesson has a lecture, hands-on exercises, and a reference solution. |
 | **Live, sandboxed execution** | Run reference solutions in the browser; stdout, errors, and generated plots stream back to the panel. Only `solution_*.py` files under `curriculum/` run, in a subprocess with output caps and a 120 s timeout. |
 | **4 capstone projects** | End-of-stage projects on real security data: phishing classifier, intrusion detector, packet classifier, security RAG assistant. |
 | **Multi-provider Gen AI** | Stage 4 scripts work with Claude, OpenAI, Gemini, or local Ollama — pick whichever key you have. |
@@ -39,7 +39,7 @@ The delivery vehicle is an interactive Flask portal. Each lesson is a guided, br
 
 ## Curriculum
 
-Five stages, ordered by difficulty and tier. Each ends with a capstone project.
+Six stages, ordered by difficulty and tier. Stages 1 to 5 each end with a capstone project; stage 6 runs in the browser alone.
 
 | Stage | Focus | Lessons | Capstone | Tier |
 |---|---|---|---|---|
@@ -48,6 +48,7 @@ Five stages, ordered by difficulty and tier. Each ends with a capstone project.
 | **3 · Neural Networks** | Neurons → Keras → CNNs → hyperparameter tuning (NumPy-first, then framework) | 4 + 8 foundations | Malicious Packet Classifier | Practitioner |
 | **4 · Generative AI** | Tokenisation, embeddings, attention, LLM APIs, RAG | 4 | Security Analyst Assistant (RAG) | Ninja |
 | **5 · Check Point AI Security** | Workforce AI, MCP agent security, guardrails, positioning | 4 | Customer Demo Rehearsal | Ninja |
+| **6 · AI Factories** | The token machine, the inside of an AI factory, the firewall on the DPU | 3 | — | Ninja |
 
 <details>
 <summary><strong>Stage 1 — Classic Machine Learning</strong></summary>
@@ -119,6 +120,19 @@ Five stages, ordered by difficulty and tier. Each ends with a capstone project.
 | 5.2 | [AI Agent Security + MCP](curriculum/stage5_cp_ai_security/02_ai_agent_security/README.md) | [cp-agentic-mcp-playground](https://github.com/alshawwaf/cp-agentic-mcp-playground) |
 | 5.3 | [AI Guardrails](curriculum/stage5_cp_ai_security/03_ai_guardrails/README.md) | [ai-guardrails-demo](https://github.com/alshawwaf/ai-guardrails-demo) |
 | 5.4 | [Positioning Check Point AI Security](curriculum/stage5_cp_ai_security/04_positioning_cp_ai/README.md) | Customer demo rehearsal |
+
+</details>
+
+<details>
+<summary><strong>Stage 6 — AI Factories</strong></summary>
+
+| # | Session | What you learn |
+|---|---|---|
+| 6.1 | [The Token Machine](curriculum/stage6_ai_factories/01_the_token_machine/README.md) | Training, inference and the token loop in one picture, and why a model needs many GPUs |
+| 6.2 | [Inside the AI Factory](curriculum/stage6_ai_factories/02_inside_the_ai_factory/README.md) | One question followed through the factory: where the money, the power and the time go |
+| 6.3 | [Protecting the AI Factory](curriculum/stage6_ai_factories/03_protecting_the_ai_factory/README.md) | What a DPU is, what the firewall on it inspects, and how it is managed for many tenants |
+
+No lab equipment is needed. Every session runs in the browser.
 
 </details>
 
@@ -195,7 +209,7 @@ Repo layout:
 | Path | Purpose |
 |---|---|
 | `portal/` | Flask app — `app.py` (routes, content + run APIs), `config.py` (curriculum), `runner.py` (sandboxed executor), `users.py` (SQLite progress), `site_settings.py` |
-| `portal/lessons/` | 21 lesson Blueprints, one per session |
+| `portal/lessons/` | 24 lesson Blueprints, one per session |
 | `portal/static/` · `portal/templates/` | CSS/JS, lecture assets · Jinja2 templates |
 | `curriculum/` | Course content — Markdown lectures, `handson.md` exercises, `solution_*.py` references, capstone projects, Stage-4 security corpus |
 | `ops/` | Non-technical program materials — facilitator guides, assessments, demo kit, program ops |

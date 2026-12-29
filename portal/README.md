@@ -1,6 +1,6 @@
 # AI Ninja Program — Training Portal
 
-Interactive training portal for the AI Ninja Program. All 21 lessons across 5 stages are fully built with step-through content pages, materials drawers, challenge questions, and progress tracking.
+Interactive training portal for the AI Ninja Program. All 24 lessons across 6 stages are fully built with step-through content pages, materials drawers, challenge questions, and progress tracking.
 
 ## Quick start
 
@@ -14,14 +14,14 @@ Open http://localhost:5000 (this is the direct `python app.py` port; via `docker
 
 ## What's included
 
-- **21 interactive lessons** across 5 stages (Classic ML, Intermediate ML, Neural Networks, Generative AI, CP AI Security)
-- **110 step routes** with concept cards, code patterns, info tables, and security callouts
+- **24 interactive lessons** across 6 stages (Classic ML, Intermediate ML, Neural Networks, Generative AI, CP AI Security, AI Factories)
+- **135 step routes** with concept cards, code patterns, info tables, and security callouts
 - **Materials drawer** on each step linking to the curriculum's lecture notes, lab guides, and solution files
 - **Challenge questions** with expandable answers on every step, plus a per-lesson multiple-choice **quiz**
 - **Progress tracking** stored server-side in SQLite, keyed by a per-browser token (visited steps, bookmarks, and last-visited state survive cache clears)
 - **Settings page** at `/settings` — dark or light, home layout (stages or neuron map), clear progress; kept in the browser, no sign-in
 - **Dark/light theme** toggle
-- **Brand identity** — Twin Scan ninja logo (favicon + navbar), 5 unique stage icons (belt, kunai, mask, scroll, shield)
+- **Brand identity** — the masked ninja face (favicon + top bar), and a colour and a numbered seal for each of the 6 stages
 
 ## Structure
 
@@ -34,22 +34,25 @@ portal/
   site_settings.py     Home layout: the allowed layouts and the default (PORTAL_HOME_VIEW)
   requirements.txt
   static/
-    style.css          Portal styles (dark/light themes, responsive)
+    style.css          Older portal styles, kept as the base layer
+    refresh.css        The current look ("Night dojo"), loaded after style.css; dark and light
     app.js             Theme toggle, grid rendering, progress tracking
-    favicon.svg        Twin Scan ninja favicon
+    favicon.svg        Favicon (the masked ninja face), with PNG copies beside it
     lecture_assets/    Pre-rendered matplotlib figures for lecture panels
   templates/
-    portal_base.html   Shared layout (navbar, theme toggle)
+    portal_base.html   Shared layout (top bar, theme toggle)
+    _topbar.html       Top bar: brand, stage tiles, progress ring, settings
+    _stage_band.html   One stage with its lessons, shared by home and stage page
     home.html          Homepage with roadmap and stage cards
     stage.html         Individual stage view
     lesson_base.html   Step page layout (sidebar, drawer, modals)
     quiz.html          Per-lesson multiple-choice quiz
     settings.html      Settings page (look, home layout, progress)
     choose_logo.html   Logo picker
-    icons.html         SVG icon library (brand logo + 5 stage icons)
+    icons.html         SVG icon library (brand logo, stage and lesson icons)
   lessons/
-    s1_01_what_is_ml/  ... through s5_04_positioning_cp_ai/
-    (21 lesson Blueprints, each with __init__.py + templates/)
+    s1_01_what_is_ml/  ... through s6_03_protecting_ai_factory/
+    (24 lesson Blueprints, each with __init__.py + templates/)
 ```
 
 ## Adding a new interactive lesson

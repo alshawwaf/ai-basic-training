@@ -81,7 +81,6 @@ function _syncServerToLocal(state) {
 }
 
 function _showWelcome() {
-    if (window.location.pathname.startsWith('/admin')) return;
     const overlay = document.getElementById('welcomeOverlay');
     const modal = document.getElementById('welcomeModal');
     if (overlay) overlay.classList.add('open');
@@ -237,11 +236,11 @@ function renderCommandMenu() {
     const contEl = document.getElementById('cmdContinue');
     if (last) {
         contEl.innerHTML = `
-            <a class="cmd-item cmd-continue" href="/lesson/${last.lessonId}/step/${last.step}">
+            <a class="cmd-item cmd-continue" href="/lesson/${last.lessonId}/${Number.isInteger(last.step) ? 'step/' + last.step : 'quiz'}">
                 <span class="cmd-icon">&#9654;</span>
                 <span class="cmd-item-info">
                     <strong>${last.title}</strong>
-                    <span class="cmd-sub">Resume at step ${last.step}</span>
+                    <span class="cmd-sub">${Number.isInteger(last.step) ? 'Resume at step ' + (last.step + 1) : 'Resume at the quiz'}</span>
                 </span>
             </a>`;
     } else {
@@ -256,7 +255,7 @@ function renderCommandMenu() {
     } else {
         statsEl.innerHTML = `
             <div class="cmd-meta">
-                <span class="cmd-meta-item"><strong>${lessonsStarted}</strong> of 21 lessons</span>
+                <span class="cmd-meta-item"><strong>${lessonsStarted}</strong> of 24 lessons</span>
                 <span class="cmd-meta-dot" aria-hidden="true">&middot;</span>
                 <span class="cmd-meta-item"><strong>${totalSteps}</strong> ${totalSteps === 1 ? 'step' : 'steps'} explored</span>
             </div>`;
@@ -272,7 +271,7 @@ function renderCommandMenu() {
                     <span class="cmd-icon">&#9733;</span>
                     <span class="cmd-item-info">
                         <strong>${bm.title}</strong>
-                        <span class="cmd-sub">Step ${bm.step}</span>
+                        <span class="cmd-sub">${Number.isInteger(bm.step) ? 'Step ' + (bm.step + 1) : 'Quiz'}</span>
                     </span>
                 </a>
                 <button class="cmd-remove" onclick="removeBookmark(${i})" title="Remove">&times;</button>
@@ -533,7 +532,7 @@ async function resetAllProgressFromHome(event) {
 
     const ok = await showConfirm({
         title: 'Reset ALL program progress?',
-        body: 'This clears every lesson, every step, and every bookmark across all 5 stages. This cannot be undone.',
+        body: 'This clears every lesson, every step, and every bookmark in every stage. This cannot be undone.',
         confirmLabel: 'Reset everything',
         cancelLabel: 'Cancel',
         danger: true,

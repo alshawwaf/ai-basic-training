@@ -6,26 +6,19 @@
     <title>{% block title %}AI Ninja Program{% endblock %}</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Mono:ital,wght@0,400;0,700;1,400;1,700&display=swap" rel="stylesheet">
-    <link href="https://fonts.googleapis.com/css2?family=Sora:wght@300;400;500;600;700;800&family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="/static/style.css?v=43">
-    <link rel="icon" type="image/svg+xml" href="/static/favicon.svg">
+    <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..800&family=Instrument+Sans:ital,wght@0,400..700;1,400..700&family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:ital,wght@0,400;0,500;0,700;1,400&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/static/style.css?v=44">
+    <link rel="stylesheet" href="/static/refresh.css?v=13">
+    <link rel="icon" type="image/svg+xml" href="/static/favicon.svg?v=3">
+    <link rel="icon" type="image/png" sizes="32x32" href="/static/favicon-32.png?v=3">
+    <link rel="apple-touch-icon" href="/static/apple-touch-icon.png?v=3">
     <script>if(localStorage.getItem('portalTheme')!=='light')document.documentElement.setAttribute('data-theme','dark');</script>
 </head>
 <body style="justify-content: center;"{% if lesson_id is defined and lesson_id %} data-stage="{{ lesson_id[:2] }}"{% endif %}>
-    {% from "icons.html" import brand_logo %}
-    <nav class="top-nav">
-        <a href="/" class="nav-brand">{{ brand_logo(38) }}</a>
-        <div class="top-controls">
-            <span class="user-pill" id="userPill" style="display:none" onclick="showUserMenu(event)" title="Signed in"></span>
-            <button class="theme-toggle" onclick="toggleTheme()" aria-label="Toggle theme">
-                <span class="icon-sun">&#9728;</span>
-                <span class="icon-moon">&#9790;</span>
-            </button>
-        </div>
-    </nav>
+    {% from "_topbar.html" import topbar with context %}
+    {{ topbar(current=(stage.id if stage is defined and stage is mapping else (lesson_id[:2] if lesson_id is defined and lesson_id else '')), menu=true, user_pill=true) }}
 
-    <!-- Command menu (opens on logo click) -->
+    <!-- Progress menu: opens under the progress button of the top bar -->
     <div class="cmd-overlay" id="cmdOverlay" onclick="closeCommandMenu()"></div>
     <div class="cmd-menu" id="cmdMenu">
         <div class="cmd-section" id="cmdContinue"></div>
@@ -36,6 +29,9 @@
             <button class="cmd-btn cmd-btn-bookmark" id="cmdAddBookmark" onclick="addBookmark()" style="display:none">
                 <span class="cmd-icon">&#9733;</span> Bookmark this step
             </button>
+            <a class="cmd-btn" href="/settings">
+                <span class="cmd-icon">&#9881;&#xFE0E;</span> Settings
+            </a>
             <button class="cmd-btn cmd-btn-danger" onclick="confirmResetAll()">
                 <span class="cmd-icon">&#8635;</span> Reset all progress
             </button>
@@ -68,6 +64,81 @@
     {% endif %}
 
     {% block body %}{% endblock %}
+    {% if lesson_id is defined and lesson_id %}
+    <script>
+        // The start page of a lesson. Every lesson brings the same simple markup (title, line of progress, list of
+        // steps); this turns it into the page you see: where the lesson sits, your next step, and a ring with one
+        // arc per step. Without this script the page still works, in its simple form.
+        (function () {
+            const page = document.querySelector('.welcome');
+            if (!page || page.querySelector('.welcome-hero')) return;
+            const crumbs = {{ (get_lesson_crumbs(lesson_id) or {}) | tojson }};
+            const h1 = page.querySelector('h1'), tagline = page.querySelector('.tagline');
+            const cards = [...page.querySelectorAll('.step-card')];
+            if (!h1 || !cards.length) return;
+            const el = (tag, cls, html) => { const n = document.createElement(tag); if (cls) n.className = cls; if (html != null) n.innerHTML = html; return n; };
+            const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+            const steps = cards.map((c, i) => ({ card: c, href: c.getAttribute('href'), done: c.classList.contains('done'),
+                title: (c.querySelector('.title') || {}).textContent || ('Step ' + (i + 1)) }));
+            const seen = steps.filter(s => s.done).length, total = steps.length;
+            const next = steps.find(s => !s.done), nextNo = next ? steps.indexOf(next) + 1 : 0;
+
+            const hero = el('div', 'welcome-hero'), copy = el('div', 'welcome-copy'), side = el('div', 'welcome-side');
+            if (crumbs.stage_id) {
+                copy.appendChild(el('p', 'welcome-kicker',
+                    '<a class="seal seal-sm" href="/stage/' + esc(crumbs.stage_id) + '" title="All lessons of ' + esc(crumbs.stage_title) + '">' + esc(crumbs.stage_num) + '</a>' +
+                    '<b>Stage ' + esc(crumbs.stage_num) + ' &middot; ' + esc(crumbs.stage_title) + '</b>' +
+                    '<span>Lesson ' + esc(crumbs.stage_num) + '.' + esc(crumbs.lesson_num) + '</span>'));
+            }
+            h1.parentNode.insertBefore(hero, h1);
+            copy.appendChild(h1);
+            if (tagline) copy.appendChild(tagline);
+            const go = el('a', 'hm-next-link welcome-next');
+            go.href = (next || steps[0]).href;
+            go.innerHTML = '<span class="hm-next-no">' + (next ? nextNo : '&#10003;') + '</span>' +
+                '<span class="hm-next-body"><strong>' + esc(next ? next.title : 'You have seen every step') + '</strong>' +
+                '<span>' + (next ? (seen ? 'Step ' + nextNo + ' of ' + total : 'Step 1 of ' + total + ': start here') : 'Go through the lesson again from step 1') + '</span></span>' +
+                '<span class="hm-next-go"><span>' + (next ? (seen ? 'Continue' : 'Start') : 'Review') + '</span><i aria-hidden="true"></i></span>';
+            copy.appendChild(go);
+            const sub = page.querySelector('.welcome-progress-sub');
+            if (sub && sub.textContent.trim()) copy.appendChild(el('p', 'welcome-facts', esc(sub.textContent.trim())));
+            const old = page.querySelector('.welcome-progress');
+            if (old) old.hidden = true;
+
+            // The ring: one arc per step, lit when you have seen it. Each arc opens its step.
+            const NS = 'http://www.w3.org/2000/svg', C = 260, R = 226, GAP = total > 1 ? 5 : 0;
+            const pt = deg => { const a = (deg - 90) * Math.PI / 180; return (C + R * Math.cos(a)).toFixed(2) + ' ' + (C + R * Math.sin(a)).toFixed(2); };
+            const box = el('div', 'hm-ringbox welcome-ring');
+            const svg = document.createElementNS(NS, 'svg');
+            svg.setAttribute('class', 'hm-ring'); svg.setAttribute('viewBox', '0 0 520 520'); svg.setAttribute('role', 'img');
+            svg.setAttribute('aria-label', seen + ' of ' + total + ' steps seen');
+            const span = 360 / total;
+            steps.forEach((s, i) => {
+                const a0 = i * span + GAP / 2, a1 = (i + 1) * span - GAP / 2;
+                const link = document.createElementNS(NS, 'a'); link.setAttribute('href', s.href);
+                const path = document.createElementNS(NS, 'path');
+                path.setAttribute('d', 'M' + pt(a0) + 'A' + R + ' ' + R + ' 0 ' + (a1 - a0 > 180 ? 1 : 0) + ' 1 ' + pt(Math.min(a1, a0 + 359.9)));
+                path.setAttribute('class', s.done ? 'hm-ring-fill' : 'hm-ring-track' + (s === next ? ' is-next' : ''));
+                const t = document.createElementNS(NS, 'title'); t.textContent = 'Step ' + (i + 1) + ': ' + s.title + (s.done ? ' (seen)' : '');
+                link.appendChild(path); link.appendChild(t); svg.appendChild(link);
+            });
+            box.appendChild(svg);
+            box.appendChild(el('div', 'hm-ring-center',
+                '<span class="hm-ring-pct">' + Math.round(seen / total * 100) + '<small>%</small></span>' +
+                '<span class="hm-ring-sub">' + seen + ' of ' + total + ' steps seen</span>'));
+            side.appendChild(box);
+            hero.appendChild(copy); hero.appendChild(side);
+
+            const list = page.querySelector('.step-cards');
+            if (list) list.parentNode.insertBefore(el('h2', 'welcome-path', 'The steps <span>' + total + ' in this lesson</span>'), list);
+            if (next) {
+                next.card.classList.add('is-next');
+                const st = next.card.querySelector('.step-status'); if (st) st.textContent = seen ? 'Up next' : 'Start here';
+            }
+            page.classList.add('is-ready');
+        })();
+    </script>
+    {% endif %}
     <script src="/static/app.js"></script>
     {% block scripts %}{% endblock %}
 </body>

@@ -1,0 +1,163 @@
+{% extends "lesson_base.html" %}
+{% block content %}
+<link rel="stylesheet" href="/static/lecture_assets/stage6.css">
+<style>
+.s602-reqs { display: flex; align-items: flex-end; gap: 2px; height: 150px; padding: 8px 8px 0; border-radius: 10px 10px 0 0; background: var(--grid-bg); }
+.s602-reqs span { flex: 1 1 0; min-width: 0; max-width: 60px; display: flex; flex-direction: column; justify-content: flex-end; height: 100%; }
+.s602-reqs i { display: block; height: var(--h); min-height: 1px; }
+.s602-reqs i.r { background: color-mix(in srgb, var(--cyan) 55%, transparent); }
+.s602-reqs i.w { background: var(--stage-accent); }
+.s602-stack { display: flex; height: 34px; border-radius: 9px; overflow: hidden; background: var(--grid-bg); }
+.s602-stack i { width: var(--w); background: var(--tone); transition: width 0.4s ease; }
+.s602-dot { display: inline-block; width: 10px; height: 10px; margin-right: 7px; border-radius: 3px; background: var(--tone); }
+</style>
+
+<div class="card">
+    <h3>Three meters and the cache lines</h3>
+    <p>A <strong>token bill</strong> has three meters. To this come two lines for the prompt cache. All prices here are for one million tokens of Claude Opus 5.5.</p>
+    <div class="s6k-scroll"><table class="info-table">
+        <thead><tr><th>Line</th><th>What it counts</th><th>List price</th></tr></thead>
+        <tbody>
+            <tr><td><strong>Input</strong></td><td>Everything you send: instructions, history, files, descriptions of the tools</td><td>$4.00</td></tr>
+            <tr><td><strong>Output</strong></td><td>Everything the model writes back</td><td>$20.00</td></tr>
+            <tr><td><strong>Thinking</strong></td><td>The reasoning before the answer. It is billed as output, so a short answer can carry a large bill</td><td>$20.00</td></tr>
+            <tr><td><strong>Cache write</strong></td><td>Storing the start of the prompt for 5 minutes: 1.25 times the input price</td><td>$5.00</td></tr>
+            <tr><td><strong>Cache read</strong></td><td>Reading it back</td><td>$0.20</td></tr>
+        </tbody>
+    </table></div>
+    <p class="s6k-src">Anthropic's list prices, November 2026. Prices change: check the vendor's page before you quote them. Across vendors, output costs 5 to 8 times as much as input.</p>
+</div>
+
+<div class="card">
+    <h3>One request is many round trips</h3>
+    <p>You type one line to a coding agent: <em>"Fix the failing test."</em> The model does not answer at once. It asks for a tool: read this file. The agent reads the file on your machine, adds the result to the conversation and sends <strong>everything again</strong>. Then it edits the code, and sends everything again. Then it runs the tests, and sends everything again. Each round trip passes the front door, and each one is metered.</p>
+    <p>The model keeps no memory between requests, so the agent must do this. The more steps, the more often the same text is read. Build such a bill:</p>
+    <div class="s6k-grid s6k-gap">
+        <label class="s6k-field"><span>First context: <output id="s602-c-o"></output></span><input class="s6k-range" id="s602-c" type="range" min="5000" max="200000" step="5000" value="20000"></label>
+        <label class="s6k-field"><span>New tokens added per step: <output id="s602-a-o"></output></span><input class="s6k-range" id="s602-a" type="range" min="500" max="10000" step="500" value="3000"></label>
+        <label class="s6k-field"><span>Number of requests: <output id="s602-k-o"></output></span><input class="s6k-range" id="s602-k" type="range" min="1" max="200" step="1" value="5"></label>
+        <label class="s6k-field"><span>Output tokens per request: <output id="s602-u-o"></output></span><input class="s6k-range" id="s602-u" type="range" min="100" max="3000" step="100" value="500"></label>
+    </div>
+    <div class="s6k-row s6k-gap"><button type="button" class="btn btn-sm" id="s602-p5">Our example: 5 requests</button><button type="button" class="btn btn-sm" id="s602-p100">The same task with 100 requests</button></div>
+    <div class="s602-reqs s6k-gap" id="s602-reqs" aria-hidden="true"></div>
+    <p class="s6k-note" style="margin-top:8px;"><span class="s602-dot" style="--tone:color-mix(in srgb, var(--cyan) 55%, transparent)"></span>read again from the cache &nbsp; <span class="s602-dot" style="--tone:var(--stage-accent)"></span>new, written to the cache. <span id="s602-reqs-n"></span></p>
+    <div class="s6k-scroll s6k-gap"><table class="info-table">
+        <thead><tr><th>Line</th><th>Tokens</th><th>With the cache</th><th>Without a cache</th></tr></thead>
+        <tbody id="s602-tb"></tbody>
+    </table></div>
+    <div class="s6k-out" id="s602-b-out" aria-live="polite"></div>
+    <p class="s6k-src">This is list-price arithmetic, not an invoice. How we count: the first request writes its context to the cache; each later request reads everything so far and adds a fixed number of new tokens. The new tokens include the last output of the model. It assumes that no pause is longer than the life of the cache. The sizes 20,000, 3,000, 5 and 500 are our own illustration.</p>
+</div>
+
+<div class="card">
+    <h3>Tokens are not dollars</h3>
+    <p>Take the task with <strong>100 requests</strong> from the calculator above: 20,000 tokens at the start, 3,000 new tokens per step, 500 output tokens per request. It uses <strong>16.9 million tokens</strong>. That is 169,000 tokens for each request. Switch between tokens and dollars.</p>
+    <div class="btn-group s6k-gap" id="s602-mx" role="group" aria-label="What to count">
+        <button type="button" class="btn btn-sm" data-m="0">Count the tokens</button>
+        <button type="button" class="btn btn-sm" data-m="1">Count the dollars</button>
+    </div>
+    <div class="s602-stack s6k-gap" id="s602-stack" aria-hidden="true"><i style="--tone:var(--cyan)"></i><i style="--tone:var(--stage-accent)"></i><i style="--tone:var(--pink)"></i></div>
+    <div class="s6k-grid s6k-tight s6k-gap" aria-live="polite">
+        <div class="metric-card"><div class="name"><span class="s602-dot" style="--tone:var(--cyan)"></span>Cache reads</div><div class="val" id="s602-m0"></div></div>
+        <div class="metric-card"><div class="name"><span class="s602-dot" style="--tone:var(--stage-accent)"></span>Cache writes</div><div class="val" id="s602-m1"></div></div>
+        <div class="metric-card"><div class="name"><span class="s602-dot" style="--tone:var(--pink)"></span>Output</div><div class="val" id="s602-m2"></div></div>
+        <div class="metric-card"><div class="name">New input</div><div class="val" id="s602-m3"></div></div>
+    </div>
+    <div class="s6k-out" id="s602-m-out" aria-live="polite"></div>
+    <h3 class="s6k-gap">What the cache saved</h3>
+    <div class="s6k-bars">
+        <div class="s6k-bar"><span>Nothing cached</span><span class="s6k-track"><i class="s6k-fill" style="--w:100%;--tone:var(--red)"></i></span><span class="s6k-val">$68.40</span></div>
+        <div class="s6k-bar"><span>With the cache</span><span class="s6k-track"><i class="s6k-fill" style="--w:8.6%;--tone:var(--green)"></i></span><span class="s6k-val">$5.89</span></div>
+    </div>
+    <p class="s6k-gap">The cache cuts this bill by about 91%. That is why a coding tool puts the parts that never change, instructions and tools, first in every request, and the changing part last.</p>
+    <p class="s6k-src">Our own arithmetic on an illustrative task, not a measurement and not an invoice. Tokens: 16,533,000 cache reads, 317,000 cache writes, 50,000 output. Prices: Anthropic's list for Claude Opus 5.5, November 2026. With the cache: $3.307 + $1.585 + $1.00. Without it: 16,850,000 input tokens at $4 per million, plus $1.00 for the output.</p>
+</div>
+
+<div class="card">
+    <h3>Cost to make, price to buy</h3>
+    <p>No vendor publishes what a token costs to make. What is published is how many tokens a factory makes from its power. The measure is <strong>tokens per second for each megawatt</strong>, because power is the limit.</p>
+    <div class="s6k-grid s6k-gap">
+        <div class="card"><p class="s6k-kicker">NVIDIA's figure, to make</p><p class="s6k-num">700,000</p><p class="s6k-note">tokens per second for each megawatt, in NVIDIA's chart for Vera Rubin.</p></div>
+        <div class="card"><p class="s6k-kicker">List price, to buy</p><p class="s6k-num">$10 to $40</p><p class="s6k-note">per million output tokens of frontier models.</p></div>
+    </div>
+    <p class="s6k-gap">Do not read the list price as profit. It also has to pay for hardware, building, electricity, staff, research, training and free users.</p>
+    <p class="s6k-src">NVIDIA Technical Blog, March 2026: the vendor's own claim. List prices of Anthropic, OpenAI and Google, November 2026.</p>
+</div>
+
+<div class="card">
+    <h3>Cheaper tokens, more of them</h3>
+    <div class="s6k-scroll"><table class="info-table">
+        <thead><tr><th>One token gets cheaper</th><th>One task needs more tokens</th></tr></thead>
+        <tbody>
+            <tr><td>Claude Opus models, one million output tokens: $75 in March 2024, $25 in November 2025, $20 in November 2026</td><td>The average prompt on the platform OpenRouter grew from about 1,500 to over 6,000 tokens in a year</td></tr>
+            <tr><td>For the same test score, the price falls 9 to 900 times a year, depending on the task (Epoch AI)</td><td>An agent needs 5 to 30 times more tokens for a task than a standard chatbot (Gartner)</td></tr>
+        </tbody>
+    </table></div>
+    <p class="s6k-gap">Our reading, not a published forecast: each token gets cheaper, but the number of tokens for a task rises faster.</p>
+    <div class="s6k-grid s6k-gap">
+        <div class="card"><p class="s6k-num">over 3.2 quadrillion</p><p class="s6k-note">tokens a month in Google's products, May 2026. Seven times as many as a year before. A quadrillion is a million billions.</p></div>
+        <div class="card"><p class="s6k-num">16.9 million</p><p class="s6k-note">tokens for one agent task with 100 requests, our example above. The same unit counts both.</p></div>
+    </div>
+    <p class="s6k-src">Anthropic price announcements, 2024 to 2026. Epoch AI and OpenRouter, read in November 2026. Gartner, March 2026. Google I/O keynote, May 2026.</p>
+</div>
+
+<div class="card">
+    <h3>From the bill to the wire</h3>
+    <p>All of this traffic, the questions, the re-read contexts and the answers, enters and leaves each server through a network card. That card is where the next lesson, "Protecting the AI Factory", puts a firewall.</p>
+</div>
+{% endblock %}
+
+{% block security %}
+<div class="security-callout">
+    <strong>Security view:</strong> Tokens are money, so a stolen API key or an agent in an endless loop is a cost incident as well as a security incident. Set a token limit for each key, and watch tokens per task. An agent that suddenly needs many more steps than usual is worth a look.
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function(){
+    var $ = function(id){ return document.getElementById('s602-' + id); };
+    var n = function(x){ return Math.round(x).toLocaleString('en-US'); };
+    var usd = function(x){ return '$' + (x > 0 && x < 0.1 ? x.toFixed(4) : x < 100 ? x.toFixed(2) : n(x)); };
+    var IN = 4, OUT = 20, WR = 5, RD = 0.2, M = 1e6;
+    function bill(){
+        var c = +$('c').value, a = +$('a').value, k = +$('k').value;
+        $('u').max = Math.min(3000, a);
+        var u = +$('u').value, w = c + (k - 1) * a, r = 0, i;
+        for (i = 2; i <= k; i++) r += c + (i - 2) * a;
+        var o = k * u, sent = w + r;
+        $('c-o').textContent = n(c) + ' tokens'; $('a-o').textContent = n(a); $('k-o').textContent = k; $('u-o').textContent = n(u);
+        var cw = w / M * WR, cr = r / M * RD, co = o / M * OUT, ci = sent / M * IN, wi = cw + cr + co, wo = ci + co;
+        $('tb').innerHTML =
+            '<tr><td><strong>Input, not cached</strong></td><td>' + n(sent) + ' without a cache</td><td>0</td><td>\u00d7 $4 = ' + usd(ci) + '</td></tr>' +
+            '<tr><td><strong>Cache write</strong></td><td>' + n(c) + ' + ' + (k - 1) + ' \u00d7 ' + n(a) + ' = ' + n(w) + '</td><td>\u00d7 $5 = ' + usd(cw) + '</td><td>0</td></tr>' +
+            '<tr><td><strong>Cache read</strong></td><td>' + n(r) + '</td><td>\u00d7 $0.20 = ' + usd(cr) + '</td><td>0</td></tr>' +
+            '<tr><td><strong>Output</strong></td><td>' + k + ' \u00d7 ' + n(u) + ' = ' + n(o) + '</td><td>\u00d7 $20 = ' + usd(co) + '</td><td>\u00d7 $20 = ' + usd(co) + '</td></tr>' +
+            '<tr><td><strong>Bill</strong></td><td>' + n(sent + o) + '</td><td><strong>' + usd(wi) + '</strong></td><td><strong>' + usd(wo) + '</strong></td></tr>';
+        var good = wi < wo; $('b-out').style.setProperty('--tone', good ? 'var(--green)' : 'var(--red)');
+        $('b-out').innerHTML = good ?
+            '<h4>The cache cuts this bill by ' + Math.round((1 - wi / wo) * 100) + '%</h4><p>The model gets ' + n(sent) + ' tokens to read, but only ' + n(w) + ' of them are new. The other ' + n(r) + ' are the same text, read again. They are ' + Math.round(r / (sent + o) * 100) + '% of all tokens and ' + Math.round(cr / wi * 100) + '% of the bill with the cache.</p>' :
+            '<h4>' + (k === 1 ? 'With one request, the cache costs extra' : 'Here the cache does not pay') + '</h4><p>Writing to the cache costs $5 instead of $4 for a million tokens. It pays only when a later request reads the text back.</p>';
+        var show = Math.min(k, 40), top = c + (k - 1) * a, h = '';
+        for (i = 0; i < show; i++) { var q = k <= 40 ? i + 1 : Math.round(1 + i * (k - 1) / 39), rd = q === 1 ? 0 : c + (q - 2) * a, nw = q === 1 ? c : a; h += '<span><i class="w" style="--h:' + nw / top * 100 + '%"></i><i class="r" style="--h:' + rd / top * 100 + '%"></i></span>'; }
+        $('reqs').innerHTML = h;
+        $('reqs-n').textContent = 'Each bar is one request' + (k > 40 ? ' (40 of ' + k + ' are drawn).' : '.') + ' The last one sends ' + n(top) + ' tokens.';
+    }
+    ['c', 'a', 'k', 'u'].forEach(function(x){ $(x).addEventListener('input', bill); });
+    function preset(k){ $('c').value = 20000; $('a').value = 3000; $('k').value = k; $('u').max = 3000; $('u').value = 500; bill(); }
+    $('p5').addEventListener('click', function(){ preset(5); }); $('p100').addEventListener('click', function(){ preset(100); }); bill();
+
+    var X = [
+        {w: [97.8, 1.9, 0.3], v: ['97.8%', '1.9%', '0.3%', '0'], t: '<h4>Almost every token was read before</h4><p>The average request reads about 165,000 tokens again. That is normal for an agent with many steps and a large context. It is not a fault.</p>'},
+        {w: [56, 27, 17], v: ['56%', '27%', '17%', '0'], t: '<h4>About 5.89 dollars, and a different picture</h4><p>Cache reads are 97.8% of the tokens but only 56% of the dollars, because this is the cheapest kind of token. Output is 0.3% of the tokens and 17% of the dollars, because it is the most expensive kind. Tokens are not dollars.</p>'}
+    ], mb = document.querySelectorAll('#s602-mx .btn'), segs = document.querySelectorAll('#s602-stack i');
+    function mix(m){
+        mb.forEach(function(b){ var on = +b.dataset.m === m; b.classList.toggle('active', on); b.setAttribute('aria-pressed', on); });
+        segs.forEach(function(s, i){ s.style.setProperty('--w', X[m].w[i] + '%'); });
+        for (var i = 0; i < 4; i++) $('m' + i).textContent = X[m].v[i];
+        $('m-out').innerHTML = X[m].t;
+    }
+    mb.forEach(function(b){ b.addEventListener('click', function(){ mix(+b.dataset.m); }); }); mix(0);
+})();
+</script>
+{% endblock %}

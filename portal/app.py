@@ -8,9 +8,7 @@ Open:  http://localhost:5000
 import importlib
 import json
 import os
-import secrets
 import warnings
-from hmac import compare_digest
 
 import markdown
 from flask import (
@@ -19,29 +17,19 @@ from flask import (
     jsonify,
     request,
     abort,
-    redirect,
-    url_for,
-    session,
     Response,
     stream_with_context,
     send_from_directory,
 )
 from config import STAGES, get_all_lessons, get_lesson
 from runner import run_script, run_script_stream
-from site_settings import ALLOWED_HOME_VIEWS, get_home_view, set_home_view
+from site_settings import ALLOWED_HOME_VIEWS, HOME_VIEW_COOKIE, get_home_view
 import users as user_db
 
 warnings.filterwarnings("ignore")
 
 app = Flask(__name__)
 app.config["MAX_CONTENT_LENGTH"] = 1 * 1024 * 1024  # 1 MB max request size
-
-# Session signing key. Use PORTAL_SECRET_KEY if set so /admin sessions
-# survive a restart; otherwise mint a per-process random key (logs you
-# out on every restart, but the portal still works without configuration).
-app.secret_key = os.environ.get("PORTAL_SECRET_KEY") or secrets.token_hex(32)
-app.config["SESSION_COOKIE_HTTPONLY"] = True
-app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
 
 
 def _frame_ancestors() -> str:
@@ -83,6 +71,7 @@ def add_security_headers(response):
 # ── Auto-discover and register lesson Blueprints ────────────────────────────
 
 registered_lessons = []
+lesson_steps = {}          # lesson id -> number of steps, for the progress bars of the home page
 
 for stage in STAGES:
     for lesson in stage["lessons"]:
@@ -95,6 +84,7 @@ for stage in STAGES:
             if bp:
                 app.register_blueprint(bp, url_prefix=f"/lesson/{lesson['id']}")
                 registered_lessons.append(lesson["id"])
+                lesson_steps[lesson["id"]] = len(getattr(mod, "STEPS", []) or [])
         except Exception as e:
             print(f"  [!] Could not load lesson {folder}: {e}")
 
@@ -115,17 +105,21 @@ for _stage in STAGES:
 
 # Ask a first-time visitor for a display name? Off by default, so learners
 # go straight to the training; their progress is then kept in the browser
-# only. Set PORTAL_ASK_NAME=1 to bring the question back, which also lets
-# the admin console list each learner's progress.
+# only. Set PORTAL_ASK_NAME=1 to bring the question back; progress is then
+# also kept on the server, so it survives a cleared browser.
 ASK_NAME = os.environ.get("PORTAL_ASK_NAME", "").strip().lower() in ("1", "true", "yes", "on")
 
 
 @app.context_processor
 def _inject_lesson_breadcrumb():
-    """Expose `get_lesson_crumbs(lesson_id)` and `ask_name` to every template."""
+    """Expose `get_lesson_crumbs(lesson_id)`, `ask_name` and `nav_stages` to every template."""
     def get_lesson_crumbs(lesson_id):
         return _LESSON_STAGE_INDEX.get(lesson_id)
-    return {"get_lesson_crumbs": get_lesson_crumbs, "ask_name": ASK_NAME}
+    # The stage tiles of the top bar: each stage with its lessons and their number of steps.
+    nav_stages = [{"id": s["id"], "num": s["num"], "title": s["title"],
+                   "lessons": {l["id"]: lesson_steps.get(l["id"], 0) for l in s["lessons"]}}
+                  for s in STAGES]
+    return {"get_lesson_crumbs": get_lesson_crumbs, "ask_name": ASK_NAME, "nav_stages": nav_stages}
 
 
 # ── Portal routes ───────────────────────────────────────────────────────────
@@ -136,7 +130,8 @@ def home():
         "home.html",
         stages=STAGES,
         registered=registered_lessons,
-        home_view=get_home_view(),
+        lesson_steps=lesson_steps,
+        home_view=get_home_view(request.cookies.get(HOME_VIEW_COOKIE)),
     )
 
 
@@ -149,7 +144,7 @@ def lesson_placeholder(lesson_id):
             "home.html",
             stages=STAGES,
             registered=registered_lessons,
-            home_view=get_home_view(),
+            home_view=get_home_view(request.cookies.get(HOME_VIEW_COOKIE)),
         )
     lesson = get_lesson(lesson_id)
     if not lesson:
@@ -162,142 +157,21 @@ def stage_view(stage_id):
     stage = next((s for s in STAGES if s["id"] == stage_id), None)
     if not stage:
         return "Stage not found", 404
-    return render_template("stage.html", stage=stage, stages=STAGES, registered=registered_lessons)
+    return render_template("stage.html", stage=stage, stages=STAGES, registered=registered_lessons,
+                           lesson_steps=lesson_steps)
 
 
-# ── Admin console (login-gated) ─────────────────────────────────────────────
+# ── Settings (kept in the visitor's browser; nobody signs in) ───────────────
 
-DOCS_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "docs"))
-PROPOSAL_FILES = {
-    "pdf":  ("AI-Ninja-Program-Exec-Deck.pdf",  "application/pdf"),
-    "pptx": ("AI-Ninja-Program-Exec-Deck.pptx",
-             "application/vnd.openxmlformats-officedocument.presentationml.presentation"),
-}
-
-# Admin password. Set PORTAL_ADMIN_PASSWORD in your environment for a real
-# secret; falls back to a known default so the portal still works out of
-# the box on a fresh checkout.
-ADMIN_PASSWORD = os.environ.get("PORTAL_ADMIN_PASSWORD", "ninja")
-if ADMIN_PASSWORD == "ninja":
-    print(
-        "  [admin] Using default admin password 'ninja'. "
-        "Set PORTAL_ADMIN_PASSWORD env var to override."
-    )
-
-
-def _is_admin():
-    """True iff the current session has been authenticated as admin."""
-    return bool(session.get("is_admin"))
-
-
-def _require_admin():
-    """Redirect to the admin login page if the session isn't authenticated."""
-    if not _is_admin():
-        # Remember where the user was trying to go so we can bounce them
-        # back after a successful login.
-        return redirect(url_for("admin_login", next=request.path))
-    return None
-
-
-@app.route("/admin/login", methods=["GET", "POST"])
-def admin_login():
-    """Single-password login form for the admin console."""
-    error = None
-    if request.method == "POST":
-        password = request.form.get("password", "")
-        # compare_digest avoids leaking length / first-mismatch timing.
-        if compare_digest(password, ADMIN_PASSWORD):
-            session["is_admin"] = True
-            session.permanent = False
-            target = request.form.get("next") or url_for("admin_console")
-            # Refuse open redirects — only allow same-site relative paths.
-            if not target.startswith("/") or target.startswith("//"):
-                target = url_for("admin_console")
-            return redirect(target)
-        error = "Incorrect password."
-    next_url = request.args.get("next", "")
-    return render_template("admin_login.html", error=error, next_url=next_url)
-
-
-@app.route("/admin/logout", methods=["POST", "GET"])
-def admin_logout():
-    """Drop the admin session and bounce back to the public home."""
-    session.pop("is_admin", None)
-    return redirect(url_for("home"))
-
-
-@app.route("/admin")
-def admin_console():
-    """Instructor-only console. Login-gated via session cookie."""
-    redirect_response = _require_admin()
-    if redirect_response is not None:
-        return redirect_response
-    saved = request.args.get("saved")  # 'view' after a successful settings POST
+@app.route("/settings")
+def settings_page():
+    """Look, home page layout and progress. Every choice is stored in the visitor's own browser."""
     return render_template(
-        "admin.html",
-        home_view=get_home_view(),
-        allowed_home_views=ALLOWED_HOME_VIEWS,
-        saved=saved,
-    )
-
-
-@app.route("/admin/analytics")
-def admin_analytics():
-    """Learner analytics dashboard. Login-gated."""
-    redirect_response = _require_admin()
-    if redirect_response is not None:
-        return redirect_response
-    users = user_db.get_all_users()
-    user_details = []
-    for u in users:
-        summary = user_db.get_user_summary(u["token"])
-        user_details.append({**u, **summary})
-    stats = user_db.get_cohort_stats()
-    activity = user_db.get_recent_activity(100)
-    return render_template(
-        "admin_analytics.html",
-        users=user_details,
-        stats=stats,
-        activity=activity,
+        "settings.html",
         stages=STAGES,
-    )
-
-
-@app.route("/admin/settings", methods=["POST"])
-def admin_update_settings():
-    """Persist instructor-only display settings (currently just home_view)."""
-    redirect_response = _require_admin()
-    if redirect_response is not None:
-        return redirect_response
-    new_view = request.form.get("home_view", "")
-    if new_view not in ALLOWED_HOME_VIEWS:
-        # Bounce back without saving — the form only ever sends a valid value,
-        # so this only triggers on a hand-crafted request.
-        return redirect(url_for("admin_console"))
-    set_home_view(new_view)
-    return redirect(url_for("admin_console", saved="view"))
-
-
-@app.route("/proposal.<fmt>")
-def download_proposal(fmt):
-    """Serve the AI Ninja Program executive proposal as PDF or PPTX.
-
-    Login-gated — only reachable once you've authenticated at /admin/login.
-    """
-    redirect_response = _require_admin()
-    if redirect_response is not None:
-        return redirect_response
-    fmt = fmt.lower()
-    if fmt not in PROPOSAL_FILES:
-        abort(404)
-    filename, mimetype = PROPOSAL_FILES[fmt]
-    if not os.path.exists(os.path.join(DOCS_DIR, filename)):
-        abort(404)
-    return send_from_directory(
-        DOCS_DIR, filename,
-        mimetype=mimetype,
-        as_attachment=True,
-        download_name=filename,
+        home_view=get_home_view(request.cookies.get(HOME_VIEW_COOKIE)),
+        allowed_home_views=ALLOWED_HOME_VIEWS,
+        home_view_cookie=HOME_VIEW_COOKIE,
     )
 
 
@@ -528,8 +402,7 @@ def api_pdf_guide(slug):
 def api_pdf_guides():
     """List the registered PDF guides + which files are present on disk.
 
-    Used by the admin console (and handy for debugging from the browser
-    bar). Doesn't expose the absolute path of the guides directory.
+    Handy for checking from the browser bar. Doesn't expose the absolute path of the guides directory.
     """
     out = []
     for slug, (filename, display) in PDF_GUIDES.items():

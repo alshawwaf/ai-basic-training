@@ -1,0 +1,113 @@
+/* Stage 6 "AI Factories": layout helpers for the step pages of lessons 6.1 to 6.3.
+   Only layout lives here. Every colour and typeface comes from the site's own variables,
+   so these pages follow the theme (dark and light) and any later change of the site's look.
+   A step page loads this file with one <link> at the top of its content block. */
+
+/* rows and grids */
+.s6k-row   { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.s6k-grid  { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: 12px; }
+.s6k-grid.s6k-tight { grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr)); gap: 10px; }
+.s6k-split { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+.s6k-scroll { overflow-x: auto; }
+.s6k-gap   { margin-top: 14px; }
+.s6k-row[hidden], .s6k-gap[hidden] { display: none; }
+
+/* small text */
+.s6k-kicker { font-size: 12px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-faint); }
+.s6k-note   { font-size: 13px; line-height: 1.5; color: var(--text-dim); }
+.s6k-src    { margin-top: 12px; font-size: 12.5px; line-height: 1.5; color: var(--text-faint); }
+.s6k-mono   { font-family: var(--font-mono); font-size: 13px; }
+.s6k-num    { font-family: var(--font-display, var(--font-ui)); font-size: 30px; font-weight: 650; line-height: 1.1; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; color: var(--text); }
+.s6k-chip   { display: inline-block; padding: 2px 9px; border: 1px solid color-mix(in srgb, var(--tone, var(--stage-accent)) 45%, transparent); border-radius: 999px; color: var(--tone, var(--stage-accent)); font-size: 12px; font-weight: 600; line-height: 1.5; white-space: nowrap; }
+
+/* a tile the learner can select */
+.s6k-tile {
+    display: block; width: 100%; padding: 12px 14px; text-align: left; cursor: pointer;
+    border: 1px solid var(--border); border-radius: var(--radius-sm, 10px);
+    background: var(--card-subtle); color: var(--text); font: inherit; font-size: 14px; line-height: 1.45;
+    transition: background 0.15s, border-color 0.15s;
+}
+a.s6k-tile { text-decoration: none; }
+.s6k-tile:hover { background: var(--card-hover); }
+.s6k-tile:focus-visible { outline: 2px solid var(--stage-accent); outline-offset: 2px; }
+.s6k-tile.active { border-color: var(--stage-accent); background: color-mix(in srgb, var(--stage-accent) 10%, transparent); }
+.s6k-tile b { display: block; margin-bottom: 2px; font-family: var(--font-display, var(--font-ui)); font-size: 15px; font-weight: 650; letter-spacing: -0.01em; }
+.s6k-tile small { display: block; font-size: 13px; color: var(--text-dim); }
+.s6k-tile .s6k-no { float: right; margin-left: 8px; font-size: 12px; font-weight: 600; color: var(--text-faint); font-variant-numeric: tabular-nums; }
+
+/* a process drawn as a row of nodes; a column on a phone */
+.s6k-flow { display: flex; align-items: stretch; gap: 22px; }
+.s6k-node {
+    position: relative; flex: 1 1 0; min-width: 0; padding: 10px 12px;
+    border: 1px solid var(--border); border-radius: var(--radius-sm, 10px);
+    background: var(--card-subtle); font-size: 13px; line-height: 1.4; color: var(--text-dim);
+    transition: background 0.2s, border-color 0.2s, color 0.2s;
+}
+.s6k-node b { display: block; color: var(--text); font-size: 13.5px; }
+.s6k-node + .s6k-node::before {
+    content: ''; position: absolute; left: -17px; top: 50%; width: 12px; height: 0;
+    border-top: 2px solid var(--border-strong);
+}
+.s6k-node.done    { border-color: color-mix(in srgb, var(--stage-accent) 45%, transparent); color: var(--text); }
+.s6k-node.active  { border-color: var(--stage-accent); background: color-mix(in srgb, var(--stage-accent) 13%, transparent); color: var(--text); }
+.s6k-node.blocked { border-color: var(--red); background: color-mix(in srgb, var(--red) 10%, transparent); color: var(--text); }
+.s6k-node.passed  { border-color: var(--green); background: color-mix(in srgb, var(--green) 9%, transparent); color: var(--text); }
+.s6k-node.skipped { opacity: 0.45; }
+
+/* horizontal bars */
+.s6k-bars { display: grid; gap: 9px; }
+.s6k-bar  { display: grid; grid-template-columns: minmax(84px, 170px) minmax(0, 1fr) minmax(52px, auto); gap: 10px; align-items: center; font-size: 14px; }
+.s6k-bar .s6k-track { height: 14px; border-radius: 7px; background: var(--grid-bg); overflow: hidden; }
+.s6k-bar .s6k-fill  { display: block; height: 100%; width: var(--w, 0%); border-radius: 7px; background: var(--tone, var(--stage-accent)); transition: width 0.35s ease; }
+.s6k-bar .s6k-val   { text-align: right; color: var(--text-dim); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.s6k-bar.active .s6k-val, .s6k-bar.active > span:first-child { color: var(--text); font-weight: 600; }
+
+/* the answer of an interaction */
+.s6k-out {
+    margin-top: 14px; padding: 14px 16px; font-size: 14.5px; line-height: 1.55;
+    border-left: 3px solid var(--tone, var(--stage-accent)); border-radius: 0 var(--radius-sm, 10px) var(--radius-sm, 10px) 0;
+    background: color-mix(in srgb, var(--tone, var(--stage-accent)) 7%, transparent);
+}
+.s6k-out h4 { margin: 0 0 6px; font-size: 15.5px; color: var(--tone, var(--text)); }
+.s6k-out p  { margin: 0 0 8px; }
+.s6k-out p:last-child { margin-bottom: 0; }
+.s6k-out:empty { display: none; }
+
+/* controls */
+.s6k-range { width: 100%; accent-color: var(--stage-accent); }
+.s6k-field { display: grid; gap: 4px; font-size: 13px; color: var(--text-dim); }
+.s6k-field output { color: var(--text); font-weight: 600; font-variant-numeric: tabular-nums; }
+
+/* the frame round a canvas animation: ink in both themes, like the code blocks */
+.s6k-screen { border: 1px solid var(--border); border-radius: var(--radius-sm, 10px); overflow: hidden; line-height: 0; }
+.s6k-screen canvas { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; }
+
+/* a list of timed captions beside an animation */
+.s6k-cues { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.s6k-cues button {
+    display: grid; grid-template-columns: 44px minmax(0, 1fr); gap: 10px; width: 100%; padding: 8px 10px; text-align: left; cursor: pointer;
+    border: 1px solid transparent; border-radius: var(--radius-xs, 7px); background: transparent; color: var(--text-dim); font: inherit; font-size: 14px; line-height: 1.5;
+}
+.s6k-cues button:hover { background: var(--card-hover); }
+.s6k-cues button .s6k-t { font-variant-numeric: tabular-nums; font-size: 12.5px; color: var(--text-faint); padding-top: 2px; }
+.s6k-cues button.active { border-color: color-mix(in srgb, var(--stage-accent) 45%, transparent); background: color-mix(in srgb, var(--stage-accent) 9%, transparent); color: var(--text); }
+
+@media (max-width: 900px) {
+    .s6k-split { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 700px) {
+    .s6k-flow { flex-direction: column; gap: 18px; }
+    /* tables keep to the width of a phone where they can */
+    body.lesson-page .card .s6k-scroll .info-table th, body.lesson-page .card .s6k-scroll .info-table td { padding: 8px 7px; font-size: 13px; }
+    /* a table whose rows become small blocks on a phone, so nothing has to be scrolled sideways */
+    table.s6k-stack thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+    table.s6k-stack, table.s6k-stack tbody, table.s6k-stack tr, table.s6k-stack td { display: block; width: auto; }
+    table.s6k-stack tr { padding: 10px 2px; border-top: 1px solid var(--border); }
+    table.s6k-stack tbody tr:first-child { border-top: 0; }
+    body.lesson-page .card table.s6k-stack td { padding: 3px 0; border: 0; white-space: normal; text-align: left; }
+    table.s6k-stack td:first-child { font-weight: 600; color: var(--text); }
+    table.s6k-stack td:empty { display: none; }
+    .s6k-node + .s6k-node::before { left: 22px; top: -14px; width: 0; height: 10px; border-top: 0; border-left: 2px solid var(--border-strong); }
+    .s6k-bar { grid-template-columns: minmax(70px, 110px) minmax(0, 1fr) minmax(46px, auto); font-size: 13px; }
+    .s6k-num { font-size: 25px; }
+}

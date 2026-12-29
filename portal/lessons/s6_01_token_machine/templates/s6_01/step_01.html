@@ -1,0 +1,100 @@
+{% extends "lesson_base.html" %}
+{% from "s6_01/_player.html" import tm_player, tm_scripts %}
+{% block content %}
+{{ tm_player(
+    "Stage 2: untrained",
+    "Before training, the knobs are set at random. To measure how bad that is, the machine is given a text and asked, at every position, for the next word. The text is one sentence: the cat sat on the mat. Each position is a quiz, and each quiz gets one number: the error.",
+    "Animation, stage 2 of 10. The sentence the cat sat on the mat is uncovered one word at a time. At each position the untrained machine scores the six words and picks sat. A bar on the left records the error of each quiz. The average over the six quizzes is 1.91."
+) }}
+
+<div class="card">
+    <h3>Try it: the six quizzes</h3>
+    <p>These are the six quizzes of the film, worked out on this page with the same random knobs. Select a quiz to see the score of every word.</p>
+    <div class="s6k-scroll">
+        <table class="log-table" id="s601Quiz">
+            <thead><tr><th>Quiz</th><th>The machine sees</th><th>Right word</th><th>Its score</th><th>Machine's pick</th><th>Error</th></tr></thead>
+            <tbody></tbody>
+        </table>
+    </div>
+    <div class="s6k-gap" id="s601Bars" aria-live="polite"></div>
+    <div class="s6k-out" id="s601Out"></div>
+</div>
+
+<div class="card">
+    <h3>Try it: from a score to an error</h3>
+    <p>The error looks only at the right word. It is the negative natural logarithm of that word's score, so a score of 100% gives 0 and a small score gives a large number. Engineers call it the loss. Move the slider.</p>
+    <label class="s6k-field" for="s601P">Score of the right word: <output id="s601PV"></output></label>
+    <input type="range" class="s6k-range" id="s601P" min="1" max="100" step="0.01" value="17.14">
+    <div class="s6k-grid s6k-tight s6k-gap">
+        <div class="metric-card"><div class="name">Score of the right word</div><div class="val" id="s601S"></div></div>
+        <div class="metric-card"><div class="name">Error</div><div class="val" id="s601E"></div></div>
+    </div>
+    <div class="s6k-row s6k-gap" id="s601Marks" role="group" aria-label="Scores from the film">
+        <span class="s6k-note">From the film:</span>
+    </div>
+    <p class="s6k-src">One right answer says little. With random knobs the machine picks "sat" on every quiz, so it is right once by luck. The error still shows how unsure it was.</p>
+</div>
+{% endblock %}
+
+{% block security %}
+<div class="security-callout">
+    <strong>Why a security engineer should care:</strong> a model is graded by a number over its whole text, not by one answer that looks right. Keep that in mind when a vendor shows one good reply as proof: ask for the measurement over many cases.
+</div>
+{% endblock %}
+
+{% block scripts %}
+{{ tm_scripts([1]) }}
+<script>
+(function () {
+    var L = TMLab, th = L.random(), sel = 1;
+    var body = document.querySelector('#s601Quiz tbody'), bars = document.getElementById('s601Bars'), out = document.getElementById('s601Out');
+    function seen(n) { return L.TEXT.slice(0, n).join(' ').toLowerCase(); }
+
+    function table() {
+        body.innerHTML = '';
+        var sum = 0, right = 0;
+        for (var n = 1; n <= 6; n++) (function (n) {
+            var q = L.scores(th, n), t = L.target(n), p = L.top(q), e = L.error(th, n), tr = document.createElement('tr');
+            sum += e; if (p === t) right++;
+            var cells = [null, seen(n), L.WORDS[t], L.pct(q[t]), L.WORDS[p] + (p === t ? ' (right, by luck)' : ''), e.toFixed(2)];
+            cells.forEach(function (c, i) {
+                var td = document.createElement('td');
+                if (i === 0) {
+                    var b = document.createElement('button');
+                    b.type = 'button'; b.className = 'btn btn-sm' + (n === sel ? ' active' : ''); b.textContent = 'Quiz ' + n;
+                    b.setAttribute('aria-pressed', n === sel ? 'true' : 'false');
+                    b.onclick = function () { sel = n; table(); };
+                    td.appendChild(b);
+                } else td.textContent = c;
+                tr.appendChild(td);
+            });
+            body.appendChild(tr);
+        })(n);
+        var q = L.scores(th, sel), t = L.target(sel), p = L.top(q);
+        L.bars(bars, q, { right: t, pick: p });
+        out.style.setProperty('--tone', p === t ? 'var(--green)' : 'var(--red)');
+        out.innerHTML = '<h4>Quiz ' + sel + ': the error is ' + L.error(th, sel).toFixed(2) + '</h4>' +
+            '<p>The machine sees "' + seen(sel) + '". The right word is <strong>' + L.WORDS[t] + '</strong>, which got ' + L.pct(q[t]) + '. ' +
+            (p === t ? 'It is the top word here, but with a score this low the error is still large.' : 'The machine prefers <strong>' + L.WORDS[p] + '</strong>.') + '</p>' +
+            '<p>Over the six quizzes: <strong>' + right + ' of 6</strong> right, and an average error of <strong>' + (sum / 6).toFixed(2) + '</strong>. That average is what training works from.</p>';
+    }
+    table();
+
+    var slider = document.getElementById('s601P'), pv = document.getElementById('s601PV'), sv = document.getElementById('s601S'), ev = document.getElementById('s601E');
+    function calc() {
+        var p = +slider.value;
+        var shown = (p % 1 ? p.toFixed(1) : p.toFixed(0)) + '%';
+        pv.textContent = shown; sv.textContent = shown;
+        ev.textContent = (-Math.log(p / 100)).toFixed(2);
+    }
+    function score(set, n) { return Math.round(L.scores(set, n)[L.target(n)] * 10000) / 100; }
+    [[score(th, 1), 'cat, quiz 1'], [score(th, 5), 'mat, quiz 5'], [score(L.trained(), 5), 'mat, after training']].forEach(function (m) {
+        var b = document.createElement('button');
+        b.type = 'button'; b.className = 'btn btn-sm'; b.textContent = m[0].toFixed(1) + '% (' + m[1] + ')';
+        b.onclick = function () { slider.value = m[0]; calc(); };
+        document.getElementById('s601Marks').appendChild(b);
+    });
+    slider.oninput = calc; calc();
+})();
+</script>
+{% endblock %}

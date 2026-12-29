@@ -1,0 +1,129 @@
+{% extends "lesson_base.html" %}
+{% from "s6_01/_player.html" import tm_player, tm_scripts %}
+{% block content %}
+<style>
+.s601-gpus { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 8px; margin-top: 14px; }
+.s601-gpu { position: relative; height: 96px; border: 1px solid var(--border-strong); border-radius: var(--radius-xs, 7px); background: var(--grid-bg); overflow: hidden; }
+.s601-gpu i { position: absolute; left: 0; right: 0; bottom: 0; height: var(--h, 0%); background: color-mix(in srgb, var(--tone, var(--stage-accent)) 55%, transparent); transition: height 0.3s ease; }
+.s601-gpu span { position: absolute; left: 0; right: 0; top: 7px; text-align: center; font-size: 12px; color: var(--text-dim); }
+.s601-gpu b { position: absolute; left: 0; right: 0; bottom: 7px; text-align: center; font-size: 13px; font-variant-numeric: tabular-nums; color: var(--text); }
+</style>
+{{ tm_player(
+    "Stage 9: across GPUs",
+    "The settings of a real model must sit in GPU memory, and one GPU cannot hold them. So the board is cut up. Inside one server every layer is sliced across the GPUs. When one server is not enough, the stack of layers is cut too.",
+    "Animation, stage 9 of 10. At 16 bits a setting GPT-3 needs 350 gigabytes; one GPU holds 80, so 270 are left over. The board is sliced across the eight GPUs of one server, 44 gigabytes apiece, and the slices trade numbers at every layer. With two servers the first takes layers 1 to 48 and the second layers 49 to 96, and the numbers cross between them once per pass."
+) }}
+
+<div class="card">
+    <h3>Try it: does it fit?</h3>
+    <p>Memory for the settings is the number of knobs times the bits for each one. Choose both and see how many 80 GB GPUs the settings fill.</p>
+    <div class="s6k-grid">
+        <div>
+            <div class="s6k-kicker">Model</div>
+            <div class="btn-group s6k-row s6k-gap" id="s601Model" role="group" aria-label="Model">
+                <button type="button" class="btn btn-sm active" data-k="175">GPT-3: 175 billion knobs</button>
+                <button type="button" class="btn btn-sm" data-k="671">DeepSeek-V3: 671 billion knobs</button>
+            </div>
+        </div>
+        <div>
+            <div class="s6k-kicker">Bits for each setting</div>
+            <div class="btn-group s6k-row s6k-gap" id="s601Bits" role="group" aria-label="Bits for each setting">
+                <button type="button" class="btn btn-sm active" data-b="16">16 (the film)</button>
+                <button type="button" class="btn btn-sm" data-b="8">8</button>
+                <button type="button" class="btn btn-sm" data-b="4">4</button>
+            </div>
+        </div>
+    </div>
+    <div class="s6k-grid s6k-tight s6k-gap">
+        <div class="metric-card"><div class="name">Memory for the settings</div><div class="val" id="s601Mem"></div></div>
+        <div class="metric-card"><div class="name">One GPU holds</div><div class="val">80 GB</div></div>
+        <div class="metric-card"><div class="name">GPUs filled</div><div class="val" id="s601Need"></div></div>
+        <div class="metric-card"><div class="name">On each of 8 GPUs</div><div class="val" id="s601Each"></div></div>
+    </div>
+    <div class="s601-gpus" id="s601Gpus" aria-hidden="true"></div>
+    <div class="s6k-out" id="s601MemOut" aria-live="polite"></div>
+    <p class="s6k-src">The film's case is GPT-3 at 16 bits. The other combinations are our own arithmetic with the same rule, and they count the settings only. Whether a model still answers well at fewer bits has to be measured for that model.</p>
+</div>
+
+<div class="card">
+    <h3>Try it: count the hand-overs</h3>
+    <p>Once the board is cut, the pieces have to trade numbers. How often depends on the direction of the cut. Choose a cut and see what one pass costs in hand-overs.</p>
+    <div class="s6k-grid" id="s601Cut" role="group" aria-label="How the model is cut">
+        <button type="button" class="s6k-tile active" data-c="slices"><b>Slices inside one server</b><small>Every layer is spread over the 8 GPUs of the server.</small></button>
+        <button type="button" class="s6k-tile" data-c="blocks"><b>Blocks across two servers</b><small>Server 1 takes layers 1 to 48, server 2 takes layers 49 to 96.</small></button>
+    </div>
+    <div class="s6k-grid s6k-tight s6k-gap">
+        <div class="metric-card"><div class="name">Hand-overs in one pass</div><div class="val" id="s601Hops"></div></div>
+        <div class="metric-card"><div class="name">In an answer of 650 passes</div><div class="val" id="s601HopsAll"></div></div>
+        <div class="metric-card"><div class="name">They travel over</div><div class="val" id="s601Link"></div></div>
+    </div>
+    <div class="s6k-out" id="s601CutOut" aria-live="polite"></div>
+</div>
+{% endblock %}
+
+{% block security %}
+<div class="security-callout">
+    <strong>Why a security engineer should care:</strong> one model is now many GPUs that talk to each other for every token. That traffic is the model at work. It is not users talking to the model, and it must not be slowed down. The next step shows that an AI factory keeps the two kinds of traffic apart, and where the firewall stands.
+</div>
+{% endblock %}
+
+{% block scripts %}
+{{ tm_scripts([8]) }}
+<script>
+(function () {
+    var knobs = 175, bits = 16, GPU = 80;
+    var gpus = document.getElementById('s601Gpus'), out = document.getElementById('s601MemOut');
+    function pick(id, attr, set) {
+        document.querySelectorAll('#' + id + ' button').forEach(function (b) {
+            b.onclick = function () {
+                set(+b.getAttribute(attr));
+                document.querySelectorAll('#' + id + ' button').forEach(function (x) { x.classList.toggle('active', x === b); x.setAttribute('aria-pressed', x === b ? 'true' : 'false'); });
+                memory();
+            };
+        });
+    }
+    function gb(v) { return (v >= 100 ? v.toFixed(0) : v.toFixed(1).replace(/\.0$/, '')) + ' GB'; }
+    function memory() {
+        var mem = knobs * bits / 8, need = Math.ceil(mem / GPU), each = mem / 8, i, left = mem;
+        document.getElementById('s601Mem').textContent = Math.round(mem).toLocaleString('en-US') + ' GB';
+        document.getElementById('s601Need').textContent = need;
+        document.getElementById('s601Each').textContent = gb(each);
+        gpus.innerHTML = '';
+        for (i = 0; i < Math.max(need, 8); i++) {
+            var g = document.createElement('div'), f = document.createElement('i'), n = document.createElement('span'), v = document.createElement('b'), take = Math.max(0, Math.min(GPU, left));
+            g.className = 's601-gpu'; f.style.setProperty('--h', (take / GPU * 100).toFixed(1) + '%'); n.textContent = 'GPU ' + (i + 1); v.textContent = take ? gb(take) : 'free';
+            left -= take; g.appendChild(f); g.appendChild(n); g.appendChild(v); gpus.appendChild(g);
+        }
+        var fits8 = each <= GPU;
+        out.style.setProperty('--tone', need === 1 ? 'var(--green)' : fits8 ? 'var(--stage-accent)' : 'var(--red)');
+        out.innerHTML = need === 1
+            ? '<h4>The settings fit one GPU</h4><p>' + gb(mem) + ' is less than the 80 GB of one GPU.</p>'
+            : '<h4>' + Math.round(mem).toLocaleString('en-US') + ' GB do not fit one GPU: ' + Math.round(mem - GPU).toLocaleString('en-US') + ' GB are left over</h4>' +
+              '<p>' + (fits8
+                ? 'Spread evenly over the eight GPUs of one server, each one holds ' + gb(each) + '. The picture above fills one GPU after the other only to count them.'
+                : 'Even one server of eight GPUs is not enough: each would have to hold ' + gb(each) + '. The model has to be spread over more than one server.') + '</p>';
+    }
+    pick('s601Model', 'data-k', function (v) { knobs = v; });
+    pick('s601Bits', 'data-b', function (v) { bits = v; });
+    memory();
+
+    var CUTS = {
+        slices: { hops: 96, link: 'Direct links', say: 'The slices of a layer hold parts of the same calculation, so they must trade numbers <strong>at every layer</strong>: 96 times in one pass. That only works where the links are direct, between the GPUs of one server.' },
+        blocks: { hops: 1, link: 'Cluster network', say: 'A block of layers finishes its part before it hands over. The numbers cross between the two servers <strong>once per pass</strong>, over the cluster network. Inside each server the layers are still sliced, as before.' }
+    };
+    var cut = 'slices';
+    function cuts() {
+        var c = CUTS[cut];
+        document.querySelectorAll('#s601Cut button').forEach(function (b) { var on = b.getAttribute('data-c') === cut; b.classList.toggle('active', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); });
+        document.getElementById('s601Hops').textContent = c.hops;
+        document.getElementById('s601HopsAll').textContent = (c.hops * 650).toLocaleString('en-US');
+        document.getElementById('s601Link').textContent = c.link;
+        var o = document.getElementById('s601CutOut');
+        o.style.setProperty('--tone', 'var(--stage-accent)');
+        o.innerHTML = '<h4>' + (cut === 'slices' ? 'Slices trade at every layer' : 'Blocks hand over once per pass') + '</h4><p>' + c.say + '</p><p>Slices inside a server, blocks of layers across servers. Every hop costs time.</p>';
+    }
+    document.querySelectorAll('#s601Cut button').forEach(function (b) { b.onclick = function () { cut = b.getAttribute('data-c'); cuts(); }; });
+    cuts();
+})();
+</script>
+{% endblock %}

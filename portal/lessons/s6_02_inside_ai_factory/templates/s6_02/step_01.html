@@ -1,0 +1,120 @@
+{% extends "lesson_base.html" %}
+{% block content %}
+<link rel="stylesheet" href="/static/lecture_assets/stage6.css">
+<style>
+.s602-tower { display: grid; gap: 3px; }
+.s602-floor { display: grid; grid-template-columns: 30px minmax(0, 1fr) minmax(0, auto); gap: 10px; align-items: center; width: 100%; padding: 9px 12px; border: 1px solid var(--border); border-radius: 5px; background: var(--card-subtle); color: var(--text); font: inherit; font-size: 14px; text-align: left; cursor: pointer; transition: background 0.15s, border-color 0.15s; }
+.s602-floor:first-child { border-radius: 16px 16px 5px 5px; }
+.s602-floor:hover { background: var(--card-hover); }
+.s602-floor:focus-visible { outline: 2px solid var(--stage-accent); outline-offset: 2px; }
+.s602-floor .n { color: var(--text-faint); font-variant-numeric: tabular-nums; font-size: 12.5px; font-weight: 600; }
+.s602-floor .w { display: grid; grid-auto-flow: column; gap: 4px; }
+.s602-floor .w i { width: 7px; height: 11px; border-radius: 1.5px; background: color-mix(in srgb, var(--text-faint) 32%, transparent); }
+.s602-floor.below .w i { background: color-mix(in srgb, var(--stage-accent) 45%, transparent); }
+.s602-floor.active { border-color: var(--stage-accent); background: color-mix(in srgb, var(--stage-accent) 13%, transparent); }
+.s602-floor.active .w i { background: var(--stage-accent); }
+.s602-floor.hit { border-color: var(--green); background: color-mix(in srgb, var(--green) 12%, transparent); }
+.s602-floor.miss { border-color: var(--red); background: color-mix(in srgb, var(--red) 10%, transparent); }
+.s602-end { display: flex; justify-content: center; gap: 8px; align-items: center; padding: 7px; font-size: 13px; color: var(--text-dim); }
+.s602-end svg { color: var(--stage-accent); }
+</style>
+
+<div class="card">
+    <h3>Read the factory from the basement up</h3>
+    <p>An AI factory is a data centre whose product is tokens. Think of it as a building with ten floors. Electricity comes in at the bottom, and tokens leave at the top. Every floor between them helps to turn one into the other. Click a floor, or use the buttons.</p>
+    <div class="s6k-split s6k-gap">
+        <div>
+            <div class="s602-end"><svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M7 13V2M3 6l4-4 4 4"/></svg>Tokens leave</div>
+            <div class="s602-tower" id="s602-tower" role="group" aria-label="The ten floors, top to bottom">
+                {% for f in [(10,"The user"),(9,"Model"),(8,"Software"),(7,"Networking"),(6,"Storage"),(5,"Servers"),(4,"Cooling"),(3,"Building"),(2,"Delivery"),(1,"Generation")] %}
+                <button type="button" class="s602-floor" data-f="{{ f[0] }}"><span class="n">{{ '%02d' % f[0] }}</span><span>{{ f[1] }}</span><span class="w" aria-hidden="true">{% for i in range(6) %}<i></i>{% endfor %}</span></button>
+                {% endfor %}
+            </div>
+            <div class="s602-end"><svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M7 13V2M3 6l4-4 4 4"/></svg>Electricity comes in</div>
+        </div>
+        <div>
+            <div class="s6k-row">
+                <button type="button" class="btn btn-primary btn-sm" id="s602-up">Up one floor</button>
+                <button type="button" class="btn btn-sm" id="s602-down">Down</button>
+            </div>
+            <div class="s6k-out" id="s602-f-out" aria-live="polite"></div>
+            <div class="s6k-gap">
+                <p class="s6k-kicker">Share of the bill for one gigawatt</p>
+                <div class="s6k-bars"><div class="s6k-bar"><span id="s602-f-l"></span><span class="s6k-track"><i class="s6k-fill" id="s602-f-b"></i></span><span class="s6k-val" id="s602-f-v"></span></div></div>
+                <p class="s6k-note s6k-gap" id="s602-f-n"></p>
+            </div>
+        </div>
+    </div>
+    <p class="s6k-src">Shares: Bernstein's estimate for one gigawatt of AI capacity, November 2025, about 35 billion dollars, all approximate. How we placed the lines of that bill on the floors is our reading. The next step opens the whole bill.</p>
+</div>
+
+<div class="card">
+    <h3>Find the floor</h3>
+    <p>Now the other way round. Read the part, then click its floor in this list. Nine parts, in mixed order.</p>
+    <div class="s6k-out" id="s602-q" aria-live="polite"></div>
+    <div class="s6k-grid s6k-tight s6k-gap" id="s602-picks">
+        {% for f in ["Generation","Delivery","Building","Cooling","Servers","Storage","Networking","Software","Model"] %}
+        <button type="button" class="s602-floor" data-p="{{ loop.index }}" style="grid-template-columns:22px 1fr;"><span class="n">{{ loop.index }}</span><span>{{ f }}</span></button>
+        {% endfor %}
+    </div>
+    <div class="s6k-row s6k-gap"><button type="button" class="btn btn-primary btn-sm" id="s602-next" disabled>Next part</button><span class="s6k-note" id="s602-score"></span></div>
+</div>
+{% endblock %}
+
+{% block security %}
+<div class="security-callout">
+    <strong>Security view:</strong> Every floor can stop the tokens. An attack on the cooling or the power stops the factory as surely as an attack on the software. When you assess an AI factory, ask who can reach each floor over the network, not only who can reach the model.
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function(){
+    var $ = function(id){ return document.getElementById('s602-' + id); };
+    var F = [null,
+        ['Generation', 'Power plants, turbines and reactors that feed the site.', 0, 'not listed', 'The bill has no line for the power plant itself.'],
+        ['Delivery', 'Substations and switchgear. They step the voltage down until the building can use it.', 33, 'about a third', 'This is the line "power gear": generators, transformers, switchgear and UPS, the units that bridge a short power failure. It is the second largest line.'],
+        ['Building', 'The shell, the physical security and the floor space.', 0, 'no figure', 'The source gives no figure for the shell.'],
+        ['Cooling', 'Almost every watt that goes in comes back out as heat. This floor carries it away.', 4, '4%', 'Small on the bill. But without liquid cooling, today\'s top racks do not run.'],
+        ['Servers', 'The racks of GPUs that do the arithmetic, with their host processors, the CPUs.', 42, '42%', 'Our sum: 39% for the GPUs plus 3% for the CPUs. The largest floor of the bill.'],
+        ['Storage', 'The model weights and the data, when nobody is using them. Weights are the numbers a model learned in training.', 1.5, '1 to 1.5%', 'One of the smallest lines.'],
+        ['Networking', 'Fibre and switches that keep thousands of chips in step.', 13, '13%', 'Switches, network cards and copper cable. Less than half of the power gear.'],
+        ['Software', 'It queues the requests, puts them into batches and schedules the work.', 0, 'not listed', 'The bill counts equipment, not this software.'],
+        ['Model', 'It writes the reply, one token at a time.', 0, 'not listed', 'Training a model is a cost too, but it is not part of this bill.'],
+        ['The user', 'You, on the roof. You send a question and tokens come back.', 0, 'you pay', 'From here the money flows back down. Step 7 shows how the meter counts.']
+    ];
+    var cur = 1, tower = document.querySelectorAll('#s602-tower .s602-floor');
+    function show(f, focus){
+        cur = Math.max(1, Math.min(10, f)); var d = F[cur];
+        tower.forEach(function(b){ var k = +b.dataset.f; b.classList.toggle('active', k === cur); b.classList.toggle('below', k < cur); b.setAttribute('aria-pressed', k === cur); if (focus && k === cur) b.focus(); });
+        $('f-out').innerHTML = '<h4>Floor ' + cur + ': ' + d[0] + '</h4><p>' + d[1] + '</p>';
+        $('f-l').textContent = d[0]; $('f-b').style.setProperty('--w', d[2] + '%'); $('f-v').textContent = d[3]; $('f-n').textContent = d[4];
+        $('up').disabled = cur === 10; $('down').disabled = cur === 1;
+    }
+    tower.forEach(function(b){ b.addEventListener('click', function(){ show(+b.dataset.f); }); });
+    $('tower').addEventListener('keydown', function(e){ if (e.key === 'ArrowUp' || e.key === 'ArrowDown') { e.preventDefault(); show(cur + (e.key === 'ArrowUp' ? 1 : -1), true); } });
+    $('up').addEventListener('click', function(){ show(cur + 1); }); $('down').addEventListener('click', function(){ show(cur - 1); });
+    show(1);
+
+    var Q = [['Model weights that wait on a drive', 6], ['A reactor that feeds the site', 1], ['The program that puts many requests into one batch', 8], ['A cabinet with 72 GPUs', 5], ['A substation that lowers the voltage', 2], ['The part that writes the reply', 9], ['A loop of water that takes the heat away', 4], ['Fibre between two rows of chips', 7], ['The walls and the floor space', 3]];
+    var qi = 0, right = 0, tried = false, solved = false, picks = document.querySelectorAll('#s602-picks .s602-floor');
+    function ask(){
+        tried = solved = false; $('next').disabled = true; $('next').textContent = 'Next part';
+        picks.forEach(function(b){ b.classList.remove('hit', 'miss'); });
+        $('q').style.removeProperty('--tone');
+        $('q').innerHTML = '<h4>' + Q[qi][0] + '</h4><p>Which floor?</p>';
+        $('score').textContent = 'Part ' + (qi + 1) + ' of ' + Q.length + ', ' + right + ' right at the first try';
+    }
+    picks.forEach(function(b){ b.addEventListener('click', function(){
+        if (solved) return; var k = +b.dataset.p, ok = k === Q[qi][1];
+        b.classList.add(ok ? 'hit' : 'miss'); $('q').style.setProperty('--tone', ok ? 'var(--green)' : 'var(--red)');
+        if (ok) { solved = true; if (!tried) right++; $('next').disabled = false; if (qi === Q.length - 1) $('next').textContent = 'Start again'; }
+        tried = true;
+        $('q').innerHTML = '<h4>' + Q[qi][0] + '</h4><p>' + (ok ? 'Yes, floor ' + k + '. ' + F[k][1] : 'Not floor ' + k + '. ' + F[k][0] + ' is: ' + F[k][1] + ' Try another floor.') + '</p>';
+        $('score').textContent = 'Part ' + (qi + 1) + ' of ' + Q.length + ', ' + right + ' right at the first try';
+    }); });
+    $('next').addEventListener('click', function(){ if (qi === Q.length - 1) { qi = 0; right = 0; } else qi++; ask(); });
+    ask();
+})();
+</script>
+{% endblock %}

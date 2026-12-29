@@ -136,6 +136,27 @@ STAGES = [
              "icon": "lesson-positioning"},
         ],
     },
+    {
+        "id": "s6",
+        "num": 6,
+        "title": "AI Factories",
+        "desc": "How tokens are made at scale, and how the factory is protected",
+        "tier": "AI Ninja",
+        "lessons": [
+            {"id": "s6_01", "num": 1, "title": "The Token Machine",
+             "desc": "A language model as a machine of tubes and knobs, in ten stages",
+             "folder": "s6_01_token_machine", "has_app": True, "minutes": 45,
+             "icon": "lesson-token-machine"},
+            {"id": "s6_02", "num": 2, "title": "Inside the AI Factory",
+             "desc": "From the power plant to the token: the building, the request, the bill",
+             "folder": "s6_02_inside_ai_factory", "has_app": True, "minutes": 60,
+             "icon": "lesson-factory"},
+            {"id": "s6_03", "num": 3, "title": "Protecting the AI Factory",
+             "desc": "Why the firewall moved onto the network card",
+             "folder": "s6_03_protecting_ai_factory", "has_app": True, "minutes": 60,
+             "icon": "lesson-dpu"},
+        ],
+    },
 ]
 
 

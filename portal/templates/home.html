@@ -1,58 +1,18 @@
 {% extends "portal_base.html" %}
 {% block title %}AI Ninja Program — Training Portal{% endblock %}
-{% from "icons.html" import brand_logo, stage_icon_s1, stage_icon_s2, stage_icon_s3, stage_icon_s4, stage_icon_s5, lesson_icon %}
+{% from "icons.html" import brand_logo, lesson_icon %}
 
 {% macro fmt_time(mins) %}{% if mins >= 60 %}~{{ (mins / 60) | round(1) }} hrs{% else %}~{{ mins }} min{% endif %}{% endmacro %}
 
-{# Map stage id to its icon macro — used by the cards view. #}
-{% set stage_icons = {"s1": stage_icon_s1, "s2": stage_icon_s2, "s3": stage_icon_s3, "s4": stage_icon_s4, "s5": stage_icon_s5} %}
+{# The band of a stage lives in _stage_band.html, shared with the page of a single stage. #}
+{% from "_stage_band.html" import stage_band, stage_progress_script with context %}
 
-{# ── Stage card (default cards view) ──────────────────────────────────── #}
-{% macro stage_card(stage) %}
-<div class="stage-card {{ stage.id }}">
-    <div class="stage-card-glow {{ stage.id }}"></div>
-    <button class="stage-reset-btn {{ stage.id }}"
-            onclick="resetStageProgress('{{ stage.title }}', '{{ stage.lessons | map(attribute='id') | join(',') }}', event)"
-            title="Reset progress for {{ stage.title }}"
-            aria-label="Reset progress for {{ stage.title }}">&#8634;</button>
-    <div class="stage-header">
-        <div class="stage-icon-wrap {{ stage.id }}">{{ stage_icons[stage.id](32) }}</div>
-        <div class="stage-info">
-            <h2>{{ stage.title }}</h2>
-            <p>{{ stage.desc }}</p>
-        </div>
-    </div>
-    <span class="tier-badge {{ stage.id }}">{{ stage.tier }} &middot; {{ fmt_time(stage.lessons | sum(attribute='minutes')) }}</span>
-    <div class="lesson-cards roadmap-lessons">
-        {% for lesson in stage.lessons %}
-        <a href="/lesson/{{ lesson.id }}/"
-           class="lesson-card {{ stage.id }} {{ 'active' if lesson.id in registered else 'gated' }}"
-           {% if lesson.id not in registered %}data-gated="true"{% endif %}>
-            <div class="lesson-num {{ stage.id }}">{{ lesson.num }}</div>
-            <div class="lesson-info">
-                <div class="title">{{ lesson.title }}</div>
-                <div class="desc">{{ lesson.desc }}</div>
-            </div>
-            {% if lesson.icon %}
-            <div class="lesson-card-icon {{ stage.id }}">{{ lesson_icon(lesson.icon, 30) }}</div>
-            {% endif %}
-            {% if lesson.id in registered %}
-            <span class="lesson-badge" id="badge-{{ lesson.id }}"></span>
-            {% else %}
-            <span class="lesson-lock">Soon</span>
-            {% endif %}
-        </a>
-        {% endfor %}
-    </div>
-</div>
-{% endmacro %}
-
-{# ── Neuron cluster (opt-in via admin Display Settings) ──────────────── #}
+{# ── Neuron cluster (a visitor picks it on the settings page) ──────────────── #}
 {# Each stage renders as a glowing neuron node, with lessons as satellite #}
 {# dots radiating outward as dendrite branches. Satellites are positioned #}
 {# by roadmap-mesh-neuron.js and the branches drawn in the SVG layer. #}
 {% macro neuron_cluster(stage, side) %}
-<div class="neuron-cluster {{ stage.id }} {{ side }}" data-stage="{{ stage.id }}">
+<div class="neuron-cluster {{ stage.id }} {{ side }}" id="stage-{{ stage.id }}" data-stage="{{ stage.id }}">
     <button class="stage-reset-btn {{ stage.id }} stage-reset-btn-neuron"
             onclick="resetStageProgress('{{ stage.title }}', '{{ stage.lessons | map(attribute='id') | join(',') }}', event)"
             title="Reset progress for {{ stage.title }}"
@@ -90,50 +50,72 @@
 </div>
 {% endmacro %}
 
-{# View dispatcher. Default to cards; admin can flip to neuron in /admin. #}
+{# The layout. The stage view is the default; a visitor can pick the neuron map on the settings page. #}
 {% set view = home_view | default('cards') %}
 
 {% block scripts %}
 {% if view == 'neuron' %}
 <script src="/static/roadmap-mesh-neuron.js"></script>
-{% else %}
-<script src="/static/roadmap-mesh-cards.js"></script>
 {% endif %}
 {% endblock %}
 
 {% block body %}
-<div class="portal-home">
-    <div class="portal-hero">
-        {# Background — soft aurora + masked dot grid #}
-        <div class="hero-bg" aria-hidden="true">
-            <div class="hero-bg-grid"></div>
-            <div class="hero-bg-aurora"></div>
+{% set n_lessons = stages | map(attribute='lessons') | map('length') | sum %}
+{% set _total = namespace(m=0) %}{% for st in stages %}{% set _total.m = _total.m + (st.lessons | sum(attribute='minutes')) %}{% endfor %}
+<div class="portal-home{% if view != 'neuron' %} hm{% endif %}">
+    <header class="hm-hero">
+        <div class="hm-hero-copy">
+            <p class="hm-eyebrow">
+                <span>Security engineers</span>
+                <span class="hm-eyebrow-arrow" aria-hidden="true"></span>
+                <span>AI-powered security experts</span>
+            </p>
+            <h1 class="hm-title">AI <em>Ninja</em><br>Program</h1>
+            <p class="hm-lede">
+                {{ stages | length }} stages and {{ n_lessons }} lessons, about {{ (_total.m / 60) | round | int }} hours in all.
+                In every lesson you change something yourself and watch what the model does with it.
+            </p>
+
+            <div class="hm-next">
+                <span class="hm-next-label" id="hmNextLabel">Start here</span>
+                <a class="hm-next-link" id="hmContinue" href="/lesson/{{ stages[0].lessons[0].id }}/">
+                    <span class="hm-next-no" id="hmNextNo">1.1</span>
+                    <span class="hm-next-body">
+                        <strong id="hmNextTitle">{{ stages[0].lessons[0].title }}</strong>
+                        <span id="hmNextSub">{{ stages[0].title }} · {{ fmt_time(stages[0].lessons[0].minutes) }}</span>
+                    </span>
+                    <span class="hm-next-go"><span id="hmNextGo">Start</span><i aria-hidden="true"></i></span>
+                </a>
+            </div>
+
+            <ul class="hm-stats" aria-label="Your progress">
+                <li><b><span id="hmStatSteps">0</span><small>/ <span id="hmStatStepsAll">0</span></small></b><span>Steps explored</span></li>
+                <li><b><span id="hmStatLessons">0</span><small>/ {{ n_lessons }}</small></b><span>Lessons completed</span></li>
+                <li><b><span id="hmStatSeals">0</span><small>/ {{ stages | length }}</small></b><span>Stage seals earned</span></li>
+            </ul>
+            <button class="hm-reset hm-reset-all" id="hmResetAll" type="button" hidden
+                    onclick="resetAllProgressFromHome(event)">Reset all progress</button>
         </div>
 
-        <button class="hero-reset-btn"
-                onclick="resetAllProgressFromHome(event)"
-                title="Reset progress for the entire program"
-                aria-label="Reset progress for the entire program">&#8634;</button>
-
-        <h1 class="hero-title">
-            AI <em class="hero-title-italic">Ninja</em> Program
-        </h1>
-
-        <div class="hero-rule" aria-hidden="true">
-            <span class="hero-rule-line"></span>
-            <span class="hero-rule-dot"></span>
-            <span class="hero-rule-line"></span>
+        <div class="hm-hero-side">
+            <div class="hm-ringbox">
+                <svg class="hm-ring" id="hmRing" viewBox="0 0 520 520" role="img" aria-label="Progress through the program, one mark per step"></svg>
+                <div class="hm-ring-center">
+                    <span class="hm-ring-seal" aria-hidden="true">{{ brand_logo(58) }}</span>
+                    <span class="hm-ring-pct"><span id="hmPct">0</span><small>%</small></span>
+                    <span class="hm-ring-sub" id="hmNote">of the program explored</span>
+                </div>
+            </div>
+            <nav class="hm-legend" aria-label="Stages">
+                {% for stage in stages %}
+                <a class="hm-legend-item {{ stage.id }}" href="#stage-{{ stage.id }}" data-legend="{{ stage.id }}">
+                    <span class="hm-seal hm-seal-sm" aria-hidden="true">{{ stage.num }}</span>
+                    <span class="hm-legend-text"><b>{{ stage.title }}</b><span data-legend-count>{{ stage.lessons | length }} lessons</span></span>
+                </a>
+                {% endfor %}
+            </nav>
         </div>
-
-        <p class="tagline">
-            <span class="tagline-from">Security Engineers</span>
-            <span class="tagline-arrow" aria-hidden="true">
-                <span class="tagline-arrow-line"></span>
-                <span class="tagline-arrow-head">&rsaquo;</span>
-            </span>
-            <span class="tagline-to">AI-Powered Security Experts</span>
-        </p>
-    </div>
+    </header>
 
     {% if view == 'neuron' %}
     {# ── Neuron view ─────────────────────────────────────────────────── #}
@@ -154,74 +136,160 @@
         <div class="roadmap-stage" style="animation-delay: 0.48s;">
             {{ neuron_cluster(stages[4], 'left') }}
         </div>
+        {% if stages | length > 5 %}
+        <div class="roadmap-stage" style="animation-delay: 0.60s;">
+            {{ neuron_cluster(stages[5], 'right') }}
+        </div>
+        {% endif %}
     </div>
     {% else %}
-    {# ── Cards view (default) ────────────────────────────────────────── #}
-    <div class="roadmap view-cards">
-        {# Neural-network mesh overlay (drawn by roadmap-mesh-cards.js) #}
-        <svg class="roadmap-mesh" id="roadmap-mesh" aria-hidden="true"></svg>
-        {# Row 1: Stage 1 → Stage 2 #}
-        <div class="roadmap-stage rpos-1" style="animation-delay: 0s;">
-            {{ stage_card(stages[0]) }}
-        </div>
-        <div class="rm-arrow rm-h rm-r rm-1-2"><span class="pulse-dot"></span></div>
-        <div class="roadmap-stage rpos-2" style="animation-delay: 0.12s;">
-            {{ stage_card(stages[1]) }}
-        </div>
-
-        {# Vertical drop: right side, S2 → S3 #}
-        <div class="rm-arrow rm-v rm-2-3"><span class="pulse-dot"></span></div>
-
-        {# Row 2: Stage 4 ← Stage 3 (S3 on right, S4 on left) #}
-        <div class="roadmap-stage rpos-4" style="animation-delay: 0.36s;">
-            {{ stage_card(stages[3]) }}
-        </div>
-        <div class="rm-arrow rm-h rm-l rm-3-4"><span class="pulse-dot"></span></div>
-        <div class="roadmap-stage rpos-3" style="animation-delay: 0.24s;">
-            {{ stage_card(stages[2]) }}
-        </div>
-
-        {# Vertical drop: left side, S4 → S5 #}
-        <div class="rm-arrow rm-v rm-4-5"><span class="pulse-dot"></span></div>
-
-        {# Row 3: Stage 5 #}
-        <div class="roadmap-stage rpos-5" style="animation-delay: 0.48s;">
-            {{ stage_card(stages[4]) }}
-        </div>
+    {# ── Stages (default) ────────────────────────────────────────────── #}
+    <div class="hm-stages">
+        {% for stage in stages %}
+        {{ stage_band(stage) }}
+        {% endfor %}
     </div>
     {% endif %}
 
 </div>
 
+{{ stage_progress_script() }}
 <script>
-    // Completion badges — appended inline next to each visited lesson.
-    // Cards view: "N visited"; neuron view: " · N".
-    try {
-        const visited = JSON.parse(localStorage.getItem('portalProgress') || '{}');
+    // Progress — per lesson, per stage and for the whole program — from what this browser has stored.
+    // Neuron view: " · N" beside the lesson name, as before.
+    (function () {
+        let visited = {}, last = null;
+        try {
+            visited = JSON.parse(localStorage.getItem('portalProgress') || '{}') || {};
+            last = JSON.parse(localStorage.getItem('portalLastVisited') || 'null');
+        } catch (e) {}
         const isNeuron = {{ 'true' if view == 'neuron' else 'false' }};
-        Object.keys(visited).forEach(lessonId => {
-            const badge = document.getElementById('badge-' + lessonId);
-            const steps = visited[lessonId] || [];
-            if (badge && steps.length > 0) {
-                badge.textContent = isNeuron ? (' · ' + steps.length) : (steps.length + ' visited');
-            }
-        });
-    } catch(e) {}
+        const $ = id => document.getElementById(id);
+        const setText = (id, t) => { const el = $(id); if (el) el.textContent = t; };
 
-    // Auto-scroll to the most recently visited lesson on page load.
-    try {
-        const last = JSON.parse(localStorage.getItem('portalLastVisited') || 'null');
-        if (last && last.lessonId) {
-            const badge = document.getElementById('badge-' + last.lessonId);
-            const target = badge && (badge.closest('.lesson-card') || badge.closest('.neuron-satellite'));
-            if (target) {
-                setTimeout(() => {
-                    target.scrollIntoView({ behavior: 'smooth', block: 'center' });
-                    target.classList.add('cmd-highlight');
-                    setTimeout(() => target.classList.remove('cmd-highlight'), 2000);
-                }, 600);
+        {% if view == 'neuron' %}
+        // Neuron map: the page has no stage bands to read, so the same figures come from the list of lessons.
+        function hmReadMap() {
+            const data = [{% for stage in stages %}{ id: {{ stage.id | tojson }}, title: {{ stage.title | tojson }}, lessons: [{% for lesson in stage.lessons %}{ id: {{ lesson.id | tojson }}, no: "{{ stage.num }}.{{ lesson.num }}", title: {{ lesson.title | tojson }}, steps: {{ lesson_steps.get(lesson.id, 0) }} }, {% endfor %}] }, {% endfor %}];
+            let allDone = 0, allTotal = 0, lessonsDone = 0, seals = 0;
+            const stages = data.map(st => {
+                let done = 0, total = 0;
+                const lessons = st.lessons.map(l => {
+                    const seen = new Set((visited[l.id] || []).filter(n => Number.isInteger(n) && n >= 0 && (!l.steps || n < l.steps)));
+                    total += l.steps; done += seen.size;
+                    if (l.steps > 0 && seen.size >= l.steps) lessonsDone++;
+                    const badge = $('badge-' + l.id);
+                    if (badge && seen.size) badge.textContent = ' · ' + seen.size;
+                    return Object.assign({ a: badge ? badge.closest('.neuron-satellite') : null, seen }, l);
+                });
+                allDone += done; allTotal += total;
+                const complete = total > 0 && done >= total;
+                if (complete) seals++;
+                const lg = document.querySelector('[data-legend="' + st.id + '"]');
+                if (lg) {
+                    if (total) lg.querySelector('[data-legend-count]').textContent = done + ' of ' + total + ' steps';
+                    lg.classList.toggle('is-complete', complete);
+                }
+                return { el: $('stage-' + st.id), id: st.id, title: st.title, lessons, done, total };
+            });
+            return { stages, done: allDone, total: allTotal, lessonsDone, seals };
+        }
+        {% endif %}
+        {
+            // 1 and 2. Lessons and stages: read and filled in by the script shared with the stage page.
+            const read = isNeuron ? hmReadMap() : hmReadStages(visited);
+            const stages = read.stages, allDone = read.done, allTotal = read.total, lessonsDone = read.lessonsDone, seals = read.seals;
+            // 3. The figures of the hero.
+            const pct = allTotal ? Math.round(allDone / allTotal * 100) : 0;
+            setText('hmPct', pct);
+            setText('hmStatSteps', allDone); setText('hmStatStepsAll', allTotal);
+            setText('hmStatLessons', lessonsDone); setText('hmStatSeals', seals);
+            if (allDone > 0) $('hmResetAll').hidden = false;
+
+            // 4. The next step: where you left off, or lesson 1.1.
+            const find = id => { for (const st of stages) for (const l of st.lessons) if (l.id === id) return { st, l }; return null; };
+            const hit = last && last.lessonId ? find(last.lessonId) : null;
+            if (hit) {
+                const onQuiz = !Number.isInteger(last.step);
+                $('hmContinue').href = '/lesson/' + hit.l.id + (onQuiz ? '/quiz' : '/step/' + last.step);
+                setText('hmNextLabel', 'Continue where you left off');
+                setText('hmNextNo', hit.l.no);
+                setText('hmNextTitle', hit.l.title);
+                setText('hmNextSub', hit.st.title + ' · ' + (onQuiz ? 'the quiz' : 'step ' + (last.step + 1) + (hit.l.steps ? ' of ' + hit.l.steps : '')));
+                setText('hmNextGo', 'Continue');
+                if (hit.l.a) hit.l.a.classList.add('is-current');
+                const flag = hit.l.a && hit.l.a.querySelector('[data-lesson-flag]');
+                if (flag && !hit.l.a.classList.contains('is-done')) { flag.textContent = 'You are here'; flag.hidden = false; }
+            }
+
+            // 5. The ring: one mark per step, in the colour of its stage; one arc per stage.
+            const ring = $('hmRing');
+            if (ring && allTotal) {
+                const NS = 'http://www.w3.org/2000/svg', C = 260;
+                const GAP_STAGE = 7, GAP_LESSON = 1.6;            // degrees
+                const nLessons = stages.reduce((n, st) => n + st.lessons.filter(l => l.steps).length, 0);
+                const unit = (360 - stages.length * GAP_STAGE - (nLessons - stages.length) * GAP_LESSON) / allTotal;
+                const pt = (r, deg) => { const a = (deg - 90) * Math.PI / 180; return [C + r * Math.cos(a), C + r * Math.sin(a)]; };
+                const arc = (r, a0, a1) => { const p = pt(r, a0), q = pt(r, a1); return 'M' + p[0].toFixed(2) + ' ' + p[1].toFixed(2) + 'A' + r + ' ' + r + ' 0 ' + (a1 - a0 > 180 ? 1 : 0) + ' 1 ' + q[0].toFixed(2) + ' ' + q[1].toFixed(2); };
+                const add = (parent, tag, attrs) => { const el = document.createElementNS(NS, tag); for (const k in attrs) el.setAttribute(k, attrs[k]); parent.appendChild(el); return el; };
+                let deg = GAP_STAGE / 2;
+                stages.forEach(st => {
+                    if (!st.total) return;
+                    const g = add(ring, 'g', { class: st.id });
+                    const start = deg;
+                    st.lessons.forEach((l, i) => {
+                        if (!l.steps) return;
+                        for (let k = 0; k < l.steps; k++) {
+                            const mid = deg + unit / 2, p = pt(238, mid), q = pt(l.seen.has(k) ? 256 : 250, mid);
+                            add(g, 'line', { x1: p[0].toFixed(2), y1: p[1].toFixed(2), x2: q[0].toFixed(2), y2: q[1].toFixed(2), class: 'hm-ring-tick' + (l.seen.has(k) ? ' on' : '') });
+                            deg += unit;
+                        }
+                        deg += GAP_LESSON;
+                    });
+                    const end = deg - GAP_LESSON;
+                    add(g, 'path', { d: arc(214, start, end), class: 'hm-ring-track' });
+                    const fill = add(g, 'path', { d: arc(214, start, end), class: 'hm-ring-fill', pathLength: 100, 'stroke-dasharray': '0 100' });
+                    const share = st.done / st.total * 100;
+                    if (share > 0) requestAnimationFrame(() => requestAnimationFrame(() => fill.setAttribute('stroke-dasharray', share.toFixed(2) + ' 100')));
+                    else fill.remove();
+                    add(g, 'title', {}).textContent = st.title + ': ' + st.done + ' of ' + st.total + ' steps';
+                    deg = end + GAP_STAGE;
+                });
             }
         }
-    } catch(e) {}
+
+        // The stage tiles of the top bar: here they scroll to the stage, and the one in view is marked.
+        {
+            const tiles = [...document.querySelectorAll('[data-nav-stage]')];
+            tiles.forEach(a => a.addEventListener('click', e => {
+                const band = $('stage-' + a.dataset.navStage);
+                if (!band) return;
+                e.preventDefault();
+                band.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                history.replaceState(null, '', '#stage-' + a.dataset.navStage);
+            }));
+            if ('IntersectionObserver' in window) {
+                const io = new IntersectionObserver(entries => entries.forEach(en => {
+                    const tile = tiles.find(a => 'stage-' + a.dataset.navStage === en.target.id);
+                    if (tile) tile.classList.toggle('is-here', en.isIntersecting);
+                }), { rootMargin: '-30% 0px -55% 0px' });
+                document.querySelectorAll('.hm-stage, .neuron-cluster').forEach(b => io.observe(b));
+            }
+        }
+        // Bring the lesson you were in last into view, gently, when you come back to this page.
+        try {
+            if (last && last.lessonId && !location.hash) {
+                const badge = $('badge-' + last.lessonId);
+                const target = badge && (badge.closest('.hm-lesson') || badge.closest('.neuron-satellite'));
+                if (target && isNeuron) {
+                    setTimeout(() => {
+                        target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                        target.classList.add('cmd-highlight');
+                        setTimeout(() => target.classList.remove('cmd-highlight'), 2000);
+                    }, 600);
+                }
+            }
+        } catch (e) {}
+    })();
 </script>
 {% endblock %}

@@ -1,0 +1,125 @@
+{# The band of one stage, and the script that fills in its progress. Used by the home page and by the page of a single stage. #}
+{# Import it "with context": the band reads `registered` and `lesson_steps` from the page that shows it.                        #}
+{% from "icons.html" import lesson_icon %}
+
+{% macro fmt_time(mins) %}{% if mins >= 60 %}~{{ (mins / 60) | round(1) }} hrs{% else %}~{{ mins }} min{% endif %}{% endmacro %}
+
+{# ── Stage (default view) ─────────────────────────────────────────────── #}
+{# The seal (the number of the stage, as on a stamp) stays in view while you scroll through the stage.    #}
+{# The progress numbers are filled in by the script at the end of this file. #}
+{% macro stage_band(stage) %}
+{% set ids = stage.lessons | map(attribute='id') | join(',') %}
+<section class="hm-stage {{ stage.id }}" id="stage-{{ stage.id }}" data-stage="{{ stage.id }}" data-title="{{ stage.title }}" aria-labelledby="hm-{{ stage.id }}-title">
+    <div class="hm-stage-mark" aria-hidden="true">
+        <span class="hm-seal">{{ stage.num }}</span>
+    </div>
+    <div class="hm-stage-main">
+        <header class="hm-stage-head">
+            <div class="hm-stage-intro">
+                <p class="hm-stage-kicker">
+                    <span class="hm-stage-no">Stage {{ stage.num }}</span>
+                    <span class="hm-stage-tier">{{ stage.tier }}</span>
+                </p>
+                <h2 id="hm-{{ stage.id }}-title">{{ stage.title }}</h2>
+                <p class="hm-stage-desc">{{ stage.desc }}</p>
+            </div>
+            <div class="hm-stage-prog">
+                <p class="hm-stage-count"><b data-stage-done>0</b><span data-stage-total>{{ stage.lessons | length }} lessons</span></p>
+                <div class="hm-meter" role="img" aria-label="Progress in {{ stage.title }}">
+                    <span class="hm-meter-fill" data-stage-fill></span>
+                </div>
+                <p class="hm-stage-facts">
+                    <span>{{ stage.lessons | length }} lessons</span>
+                    <span>{{ fmt_time(stage.lessons | sum(attribute='minutes')) }}</span>
+                    <button class="hm-reset" type="button" data-stage-reset hidden
+                            onclick="resetStageProgress('{{ stage.title }}', '{{ ids }}', event)"
+                            title="Reset progress for {{ stage.title }}">Reset</button>
+                </p>
+            </div>
+        </header>
+        <div class="hm-lessons">
+            {% for lesson in stage.lessons %}
+            {% set open = lesson.id in registered %}
+            <a href="{% if open %}/lesson/{{ lesson.id }}/{% else %}#{% endif %}"
+               class="hm-lesson {{ 'is-open' if open else 'is-soon' }}"
+               data-lesson="{{ lesson.id }}" data-no="{{ stage.num }}.{{ lesson.num }}" data-title="{{ lesson.title }}"
+               data-minutes="{{ lesson.minutes }}"
+               data-steps="{{ lesson_steps.get(lesson.id, 0) if lesson_steps is defined else 0 }}"
+               {% if not open %}data-gated="true" aria-disabled="true" tabindex="-1"{% endif %}>
+                <span class="hm-lesson-art" aria-hidden="true">
+                    <span class="hm-lesson-no">{{ stage.num }}.{{ lesson.num }}</span>
+                    <span class="hm-lesson-flag" data-lesson-flag hidden></span>
+                    {% if lesson.icon %}<span class="hm-lesson-icon">{{ lesson_icon(lesson.icon, 56) }}</span>{% endif %}
+                </span>
+                <span class="hm-lesson-body">
+                    <span class="hm-lesson-title">{{ lesson.title }}</span>
+                    <span class="hm-lesson-desc">{{ lesson.desc }}</span>
+                </span>
+                <span class="hm-lesson-foot">
+                    <span class="hm-lesson-bar"><span data-lesson-fill></span></span>
+                    {% if open %}
+                    <span class="hm-lesson-state" id="badge-{{ lesson.id }}">{{ fmt_time(lesson.minutes) }}</span>
+                    {% else %}
+                    <span class="hm-lesson-state">Soon</span>
+                    {% endif %}
+                </span>
+            </a>
+            {% endfor %}
+        </div>
+    </div>
+</section>
+{% endmacro %}
+
+{# Reads every stage band on the page and fills in its numbers from what this browser has stored. #}
+{# Returns the stages and the totals, so the home page can draw its ring from the same figures.   #}
+{% macro stage_progress_script() %}
+<script>
+    function hmReadStages(visited) {
+        const $ = id => document.getElementById(id);
+        // 1. Read the page: every stage, its lessons, and which steps were seen.
+        const stages = [...document.querySelectorAll('.hm-stage')].map(el => ({
+            el, id: el.dataset.stage, title: el.dataset.title,
+            lessons: [...el.querySelectorAll('.hm-lesson')].map(a => {
+                const steps = parseInt(a.dataset.steps, 10) || 0;
+                const seen = new Set((visited[a.dataset.lesson] || []).filter(n => Number.isInteger(n) && n >= 0 && (!steps || n < steps)));
+                return { a, id: a.dataset.lesson, no: a.dataset.no, title: a.dataset.title, steps, seen };
+            })
+        }));
+        let allDone = 0, allTotal = 0, lessonsDone = 0, seals = 0;
+
+        // 2. Lessons and stages.
+        stages.forEach(st => {
+            let done = 0, total = 0;
+            st.lessons.forEach(l => {
+                total += l.steps; done += l.seen.size;
+                if (!l.seen.size) return;
+                const complete = l.steps > 0 && l.seen.size >= l.steps;
+                if (complete) lessonsDone++;
+                l.a.classList.add(complete ? 'is-done' : 'is-started');
+                const fill = l.a.querySelector('[data-lesson-fill]');
+                if (fill) fill.style.width = (l.steps ? Math.round(l.seen.size / l.steps * 100) : 100) + '%';
+                const state = $('badge-' + l.id);
+                if (state) state.textContent = complete ? 'Completed' : (l.steps ? l.seen.size + ' of ' + l.steps + ' steps' : l.seen.size + ' steps seen');
+                const flag = l.a.querySelector('[data-lesson-flag]');
+                if (flag && complete) { flag.textContent = 'Done'; flag.hidden = false; }
+            });
+            st.done = done; st.total = total;
+            allDone += done; allTotal += total;
+            const complete = total > 0 && done >= total;
+            if (complete) { seals++; st.el.classList.add('is-complete'); }
+            if (done) st.el.classList.add('is-started');
+            const q = s => st.el.querySelector(s);
+            if (q('[data-stage-fill]')) q('[data-stage-fill]').style.width = (total ? Math.round(done / total * 100) : 0) + '%';
+            if (total) { q('[data-stage-done]').textContent = done; q('[data-stage-total]').textContent = '/ ' + total + ' steps'; }
+            else { q('[data-stage-done]').textContent = st.lessons.length; q('[data-stage-total]').textContent = 'lessons'; }
+            if (done && q('[data-stage-reset]')) q('[data-stage-reset]').hidden = false;
+            const lg = document.querySelector('[data-legend="' + st.id + '"]');
+            if (lg) {
+                if (total) lg.querySelector('[data-legend-count]').textContent = done + ' of ' + total + ' steps';
+                lg.classList.toggle('is-complete', complete);
+            }
+        });
+        return { stages, done: allDone, total: allTotal, lessonsDone, seals };
+    }
+</script>
+{% endmacro %}

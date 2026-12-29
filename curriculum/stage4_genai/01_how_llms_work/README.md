@@ -133,10 +133,11 @@ Work through the exercises in order, because each one builds on the previous.
 | 2 | [Embeddings](2_embeddings/lecture.md)     | [Lab](2_embeddings/handson.md)   | [Script](2_embeddings/solution_embeddings.py)     | Turn tokens into vectors and measure how close they are       |
 | 3 | [Attention](3_attention/lecture.md)       | [Lab](3_attention/handson.md)    | [Script](3_attention/solution_attention.py)       | Read attention weights and compute a context vector from them |
 
-Three more lectures have no lab:
+Four more lectures have no lab:
 
 - [Next-token prediction](0_next_token_prediction/lecture.md): the loop that every LLM runs, step by step. Read it first.
 - [Pretraining](4_pretraining/lecture.md): how the weights get made. Read it after exercise 3.
+- [Types of LLMs](6_types_of_llms/lecture.md): mixture of experts, five other types, and how to choose. Read it after pretraining.
 - [LLMs vs classic ML](5_llms_vs_classic_ml/lecture.md): when to use which. Read it last.
 
 For each exercise, read the lecture, work through the lab, then compare your file with the solution script.

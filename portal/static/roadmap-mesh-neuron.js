@@ -29,6 +29,7 @@
         { source: 's2', target: 's3' },
         { source: 's3', target: 's4' },
         { source: 's4', target: 's5' },
+        { source: 's5', target: 's6' },
     ];
 
     function svgEl(tag, attrs) {

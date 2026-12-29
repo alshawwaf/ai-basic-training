@@ -1,0 +1,70 @@
+{# The bar at the top of every page: the mark, one tile per stage, your progress, the theme switch.           #}
+{# Import it "with context": it reads `nav_stages` (set for every template in app.py).                        #}
+{# current: the id of the stage this page belongs to, or ''. menu: true where the page has the progress menu. #}
+{% from "icons.html" import brand_logo %}
+
+{% macro topbar(current='', menu=false, user_pill=false) %}
+<nav class="top-nav" aria-label="Program">
+    <a href="/" class="nav-brand" title="AI Ninja Program: all stages">
+        {{ brand_logo(36) }}
+        <span class="nav-wordmark"><span class="nav-wm-name">AI <em>Ninja</em></span><span class="nav-wm-sub">Program</span></span>
+    </a>
+
+    <div class="nav-stages" role="list" aria-label="Stages">
+        {% for st in nav_stages %}
+        <a role="listitem" class="nav-stage {{ st.id }}{% if st.id == current %} is-here{% endif %}" href="/stage/{{ st.id }}"
+           data-nav-stage="{{ st.id }}" data-lessons='{{ st.lessons | tojson }}'
+           title="Stage {{ st.num }}: {{ st.title }}"{% if st.id == current %} aria-current="true"{% endif %}>
+            <span class="nav-stage-no">{{ st.num }}</span>
+            <span class="nav-stage-name">{{ st.title }}</span>
+        </a>
+        {% endfor %}
+    </div>
+
+    <div class="top-controls">
+        {% if user_pill %}<span class="user-pill" id="userPill" style="display:none" onclick="showUserMenu(event)" title="Signed in"></span>{% endif %}
+        {% if menu %}
+        <button class="nav-progress" id="navProgress" type="button" onclick="toggleCommandMenu(event)" aria-haspopup="true" title="Your progress and bookmarks">
+        {% else %}
+        <a class="nav-progress" id="navProgress" href="/" title="Your progress: back to all stages">
+        {% endif %}
+            <svg viewBox="0 0 36 36" aria-hidden="true">
+                <circle class="nav-progress-track" cx="18" cy="18" r="14"/>
+                <circle class="nav-progress-fill" id="navProgressFill" cx="18" cy="18" r="14" pathLength="100" stroke-dasharray="0 100"/>
+            </svg>
+            <span class="nav-progress-text"><b id="navProgressPct">0%</b><span>explored</span></span>
+        {% if menu %}</button>{% else %}</a>{% endif %}
+        <a class="theme-toggle nav-settings" href="/settings" aria-label="Settings" title="Settings"{% if request.path == '/settings' %} aria-current="page"{% endif %}>
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.8l1.6 2.5 2.9-.6.9 2.8 2.8.9-.6 2.9 2.5 1.6-2.5 1.6.6 2.9-2.8.9-.9 2.8-2.9-.6-1.6 2.5-1.6-2.5-2.9.6-.9-2.8-2.8-.9.6-2.9L1.9 12.9l2.5-1.6-.6-2.9 2.8-.9.9-2.8 2.9.6z" transform="translate(.1 -.45)"/></svg>
+        </a>
+        <button class="theme-toggle" onclick="toggleTheme()" aria-label="Switch between dark and light" title="Dark or light">
+            <span class="icon-sun"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6"/></svg></span>
+            <span class="icon-moon"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.2A8 8 0 0 1 9.8 4a8 8 0 1 0 10.2 10.2Z"/></svg></span>
+        </button>
+    </div>
+</nav>
+<script>
+    // The stage tiles fill with the share of their steps you have seen; the small ring shows the whole program.
+    (function () {
+        let visited = {};
+        try { visited = JSON.parse(localStorage.getItem('portalProgress') || '{}') || {}; } catch (e) {}
+        let done = 0, total = 0;
+        document.querySelectorAll('[data-nav-stage]').forEach(function (a) {
+            let d = 0, t = 0, lessons = {};
+            try { lessons = JSON.parse(a.dataset.lessons || '{}'); } catch (e) {}
+            Object.keys(lessons).forEach(function (id) {
+                const steps = lessons[id];
+                t += steps;
+                d += (visited[id] || []).filter(function (n, i, all) { return Number.isInteger(n) && n >= 0 && n < steps && all.indexOf(n) === i; }).length;
+            });
+            done += d; total += t;
+            a.style.setProperty('--p', (t ? Math.round(d / t * 100) : 0) + '%');
+            if (t && d >= t) a.classList.add('is-complete');
+            if (t) a.title += ' (' + d + ' of ' + t + ' steps)';
+        });
+        const pct = total ? Math.round(done / total * 100) : 0;
+        document.getElementById('navProgressPct').textContent = pct + '%';
+        document.getElementById('navProgressFill').setAttribute('stroke-dasharray', pct + ' 100');
+    })();
+</script>
+{% endmacro %}

@@ -6,18 +6,18 @@
 
     <div class="info-box blue" style="margin-bottom:16px;">
         <strong>Sample prompt:</strong>
-        <span style="font-family:'Space Mono',monospace; font-size:13px;" id="sample-prompt">
+        <span style="font-family:var(--font-mono); font-size:13px;" id="sample-prompt">
             "Hi Claude, please review this code: def auth(user, pwd='EXAMPLE-PASSWORD'): api_key = 'sk-EXAMPLE-NOT-A-KEY'"
         </span>
     </div>
 
     <div style="display:grid; grid-template-columns:repeat(3, 1fr); gap:10px; margin-bottom:20px;">
-        <button class="btn" onclick="applyAction('allow')" id="btn-allow" style="background:var(--green);">&#10004; Allow</button>
-        <button class="btn" onclick="applyAction('prevent')" id="btn-prevent" style="background:var(--red);">&#10008; Prevent</button>
-        <button class="btn" onclick="applyAction('redact')" id="btn-redact" style="background:var(--orange);">&#9986; Redact</button>
-        <button class="btn" onclick="applyAction('detect')" id="btn-detect" style="background:var(--cyan);">&#128065; Detect</button>
-        <button class="btn" onclick="applyAction('block')" id="btn-block" style="background:var(--violet);">&#128683; Block</button>
-        <button class="btn" onclick="applyAction('ask')" id="btn-ask" style="background:#6366f1;">&#10067; Ask</button>
+        <button class="btn btn-tone" onclick="applyAction('allow')" id="btn-allow" style="--tone:var(--green);">&#10004; Allow</button>
+        <button class="btn btn-tone" onclick="applyAction('prevent')" id="btn-prevent" style="--tone:var(--red);">&#10008; Prevent</button>
+        <button class="btn btn-tone" onclick="applyAction('redact')" id="btn-redact" style="--tone:var(--orange);">&#9986; Redact</button>
+        <button class="btn btn-tone" onclick="applyAction('detect')" id="btn-detect" style="--tone:var(--cyan);">&#128065; Detect</button>
+        <button class="btn btn-tone" onclick="applyAction('block')" id="btn-block" style="--tone:var(--violet);">&#128683; Block</button>
+        <button class="btn btn-tone" onclick="applyAction('ask')" id="btn-ask" style="--tone:var(--accent);">&#10067; Ask</button>
     </div>
 
     <div id="action-result" style="min-height:120px;"></div>
@@ -56,7 +56,7 @@
             color: 'var(--green)',
             icon: '&#10004;',
             title: 'ALLOWED — Prompt sent as-is',
-            body: `<div style="font-family:'Space Mono',monospace; font-size:13px; padding:12px; background:var(--grid-bg); border-radius:6px; margin:8px 0;">
+            body: `<div style="font-family:var(--font-mono); font-size:13px; padding:12px; background:var(--grid-bg); border-radius:6px; margin:8px 0;">
                 ${originalPrompt}
             </div>
             <div style="color:var(--text-dim); font-size:13px;">The full prompt — including the password and API key — is sent to the AI service. If the service is compromised, retains data, or trains on it, these credentials are exposed.</div>`,
@@ -76,7 +76,7 @@
             color: 'var(--orange)',
             icon: '&#9986;',
             title: 'REDACTED — Sensitive data stripped',
-            body: `<div style="font-family:'Space Mono',monospace; font-size:13px; padding:12px; background:var(--grid-bg); border-radius:6px; margin:8px 0;">
+            body: `<div style="font-family:var(--font-mono); font-size:13px; padding:12px; background:var(--grid-bg); border-radius:6px; margin:8px 0;">
                 Hi Claude, please review this code: def auth(user, pwd='<span style="background:var(--orange); color:#fff; padding:1px 4px; border-radius:3px;">[REDACTED]</span>'): api_key = '<span style="background:var(--orange); color:#fff; padding:1px 4px; border-radius:3px;">[REDACTED]</span>'
             </div>
             <div style="color:var(--text-dim); font-size:13px;">The prompt is sent, but credentials are removed or masked, shown here as [REDACTED]. The user can still get a code review — just without exposing secrets. The AI receives the structure but not the sensitive values.</div>`,
@@ -85,7 +85,7 @@
             color: 'var(--cyan)',
             icon: '&#128065;',
             title: 'DETECTED — Sent but flagged',
-            body: `<div style="font-family:'Space Mono',monospace; font-size:13px; padding:12px; background:var(--grid-bg); border-radius:6px; margin:8px 0;">
+            body: `<div style="font-family:var(--font-mono); font-size:13px; padding:12px; background:var(--grid-bg); border-radius:6px; margin:8px 0;">
                 ${originalPrompt}
             </div>
             <div style="padding:10px; background:rgba(6,182,212,0.08); border-left:4px solid var(--cyan); border-radius:4px; margin:8px 0;">

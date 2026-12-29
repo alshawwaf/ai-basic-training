@@ -1,0 +1,125 @@
+{% extends "lesson_base.html" %}
+{% from "s6_03/_draw.html" import box, tip %}
+{% block content %}
+<link rel="stylesheet" href="/static/lecture_assets/stage6.css">
+<link rel="stylesheet" href="/static/lecture_assets/s6_03-draw.css">
+<div class="card">
+    <h3>Follow each path through one inference service</h3>
+    <p>This is the service from lesson 6.2, seen by a firewall engineer. The prompt is read on a prefill server and the answer is written on a decode server. Pick a path. The drawing shows where it runs, and the panel says what travels on it and who would attack it.</p>
+    <div class="s6k-split s6k-gap">
+        <div class="s63-draw">
+            <svg viewBox="0 0 390 330" role="img" aria-label="An inference service: clients outside; an API gateway, a prefill server, a decode server, a model registry and storage inside the data center network">
+                <rect class="s63-area" x="94" y="6" width="290" height="318" rx="12"/>
+                <text class="s63-sub s63-left" x="106" y="24">Data center network</text>
+                <g class="s63-lane" data-lane="ns">
+                    <path d="M80 158H101"/>{{ tip(108, 158, 'r') }}
+                    <path d="M186 152C200 150 196 128 205 127"/>{{ tip(212, 127, 'r') }}
+                    <path d="M212 208C196 208 200 182 193 180"/>{{ tip(186, 180, 'l') }}
+                    <path d="M108 178H87"/>{{ tip(80, 178, 'l') }}
+                </g>
+                <g class="s63-lane" data-lane="ew">
+                    <path d="M270 150V179"/>{{ tip(270, 186, 'd') }}
+                    <path d="M270 239V259"/>{{ tip(270, 232, 'u') }}{{ tip(270, 266, 'd') }}
+                </g>
+                <g class="s63-lane" data-lane="sc">
+                    <path d="M316 72V97"/>{{ tip(316, 104, 'd') }}
+                    <path d="M360 53H373V209H367"/>{{ tip(360, 209, 'l') }}
+                </g>
+                <g class="s63-lane" data-lane="out">
+                    <path d="M212 222H200V292H39"/>{{ tip(32, 292, 'l') }}
+                </g>
+                {{ box(6, 146, 74, 44, 'Clients') }}
+                {{ box(108, 140, 78, 56, 'API', 'gateway') }}
+                {{ box(212, 34, 148, 38, 'Model registry') }}
+                {{ box(212, 104, 148, 46, 'Prefill server', 'reads the prompt') }}
+                {{ box(212, 186, 148, 46, 'Decode server', 'writes the answer') }}
+                {{ box(212, 266, 148, 38, 'Storage') }}
+                <text class="s63-sub" x="48" y="282">anywhere outside</text>
+            </svg>
+        </div>
+        <div class="s6k-grid s6k-tight" id="s6_03-paths">
+            <button type="button" class="s6k-tile" data-p="ns"><b>North-south</b><small>Clients and the API</small></button>
+            <button type="button" class="s6k-tile" data-p="ew"><b>East-west</b><small>Server to server</small></button>
+            <button type="button" class="s6k-tile" data-p="sc"><b>Model supply chain</b><small>Registry to servers</small></button>
+            <button type="button" class="s6k-tile" data-p="out"><b>Data leaving</b><small>Servers to the outside</small></button>
+        </div>
+    </div>
+    <div class="s6k-out" id="s6_03-path-out" aria-live="polite"></div>
+    <p class="s6k-src">Traffic: NVIDIA NIM for LLMs documentation and NVIDIA Dynamo, accessed 29 November 2026; DistServe, arXiv 2401.09670. Model sizes: Hugging Face model pages, accessed 29 November 2026. Threats: Check Point sk184795 and GitGuardian, "The State of Secrets Sprawl 2026".</p>
+</div>
+
+<div class="card">
+    <h3>Where would you put the firewall?</h3>
+    <p>You must control all four paths. The servers are there to sell GPU work, so their CPU, memory and PCIe bandwidth are the product. Choose a place. Try all three before you decide.</p>
+    <div class="s6k-grid s6k-gap" id="s6_03-places">
+        <button type="button" class="s6k-tile" data-w="edge"><b>At the perimeter only</b><small>A firewall where the network meets the outside</small></button>
+        <button type="button" class="s6k-tile" data-w="agent"><b>As an agent on the GPU server</b><small>Software beside the workload</small></button>
+        <button type="button" class="s6k-tile" data-w="card"><b>On the server's network card</b><small>In the path of the traffic, outside the host</small></button>
+    </div>
+    <div class="s6k-out" id="s6_03-place-out" aria-live="polite"></div>
+    <div class="s6k-row s6k-gap">
+        <button type="button" class="btn btn-primary" id="s6_03-answer" disabled>Show where it went</button>
+        <span class="s6k-note" id="s6_03-tried">0 of 3 places tried</span>
+    </div>
+    <div id="s6_03-final" class="s6k-gap" hidden>
+        <div class="info-box green"><strong>The firewall went onto the network card.</strong> Every server already has one, and the server's traffic with the data center network crosses it. When the card is a small computer of its own, a firewall can run on it: beside the workload, not inside it. The next step opens that card.</div>
+        <p class="s6k-note s6k-gap">Two other ideas come up often. An access list on a switch is not stateful inspection and knows no identity. A mirror port (SPAN) can watch but cannot enforce. Neither one follows a workload that moves.</p>
+    </div>
+    <p class="s6k-src">Reasoning: Check Point sk184795, "Introduction".</p>
+</div>
+{% endblock %}
+
+{% block security %}
+<div class="security-callout">
+    <strong>Direction matters.</strong> A model that is worth millions is stolen by traffic that <em>leaves</em>. A rulebase that only looks at what arrives at the front door has no answer to that.
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+    function el(id) { return document.getElementById('s6_03-' + id); }
+    function mark(box, btn) {
+        box.querySelectorAll('button').forEach(function (b) { b.classList.toggle('active', b === btn); b.setAttribute('aria-pressed', b === btn ? 'true' : 'false'); });
+    }
+    var P = {
+        ns: { tone: 'var(--cyan)', h: 'North-south: the front door', t: 'Clients call an OpenAI-compatible API over HTTPS. The gateway passes the call to a prefill server. The answer streams back from the decode server, token by token.',
+              w: '<strong>Front-door abuse.</strong> Stolen API keys, floods that burn capacity, and prompts written to make the model misbehave. GitGuardian counted over 1.2 million leaked AI-service secrets on public GitHub in 2025.' },
+        ew: { tone: 'var(--violet)', h: 'East-west: server to server', t: 'Prefill and decode often run on different GPUs. So the KV cache, the notes of the prompt, is sent from the prefill server to the decode server over the data center network. It also moves out to storage.',
+              w: '<strong>Lateral movement.</strong> An attacker who owns one server walks to the next one. This traffic never passes the edge of the network.' },
+        sc: { tone: 'var(--green)', h: 'Model supply chain: the weights', t: 'Each new replica pulls the model weights from a registry. Mistral Large is about 245 GB, Llama 3.1 405B about 812 GB, Kimi K2 about 1.03 TB. At 100 gigabits per second: 812 GB &times; 8 = 6,496 gigabits, and 6,496 &divide; 100 = about 65 seconds, again for every replica.',
+              w: '<strong>A poisoned or stolen model.</strong> Changed weights can be pulled in. Or the weights can be carried out.' },
+        out: { tone: 'var(--red)', h: 'Data leaving: egress', t: 'A connection that a server inside opens to somewhere outside. It needs no attack on the front door. It is the path a thief uses once inside.',
+              w: '<strong>Data leaving.</strong> Prompts, answers and weights are carried out. Model theft is traffic that leaves, like any other data theft.' }
+    };
+    el('paths').addEventListener('click', function (e) {
+        var b = e.target.closest('button'); if (!b) return;
+        var p = P[b.dataset.p]; mark(el('paths'), b);
+        document.querySelectorAll('.s63-lane').forEach(function (g) {
+            var on = g.dataset.lane === b.dataset.p;
+            g.classList.toggle('on', on); g.classList.toggle('off', !on);
+            g.style.setProperty('--tone', p.tone);
+        });
+        var o = el('path-out'); o.style.setProperty('--tone', p.tone);
+        o.innerHTML = '<h4>' + p.h + '</h4><p>' + p.t + '</p><p>' + p.w + '</p>';
+    });
+    var W = {
+        edge: { tone: 'var(--red)', h: 'It sees the front door, and only that', a: 'The calls from clients to the API gateway.', c: 'Server-to-server traffic never reaches the edge. The KV cache and an attacker who moves sideways both travel there, and this firewall sees neither.' },
+        agent: { tone: 'var(--red)', h: 'It spends what the customer sells', a: 'It stands next to the workload, on the same machine.', c: 'Every bit of CPU, memory and PCIe bandwidth it uses is taken from the product. It needs a footprint in every tenant workload. And it dies with the host it defends: whoever owns the host owns the agent.' },
+        card: { tone: 'var(--green)', h: 'It sees the server\'s network traffic without using the host', a: 'What enters and leaves the server through this card, including traffic to another server.', c: 'The server needs a card that is a computer itself. And there is a limit to remember: traffic that does not cross the card is not seen. Step 3 shows which traffic that is.' }
+    };
+    var tried = {};
+    el('places').addEventListener('click', function (e) {
+        var b = e.target.closest('button'); if (!b) return;
+        var w = W[b.dataset.w]; mark(el('places'), b); tried[b.dataset.w] = 1;
+        var o = el('place-out'); o.style.setProperty('--tone', w.tone);
+        o.innerHTML = '<h4>' + w.h + '</h4><p><strong>What it sees:</strong> ' + w.a + '</p><p><strong>What it costs:</strong> ' + w.c + '</p>';
+        var n = Object.keys(tried).length;
+        el('tried').textContent = n + ' of 3 places tried';
+        el('answer').disabled = n < 3;
+    });
+    el('answer').addEventListener('click', function () { el('final').hidden = false; });
+    el('paths').querySelector('button').click();
+})();
+</script>
+{% endblock %}

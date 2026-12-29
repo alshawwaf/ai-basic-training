@@ -1,0 +1,156 @@
+{% extends "lesson_base.html" %}
+{% from "s6_03/_draw.html" import box, tip %}
+{% block content %}
+<link rel="stylesheet" href="/static/lecture_assets/stage6.css">
+<link rel="stylesheet" href="/static/lecture_assets/s6_03-draw.css">
+<div class="card">
+    <h3>A DPU is a network card with its own computer</h3>
+    <p>DPU stands for Data Processing Unit. It moves packets like any network card. It also has a general-purpose processor that the traffic can run through. NVIDIA's BlueField-3 is the DPU in this lesson. Four things belong to the card and not to the server around it:</p>
+    <div class="s6k-grid s6k-tight s6k-gap">
+        <div class="card"><h3>Processor</h3><p class="s6k-note">16 Arm A78 cores that run software on the card</p></div>
+        <div class="card"><h3>Memory</h3><p class="s6k-note">32 GB of DDR5, separate from the host's memory</p></div>
+        <div class="card"><h3>Operating system</h3><p class="s6k-note">A Linux with its own login. The Guide's example shows Ubuntu 22.04</p></div>
+        <div class="card"><h3>Ports</h3><p class="s6k-note">The server's network cables end here, on the card</p></div>
+    </div>
+    <div class="s6k-scroll s6k-gap">
+        <table class="info-table">
+            <thead><tr><th>BlueField-3 DPU</th><th>NVIDIA's published specification</th></tr></thead>
+            <tbody>
+                <tr><td>Storage on the card</td><td>40 GB eMMC and a 128 GB SSD</td></tr>
+                <tr><td>Network ports</td><td>Two QSFP112 ports. The B3240 model reaches 400 Gb/s, the B3220 runs at 200 Gb/s</td></tr>
+                <tr><td>Management</td><td>A 1 GbE port, and the card's own baseboard management controller</td></tr>
+                <tr><td>Connection to the host</td><td>PCIe Gen 5 x16</td></tr>
+                <tr><td>Power</td><td>A B3220 also needs an 8-pin ATX power cable, which is not in the box</td></tr>
+            </tbody>
+        </table>
+    </div>
+    <p class="s6k-src">NVIDIA, BlueField-3 Networking Platform User Guide, updated 17 November 2026. NVIDIA announced the card in April 2021. These are figures of the card. The cable modules, the switch ports and the server's PCIe slot can set a lower limit, so ask the customer about all three before you talk about speed.</p>
+</div>
+
+<div class="card">
+    <h3>Find the names on the card</h3>
+    <p>You will meet these six names when you install or troubleshoot. Click a name to see where it sits and what it carries.</p>
+    <div class="s6k-split s6k-gap">
+        <div class="s63-draw">
+            <svg viewBox="0 0 390 336" role="img" aria-label="A BlueField-3 card: ports on the left, the Arm processor in the middle, the PCIe edge below, and the host server under it">
+                <rect class="s63-board" x="34" y="14" width="348" height="210" rx="10"/>
+                <text class="s63-sub s63-left" x="104" y="32">BlueField-3 card</text>
+                <rect class="s63-area" x="8" y="258" width="374" height="70" rx="10"/>
+                <text class="s63-sub s63-left" x="20" y="320">Host server</text>
+                <g class="s63-lane" data-n="p0 pf0hpf ch0"><path d="M90 66H146"/><path d="M202 146V164M202 194V258"/>{{ tip(202, 268, 'd') }}</g>
+                <g class="s63-lane" data-n="p1 pf1hpf ch1"><path d="M90 118H146"/><path d="M286 146V164M286 194V258"/>{{ tip(286, 268, 'd') }}</g>
+                <g class="s63-lane" data-n="oob_net0"><path d="M90 190H122V140H146"/></g>
+                <g class="s63-lane" data-n="tmfifo_net0"><path d="M350 146V198M350 220V258"/>{{ tip(350, 268, 'd') }}{{ tip(350, 146, 'u') }}</g>
+                {{ box(12, 48, 78, 36, 'p0', '', 'n-p0', '', True) }}
+                {{ box(12, 100, 78, 36, 'p1', '', 'n-p1', '', True) }}
+                {{ box(12, 172, 78, 36, 'oob_net0', '', 'n-oob_net0', '', True) }}
+                {{ box(146, 42, 224, 104, 'Arm processor', 'runs the software on the card', 'arm') }}
+                {{ box(170, 164, 64, 30, 'pf0hpf', '', 'n-pf0hpf', '', True) }}
+                {{ box(254, 164, 64, 30, 'pf1hpf', '', 'n-pf1hpf', '', True) }}
+                <g class="s63-box" id="s6_03-n-tmfifo_net0"><rect x="306" y="198" width="74" height="22" rx="6"/><text class="s63-code" x="343" y="213" style="font-size:9.5px">tmfifo_net0</text></g>
+                <rect x="152" y="224" width="214" height="12" rx="2" style="fill:var(--border-strong)"/>
+                <text class="s63-sub" x="104" y="244">PCIe edge</text>
+                {{ box(152, 268, 214, 34, 'Host workloads') }}
+            </svg>
+        </div>
+        <div>
+            <div class="s6k-grid s6k-tight" id="s6_03-names">
+                <button type="button" class="s6k-tile" data-k="p0"><b class="s6k-mono">p0</b><small>network port 1</small></button>
+                <button type="button" class="s6k-tile" data-k="p1"><b class="s6k-mono">p1</b><small>network port 2</small></button>
+                <button type="button" class="s6k-tile" data-k="pf0hpf"><b class="s6k-mono">pf0hpf</b><small>host side of channel 0</small></button>
+                <button type="button" class="s6k-tile" data-k="pf1hpf"><b class="s6k-mono">pf1hpf</b><small>host side of channel 1</small></button>
+                <button type="button" class="s6k-tile" data-k="oob_net0"><b class="s6k-mono">oob_net0</b><small>management port</small></button>
+                <button type="button" class="s6k-tile" data-k="tmfifo_net0"><b class="s6k-mono">tmfifo_net0</b><small>link to the host</small></button>
+            </div>
+            <div class="s6k-out" id="s6_03-name-out" aria-live="polite"></div>
+        </div>
+    </div>
+    <p class="s6k-src">Check Point AI Factory Firewall Getting Started Guide v1.92, 1 December 2026; NVIDIA BlueField BSP documentation, accessed 29 November 2026. The drawing shows logical positions, not the real layout of the board.</p>
+</div>
+
+<div class="card">
+    <h3>"We have BlueField-3." In which mode?</h3>
+    <p>The same hardware can be set up in ways that change what can run on it. Switch the mode and read what is left for a firewall.</p>
+    <div class="btn-group s6k-gap" id="s6_03-modes" role="group" aria-label="Mode of the card">
+        <button type="button" class="btn btn-sm" data-m="dpu">DPU mode</button>
+        <button type="button" class="btn btn-sm" data-m="nic">NIC mode</button>
+        <button type="button" class="btn btn-sm" data-m="zt">Zero Trust mode</button>
+    </div>
+    <div class="s6k-flow s6k-gap">
+        <div class="s6k-node" id="s6_03-m-net"><b>Data center network</b>sends a packet to the server</div>
+        <div class="s6k-node" id="s6_03-m-arm"><b>Arm cores</b><span></span></div>
+        <div class="s6k-node" id="s6_03-m-fw"><b>A firewall on the card</b><span></span></div>
+        <div class="s6k-node" id="s6_03-m-host"><b>Host administrator</b><span></span></div>
+    </div>
+    <div class="s6k-out" id="s6_03-mode-out" aria-live="polite"></div>
+    <p class="s6k-src">NVIDIA BlueField BSP v4.13.1, "Modes of Operation", accessed 29 November 2026.</p>
+</div>
+
+<div class="card">
+    <h3>Three software words, and the newer card</h3>
+    <div class="s6k-scroll">
+        <table class="info-table s6k-stack">
+            <thead><tr><th>Word</th><th>What it is</th><th>Where it lives</th></tr></thead>
+            <tbody>
+                <tr><td><strong>BFB</strong></td><td>The software bundle that is written onto the card</td><td>On the card</td></tr>
+                <tr><td><strong>DOCA</strong></td><td>NVIDIA's software framework for the card</td><td>On the card</td></tr>
+                <tr><td><strong>DOCA-Host</strong></td><td>The driver package for BlueField-3</td><td>On the host server</td></tr>
+            </tbody>
+        </table>
+    </div>
+    <p class="s6k-note s6k-gap"><strong>BlueField-4</strong> was announced by NVIDIA in October 2025, with 64 Arm cores and 800 Gb/s (NVIDIA's figures). sk184795 lists it. In December 2026 every documented procedure is still written for BlueField-3.</p>
+</div>
+{% endblock %}
+
+{% block security %}
+<div class="security-callout">
+    <strong>Be exact about "separate".</strong> In DPU mode the card's Arm side manages the traffic path, so root on the host is outside the datapath. But root on the host still holds a management channel to the card. Say both halves to a customer.
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+    function el(id) { return document.getElementById('s6_03-' + id); }
+    function mark(box, btn) {
+        box.querySelectorAll('button').forEach(function (b) { b.classList.toggle('active', b === btn); b.setAttribute('aria-pressed', b === btn ? 'true' : 'false'); });
+    }
+    var N = {
+        p0: ['The first real network port', 'Port 1 on the card\'s bracket. It faces the data center network. All traffic of channel 0 enters and leaves the server here.'],
+        p1: ['The second real network port', 'Port 2 on the card\'s bracket. It faces the data center network and carries channel 1.'],
+        pf0hpf: ['The host\'s side of channel 0', 'It stands for the host\'s first physical network function, as the card sees it. Traffic from p0 that goes to the host leaves the card through this interface. When the firewall protects the entire workload, this is the interface you name for channel 0.'],
+        pf1hpf: ['The host\'s side of channel 1', 'The same as pf0hpf, for the host\'s second physical network function. It is the partner of p1.'],
+        oob_net0: ['The card\'s own management port', 'A 1 GbE port that belongs to the card, not to the host. "oob" means out of band: it is separate from the two workload channels.'],
+        tmfifo_net0: ['A private link between card and host', 'A point-to-point link over PCIe with one end on the host and one on the card. It is how an administrator on the host logs in to the card. Its small address range must not be used anywhere else on the host.']
+    };
+    el('names').addEventListener('click', function (e) {
+        var b = e.target.closest('button'); if (!b) return;
+        var k = b.dataset.k; mark(el('names'), b);
+        Object.keys(N).forEach(function (n) { el('n-' + n).classList.toggle('on', n === k); });
+        document.querySelectorAll('.s63-lane').forEach(function (g) {
+            var on = g.dataset.n.split(' ').indexOf(k) > -1;
+            g.classList.toggle('on', on); g.classList.toggle('off', !on);
+        });
+        el('name-out').innerHTML = '<h4><span class="s6k-mono">' + k + '</span>: ' + N[k][0] + '</h4><p>' + N[k][1] + '</p>';
+    });
+    var M = {
+        dpu: { arm: ['passed', 'on: host traffic runs through a virtual switch here'], fw: ['passed', 'can run, in the path of the traffic'], host: ['', 'outside the datapath, still holds a management channel'],
+               tone: 'var(--green)', t: '<h4>DPU mode: the card is a computer</h4><p>DPU cards ship in this mode. The Arm side owns and controls the card\'s network resources. This is the mode a firewall on the card needs.</p>' },
+        nic: { arm: ['skipped', 'off'], fw: ['blocked', 'cannot run: no processor is available'], host: ['', 'sees a plain network adapter'],
+               tone: 'var(--red)', t: '<h4>NIC mode: the card is only a network card</h4><p>SuperNIC cards ship in this mode. The card behaves as a plain ConnectX adapter. Nothing can run on it, so no firewall either. A customer can own BlueField-3 and still have no place for a firewall.</p>' },
+        zt: { arm: ['passed', 'the host cannot reach them'], fw: ['', 'check sk184795 before you promise it'], host: ['blocked', 'cannot reach the card at all'],
+              tone: 'var(--cyan)', t: '<h4>Zero Trust mode: the host is locked out</h4><p>This variant stops the host administrator from reaching the card. It answers the worry about root on the host. The public documents used in this lesson do not describe the AI Factory Firewall in this mode, so check before you design with it.</p>' }
+    };
+    el('modes').addEventListener('click', function (e) {
+        var b = e.target.closest('button'); if (!b) return;
+        var m = M[b.dataset.m]; mark(el('modes'), b);
+        ['arm', 'fw', 'host'].forEach(function (k) {
+            var n = el('m-' + k); n.className = 's6k-node ' + m[k][0]; n.querySelector('span').textContent = m[k][1];
+        });
+        var o = el('mode-out'); o.style.setProperty('--tone', m.tone); o.innerHTML = m.t;
+    });
+    el('names').querySelector('button').click();
+    el('modes').querySelector('button').click();
+})();
+</script>
+{% endblock %}

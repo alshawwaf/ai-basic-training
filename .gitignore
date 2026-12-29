@@ -11,6 +11,9 @@ portal/portal.db
 !ops/assets/*.png
 # Keep lecture visuals — these are checked-in PNGs rendered inside lecture.md
 !portal/static/lecture_assets/*.png
+# Keep the icons of the site
+!portal/static/favicon-32.png
+!portal/static/apple-touch-icon.png
 
-# Per-deployment portal settings (admin-toggleable home view, etc.)
+# Settings file of older versions (the home layout is now a cookie of the visitor)
 portal/site_settings.json

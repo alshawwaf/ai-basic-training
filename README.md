@@ -13,7 +13,7 @@ Part of the [Dev Hub](https://github.com/alshawwaf/dev-hub) ecosystem — deploy
 [![HuggingFace](https://img.shields.io/badge/%F0%9F%A4%97-Transformers-FFD21E)](https://huggingface.co/)
 [![Docker](https://img.shields.io/badge/Docker-one%20command-2496ED?logo=docker&logoColor=white)](https://www.docker.com/)
 
-**5 stages · 21 lessons · 67 exercises · 4 capstone projects**
+**6 stages · 24 lessons · 67 exercises · 4 capstone projects**
 
 </div>
 
@@ -23,24 +23,23 @@ Part of the [Dev Hub](https://github.com/alshawwaf/dev-hub) ecosystem — deploy
 
 Most AI material is either too abstract for engineers who need to *ship* or too shallow to explain what's actually happening. This curriculum is the middle path: every concept is taught through a working security example — phishing URLs, packet classification, intrusion detection, malware visualisation, RAG over a CVE corpus — and every lesson produces code you run, break, and modify.
 
-The delivery vehicle is an interactive Flask portal. Each lesson is a guided, browser-based flow (explore → read → build → compare → reflect) with live server-side code execution, real matplotlib visualisations, per-browser progress tracking, and a login-gated admin console. It is also the technical core of the internal AI Ninja Program, a cohort-based training track for security architects and engineers — the `ops/` and `docs/` trees ship the facilitator guides, assessments, and program materials to run it as a cohort.
+The delivery vehicle is an interactive Flask portal. Each lesson is a guided, browser-based flow (explore → read → build → compare → reflect) with live server-side code execution, real matplotlib visualisations, per-browser progress tracking, and a settings page for the look and the home layout. Nobody signs in. It is also the technical core of the internal AI Ninja Program, a cohort-based training track for security architects and engineers — the `ops/` and `docs/` trees ship the facilitator guides, assessments, and program materials to run it as a cohort.
 
 ## Features
 
 | | |
 |---|---|
 | **Interactive portal** | Flask web app that turns each lesson into a guided, browser-based experience — numbered step rail, lecture panels, live code execution, and per-lesson quizzes. |
-| **21 lessons, 5 stages** | Classic ML → Intermediate ML → Neural Networks → Generative AI → Check Point AI Security. Every lesson has a lecture, hands-on exercises, and a reference solution. |
+| **24 lessons, 6 stages** | Classic ML → Intermediate ML → Neural Networks → Generative AI → Check Point AI Security → AI Factories. Every lesson has a lecture, hands-on exercises, and a reference solution. |
 | **Live, sandboxed execution** | Run reference solutions in the browser; stdout, errors, and generated plots stream back to the panel. Only `solution_*.py` files under `curriculum/` run, in a subprocess with output caps and a 120 s timeout. |
 | **4 capstone projects** | End-of-stage projects on real security data: phishing classifier, intrusion detector, packet classifier, security RAG assistant. |
 | **Multi-provider Gen AI** | Stage 4 scripts work with Claude, OpenAI, Gemini, or local Ollama — pick whichever key you have. |
 | **Progress & bookmarks** | Server-side SQLite store keyed by a per-browser token; visited steps and bookmarks survive cache clears. |
-| **Admin console** | Login-gated `/admin` with usage analytics and a home-layout toggle (zigzag stage cards vs. neuron-mesh view). |
 | **Facilitator-ready** | 26 delivery guides, stage-gate assessments, a customer-demo kit, and program-ops docs for running the curriculum as a cohort. |
 
 ## Curriculum
 
-Five stages, ordered by difficulty and tier. Each ends with a capstone project.
+Six stages, ordered by difficulty and tier. Stages 1 to 5 each end with a capstone project; stage 6 runs in the browser alone.
 
 | Stage | Focus | Lessons | Capstone | Tier |
 |---|---|---|---|---|
@@ -49,6 +48,7 @@ Five stages, ordered by difficulty and tier. Each ends with a capstone project.
 | **3 · Neural Networks** | Neurons → Keras → CNNs → hyperparameter tuning (NumPy-first, then framework) | 4 + 8 foundations | Malicious Packet Classifier | Practitioner |
 | **4 · Generative AI** | Tokenisation, embeddings, attention, LLM APIs, RAG | 4 | Security Analyst Assistant (RAG) | Ninja |
 | **5 · Check Point AI Security** | Workforce AI, MCP agent security, guardrails, positioning | 4 | Customer Demo Rehearsal | Ninja |
+| **6 · AI Factories** | The token machine, the inside of an AI factory, the firewall on the DPU | 3 | — | Ninja |
 
 <details>
 <summary><strong>Stage 1 — Classic Machine Learning</strong></summary>
@@ -123,6 +123,19 @@ Five stages, ordered by difficulty and tier. Each ends with a capstone project.
 
 </details>
 
+<details>
+<summary><strong>Stage 6 — AI Factories</strong></summary>
+
+| # | Session | What you learn |
+|---|---|---|
+| 6.1 | [The Token Machine](curriculum/stage6_ai_factories/01_the_token_machine/README.md) | Training, inference and the token loop in one picture, and why a model needs many GPUs |
+| 6.2 | [Inside the AI Factory](curriculum/stage6_ai_factories/02_inside_the_ai_factory/README.md) | One question followed through the factory: where the money, the power and the time go |
+| 6.3 | [Protecting the AI Factory](curriculum/stage6_ai_factories/03_protecting_the_ai_factory/README.md) | What a DPU is, what the firewall on it inspects, and how it is managed for many tenants |
+
+No lab equipment is needed. Every session runs in the browser.
+
+</details>
+
 ## Screenshots
 
 _No screenshots yet. Drop a portal hero image at `ops/assets/portal_hero.png` and reference it here._
@@ -150,7 +163,7 @@ In this mode the app binds **http://localhost:5000**.
 
 </details>
 
-> **Admin console:** the portal serves a login-gated view at `/admin`. The default password is `ninja` — set `PORTAL_ADMIN_PASSWORD` (and `PORTAL_SECRET_KEY`, so sessions survive a restart) before exposing it to anyone.
+> **Settings:** `/settings` lets each visitor pick dark or light, the home layout (stages or neuron map) and clear their progress. The choices are kept in the visitor's browser; there is no sign-in.
 
 ## Deployment
 
@@ -164,12 +177,10 @@ All configuration is via environment variables — none are required to run loca
 
 | Variable | Default | Purpose |
 |---|---|---|
-| `PORTAL_ADMIN_PASSWORD` | `ninja` | Password for the `/admin` console. **Change before exposing.** |
-| `PORTAL_SECRET_KEY` | random per-process | Flask session-signing key. Set it so admin sessions survive a restart. |
 | `PORTAL_DB_PATH` | `portal/portal.db` | SQLite file for per-user progress. Compose points this at the `/data` volume. |
-| `PORTAL_SETTINGS_PATH` | `portal/site_settings.json` | JSON store for per-deployment settings (e.g. home-page layout). |
+| `PORTAL_HOME_VIEW` | `cards` | Home layout a visitor sees before choosing one on the settings page: `cards` or `neuron`. |
 | `PORTAL_FRAME_ANCESTORS` | auto-derived from host | CSP `frame-ancestors` override controlling who may iframe the portal. |
-| `PORTAL_ASK_NAME` | off | Set to `1` to ask first-time visitors for a display name. Off, learners go straight to the training and progress stays in their browser; the `/admin` console then lists no new learners. |
+| `PORTAL_ASK_NAME` | off | Set to `1` to ask first-time visitors for a display name. Off, learners go straight to the training and progress stays in their browser. |
 | `MPLBACKEND` | `Agg` | Matplotlib backend — headless figure rendering. |
 | `AI_GUIDES_DIR` | Windows lab path | Directory of Stage-5 lab-guide PDFs served via `/api/pdf-guide`. Override per host. |
 
@@ -198,7 +209,7 @@ Repo layout:
 | Path | Purpose |
 |---|---|
 | `portal/` | Flask app — `app.py` (routes, content + run APIs), `config.py` (curriculum), `runner.py` (sandboxed executor), `users.py` (SQLite progress), `site_settings.py` |
-| `portal/lessons/` | 21 lesson Blueprints, one per session |
+| `portal/lessons/` | 24 lesson Blueprints, one per session |
 | `portal/static/` · `portal/templates/` | CSS/JS, lecture assets · Jinja2 templates |
 | `curriculum/` | Course content — Markdown lectures, `handson.md` exercises, `solution_*.py` references, capstone projects, Stage-4 security corpus |
 | `ops/` | Non-technical program materials — facilitator guides, assessments, demo kit, program ops |

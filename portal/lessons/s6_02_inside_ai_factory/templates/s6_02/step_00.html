@@ -1,0 +1,106 @@
+{% extends "lesson_base.html" %}
+{% block content %}
+<link rel="stylesheet" href="/static/lecture_assets/stage6.css">
+<style>
+.s602-time { position: relative; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin: 16px 0 6px; align-items: end; }
+.s602-stop { display: grid; gap: 8px; justify-items: center; padding: 10px 6px; border: 1px solid transparent; border-radius: var(--radius-sm, 10px); background: transparent; color: var(--text-dim); font: inherit; font-size: 13px; line-height: 1.35; text-align: center; cursor: pointer; }
+.s602-stop:hover { background: var(--card-hover); }
+.s602-stop:focus-visible { outline: 2px solid var(--stage-accent); outline-offset: 2px; }
+.s602-stop b { display: block; color: var(--text); font-size: 14px; }
+.s602-stop svg { display: block; max-width: 100%; color: var(--text-faint); }
+.s602-stop.active { border-color: var(--stage-accent); background: color-mix(in srgb, var(--stage-accent) 10%, transparent); }
+.s602-stop.active svg { color: var(--stage-accent); }
+.s602-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: 14px; }
+</style>
+
+<div class="card">
+    <h3>Search retrieves, AI generates</h3>
+    <p>Give the same question to two machines. A search engine is a librarian. It read and indexed the pages long before you asked, so your question is one lookup, and the next person gets the same pages almost for free. A language model is a writer. Nothing lies ready on a shelf. The model runs once for <strong>every token</strong> it writes, and the next person who asks gets a new run.</p>
+    <div class="s602-pair s6k-gap">
+        <label class="s6k-field"><span>People who ask the same question: <output id="s602-ask-o"></output></span>
+            <input class="s6k-range" id="s602-ask" type="range" min="0" max="6" step="1" value="3"></label>
+        <label class="s6k-field"><span>Length of each answer: <output id="s602-len-o"></output></span>
+            <input class="s6k-range" id="s602-len" type="range" min="10" max="1000" step="10" value="40"></label>
+    </div>
+    <div class="s602-pair s6k-gap" aria-live="polite">
+        <div class="card"><h3>Search</h3><p class="s6k-num" id="s602-s-n"></p><p class="s6k-note" id="s602-s-t"></p></div>
+        <div class="card"><h3>AI</h3><p class="s6k-num" id="s602-a-n"></p><p class="s6k-note" id="s602-a-t"></p></div>
+    </div>
+    <p class="s6k-src">Illustrative count of the work, not of energy or cost. For a short question the energy is now close to a classic search: Google gives 0.24 watt-hours for its median Gemini text prompt (May 2025). The old saying "ten times a search" comes from an estimate of 2.9 watt-hours (EPRI, May 2024). The difference grows with the length of the work.</p>
+</div>
+
+<div class="card">
+    <h3>Four machines carried the growth</h3>
+    <p>Models became larger, and each time the machine under them had to grow too. Move along the line. A <strong>GPU</strong> is a chip that does very many calculations at the same time.</p>
+    <div class="s602-time" id="s602-time" role="group" aria-label="The four machines">
+        <button type="button" class="s602-stop" data-i="0">
+            <svg width="34" height="34" viewBox="0 0 34 34" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="8" y="8" width="18" height="18" rx="2"/><rect x="13" y="13" width="8" height="8"/><path d="M12 8V4M17 8V4M22 8V4M12 30v-4M17 30v-4M22 30v-4M8 12H4M8 17H4M8 22H4M30 12h-4M30 17h-4M30 22h-4"/></svg>
+            <span><b>CPU</b>until about 2012</span></button>
+        <button type="button" class="s602-stop" data-i="1">
+            <svg width="54" height="40" viewBox="0 0 54 40" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="4" y="8" width="46" height="22" rx="3"/><circle cx="17" cy="19" r="7"/><circle cx="37" cy="19" r="7"/><path d="M12 30v5h18v-5"/></svg>
+            <span><b>One GPU</b>until about 2018</span></button>
+        <button type="button" class="s602-stop" data-i="2">
+            <svg width="76" height="56" viewBox="0 0 76 56" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="3" y="6" width="70" height="44" rx="3"/><g>{% for r in range(2) %}{% for c in range(4) %}<rect x="{{ 10 + c * 15 }}" y="{{ 13 + r * 17 }}" width="10" height="12" rx="1.5"/>{% endfor %}{% endfor %}</g></svg>
+            <span><b>8-GPU server</b>until about 2022</span></button>
+        <button type="button" class="s602-stop" data-i="3">
+            <svg width="62" height="112" viewBox="0 0 62 112" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><rect x="3" y="3" width="56" height="106" rx="3"/>{% for r in range(18) %}{% for c in range(4) %}<rect x="{{ 8 + c * 12 }}" y="{{ 8 + r * 5.4 }}" width="9" height="3" rx="0.8" style="fill:currentColor;stroke:none"/>{% endfor %}{% endfor %}</svg>
+            <span><b>72-GPU rack</b>today</span></button>
+    </div>
+    <label class="s6k-field"><span>Move along the line: <output id="s602-tl-o"></output></span>
+        <input class="s6k-range" id="s602-tl" type="range" min="0" max="3" step="1" value="0"></label>
+    <div class="s6k-out" id="s602-tl-out" aria-live="polite"></div>
+    <p class="s6k-src">Machines and years: after NVIDIA's chart of model size by era (data: Epoch AI). Growth of 4 to 5 times a year: Epoch AI, May 2024, for the compute used to train frontier models. The multiplication over several years is our arithmetic and assumes that the same rate held the whole time. The drawings are not to scale.</p>
+</div>
+
+<div class="card">
+    <h3>Three reasons the rack is full</h3>
+    <div class="s6k-grid">
+        <div class="card"><p class="s6k-num">4&ndash;5&times;</p><p><strong>a year.</strong> So fast grows the compute that trains frontier models, the largest models of their time.</p></div>
+        <div class="card"><p class="s6k-num">over 100&times;</p><p><strong>for a hard question.</strong> The model writes a long chain of thinking before its answer. NVIDIA says this can need over 100 times the compute of one pass.</p></div>
+        <div class="card"><p class="s6k-num">72 GPUs</p><p><strong>for long context.</strong> Context is everything the model reads for one answer. Agents send longer and longer conversations, and the memory that holds them grows with every token.</p></div>
+    </div>
+    <p class="s6k-gap">In this rack NVIDIA wires all 72 GPUs together so that they act as one large GPU. But not every model needs a rack: an open model with about 100 billion parameters fits on one GPU. The frontier models with long contexts are the ones that fill a rack.</p>
+    <p class="s6k-src">Epoch AI, May 2024. NVIDIA blog, February 2025. NVIDIA Technical Blog, March 2026. Model card of gpt-oss-120b, August 2025.</p>
+</div>
+{% endblock %}
+
+{% block security %}
+<div class="security-callout">
+    <strong>Security view:</strong> When 72 GPUs act as one machine, the thing you protect is no longer one server. It is a rack with its own networks inside. Later in this lesson you follow those wires one by one.
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function(){
+    var $ = function(id){ return document.getElementById('s602-' + id); };
+    var n = function(x){ return Math.round(x).toLocaleString('en-US'); };
+    function work(){
+        var p = Math.pow(10, +$('ask').value), t = +$('len').value;
+        $('ask-o').textContent = n(p); $('len-o').textContent = t + ' tokens';
+        $('s-n').textContent = '1 index';
+        $('s-t').textContent = 'built once, before anybody asked. ' + n(p) + (p === 1 ? ' lookup' : ' lookups') + ' in it, almost free.';
+        $('a-n').textContent = n(p * t) + ' tokens';
+        $('a-t').textContent = 'to make: ' + n(p) + (p === 1 ? ' answer' : ' answers') + ' \u00d7 ' + t + ' tokens. No answer is reused for the next person.';
+    }
+    $('ask').addEventListener('input', work); $('len').addEventListener('input', work); work();
+
+    var stops = [
+        {name: 'CPU, until about 2012', now: 'The general processor of an ordinary computer also ran the AI models.', next: 'The work to train a model grew faster than this chip could follow. The next stop is a chip made for many calculations at once.', years: 0},
+        {name: 'One GPU, until about 2018', now: 'One graphics chip replaced the CPU as the machine that carries the model.', next: 'About six years of growth later, one chip was no longer enough. The model had to be shared between several.', years: 6, from: '2012 to 2018'},
+        {name: 'Eight-GPU server, until about 2022', now: 'Eight GPUs in one server worked on one model together.', next: 'One server also became too small for the largest models. The next step joins the servers of a whole cabinet.', years: 4, from: '2018 to 2022'},
+        {name: '72-GPU rack, today', now: 'A whole cabinet is the machine. Its 72 GPUs share one fast network inside the rack and act as one large GPU.', next: 'There is no next stop on this line yet. Reasoning and long context now keep the rack busy after the training is finished.', years: 4, from: '2022 to 2026'}
+    ];
+    function go(i){
+        var s = stops[i], h = '<h4>' + s.name + '</h4><p><strong>What changed.</strong> ' + s.now + '</p>';
+        if (s.years) h += '<p><strong>The growth behind it, ' + s.from + ':</strong> 4 to 5 times a year for ' + s.years + ' years is 4<sup>' + s.years + '</sup> to 5<sup>' + s.years + '</sup>, so about ' + n(Math.pow(4, s.years)) + ' to ' + n(Math.pow(5, s.years)) + ' times the training work.</p>';
+        h += '<p><strong>' + (i < 3 ? 'Why the next machine was needed.' : 'What comes next.') + '</strong> ' + s.next + '</p>';
+        $('tl-out').innerHTML = h; $('tl').value = i; $('tl-o').textContent = s.name;
+        document.querySelectorAll('.s602-stop').forEach(function(b, k){ b.classList.toggle('active', k === i); b.setAttribute('aria-pressed', k === i); });
+    }
+    document.querySelectorAll('.s602-stop').forEach(function(b){ b.addEventListener('click', function(){ go(+b.dataset.i); }); });
+    $('tl').addEventListener('input', function(){ go(+this.value); });
+    go(0);
+})();
+</script>
+{% endblock %}

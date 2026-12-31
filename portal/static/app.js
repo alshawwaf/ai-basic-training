@@ -20,6 +20,161 @@ function toggleTheme() {
     }
 }
 
+/* ── Stored progress: one conversion after steps moved (December 2026) ──────
+   This file is loaded in the head of every page, so the conversion is done before anything on the page reads a step.
+   Steps are stored by their number from 0, the same number as in the address /lesson/<id>/step/<n>:
+     portalProgress     { lessonId: [steps seen] }
+     portalLastStep     { lessonId: step }
+     portalLastVisited  { lessonId, step (a number or 'quiz'), title, ts }
+     portalBookmarks    [ { lessonId, step, title, ts } ]
+   STEP_MOVES says where an old step went: [lesson, step]. Steps that are not named kept their number. */
+const STEPS_VERSION = '2';
+const STEP_MOVES = {
+    s1_01: { 7: ['s1_01', 2], 8: ['s1_01', 7], 9: ['s1_01', 8] },
+    s4_01: { 5: ['s4_01', 4], 6: ['s4_01', 5], 7: ['s4_01', 6], 8: ['s4_01', 7], 9: ['s4_01', 8], 10: ['s4_01', 9] },
+    s5_03: { 3: ['s5_02', 5], 4: ['s5_03', 3] },
+};
+
+function _readStore(key, fallback) {
+    try { const v = JSON.parse(localStorage.getItem(key)); return v == null ? fallback : v; } catch (e) { return fallback; }
+}
+function _writeStore(key, value) { try { localStorage.setItem(key, JSON.stringify(value)); } catch (e) {} }
+
+/* The server names the lesson "lesson_id" and keeps the last step as text; the pages want the browser's own shape. */
+function _placeShape(p) {
+    if (!p || typeof p !== 'object') return p;
+    const out = Object.assign({}, p, { lessonId: p.lessonId || p.lesson_id });
+    if (typeof out.step === 'string' && /^\d+$/.test(out.step)) out.step = parseInt(out.step, 10);
+    return out;
+}
+
+(function convertStoredSteps() {
+    try {
+        if (localStorage.getItem('portalStepsVersion') === STEPS_VERSION) return;
+        const moved = (id, n) => (STEP_MOVES[id] && STEP_MOVES[id][n]) || [id, n];
+        const titleOf = (id, old) => ((window.COURSE || []).find(l => l.id === id) || {}).title || old;
+        const writes = {};
+
+        const progress = _readStore('portalProgress', null);
+        if (progress) {
+            const out = {};
+            Object.keys(progress).forEach(id => { if (!STEP_MOVES[id]) out[id] = progress[id]; });
+            Object.keys(progress).filter(id => STEP_MOVES[id]).forEach(id => (progress[id] || []).forEach(n => {
+                const [lesson, step] = moved(id, n);
+                const list = out[lesson] = (out[lesson] || []).slice();
+                if (!list.includes(step)) list.push(step);
+            }));
+            writes.portalProgress = out;
+        }
+        const lastBy = _readStore('portalLastStep', null);
+        if (lastBy) {
+            // A step that went to another lesson: stay in this one, at the step before it.
+            Object.keys(lastBy).forEach(id => {
+                const [lesson, step] = moved(id, lastBy[id]);
+                lastBy[id] = lesson === id ? step : Math.max(0, lastBy[id] - 1);
+            });
+            writes.portalLastStep = lastBy;
+        }
+        const place = p => {
+            p = _placeShape(p);
+            const [lesson, step] = moved(p.lessonId, p.step);
+            return lesson === p.lessonId ? Object.assign(p, { step }) : Object.assign(p, { lessonId: lesson, step, title: titleOf(lesson, p.title) });
+        };
+        const last = _readStore('portalLastVisited', null);
+        if (last) writes.portalLastVisited = place(last);
+        const marks = _readStore('portalBookmarks', null);
+        if (Array.isArray(marks)) {
+            writes.portalBookmarks = marks.map(place).filter((b, i, all) => all.findIndex(o => o.lessonId === b.lessonId && o.step === b.step) === i);
+        }
+        Object.keys(writes).forEach(k => localStorage.setItem(k, JSON.stringify(writes[k])));
+        localStorage.setItem('portalStepsVersion', STEPS_VERSION);
+    } catch (e) {}
+})();
+
+/* ── The course and what comes next ─────────────────────────────────────────
+   window.COURSE is the list of lessons in the order of config.py. One rule for every "Continue" on the site:
+   the step you are in the middle of, else the next step you have not seen, else the quiz, else the next lesson.
+     portalParts     { lessonId: { step: { done: [parts], at: part, end: true once the last part was opened } } }
+     portalQuizDone  { lessonId: { right, total, ts } }   stays when the quiz is taken again */
+const Course = (function () {
+    const list = () => window.COURSE || [];
+    const find = id => list().find(l => l.id === id) || null;
+    const seen = l => new Set((_readStore('portalProgress', {})[l.id] || []).filter(n => Number.isInteger(n) && n >= 0 && n < l.steps));
+
+    function quizDone(l) {
+        if (!l.quiz || _readStore('portalQuizDone', {})[l.id]) return true;
+        // finished before the mark existed
+        const answers = (_readStore('quizState_' + l.id, {}) || {}).answers || {};
+        return Object.values(answers).filter(a => a && (a.picked != null || a.revealed)).length >= l.quiz;
+    }
+    function markQuiz(id, right, total) {
+        const all = _readStore('portalQuizDone', {});
+        all[id] = { right, total, ts: Date.now() };
+        _writeStore('portalQuizDone', all);
+    }
+
+    const parts = (id, step) => (_readStore('portalParts', {})[id] || {})[step] || null;
+    function note(id, step, change) {
+        const all = _readStore('portalParts', {});
+        const lesson = all[id] = all[id] || {}, rec = lesson[step] = lesson[step] || { done: [], at: 'explore' };
+        change(rec);
+        _writeStore('portalParts', all);
+        return rec;
+    }
+    const partOpened = (id, step, part, isLast) => note(id, step, r => { r.at = part; if (isLast) r.end = true; });
+    const partDone = (id, step, part) => note(id, step, r => { if (!r.done.includes(part)) r.done.push(part); });
+
+    const goal = (kind, lesson, more) => Object.assign({ kind, lesson }, more);
+
+    /* what is left in one lesson, or null */
+    function inLesson(l) {
+        const last = _readStore('portalLastVisited', null) || {}, here = last.lessonId === l.id;
+        const at = here && Number.isInteger(last.step) ? last.step : _readStore('portalLastStep', {})[l.id];
+        const s = seen(l);
+        if (here && last.step === 'quiz' && !quizDone(l)) return goal('quiz', l);
+        if (Number.isInteger(at) && at < l.steps && s.has(at)) {
+            const rec = parts(l.id, at);
+            if (rec && !rec.end) return goal('step', l, { step: at, part: rec.at, resume: true });
+        }
+        let n = -1;
+        for (let i = Number.isInteger(at) ? at + 1 : 0; i < l.steps && n < 0; i++) if (!s.has(i)) n = i;
+        for (let i = 0; i < l.steps && n < 0; i++) if (!s.has(i)) n = i;
+        if (n >= 0) return s.size || n ? goal('step', l, { step: n }) : goal('lesson', l);
+        return quizDone(l) ? null : goal('quiz', l);
+    }
+    /* the first lesson after this one with something left; at the end of the course it looks from the start */
+    function after(l) {
+        const all = list(), i = l ? all.indexOf(l) : -1;
+        for (const other of all.slice(i + 1).concat(all.slice(0, i + 1))) { const g = inLesson(other); if (g) return g; }
+        return goal('all', all[0]);
+    }
+    function next() {
+        const last = _readStore('portalLastVisited', null), l = last && find(last.lessonId);
+        if (!l) return after(null);
+        return (last.step === 'quiz' && quizDone(l) ? null : inLesson(l)) || after(l);
+    }
+    /* the same for one stage; null when nothing is left in it */
+    function inStage(id) {
+        const g = next();
+        if (g.kind !== 'all' && g.lesson.stage === id) return g;
+        for (const l of list()) if (l.stage === id) { const left = inLesson(l); if (left) return left; }
+        return null;
+    }
+    const PART = { read: 'Read', build: 'Build', compare: 'Compare', reflect: 'Reflect' };
+    /* a goal in words, for the big button */
+    function words(g) {
+        const l = g.lesson, base = '/lesson/' + l.id;
+        if (g.kind === 'step') return { href: base + '/step/' + g.step + (PART[g.part] ? '#' + g.part : ''), no: l.no, title: l.title,
+            sub: 'Step ' + (g.step + 1) + ' of ' + l.steps + (PART[g.part] ? ', ' + PART[g.part] : ''), go: 'Continue' };
+        if (g.kind === 'quiz') return { href: base + '/quiz', no: l.no, title: l.title, sub: 'The quiz, ' + l.quiz + ' questions', go: 'Take the quiz' };
+        if (g.kind === 'lesson') return { href: base + '/', no: l.no, title: l.title, sub: 'Stage ' + l.stageNo + ': ' + l.stageTitle, go: 'Start' };
+        return { href: base + '/', no: l.no, title: 'You have finished every lesson', sub: 'Go through the program again from lesson ' + l.no, go: 'Review' };
+    }
+    const started = () => !!_readStore('portalLastVisited', null) || list().some(l => seen(l).size > 0);
+
+    return { list, find, seen, quizDone, markQuiz, parts, partOpened, partDone, inLesson, after, next, inStage, words, started };
+})();
+
 /* ── User identity & server-side progress ──────────────────────────────── */
 
 function _userToken() { return localStorage.getItem('portalUserToken'); }
@@ -31,6 +186,11 @@ function _authHeaders() {
 }
 
 async function _apiPost(url, body) {
+    if (!_userToken() || !await _serverStepsReady()) return null;
+    return _apiSend(url, body);
+}
+
+async function _apiSend(url, body) {
     const t = _userToken();
     if (!t) return null;
     try {
@@ -43,7 +203,7 @@ async function _apiPost(url, body) {
 
 async function _apiDelete(url, body) {
     const t = _userToken();
-    if (!t) return null;
+    if (!t || !await _serverStepsReady()) return null;
     try {
         const res = await fetch(url, {
             method: 'DELETE', headers: _authHeaders(), body: JSON.stringify(body)
@@ -57,6 +217,7 @@ let _serverState = null;
 async function _loadServerState() {
     const t = _userToken();
     if (!t) return null;
+    if (!await _serverStepsReady()) return null;      // the server still has old step numbers: keep what the browser has
     try {
         const res = await fetch('/api/user/state', { headers: _authHeaders() });
         if (!res.ok) {
@@ -74,10 +235,36 @@ async function _loadServerState() {
 }
 
 function _syncServerToLocal(state) {
-    if (state.progress) localStorage.setItem('portalProgress', JSON.stringify(state.progress));
-    if (state.bookmarks) localStorage.setItem('portalBookmarks', JSON.stringify(state.bookmarks));
-    if (state.lastVisited) localStorage.setItem('portalLastVisited', JSON.stringify(state.lastVisited));
-    if (state.lastStep) localStorage.setItem('portalLastStep', JSON.stringify(state.lastStep));
+    if (state.progress) _writeStore('portalProgress', state.progress);
+    if (state.bookmarks) _writeStore('portalBookmarks', state.bookmarks.map(_placeShape));
+    if (state.lastVisited) _writeStore('portalLastVisited', _placeShape(state.lastVisited));
+    if (state.lastStep) _writeStore('portalLastStep', state.lastStep);
+}
+
+/* A learner with a name (PORTAL_ASK_NAME=1) has the same progress on the server. The browser's copy is converted
+   above; this sends the lessons concerned to the server once. It only repeats what the browser holds, so a run that
+   was cut off can simply run again. */
+let _serverSteps = null;
+function _serverStepsReady() {
+    if (localStorage.getItem('portalStepsServer') === STEPS_VERSION) return Promise.resolve(true);
+    return _serverSteps = _serverSteps || (async () => {
+        const send = async (url, body) => { if (!await _apiSend(url, body)) throw new Error('not sent'); };
+        try {
+            const progress = _readStore('portalProgress', {}), lastBy = _readStore('portalLastStep', {});
+            const marks = _readStore('portalBookmarks', []), last = _readStore('portalLastVisited', null);
+            for (const id of ['s1_01', 's4_01', 's5_02', 's5_03']) {
+                const title = (Course.find(id) || {}).title || '';
+                await send('/api/user/reset', { scope: 'lesson', lessonId: id });
+                const steps = (progress[id] || []).filter(Number.isInteger);
+                if (steps.includes(lastBy[id])) steps.push(lastBy[id]);        // the last one sent is the last step
+                for (const step of steps) await send('/api/user/progress', { lessonId: id, step, title });
+                for (const b of marks) if (b.lessonId === id) await send('/api/user/bookmark', { lessonId: id, step: b.step, title: b.title });
+            }
+            if (last && last.lessonId) await send('/api/user/progress', { lessonId: last.lessonId, step: last.step, title: last.title || '' });
+            localStorage.setItem('portalStepsServer', STEPS_VERSION);
+            return true;
+        } catch (e) { return false; }
+    })();
 }
 
 function _showWelcome() {
@@ -119,6 +306,7 @@ async function submitWelcome() {
         }
         localStorage.setItem('portalUserToken', data.token);
         localStorage.setItem('portalUserName', data.name);
+        localStorage.setItem('portalStepsServer', STEPS_VERSION);      // a new name starts with the new step numbers
         _hideWelcome();
         _updateUserPill();
         _loadServerState();
@@ -141,6 +329,7 @@ function showUserMenu(e) {
 }
 
 (async function initUser() {
+    if (document.readyState === 'loading') await new Promise(go => document.addEventListener('DOMContentLoaded', go, { once: true }));
     const token = _userToken();
     if (!token) {
         _showWelcome();
@@ -177,7 +366,7 @@ function toggleCommandMenu(e) {
                 menu.style.right = 'auto';
             } else {
                 // Position below the clicked element, centered
-                const menuWidth = 320;
+                const menuWidth = menu.offsetWidth;
                 let left = rect.left + rect.width / 2 - menuWidth / 2;
                 left = Math.max(16, Math.min(left, window.innerWidth - menuWidth - 16));
                 menu.style.top = (rect.bottom + 12) + 'px';
@@ -187,6 +376,9 @@ function toggleCommandMenu(e) {
         }
         menu.classList.add('open');
         overlay.classList.add('open');
+        const button = document.getElementById('navProgress');
+        if (button) button.setAttribute('aria-expanded', 'true');
+        keepOpener('cmdMenu');
     } else {
         closeCommandMenu();
     }
@@ -195,8 +387,12 @@ function toggleCommandMenu(e) {
 function closeCommandMenu() {
     const menu = document.getElementById('cmdMenu');
     const overlay = document.getElementById('cmdOverlay');
+    const wasOpen = menu && menu.classList.contains('open');
     if (menu) menu.classList.remove('open');
     if (overlay) overlay.classList.remove('open');
+    const button = document.getElementById('navProgress');
+    if (button) button.setAttribute('aria-expanded', 'false');
+    if (wasOpen) returnToOpener('cmdMenu');
     const confirm = document.getElementById('cmdConfirm');
     if (confirm) confirm.style.display = 'none';
 }
@@ -220,46 +416,32 @@ function toggleSidebarMenu() {
 }
 
 function renderCommandMenu() {
-    const progress = JSON.parse(localStorage.getItem('portalProgress') || '{}');
-    const bookmarks = JSON.parse(localStorage.getItem('portalBookmarks') || '[]');
-    const last = JSON.parse(localStorage.getItem('portalLastVisited') || 'null');
+    const contEl = document.getElementById('cmdContinue'), statsEl = document.getElementById('cmdStats');
+    if (!contEl || !statsEl) return;
+    const bookmarks = _readStore('portalBookmarks', []);
+    const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
-    // Aggregate progress once — used by both the Continue card and the meta strip.
-    let totalSteps = 0, lessonsStarted = 0;
-    Object.keys(progress).forEach(lid => {
-        const steps = progress[lid] || [];
-        if (steps.length > 0) lessonsStarted++;
-        totalSteps += steps.length;
-    });
-
-    // ── Continue card (always shown — empty state when nothing visited)
-    const contEl = document.getElementById('cmdContinue');
-    if (last) {
+    // ── Continue: the same rule as on the home page
+    if (Course.started()) {
+        const w = Course.words(Course.next());
         contEl.innerHTML = `
-            <a class="cmd-item cmd-continue" href="/lesson/${last.lessonId}/${Number.isInteger(last.step) ? 'step/' + last.step : 'quiz'}">
-                <span class="cmd-icon">&#9654;</span>
-                <span class="cmd-item-info">
-                    <strong>${last.title}</strong>
-                    <span class="cmd-sub">${Number.isInteger(last.step) ? 'Resume at step ' + (last.step + 1) : 'Resume at the quiz'}</span>
-                </span>
+            <a class="cmd-item cmd-continue" href="${w.href}">
+                <span class="nv-no">${esc(w.no)}</span>
+                <span class="cmd-item-info"><strong>${esc(w.title)}</strong><span class="cmd-sub">${esc(w.sub)}</span></span>
+                <i class="nv-ico is-page" aria-hidden="true"></i>
             </a>`;
     } else {
-        contEl.innerHTML = `
-            <div class="cmd-empty cmd-empty-quiet">Open any lesson to start tracking progress.</div>`;
+        contEl.innerHTML = `<div class="cmd-empty cmd-empty-quiet">Open any lesson to start tracking progress.</div>`;
     }
 
-    // ── Compact progress strip (replaces the 3-tile stats grid)
-    const statsEl = document.getElementById('cmdStats');
-    if (totalSteps === 0) {
-        statsEl.innerHTML = '';
-    } else {
-        statsEl.innerHTML = `
-            <div class="cmd-meta">
-                <span class="cmd-meta-item"><strong>${lessonsStarted}</strong> of 24 lessons</span>
-                <span class="cmd-meta-dot" aria-hidden="true">&middot;</span>
-                <span class="cmd-meta-item"><strong>${totalSteps}</strong> ${totalSteps === 1 ? 'step' : 'steps'} explored</span>
-            </div>`;
-    }
+    // ── One line of figures
+    const seenBy = Course.list().map(l => Course.seen(l).size);
+    const stepsSeen = seenBy.reduce((a, b) => a + b, 0), started = seenBy.filter(Boolean).length;
+    statsEl.innerHTML = !stepsSeen ? '' : `
+        <div class="cmd-meta">
+            <span class="cmd-meta-item"><strong>${started}</strong> of ${seenBy.length} lessons started</span>
+            <span class="cmd-meta-item"><strong>${stepsSeen}</strong> ${stepsSeen === 1 ? 'step' : 'steps'} seen</span>
+        </div>`;
 
     // ── Bookmarks: only render the section when there's at least one saved.
     //    No header, no empty-state line — fully hidden when the list is empty.
@@ -268,13 +450,13 @@ function renderCommandMenu() {
         const items = bookmarks.map((bm, i) => `
             <div class="cmd-item cmd-bookmark-item">
                 <a href="/lesson/${bm.lessonId}/step/${bm.step}" class="cmd-bookmark-link">
-                    <span class="cmd-icon">&#9733;</span>
+                    <i class="nv-ico is-mark" aria-hidden="true"></i>
                     <span class="cmd-item-info">
-                        <strong>${bm.title}</strong>
+                        <strong>${esc(bm.title)}</strong>
                         <span class="cmd-sub">${Number.isInteger(bm.step) ? 'Step ' + (bm.step + 1) : 'Quiz'}</span>
                     </span>
                 </a>
-                <button class="cmd-remove" onclick="removeBookmark(${i})" title="Remove">&times;</button>
+                <button class="cmd-remove" onclick="removeBookmark(${i})" title="Remove this bookmark" aria-label="Remove this bookmark"><i class="nv-ico is-close" aria-hidden="true"></i></button>
             </div>`).join('');
         bmEl.innerHTML = `<div class="cmd-label">Bookmarks</div>${items}`;
         bmEl.style.display = '';
@@ -293,11 +475,11 @@ function renderCommandMenu() {
             const lid = onStepPage[1], sn = parseInt(onStepPage[2]);
             const exists = bookmarks.some(b => b.lessonId === lid && b.step === sn);
             if (exists) {
-                addBmBtn.innerHTML = '<span class="cmd-icon">&#9733;</span> Bookmarked';
+                addBmBtn.innerHTML = '<i class="nv-ico is-mark" aria-hidden="true"></i> Bookmarked';
                 addBmBtn.disabled = true;
                 addBmBtn.classList.add('cmd-btn-done');
             } else {
-                addBmBtn.innerHTML = '<span class="cmd-icon">&#9734;</span> Bookmark this step';
+                addBmBtn.innerHTML = '<i class="nv-ico is-mark" aria-hidden="true"></i> Bookmark this step';
                 addBmBtn.disabled = false;
                 addBmBtn.classList.remove('cmd-btn-done');
             }
@@ -311,8 +493,7 @@ function addBookmark() {
     const match = /\/lesson\/([^/]+)\/step\/(\d+)/.exec(window.location.pathname);
     if (!match) return;
     const lessonId = match[1], step = parseInt(match[2]);
-    const last = JSON.parse(localStorage.getItem('portalLastVisited') || 'null');
-    const title = last && last.lessonId === lessonId ? last.title : lessonId;
+    const title = (Course.find(lessonId) || {}).title || lessonId;
     const bookmarks = JSON.parse(localStorage.getItem('portalBookmarks') || '[]');
     if (bookmarks.some(b => b.lessonId === lessonId && b.step === step)) return;
     bookmarks.push({ lessonId, step, title, ts: Date.now() });
@@ -338,18 +519,24 @@ function cancelReset() {
     document.getElementById('cmdConfirm').style.display = 'none';
 }
 
-/* The last step and the quiz answers, for the given lessons or for all. */
+/* The last step, the parts of the steps and the quiz, for the given lessons or for all.
+   The version of the step numbers (portalStepsVersion) stays: without it the conversion would run again. */
 function clearLessonExtras(ids) {
     try {
         const lastBy = JSON.parse(localStorage.getItem('portalLastStep') || '{}');
         ids.forEach(id => { delete lastBy[id]; localStorage.removeItem('quizState_' + id); });
         localStorage.setItem('portalLastStep', JSON.stringify(lastBy));
+        ['portalParts', 'portalQuizDone'].forEach(key => {
+            const all = _readStore(key, {});
+            ids.forEach(id => delete all[id]);
+            _writeStore(key, all);
+        });
     } catch (e) {}
 }
 
 function clearAllExtras() {
     try {
-        localStorage.removeItem('portalLastStep');
+        ['portalLastStep', 'portalParts', 'portalQuizDone'].forEach(k => localStorage.removeItem(k));
         Object.keys(localStorage).filter(k => k.startsWith('quizState_')).forEach(k => localStorage.removeItem(k));
     } catch (e) {}
 }
@@ -367,7 +554,7 @@ function resetAllProgress() {
 /* ── Reusable confirm modal ─────────────────────────────────────────────────
    Promise-based replacement for native browser confirm(). Resolves true if
    the user clicks the primary button, false on Cancel / Esc / overlay click.
-   Markup lives in _confirm_modal.html so any page in the portal can call this. */
+   Markup lives in _confirm_modal.html so every page can call this. */
 
 let _confirmResolver = null;
 
@@ -395,6 +582,7 @@ function showConfirm(opts = {}) {
         cancelBtn.textContent = cancelLabel;
         okBtn.classList.toggle('danger', !!danger);
 
+        keepOpener('confirmModal');
         document.getElementById('confirmModalOverlay').classList.add('open');
         document.getElementById('confirmModal').classList.add('open');
 
@@ -409,6 +597,7 @@ function showConfirm(opts = {}) {
 function hideConfirmModal(result) {
     document.getElementById('confirmModalOverlay').classList.remove('open');
     document.getElementById('confirmModal').classList.remove('open');
+    returnToOpener('confirmModal');
     if (_confirmResolver) {
         const r = _confirmResolver;
         _confirmResolver = null;
@@ -416,16 +605,60 @@ function hideConfirmModal(result) {
     }
 }
 
-// Esc cancels the confirm modal whenever it's open. Registered globally so
-// the handler is available on every page that extends portal_base.html.
+/* ── Open layers: Escape, the arrow keys and the focus ──────────────────────
+   Everything that can lie over a page, the top one first. Escape closes the top one and nothing else.
+   While one is open, the arrow keys do not turn the page below it. */
+const LAYERS = [
+    ['confirmModal', 'open', () => hideConfirmModal(false)],
+    ['answerDialog', 'is-open', () => closeAnswerDialog()],
+    ['hintModal', 'open', () => closeHintModal()],
+    ['runModal', 'open', () => closeRunModal()],
+    ['codeModal', 'open', () => closeCodeModal()],
+    ['contentDrawer', 'open', () => closeDrawer()],
+    ['cmdMenu', 'open', () => closeCommandMenu()],
+    ['lessonSide', 'open', () => toggleSidebar()],
+];
+function topLayer() {
+    return LAYERS.find(([id, cls]) => {
+        const el = document.getElementById(id);
+        return el && el.classList.contains(cls) && !el.classList.contains('is-minimized');
+    }) || null;
+}
+/* the browser closes these itself: <dialog>, and the panel of a key term */
+const _nativeLayer = () => document.querySelector('dialog[open], [popover]:popover-open');
+
 document.addEventListener('keydown', (e) => {
-    if (e.key !== 'Escape') return;
-    const modal = document.getElementById('confirmModal');
-    if (modal && modal.classList.contains('open')) {
-        e.stopPropagation();
-        hideConfirmModal(false);
-    }
+    if (e.key !== 'Escape' || e.defaultPrevented || _nativeLayer()) return;
+    const layer = topLayer();
+    if (layer) { e.preventDefault(); layer[2](); }
 });
+
+/* May the left and right arrow turn the page? Not when a layer is open or the focused control needs them. */
+function arrowsAreFree(e) {
+    if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return false;
+    if (_nativeLayer() || topLayer()) return false;
+    const t = e.target;
+    if (!t || !t.closest) return true;
+    if (t.closest('select, textarea, video, audio, [contenteditable=""], [contenteditable="true"], [role="slider"], [role="spinbutton"], [role="listbox"], [role="radiogroup"], [role="menu"], [role="grid"], [role="tree"]')) return false;
+    if (t.closest('[role="tab"]') && !t.closest('.learning-path')) return false;
+    if (t.tagName === 'INPUT' && !/^(checkbox|button|submit|reset|image|file)$/.test(t.type)) return false;
+    // a focused box that scrolls sideways (code, a wide table) keeps its arrows
+    if (t !== document.body && t.scrollWidth > t.clientWidth + 1 && /auto|scroll/.test(getComputedStyle(t).overflowX) && !t.matches('.content-main')) return false;
+    return true;
+}
+
+/* When a layer closes, the focus goes back to the button that opened it. */
+const _openers = {};
+function keepOpener(name) {
+    const el = document.activeElement;
+    _openers[name] = el && el !== document.body ? el : null;
+}
+function returnToOpener(name) {
+    const el = _openers[name];
+    delete _openers[name];
+    if (el && el.isConnected && el.getClientRects().length) el.focus({ preventScroll: true });
+    else if (document.activeElement) document.activeElement.blur();
+}
 
 /* Reset progress for a single lesson — wired to the welcome-reset button
    on each lesson index page. Drops that lesson's step progress, removes
@@ -438,7 +671,7 @@ async function resetLessonProgress(lessonId, event) {
 
     const ok = await showConfirm({
         title: 'Reset progress for this lesson?',
-        body: 'This clears which steps you have completed and removes any bookmarks for this lesson. Other lessons are not affected.',
+        body: 'This clears the steps you have seen, your quiz answers and any bookmarks for this lesson. Other lessons are not affected.',
         confirmLabel: 'Reset lesson',
         cancelLabel: 'Cancel',
         danger: true,
@@ -486,7 +719,7 @@ async function resetStageProgress(stageTitle, lessonIdsCsv, event) {
 
     const ok = await showConfirm({
         title: 'Reset progress for ' + stageTitle + '?',
-        body: 'This clears step progress and bookmarks for every lesson in this stage. Other stages are not affected.',
+        body: 'This clears the steps, quiz answers and bookmarks of every lesson in this stage. Other stages are not affected.',
         confirmLabel: 'Reset stage',
         cancelLabel: 'Cancel',
         danger: true,
@@ -531,8 +764,8 @@ async function resetAllProgressFromHome(event) {
     if (event) event.preventDefault();
 
     const ok = await showConfirm({
-        title: 'Reset ALL program progress?',
-        body: 'This clears every lesson, every step, and every bookmark in every stage. This cannot be undone.',
+        title: 'Reset all progress?',
+        body: 'This clears every step, every quiz and every bookmark in all stages. This cannot be undone.',
         confirmLabel: 'Reset everything',
         cancelLabel: 'Cancel',
         danger: true,
@@ -555,6 +788,7 @@ function openAnswerDialog(ok) {
     if (!dlg || !ov) return;
     // Out of the scrolling panel, so the dialog is placed against the window.
     if (dlg.parentNode !== document.body) { document.body.appendChild(ov); document.body.appendChild(dlg); }
+    if (!dlg.classList.contains('is-open')) keepOpener('answerDialog');
     dlg.classList.toggle('is-ok', !!ok);
     dlg.classList.toggle('is-no', !ok);
     ov.classList.add('is-open');
@@ -568,12 +802,8 @@ function closeAnswerDialog() {
     if (!dlg || !dlg.classList.contains('is-open')) return;
     dlg.classList.remove('is-open');
     if (ov) ov.classList.remove('is-open');
-    if (dlg.contains(document.activeElement)) document.activeElement.blur();
+    returnToOpener('answerDialog');
 }
-
-document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape') closeAnswerDialog();
-});
 
 /* ── Color maps ──────────────────────────────────────────────────────────── */
 
@@ -743,7 +973,9 @@ function closeHintModal() {
 }
 
 function showAnswer() {
-    document.querySelector('.challenge-box .answer').classList.toggle('open');
+    const answer = document.querySelector('.challenge-box .answer'), open = answer.classList.toggle('open');
+    const button = document.getElementById('reflectAnswerBtn');
+    if (button) { button.textContent = open ? 'Hide answer' : 'Show answer'; button.setAttribute('aria-expanded', String(open)); }
 }
 
 /* ── Step completion tracking (localStorage) ─────────────────────────────── */
@@ -756,6 +988,7 @@ function getVisitedSteps() {
 }
 
 function applyVisitedSteps() {
+    if (typeof drawLessonSide === 'function') { drawLessonSide(); return; }      // lesson_base.html draws its own side
     const visited = getVisitedSteps();
     const items = document.querySelectorAll('.sidebar li');
     items.forEach((li) => {
@@ -772,9 +1005,15 @@ function applyVisitedSteps() {
 /* ── Mobile sidebar toggle ───────────────────────────────────────────────── */
 
 function toggleSidebar() {
-    document.querySelector('.sidebar').classList.toggle('open');
+    const side = document.querySelector('.sidebar');
+    if (!side.classList.contains('open')) keepOpener('lessonSide');
+    const open = side.classList.toggle('open');
     const overlay = document.querySelector('.sidebar-overlay');
-    if (overlay) overlay.classList.toggle('show');
+    if (overlay) overlay.classList.toggle('show', open);
+    const button = document.querySelector('.mobile-toggle');
+    if (button) button.setAttribute('aria-expanded', String(open));
+    if (open) { const link = side.querySelector('a'); if (link) link.focus({ preventScroll: true }); }
+    else returnToOpener('lessonSide');
 }
 
 /* ── Keyboard navigation ─────────────────────────────────────────────────── */

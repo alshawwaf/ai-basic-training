@@ -1,71 +1,195 @@
 {% extends "lesson_base.html" %}
 {% block content %}
-<div class="card">
-    <h3>What Dropout does</h3>
-    <p>During each training step, <code>Dropout(rate)</code> randomly sets a fraction of neuron outputs to zero. With <code>rate=0.3</code>, each neuron has a 30% chance of being silenced, and every sample gets its own random selection. This forces the network to build redundant representations instead of relying on any single neuron.</p>
-
-    <table class="info-table">
-        <thead><tr><th>Property</th><th>Detail</th></tr></thead>
-        <tbody>
-            <tr><td>Training behaviour</td><td>Randomly zero out about a <code>rate</code> fraction of outputs, chosen anew for every sample</td></tr>
-            <tr><td>Inference behaviour</td><td>All neurons active (no dropout)</td></tr>
-            <tr><td>Output scaling</td><td>During training, remaining outputs scaled by <code>1/(1 - rate)</code> to preserve expected magnitude</td></tr>
-            <tr><td>Typical values</td><td>0.2 -- 0.5 (higher = stronger regularisation)</td></tr>
-        </tbody>
-    </table>
+<style>
+    .dn-wrap { display: block; width: 100%; height: 280px; }
+    .dn-strip { display: block; width: 100%; height: 96px; }
+    .two .lk-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+</style>
+<div class="card lk">
+    <h3>Switch neurons off</h3>
+    <p>Dropout silences neurons at random while the network learns. Send the same connection through this small network a few times, first in training, then in prediction. Which mode always gives the same score?</p>
+    <div class="lk-controls">
+        <div class="lk-seg" role="group" aria-label="Mode" id="mode">
+            <button type="button" aria-pressed="true" data-m="train">Training</button>
+            <button type="button" aria-pressed="false" data-m="predict">Prediction</button>
+        </div>
+        <label class="lk-ctl"><span>Dropout rate</span><output id="rateOut">0.3</output><input type="range" id="rate" min="0" max="0.8" step="0.1" value="0.3"></label>
+        <button class="btn btn-primary" type="button" id="pass">Send it through</button>
+        <button class="btn" type="button" id="many">30 times</button>
+    </div>
+    <div class="lk-split">
+    <figure class="lk-fig">
+        <canvas class="dn-wrap" id="net" role="img" aria-label="A network with four inputs, two hidden layers of eight neurons and one output. Silenced neurons are crossed out and lose their lines."></canvas>
+        <figcaption>A crossed neuron is off for this pass. The weights are made up, the calculation is real.</figcaption>
+    </figure>
+    <div class="lk">
+        <div class="lk-result" id="passOut" role="status" style="--room:140px"></div>
+        <figure class="lk-fig">
+            <canvas class="dn-strip" id="strip" role="img" aria-label="The scores of the last passes on a line from 0 to 100 percent"></canvas>
+            <figcaption>One dot for each pass</figcaption>
+        </figure>
+    </div>
+    </div>
 </div>
 
-<div class="card">
-    <h3>Dropout as implicit ensemble</h3>
-    <p>Each training step with dropout uses a different random subset of neurons -- effectively training a <strong>different sub-network</strong> each time. Over thousands of steps, the model trains an exponential number of overlapping sub-networks. At inference time, using all neurons approximates the <strong>ensemble average</strong> of all these sub-networks.</p>
-
-    <table class="info-table">
-        <thead><tr><th>Concept</th><th>Without Dropout</th><th>With Dropout(0.3)</th></tr></thead>
-        <tbody>
-            <tr><td>Active neurons</td><td>All neurons every step</td><td>~70% random subset each step</td></tr>
-            <tr><td>Co-adaptation</td><td>Neurons can become co-dependent</td><td>Each neuron must be independently useful</td></tr>
-            <tr><td>Effective models trained</td><td>1 model</td><td>Exponentially many sub-networks</td></tr>
-            <tr><td>Overfitting risk</td><td>High with excess capacity</td><td>Reduced significantly</td></tr>
-        </tbody>
-    </table>
-</div>
-
-<div class="card">
-    <h3>Adding Dropout to the overfit model</h3>
-    <p>Place a <code>Dropout</code> layer after each hidden Dense layer. The model architecture stays the same width, but dropout prevents it from memorising.</p>
-
-    <pre><code class="language-python">model = keras.Sequential([
-    keras.layers.Dense(256, activation='relu', input_shape=(10,)),
-    keras.layers.Dropout(0.3),       # drop 30% after first hidden layer
-    keras.layers.Dense(256, activation='relu'),
-    keras.layers.Dropout(0.3),       # drop 30% after second hidden layer
-    keras.layers.Dense(256, activation='relu'),
-    keras.layers.Dropout(0.3),       # drop 30% after third hidden layer
-    keras.layers.Dense(1, activation='sigmoid'),
-])
-
-model.compile(optimizer='adam', loss='binary_crossentropy',
-              metrics=['accuracy'])</code></pre>
-</div>
-
-<div class="card">
-    <h3>Comparing dropout rates</h3>
-    <p>Different rates trade off regularisation strength against model capacity:</p>
-
-    <table class="info-table">
-        <thead><tr><th>Dropout rate</th><th>Effect</th><th>When to use</th></tr></thead>
-        <tbody>
-            <tr><td><code>0.1</code></td><td>Light regularisation</td><td>Small models, large datasets</td></tr>
-            <tr><td><code>0.3</code></td><td>Standard regularisation</td><td>Good default starting point</td></tr>
-            <tr><td><code>0.5</code></td><td>Strong regularisation</td><td>Very large models, limited data</td></tr>
-            <tr><td><code>0.8</code></td><td>Aggressive -- may underfit</td><td>Rarely used; only for extreme overfitting</td></tr>
-        </tbody>
-    </table>
+<div class="card lk">
+    <h3>How much is enough?</h3>
+    <p>The real network from the lab, trained with five rates. Pick one and follow its validation loss.</p>
+    <div class="lk-controls">
+        <div class="lk-seg" role="group" aria-label="Dropout rate of the lab run" id="runs">
+            <button type="button" aria-pressed="false" data-r="0">None</button>
+            <button type="button" aria-pressed="false" data-r="0.1">0.1</button>
+            <button type="button" aria-pressed="true" data-r="0.3">0.3</button>
+            <button type="button" aria-pressed="false" data-r="0.5">0.5</button>
+            <button type="button" aria-pressed="false" data-r="0.8">0.8</button>
+        </div>
+    </div>
+    <div class="lk-split">
+    <figure class="lk-fig">
+        <div class="lk-legend"><span style="--c:var(--c1)">Chosen rate</span><span style="--c:var(--text-faint)">The other rates</span></div>
+        <div class="lk-plot" style="--h:280px"><canvas id="rates" role="img" aria-label="Validation loss over 50 epochs for five dropout rates"></canvas></div>
+        <figcaption>3 × 256 neurons, 50 epochs. Lower is better.</figcaption>
+    </figure>
+    <div class="lk two">
+        <div class="lk-result" id="rateNote" role="status" style="--room:140px"></div>
+        <div class="lk-stats">
+            <div class="lk-stat is-good"><span class="lk-label">Lowest loss</span><b id="rLow"></b><span id="rAt"></span></div>
+            <div class="lk-stat"><span class="lk-label">Climbs by</span><b id="rUp"></b><span>from there to epoch 50</span></div>
+        </div>
+    </div>
+    </div>
 </div>
 {% endblock %}
 
 {% block security %}
-<div class="security-callout">
-    <strong>Cybersecurity tie-in:</strong> Dropout acts like training a security team where random analysts sit out each exercise -- everyone must learn every role. In ML terms, no single neuron becomes a "single point of failure" for detecting a specific attack type. If one neuron pathway is missing, others compensate. This makes the model more <strong>robust to adversarial evasion</strong> attempts that target specific features.
-</div>
+<div class="lk-note lk-sec"><i></i><b>Security angle</b><p>A detector must not lean on one clue, because an attacker can change one clue: a port, a file name, a user agent. Dropout trains the network to reach its verdict in several ways. It is no protection against somebody who tests many variants on purpose.</p></div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+    const RUNS = {
+        "0": {"val":[0.268,0.245,0.249,0.258,0.265,0.271,0.275,0.282,0.284,0.305,0.312,0.32,0.342,0.353,0.425,0.324,0.38,0.372,0.373,0.387,0.365,0.427,0.42,0.459,0.478,0.513,0.526,0.544,0.548,0.597,0.603,0.667,0.529,0.456,0.565,0.544,0.558,0.549,0.6,0.655,0.648,0.649,0.675,0.687,0.709,0.726,0.741,0.755,0.767,0.779]},
+        "0.1": {"val":[0.275,0.257,0.256,0.256,0.261,0.261,0.265,0.28,0.284,0.277,0.279,0.275,0.279,0.284,0.322,0.331,0.309,0.339,0.309,0.316,0.317,0.32,0.325,0.314,0.372,0.355,0.371,0.367,0.373,0.384,0.4,0.423,0.421,0.337,0.367,0.456,0.405,0.391,0.458,0.348,0.457,0.422,0.429,0.419,0.472,0.447,0.502,0.505,0.558,0.523]},
+        "0.3": {"val":[0.294,0.267,0.261,0.258,0.248,0.261,0.252,0.249,0.257,0.253,0.277,0.244,0.285,0.266,0.271,0.248,0.271,0.283,0.265,0.278,0.266,0.263,0.262,0.271,0.276,0.29,0.271,0.269,0.291,0.271,0.288,0.322,0.284,0.281,0.301,0.293,0.306,0.3,0.309,0.327,0.301,0.355,0.337,0.333,0.316,0.344,0.32,0.317,0.326,0.353]},
+        "0.5": {"val":[0.34,0.277,0.259,0.259,0.254,0.272,0.263,0.256,0.259,0.261,0.257,0.25,0.248,0.254,0.255,0.243,0.25,0.249,0.256,0.242,0.25,0.254,0.247,0.253,0.245,0.235,0.239,0.243,0.226,0.251,0.258,0.242,0.25,0.257,0.252,0.256,0.263,0.263,0.262,0.254,0.229,0.261,0.264,0.254,0.254,0.251,0.246,0.253,0.245,0.257]},
+        "0.8": {"val":[0.403,0.394,0.391,0.373,0.35,0.33,0.323,0.307,0.294,0.294,0.286,0.284,0.284,0.274,0.273,0.267,0.265,0.262,0.263,0.263,0.259,0.255,0.254,0.251,0.249,0.247,0.248,0.249,0.247,0.248,0.247,0.245,0.248,0.252,0.251,0.248,0.248,0.247,0.246,0.245,0.242,0.241,0.241,0.236,0.239,0.242,0.242,0.241,0.237,0.236]}
+    };
+    const $ = id => document.getElementById(id);
+    const press = (box, b) => box.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b));
+
+    /* a small network with fixed weights: 4 inputs, 8 and 8 hidden neurons, 1 output */
+    let seed = 7;
+    const fixed = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+    const mat = (r, c, lo, hi) => Array.from({ length: r }, () => Array.from({ length: c }, () => lo + (hi - lo) * fixed()));
+    const X = [0.9, 0.4, 0.7, 0.2], W1 = mat(4, 8, -0.5, 1.1), W2 = mat(8, 8, -0.45, 0.6), W3 = mat(8, 1, -0.7, 1.3), BIAS = -3.2;
+    const relu = x => Math.max(0, x), sig = x => 1 / (1 + Math.exp(-x));
+    const layer = (a, W, mask, p) => W[0].map((_, j) => mask[j] ? relu(a.reduce((s, v, i) => s + v * W[i][j], 0)) / (1 - p) : 0);
+    const ON = Array(8).fill(true);
+    const forward = (m1, m2, p) => {
+        const h1 = layer(X, W1, m1, p), h2 = layer(h1, W2, m2, p);
+        return { h1, h2, m1, m2, y: sig(h2.reduce((s, v, i) => s + v * W3[i][0], BIAS)) };
+    };
+    const full = forward(ON, ON, 0);
+    let mode = 'train', rate = 0.3, state = null, dots = [];
+
+    function pass() {
+        const p = mode === 'train' ? rate : 0, mask = () => Array.from({ length: 8 }, () => Math.random() >= p);
+        state = p ? forward(mask(), mask(), p) : full;
+        dots.push(state.y); if (dots.length > 60) dots.shift();
+    }
+    function canvas(id) {
+        const el = $(id), k = window.devicePixelRatio || 1, w = el.clientWidth, h = el.clientHeight;
+        el.width = w * k; el.height = h * k;
+        const g = el.getContext('2d'); g.setTransform(k, 0, 0, k, 0, 0); g.clearRect(0, 0, w, h);
+        g.font = '600 13px ' + getComputedStyle(document.body).fontFamily; g.textAlign = 'center'; g.textBaseline = 'middle';
+        return { g, w, h };
+    }
+    function drawNet() {
+        const { g, w, h } = canvas('net'), C = { c1: LK.c('--c1'), dim: LK.c('--text-dim'), text: LK.c('--text'), card: LK.c('--bg-card'), bad: LK.c('--bad'), line: LK.c('--border-strong'), good: LK.c('--c2') };
+        const xs = [0.09, 0.36, 0.64, 0.91].map(f => f * w), R = Math.min(14, w / 30), top = 26, ys = n => Array.from({ length: n }, (_, i) => top + (h - top) * (i + 0.5) / n);
+        const Y = [ys(4), ys(8), ys(8), ys(1)], A = [X, state.h1, state.h2], M = [Array(4).fill(true), state.m1, state.m2, [true]], W = [W1, W2, W3];
+        W.forEach((m, l) => m.forEach((row, i) => row.forEach((v, j) => {
+            if (!M[l][i] || !M[l + 1][j]) return;
+            const s = Math.min(1, Math.abs(v * A[l][i]) * 1.1);
+            g.globalAlpha = 0.1 + 0.7 * s; g.strokeStyle = C.c1; g.lineWidth = 0.6 + 2.2 * s;
+            g.beginPath(); g.moveTo(xs[l] + R, Y[l][i]); g.bezierCurveTo((xs[l] + xs[l + 1]) / 2, Y[l][i], (xs[l] + xs[l + 1]) / 2, Y[l + 1][j], xs[l + 1] - R, Y[l + 1][j]); g.stroke();
+        })));
+        g.globalAlpha = 1;
+        Y.forEach((col, l) => col.forEach((y, i) => {
+            const on = M[l][i], x = xs[l], r = l === 3 ? R * 1.7 : R;
+            g.beginPath(); g.arc(x, y, r, 0, 7); g.fillStyle = C.card; g.fill();
+            if (on) { g.globalAlpha = l === 3 ? 0.35 : 0.2 + 0.8 * Math.min(1, A[l][i] / 1.6); g.fillStyle = l === 3 || !l ? C.good : C.c1; g.fill(); g.globalAlpha = 1; }
+            g.lineWidth = 1.8; g.setLineDash(on ? [] : [3, 3]); g.strokeStyle = on ? (l === 3 || !l ? C.good : C.c1) : C.dim; g.stroke(); g.setLineDash([]);
+            if (!on) { const d = r * 0.42; g.strokeStyle = C.bad; g.lineWidth = 2.4; g.beginPath(); g.moveTo(x - d, y - d); g.lineTo(x + d, y + d); g.moveTo(x + d, y - d); g.lineTo(x - d, y + d); g.stroke(); }
+        }));
+        g.fillStyle = C.dim; ['Input', 'Layer 1', 'Layer 2', 'Score'].forEach((t, i) => g.fillText(t, xs[i], 11));
+        g.fillStyle = C.text; g.fillText(Math.round(state.y * 100) + '%', xs[3], Y[3][0] + R * 1.7 + 14);
+    }
+    function drawStrip() {
+        const { g, w } = canvas('strip'), l = 24, r = w - 24, y = 44, x = v => l + (r - l) * v;
+        g.strokeStyle = LK.c('--border-strong'); g.lineWidth = 2; g.beginPath(); g.moveTo(l, y); g.lineTo(r, y); g.stroke();
+        g.strokeStyle = LK.c('--c2'); g.lineWidth = 2; g.setLineDash([4, 4]); g.beginPath(); g.moveTo(x(full.y), 20); g.lineTo(x(full.y), 68); g.stroke(); g.setLineDash([]);
+        g.fillStyle = LK.c('--text-dim'); g.fillText('prediction', x(full.y), 10);
+        g.textAlign = 'left'; g.fillText('0%', l - 8, 84); g.textAlign = 'right'; g.fillText('100%', r + 10, 84); g.textAlign = 'center'; g.fillText('attack score', (l + r) / 2, 84);
+        dots.forEach((v, i) => { g.globalAlpha = i === dots.length - 1 ? 1 : 0.4; g.fillStyle = LK.c('--c1'); g.beginPath(); g.arc(x(v), y, i === dots.length - 1 ? 8 : 5.5, 0, 7); g.fill(); });
+        g.globalAlpha = 1;
+    }
+    function draw() { drawNet(); drawStrip(); }
+    function show() {
+        draw();
+        const pc = v => Math.round(v * 100) + '%', off = [...state.m1, ...state.m2].filter(x => !x).length;
+        const lo = Math.min(...dots), hi = Math.max(...dots), avg = dots.reduce((a, b) => a + b, 0) / dots.length, res = $('passOut');
+        res.className = 'lk-result ' + (mode === 'predict' ? 'is-good' : '');
+        res.innerHTML = '<strong>' + pc(state.y) + '</strong><div><b></b><p></p></div>';
+        res.querySelector('b').textContent = mode === 'predict' ? 'All 16 neurons work: the same score every time' : off + ' of 16 neurons were off in this pass';
+        res.querySelector('p').textContent = mode === 'predict'
+            ? 'Dropout is off, so the same connection always gets the same verdict.'
+            : dots.length < 2 ? 'The others are scaled up by ' + (1 / (1 - rate)).toFixed(2) + ' to make up for the missing ones. Send it through again.'
+            : dots.length + ' passes gave scores from ' + pc(lo) + ' to ' + pc(hi) + ', on average ' + pc(avg) + '. The full network says ' + pc(full.y) + '.';
+    }
+    function reset() { dots = []; pass(); show(); }
+    $('pass').onclick = () => { pass(); show(); };
+    $('many').onclick = () => { dots = []; for (let i = 0; i < 30; i++) pass(); show(); };
+    $('mode').onclick = e => { const b = e.target.closest('button'); if (!b) return; press($('mode'), b); mode = b.dataset.m; reset(); };
+    $('rate').oninput = e => { rate = +e.target.value; $('rateOut').textContent = rate.toFixed(1); reset(); };
+    LK.onTheme(draw); addEventListener('resize', draw);
+    reset();
+
+    /* the lab runs */
+    let pick = '0.3';
+    const drawRates = LK.chart($('rates'), () => {
+        const keys = Object.keys(RUNS).sort((a, b) => (a === pick) - (b === pick)).reverse();
+        return {
+            type: 'line',
+            data: { labels: RUNS['0'].val.map((_, i) => i + 1), datasets: keys.map(k => ({
+                label: k === '0' ? 'No dropout' : 'Rate ' + k, data: RUNS[k].val, pointRadius: 0, tension: 0.15,
+                borderColor: k === pick ? LK.c('--c1') : LK.c('--text-faint', 0.55), borderWidth: k === pick ? 3.5 : 1.6 })) },
+            options: {
+                animation: false, interaction: { mode: 'index', intersect: false },
+                scales: { x: { title: { display: true, text: 'Epoch' }, grid: { display: false }, ticks: { autoSkip: false, maxRotation: 0, callback: (v, i) => i === 0 || (i + 1) % 10 === 0 ? i + 1 : null } }, y: { min: 0, max: 0.9, title: { display: true, text: 'Validation loss' } } },
+                plugins: { tooltip: { callbacks: { title: t => 'Epoch ' + t[0].label, label: t => t.dataset.label + ': ' + t.parsed.y.toFixed(3) } } }
+            }
+        };
+    });
+    const NOTES = {
+        "0": ["is-bad","Final validation loss without dropout","It more than triples after its best epoch. Every training row is known by heart."],
+        "0.1": ["is-warn","A little silence, a little help","The curve still climbs early. This network has far more capacity than one tenth."],
+        "0.3": ["is-good","Less than half of the loss without dropout","A good first try for most networks. The curve still drifts upward, only much more slowly."],
+        "0.5": ["is-good","The best single epoch of all five runs","Epoch 29 reaches 0.226. This network has neurons to spare; a small one might not."],
+        "0.8": ["is-warn","The lowest end, but not the best network","Its best epoch reaches only 0.236, and its training accuracy is the lowest of all: capacity begins to run short."]
+    };
+    function showRate() {
+        const r = RUNS[pick], n = NOTES[pick], res = $('rateNote');
+        res.className = 'lk-result ' + n[0];
+        res.innerHTML = '<strong>' + r.val[49].toFixed(2) + '</strong><div><b>' + n[1] + '</b><p>' + n[2] + '</p></div>';
+        const low = Math.min(...r.val), at = r.val.indexOf(low) + 1;
+        $('rLow').textContent = low.toFixed(3); $('rAt').textContent = 'after epoch ' + at;
+        $('rUp').textContent = (r.val[49] - low).toFixed(3);
+        drawRates();
+    }
+    $('runs').onclick = e => { const b = e.target.closest('button'); if (!b) return; press($('runs'), b); pick = b.dataset.r; showRate(); };
+    showRate();
+})();
+</script>
 {% endblock %}

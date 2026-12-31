@@ -1,4 +1,4 @@
-# Exercise 3 — Feature Importance
+# Feature Importance
 #
 # Goal: Extract and interpret feature importances from a random forest,
 #       measure stability vs a single tree, and try feature selection.
@@ -169,4 +169,4 @@ print(f"Drop: {full_acc - top4_acc:+.3f}")
 print("\nA small drop means the top 4 features carry most of the signal.")
 print("Simpler models are faster, easier to explain, and less prone to noise.")
 
-print("\n--- Exercise 3 complete. Move to ../4_tune_the_forest/solution_tune_the_forest.py ---")
+print("\nDone: you ranked the features and trained a forest on the best four.")

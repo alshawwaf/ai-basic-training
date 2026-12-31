@@ -1,15 +1,17 @@
 # Facilitator Guide — Session 4.2: HuggingFace Pre-trained Models
 
 > **Stage:** 4  |  **Week:** 11  |  **Lecture deck:** `Lecture-15-HuggingFace.pptx`  |  **Total time:** 60 min
+>
+> **Steps of the lesson (3):** Zero-Shot Classification · Sentence Embeddings · Semantic Search
 
 ---
 
 ## Pre-Session Checklist
 
-- [ ] Reviewed the lecture slides and all 3 exercise guides
-- [ ] Run through the zero-shot classification exercise — confirmed model downloads complete and you get the scores shown in the lab: three of the five logs are right, and the two attacks (logs 1 and 3) are wrong
-- [ ] Run through the sentence embeddings exercise — confirmed the similarity matrix matches the lab: all pairs score low (0.03 to 0.23) and the attack logs do NOT form a group
-- [ ] Run through the semantic search exercise — confirmed queries like "credential theft" return the Mimikatz knowledge base entry
+- [ ] Reviewed the lecture slides and the 3 labs of the lesson
+- [ ] Run through the lab Zero-Shot Classification — confirmed model downloads complete and you get the scores shown in the lab: three of the five logs are right, and the two attacks (logs 1 and 3) are wrong
+- [ ] Run through the lab Sentence Embeddings — confirmed the similarity matrix matches the lab: all pairs score low (0.03 to 0.23) and the attack logs do NOT form a group
+- [ ] Run through the lab Semantic Search — confirmed queries like "credential theft" return the Mimikatz knowledge base entry
 - [ ] Pre-downloaded model weights to avoid long waits during the session: `all-MiniLM-L6-v2` (91 MB) and the zero-shot classification model `facebook/bart-large-mnli` (1.63 GB) should be cached at `~/.cache/huggingface/`
 
 ---
@@ -22,7 +24,7 @@
 | 0:05 – 0:15 | The pipeline API | Explain HuggingFace's `pipeline()` as a single function that wraps model loading, tokenisation, inference, and output formatting. Walk through the available tasks: text-classification, zero-shot-classification, ner, text-generation, and more (version 5 of `transformers` removed the old summarization and question-answering pipelines). Emphasise: the model is pre-trained — you provide no training data. |
 | 0:15 – 0:25 | Zero-shot classification | Demonstrate classifying a security log entry into categories the model has never been trained on. Explain the trick: the model was trained on natural language inference (NLI), so it can judge whether a text "entails" a label. Draw the flow on the whiteboard: log entry + candidate labels → model → confidence scores. Ask: "Where else could you use this in a SOC?" |
 | 0:25 – 0:35 | Sentence embeddings and semantic search | Explain that `SentenceTransformer` converts full sentences into vectors. Show cosine similarity: sentences about the same topic get a high score, even in different words ("The system was compromised via phishing" and "A spear-phishing email led to the breach": 0.66). Point out that the attack logs of the lab do not cluster: similar means the same topic, not the same verdict. Then show semantic search: encode a query, compare against a knowledge base of embedded documents, return the closest matches. |
-| 0:35 – 0:50 | Hands-on exercises | Participants work through Exercises 1-3: zero-shot classification of security logs, building a cosine similarity matrix of sentence embeddings, and semantic search over a security knowledge base. Circulate and help — watch for slow model downloads on first run. |
+| 0:35 – 0:50 | Hands-on exercises | Participants work through the three labs: Zero-Shot Classification of security logs, Sentence Embeddings with a cosine similarity matrix, and Semantic Search over a security knowledge base. Circulate and help — watch for slow model downloads on first run. |
 | 0:50 – 0:55 | When to use pre-trained models vs training your own | Discuss: pre-trained models work well out of the box for general tasks, but they must be checked on your own labelled examples. Fine-tuning is only needed when domain-specific accuracy is critical and you have labelled data. For most security use cases — classification, search, summarisation — pre-trained models are the pragmatic starting point. |
 | 0:55 – 1:00 | Wrap-up | Preview Session 4.3 (LLM APIs). Key bridge: "HuggingFace runs models locally on your machine. Next session, we'll call cloud-hosted LLMs via API — much larger models, much more capable, but now your data leaves your network. That trade-off matters in security." |
 

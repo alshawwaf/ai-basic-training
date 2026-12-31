@@ -1,4 +1,4 @@
-# Exercise 4 — Architecture Search
+# Architecture Search
 #
 # Systematically tries different network widths and depths to find the
 # best architecture for a given dataset. This is a manual grid search:
@@ -10,7 +10,6 @@
 import os
 os.environ['TF_ENABLE_ONEDNN_OPTS'] = '0'   # set before importing tensorflow: fewer differences between PCs
 
-import numpy as np
 import pandas as pd
 import tensorflow as tf
 from tensorflow import keras
@@ -19,7 +18,7 @@ from sklearn.model_selection import train_test_split
 from sklearn.preprocessing import StandardScaler
 
 print("=" * 60)
-print("EXERCISE 4 — Architecture Search")
+print("Architecture Search")
 print("=" * 60)
 
 keras.utils.set_random_seed(42)                  # Python, NumPy and TensorFlow seeds
@@ -117,4 +116,4 @@ print("  - The simplest model that reaches near-best accuracy is often preferred
 print("  - In security applications, smaller models also mean faster inference")
 print("    (important for real-time threat detection)")
 
-print("\n--- Exercise 4 complete. Workshop finished! ---")
+print("\nDone: you trained nine architectures and ranked them.")

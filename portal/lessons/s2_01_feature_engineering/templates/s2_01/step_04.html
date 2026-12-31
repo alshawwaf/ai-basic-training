@@ -1,121 +1,98 @@
 {% extends "lesson_base.html" %}
 {% block content %}
-<div class="card">
-    <h3>Encode the categories</h3>
-    <p>The <code>protocol</code> column has three values: TCP, UDP, ICMP. A model needs numbers.
-       Toggle between two encoding methods and see why the choice matters.</p>
+<style>
+    .lk-controls { align-items: center; }
+    .en { display: grid; grid-template-columns: minmax(260px, 0.8fr) minmax(0, 1.4fr); gap: 18px; align-items: stretch; }
+    .en > * { min-width: 0; }
+    .en-codes { display: grid; align-content: center; gap: 10px; }
+    .en-row { display: grid; grid-template-columns: 74px minmax(0, 1fr); gap: 14px; align-items: center; }
+    .en-row > b, .en-row > span { font: 700 18px/1 var(--font-display); color: var(--text); }
+    .en-cells { display: flex; gap: 8px; }
+    .en-cells i { flex: 1 1 0; display: grid; place-items: center; height: 54px; border: 1px solid var(--border-strong); border-radius: 12px; background: var(--panel); font: 700 22px/1 var(--font-display); font-variant-numeric: tabular-nums; color: var(--text-dim); transition: background 0.3s, color 0.3s, border-color 0.3s; }
+    .en-cells i.hot { border-color: var(--stage-accent); background: color-mix(in srgb, var(--stage-accent) 24%, transparent); color: var(--text); }
+    .en-cells u { flex: 1 1 0; min-width: 0; text-align: center; text-decoration: none; font: 600 13px/1.3 var(--font-mono); color: var(--text-dim); overflow-wrap: anywhere; }
+    .en-new { display: grid; gap: 10px; width: min(100%, 620px); }
+    @media (max-width: 900px) { .en { grid-template-columns: minmax(0, 1fr); } .en-row { grid-template-columns: 62px minmax(0, 1fr); } }
+</style>
 
-    <div class="controls">
-        <label>Encoding method:
-            <select id="enc-method" onchange="switchEncoding()">
-                <option value="label">LabelEncoder</option>
-                <option value="onehot" selected>OneHotEncoder</option>
-            </select>
-        </label>
+<div class="card lk">
+    <h3>Can the model say what the log says?</h3>
+    <p>The bars show how often the firewall blocked each protocol. The diamonds show the closest a logistic regression can get. Change the encoding and watch them move.</p>
+    <div class="lk-controls"><div class="lk-seg" id="how" role="group" aria-label="Encoding">
+        <button type="button" data-h="by_code" aria-pressed="true">Count them: 0, 1, 2</button>
+        <button type="button" data-h="by_column" aria-pressed="false">One column for each</button>
+    </div></div>
+    <div class="en">
+        <div class="en-codes" id="codes" aria-live="polite"></div>
+        <figure class="lk-fig">
+            <div class="lk-legend"><span style="--c:var(--c2)">Blocked in the log</span><span style="--c:var(--c3)">What the model says</span></div>
+            <div class="lk-plot" style="--w:100%;--h:232px"><canvas id="fitChart" role="img" aria-label="Blocked share per protocol in the log and as the model sees it"></canvas></div>
+            <figcaption>This model sees the protocol only. The accuracy below comes from the lab, which adds bytes, packets and duration.</figcaption>
+        </figure>
     </div>
+    <div class="lk-result" id="out" role="status"></div>
+</div>
 
-    <div id="enc-display" style="margin-top:16px;">
-        <table class="log-table" id="enc-table">
-            <thead id="enc-thead"></thead>
-            <tbody id="enc-tbody"></tbody>
-        </table>
+<div class="card lk">
+    <h3>A protocol nobody has seen before</h3>
+    <p>The encoder learned TCP, UDP and ICMP and writes 0 for anything unknown. Now a GRE packet arrives. Drop the first column, as many tutorials advise, and compare the two rows.</p>
+    <div class="lk-controls">
+        <div class="lk-seg" id="keep" role="group" aria-label="Columns"><button type="button" data-k="3" aria-pressed="true">Keep all three</button><button type="button" data-k="2" aria-pressed="false">Drop the first</button></div>
     </div>
-
-    <div class="info-box" id="enc-warning" style="margin-top:16px;"></div>
-
-    <div class="card" style="margin-top:16px;">
-        <h3>The false ordering problem</h3>
-        <div id="ordering-viz" style="display:flex; align-items:center; justify-content:center; gap:8px; padding:20px 0;">
-            <div class="enc-node" id="node-0" style="text-align:center;">
-                <div style="font-size:24px; font-weight:700;" id="node-0-val">0</div>
-                <div style="font-size:12px; color:var(--text-dim);" id="node-0-label">ICMP</div>
-            </div>
-            <div class="enc-arrow" id="arrow-01">&larr; distance = 1 &rarr;</div>
-            <div class="enc-node" id="node-1" style="text-align:center;">
-                <div style="font-size:24px; font-weight:700;" id="node-1-val">1</div>
-                <div style="font-size:12px; color:var(--text-dim);" id="node-1-label">TCP</div>
-            </div>
-            <div class="enc-arrow" id="arrow-12">&larr; distance = 1 &rarr;</div>
-            <div class="enc-node" id="node-2" style="text-align:center;">
-                <div style="font-size:24px; font-weight:700;" id="node-2-val">2</div>
-                <div style="font-size:12px; color:var(--text-dim);" id="node-2-label">UDP</div>
-            </div>
-        </div>
-        <div class="info-box" id="ordering-explain" style="text-align:center;"></div>
-    </div>
+    <figure class="lk-fig"><div class="en-new" id="news"></div></figure>
+    <div class="lk-result" id="newOut" role="status"></div>
 </div>
 {% endblock %}
 
 {% block security %}
-<div class="security-callout">
-    <strong>Cybersecurity tie-in:</strong> In network security, protocol type is <strong>nominal</strong> — TCP is not
-    "between" ICMP and UDP. Using LabelEncoder on nominal features tricks linear models into learning
-    nonsensical relationships. Always use one-hot encoding for categorical security fields.
-</div>
+<div class="lk-note lk-sec"><i></i><b>Security angle</b><p>Event 4625 (failed logon) is not one more than 4624 (successful logon). Event IDs, rule numbers and VLANs are names, and need the same care as the protocol.</p></div>
 {% endblock %}
 
 {% block scripts %}
 <script>
-    const encRows = {{ enc_rows | tojson }};
-    const labelMapping = {{ label_mapping | tojson }};
-    const oheNames = {{ ohe_names | tojson }};
-    const oheDropped = {{ ohe_dropped | tojson }};
-
-    function switchEncoding() {
-        const method = document.getElementById('enc-method').value;
-        const thead = document.getElementById('enc-thead');
-        const tbody = document.getElementById('enc-tbody');
-        const warning = document.getElementById('enc-warning');
-
-        thead.innerHTML = '';
-        tbody.innerHTML = '';
-
-        if (method === 'label') {
-            thead.innerHTML = '<tr><th>protocol</th><th>&rarr;</th><th>protocol_encoded</th></tr>';
-            encRows.forEach(r => {
-                const tr = document.createElement('tr');
-                tr.innerHTML = `<td>${r.protocol}</td><td>&rarr;</td><td style="font-weight:700;color:var(--cyan);">${r.label_val}</td>`;
-                tbody.appendChild(tr);
-            });
-
-            warning.className = 'info-box red';
-            warning.innerHTML = `<strong>Problem:</strong> LabelEncoder maps ${Object.entries(labelMapping).map(([k,v]) => k+'='+v).join(', ')}.
-                A linear model treats these as a numeric scale — implying TCP is "halfway" between ICMP and UDP. <strong>Meaningless!</strong>`;
-
-            // Update ordering viz
-            document.getElementById('ordering-explain').className = 'info-box red';
-            document.getElementById('ordering-explain').innerHTML =
-                'A linear model learns: <code>weight × 2</code> (UDP) = 2 × <code>weight × 1</code> (TCP). This implies UDP is "twice as much" as TCP — <strong>nonsense</strong>.';
-            document.querySelectorAll('.enc-arrow').forEach(el => el.style.display = '');
-            document.querySelectorAll('.enc-node').forEach(el => el.style.background = '');
-
-        } else {
-            let headerHtml = '<tr><th>protocol</th><th>&rarr;</th>';
-            oheNames.forEach(n => headerHtml += `<th>${n}</th>`);
-            headerHtml += '</tr>';
-            thead.innerHTML = headerHtml;
-
-            encRows.forEach(r => {
-                let rowHtml = `<td>${r.protocol}</td><td>&rarr;</td>`;
-                r.ohe_vals.forEach(v => {
-                    const color = v === 1 ? 'var(--cyan)' : 'var(--text-dim)';
-                    rowHtml += `<td style="font-weight:${v?700:400};color:${color};">${v}</td>`;
-                });
-                const tr = document.createElement('tr');
-                tr.innerHTML = rowHtml;
-                tbody.appendChild(tr);
-            });
-
-            warning.className = 'info-box green';
-            warning.innerHTML = `<strong>Correct:</strong> OneHotEncoder creates one binary column per category (dropping <strong>${oheDropped}</strong> as reference to avoid the dummy variable trap). No false ordering.`;
-
-            document.getElementById('ordering-explain').className = 'info-box green';
-            document.getElementById('ordering-explain').innerHTML =
-                'Each protocol gets its own dimension. No implied ordering. The model learns <strong>independent weights</strong> for TCP and UDP.';
-            document.querySelectorAll('.enc-arrow').forEach(el => el.style.display = 'none');
-        }
+(function () {
+    const $ = id => document.getElementById(id);
+    const ENC = {{ enc | tojson }};
+    const cells = list => list.map(v => `<i class="${v === 1 ? 'hot' : ''}">${v}</i>`).join('');
+    const HOW = {
+        by_code: { head: ['code'], rows: { ICMP: [0], TCP: [1], UDP: [2] }, tone: 'is-bad', big: '0.755', title: 'accuracy in the lab: the protocol hardly helps',
+            text: 'It has one weight, so it can only rise or fall from 0 to 2. The log goes high, low, high. The best line through that is almost flat.' },
+        by_column: { head: ['ICMP', 'TCP', 'UDP'], rows: { ICMP: [1, 0, 0], TCP: [0, 1, 0], UDP: [0, 0, 1] }, tone: 'is-good', big: '0.807', title: 'accuracy in the lab: the model follows the log',
+            text: 'Each protocol has its own weight, and none lies between two others. Same rows and same model, only the encoding is new.' }
+    };
+    let how = 'by_code';
+    const redraw = LK.chart($('fitChart'), () => ({
+        data: { labels: ENC.names.map((n, i) => how === 'by_code' ? n + ' = ' + i : n), datasets: [
+            { type: 'line', data: ENC[how], borderColor: LK.c('--c3'), backgroundColor: LK.c('--c3'), borderWidth: how === 'by_code' ? 3 : 0, pointRadius: 7, pointHoverRadius: 8, pointStyle: 'rectRot' },
+            { type: 'bar', data: ENC.blocked, backgroundColor: LK.c('--c2', 0.34), borderColor: LK.c('--c2'), borderWidth: 1.5, borderRadius: 6, categoryPercentage: 0.62 }] },
+        options: { animation: { duration: 350 }, interaction: { mode: 'index', intersect: false },
+            plugins: { tooltip: { callbacks: { label: c => (c.dataset.type === 'bar' ? 'Log: ' : 'Model: ') + Math.round(c.parsed.y) + '% blocked' } } },
+            scales: { x: { grid: { display: false }, ticks: { font: { size: 14 } } }, y: { min: 0, max: 100, ticks: { stepSize: 25, font: { size: 13 }, callback: v => v + '%' } } } }
+    }));
+    function show() {
+        const h = HOW[how];
+        $('codes').innerHTML = `<div class="en-row"><span></span><div class="en-cells">${h.head.map(n => `<u>${n}</u>`).join('')}</div></div>`
+            + Object.entries(h.rows).map(([n, v]) => `<div class="en-row"><b>${n}</b><div class="en-cells">${how === 'by_code' ? `<i class="hot">${v[0]}</i>` : cells(v)}</div></div>`).join('');
+        $('out').className = 'lk-result ' + h.tone;
+        $('out').innerHTML = `<strong>${h.big}</strong><div><b>${h.title}</b><p>${h.text}</p></div>`;
+        document.querySelectorAll('#how button').forEach(b => b.setAttribute('aria-pressed', b.dataset.h === how));
+        redraw();
     }
+    $('how').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { how = b.dataset.h; show(); } });
+    show();
 
-    switchEncoding();
+    function keep(k) {
+        const cut = v => k === 2 ? v.slice(1) : v, clash = k === 2;
+        $('news').innerHTML = `<div class="en-row"><span></span><div class="en-cells">${cut(['ICMP', 'TCP', 'UDP']).map(n => `<u>${n}</u>`).join('')}</div></div>`
+            + [['ICMP', [1, 0, 0]], ['GRE', [0, 0, 0]]].map(([n, v]) => `<div class="en-row"><b>${n}</b><div class="en-cells">${cells(cut(v))}</div></div>`).join('');
+        $('newOut').className = 'lk-result ' + (clash ? 'is-bad' : 'is-good');
+        $('newOut').innerHTML = clash
+            ? '<div><b>GRE now looks exactly like ICMP</b><p>Dropping a column saves a repetition, but then "all zeros" has two meanings. The model judges GRE as if it were ICMP.</p></div>'
+            : '<div><b>GRE stays apart from ICMP</b><p>All zeros now means one thing: a protocol the encoder has not seen. For live traffic this is the safer choice.</p></div>';
+        document.querySelectorAll('#keep button').forEach(b => b.setAttribute('aria-pressed', Number(b.dataset.k) === k));
+    }
+    $('keep').addEventListener('click', e => { const b = e.target.closest('button'); if (b) keep(Number(b.dataset.k)); });
+    keep(3);
+})();
 </script>
 {% endblock %}

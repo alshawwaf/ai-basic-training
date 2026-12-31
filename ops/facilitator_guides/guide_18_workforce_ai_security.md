@@ -1,12 +1,14 @@
-# Facilitator Guide — Session 5.1: Workforce AI Security
+# Facilitator Guide — Session 6.1: Workforce AI Security
 
-> **Stage:** 5  |  **Week:** 14  |  **Content:** `stage5_cp_ai_security/01_workforce_ai_security/`  |  **Total time:** 60 min
+> **Stage:** 6  |  **Week:** 14  |  **Content:** `stage5_cp_ai_security/01_workforce_ai_security/`  |  **Total time:** 60 min
+>
+> **Steps of the lesson (8):** The Shadow AI Problem · Data at Risk · The Six Policy Actions · Policy Matrix Builder · Redaction in Action · Dashboard Deep Dive · Risk Scoring · The Full Picture
 
 ---
 
 ## Pre-Session Checklist
 
-- [ ] Reviewed the README.md and discussion_guide.md in the content folder
+- [ ] Read the eight lectures, and the discussion guide for the exercises and their times (`discussion_guide.md` in the content folder)
 - [ ] Prepared a live demo environment for the Workforce AI Security dashboard (or screenshots as backup)
 - [ ] Familiarised yourself with the 6 policy actions and can explain each without notes
 
@@ -16,12 +18,12 @@
 
 | Time | Section | Activity |
 |------|---------|----------|
-| 0:00 – 0:05 | Recap | Recap Stage 4 capstone. Ask: "What was the hardest part of building your RAG assistant — and what did it teach you about how AI actually works?" |
+| 0:00 – 0:05 | Recap | Recap Stage 5 (AI Factories). Ask: "What does the firewall on the network card see, and what does it not judge?" (Connections between servers; not the meaning of a prompt.) Bridge: "Now we look at the people who type the prompts." |
 | 0:05 – 0:15 | AI security challenge | Introduce the problem: employees are adopting AI tools faster than security teams can track. Frame the question: "What happens when you block AI entirely vs allow it with no controls?" |
 | 0:15 – 0:30 | Dashboard walkthrough | Live demo of the Workforce AI Security dashboard. Walk through: discovered apps, user activity, sensitive data events. Ask: "What would your CISO want to see first?" |
 | 0:30 – 0:40 | Policy design deep dive | Cover the 6 policy actions in detail. For each action, ask: "When would you use this instead of the others?" Emphasise that the goal is enablement, not blocking. |
-| 0:40 – 0:55 | Discussion exercises | Run the exercises from the discussion guide. Focus on real-world scenarios participants encounter in their accounts. |
-| 0:55 – 1:00 | Wrap-up | Summarise the session. Preview Session 5.2: "Now that we've covered securing the humans using AI, next we'll cover securing the AI agents themselves." |
+| 0:40 – 0:55 | Discussion exercises | Do the policy matrix together. If the group has read the steps before, add the role-play on patient data. The other exercises are homework, because all six take 85 minutes. Focus on real-world scenarios participants encounter in their accounts. |
+| 0:55 – 1:00 | Wrap-up | Summarise the session. Preview Session 6.2 (AI Guardrails): "Now that we've covered the people who use AI tools, next we protect the AI applications a company builds itself." Ask participants to read the first two steps of AI Guardrails and to design three attacks. |
 
 ---
 
@@ -56,7 +58,7 @@ A: Yes. With the browser extension or the desktop client, the check happens on t
 
 ## Facilitator Notes
 
-- This is the first session of Stage 5. Participants are transitioning from building AI (Stage 4) to securing AI. Make the bridge explicit: "You now know how these systems work under the hood — that's what makes you credible when selling security for them."
+- This is the first session of Stage 6, the last stage of the course. Participants have built AI (Stage 4) and seen where it runs (Stage 5). Now they secure its use. Make the bridge explicit: "You now know how these systems work under the hood — that's what makes you credible when selling security for them."
 - The dashboard demo creates the most impact. If you can show a live environment with real discovered apps and data events, it will land far better than slides. Prepare a backup set of screenshots in case the demo environment is unavailable.
 - Watch for participants who dismiss this as "just another CASB." The key points are prompt inspection, different rules for managed and unmanaged accounts, and rules for MCP servers and tools.
 

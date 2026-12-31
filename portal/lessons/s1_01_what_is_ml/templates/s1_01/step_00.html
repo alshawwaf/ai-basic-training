@@ -1,31 +1,49 @@
 {% extends "lesson_base.html" %}
 {% block content %}
-<div class="card" style="padding: 16px 20px;">
-    <h3 style="margin:0 0 4px;">What digit is this?</h3>
-    <p style="margin:0 0 10px;">A machine learning dataset is just rows of numbers. Each row below is an 8x8 image of a handwritten digit. Can you tell what it is?</p>
-
-    <div class="grids-row" style="margin:14px 0 12px; justify-content:center;">
-        <div class="grid-container" style="margin:0;">
-            <div class="digit-grid medium" id="digit-display"></div>
+{% include "s1_01/_digits_css.html" %}
+<style>
+.rl-plot { width: 100%; }
+.rl-plot svg { display: block; width: 100%; height: auto; overflow: visible; }
+.rl-plot .is-3 { fill: var(--c1); } .rl-plot .is-9 { fill: var(--c3); }
+.rl-plot .is-miss { opacity: 0.36; }
+.rl-plot text { fill: var(--text-dim); font: 500 13px var(--font-ui); }
+.rl-plot .cut { stroke: var(--text); stroke-width: 2.5; stroke-dasharray: 6 5; }
+.rl-plot .axis { stroke: var(--border-strong); }
+.rl-plot .side { fill: var(--text); font-weight: 650; }
+</style>
+<div class="card lk">
+    <h3>What digit is this?</h3>
+    <p>Somebody wrote a digit by hand, and a scanner turned it into 8 by 8 squares. You read it in an instant. Guess first, then see what a program gets instead of the picture.</p>
+    <div class="dg-bench">
+        <figure class="dg-fig"><div class="dg" id="digit-display" style="--w:248px" role="img" aria-label="A handwritten digit, drawn in 8 by 8 squares"></div></figure>
+        <div class="dg-side">
+            <p><b>Your guess</b> (click, or press a number key)</p>
+            <div class="dg-keys" id="guess-buttons">
+                {% for d in range(10) %}<button type="button" onclick="makeGuess({{ d }})">{{ d }}</button>{% endfor %}
+            </div>
+            <div class="dg-btns">
+                <button class="btn btn-primary" type="button" id="btn-new" onclick="newDigit()">New digit</button>
+                <span class="lk-chip" id="streak">Right in a row: 0</span>
+            </div>
         </div>
     </div>
+</div>
 
-    <div style="text-align:center; margin: 6px 0 0;">
-        <p style="color: var(--text-dim); margin-bottom: 4px; font-size:13px;">Your guess <span style="font-size:12px;">(or press <span class="kbd">0</span>-<span class="kbd">9</span>)</span>:</p>
-        <div style="display:flex; justify-content:center; gap:6px; flex-wrap:wrap; margin-bottom:6px;" id="guess-buttons">
-            {% for d in range(10) %}
-            <button class="btn guess-btn" data-digit="{{ d }}" onclick="makeGuess({{ d }})">
-                {{ d }}<span class="shortcut">{{ d }}</span>
-            </button>
-            {% endfor %}
-        </div>
-        <div style="display:flex; justify-content:center; align-items:center; gap:16px;">
-            <button class="btn btn-primary btn-cta-pulse" id="btn-new" onclick="newDigit()">
-                <span aria-hidden="true">&#8635;</span> New digit
-            </button>
-            <div class="streak-display" id="streak">Streak: 0</div>
-        </div>
+<div class="card lk">
+    <h3>Now find a rule that tells a 3 from a 9</h3>
+    <p>The rule may look at one square only, the marked one near the centre. Move the slider until as many images as possible are sorted correctly. Then let the program search.</p>
+    <div class="lk-controls">
+        <label class="lk-ctl"><span>Call it a 3 if the marked square holds at least</span><output id="cut-val">14</output><input type="range" id="cut" min="0" max="16" step="1" value="14"></label>
+        <button class="btn btn-primary" type="button" id="learn">Let the program find it</button>
     </div>
+    <div class="dg-bench">
+        <div class="dg-row">
+            <figure class="dg-fig"><div class="dg is-c1" id="avg3" style="--w:132px" role="img" aria-label="Average image of all 3s"></div><figcaption>Typical 3</figcaption></figure>
+            <figure class="dg-fig"><div class="dg is-b" id="avg9" style="--w:132px" role="img" aria-label="Average image of all 9s"></div><figcaption>Typical 9</figcaption></figure>
+        </div>
+        <div class="rl-plot" id="rule-plot"></div>
+    </div>
+    <div class="lk-result" id="rule-result" role="status" style="--room:114px" data-empty="Move the slider to see the result."></div>
 </div>
 
 {# The result of a guess: over the page, so the game above stays where it is. #}
@@ -41,75 +59,53 @@
     </header>
     <div class="answer-body answer-split">
         <figure class="answer-figure">
-            <div class="digit-grid small" id="answer-digit"></div>
+            <div class="dg" id="answer-digit" style="--w:168px"></div>
             <figcaption>What you saw</figcaption>
         </figure>
         <div class="answer-text">
-            <h3>What the model receives</h3>
-            <p>Not an image, just a flat row of 64 numbers:</p>
-            <div class="flat-array" id="flat-display"></div>
+            <h3>What the program gets</h3>
+            <p>One row of 64 numbers. 0 is an empty square, 16 is full ink.</p>
+            <div class="dg-strip" id="flat-display"></div>
         </div>
     </div>
-    <p class="answer-hint">Ready for the why? <strong>Next: Read &rarr;</strong> at the bottom right opens the lecture.</p>
     <footer class="answer-actions">
         <button class="btn" type="button" onclick="closeAnswerDialog()">Close <span class="kbd">Esc</span></button>
-        <button class="btn btn-primary" type="button" data-answer-primary onclick="newDigit()"><span aria-hidden="true">&#8635;</span> New digit <span class="kbd">Enter</span></button>
+        <button class="btn btn-primary" type="button" data-answer-primary onclick="newDigit()">New digit <span class="kbd">Enter</span></button>
     </footer>
 </div>
 {% endblock %}
 
 {% block security %}
-<div class="security-callout">
-    <strong>Cybersecurity tie-in:</strong> A network intrusion model receives the same kind of input — not
-    packet captures or log files, but flat rows of numbers: <code>[bytes_sent, dest_port, duration, flags, ...]</code>.
-    Same structure, different domain.
-</div>
+<div class="lk-note lk-sec"><i></i><b>Security angle</b><p>You have written rules like this one: "alert if more than 20 logins fail in a minute". Where did the 20 come from? With sorted examples of attacks and normal days, a program can search for the number that separates them best.</p></div>
 {% endblock %}
 
 {% block scripts %}
+{% include "s1_01/_digits_js.html" %}
 <script>
     let image = {{ image | tojson }};
     let label = {{ label }};
     let flat  = {{ flat | tojson }};
     let guessed = false;
     let streak = 0;
+    const keys = [...$('guess-buttons').children];
 
-    renderGrid('digit-display', image, {animate: true});
+    drawDigit('digit-display', image);
 
     function makeGuess(digit) {
         if (guessed) return;
         guessed = true;
-
         const correct = digit === label;
-        const titleEl = document.getElementById('answerTitle');
-        const resultEl = document.getElementById('result-text');
-        const buttons = document.querySelectorAll('.guess-btn');
-
-        buttons[digit].classList.add(correct ? 'correct' : 'wrong');
-        if (!correct) buttons[label].classList.add('was-answer');
-        buttons.forEach(b => b.style.pointerEvents = 'none');
-
-        if (correct) {
-            streak++;
-            titleEl.textContent = 'Correct';
-            resultEl.innerHTML = `It is a <strong>${label}</strong>.`;
-        } else {
-            streak = 0;
-            titleEl.textContent = 'Not quite';
-            resultEl.innerHTML = `It is a <strong>${label}</strong>, not a ${digit}.`;
-        }
-
-        updateStreak();
-        document.getElementById('flat-display').textContent = '[' + flat.join(', ') + ']';
-        renderGrid('answer-digit', image);
-        document.getElementById('answer-streak').textContent = streak > 0 ? `Streak ${streak}` : '';
+        streak = correct ? streak + 1 : 0;
+        keys.forEach(b => { b.disabled = true; });
+        keys[digit].classList.add(correct ? 'is-good' : 'is-bad');
+        keys[label].classList.add('is-good');
+        $('answerTitle').textContent = correct ? 'Correct' : 'Not quite';
+        $('result-text').innerHTML = `It is ${label === 8 ? 'an' : 'a'} <strong>${label}</strong>` + (correct ? '.' : `, not ${aDigit(digit)}.`);
+        $('streak').textContent = `Right in a row: ${streak}`;
+        $('answer-streak').textContent = streak > 1 ? `${streak} in a row` : '';
+        drawDigit('answer-digit', image);
+        drawDigit('flat-display', flat, { vals: true });
         openAnswerDialog(correct);
-    }
-
-    function updateStreak() {
-        const el = document.getElementById('streak');
-        el.textContent = `Streak: ${streak}`;
-        el.className = 'streak-display' + (streak >= 3 ? ' hot' : '');
     }
 
     async function newDigit() {
@@ -118,24 +114,59 @@
         label = data.label;
         flat  = data.flat;
         guessed = false;
-
-        renderGrid('digit-display', image, {animate: true});
+        drawDigit('digit-display', image);
         closeAnswerDialog();
-
-        const buttons = document.querySelectorAll('.guess-btn');
-        buttons.forEach(b => {
-            b.className = 'btn guess-btn';
-            b.style.pointerEvents = '';
-        });
+        keys.forEach(b => { b.disabled = false; b.className = ''; });
     }
+    onDigitKey(makeGuess);
 
-    // Keyboard shortcuts: press 0-9 to guess
-    document.addEventListener('keydown', (e) => {
-        if (e.target.tagName === 'INPUT') return;
-        const num = parseInt(e.key);
-        if (!isNaN(num) && num >= 0 && num <= 9) {
-            makeGuess(num);
+    /* ── One rule, one square: how many images hold 0, 1, ... 16 there ── */
+    const rule = {{ rule | tojson }};
+    const total = rule.three.concat(rule.nine).reduce((a, b) => a + b, 0);
+    const right = cut => rule.three.reduce((s, n, v) => s + (v >= cut ? n : 0), 0) + rule.nine.reduce((s, n, v) => s + (v < cut ? n : 0), 0);
+    const best = Array.from({ length: 17 }, (_, c) => c).reduce((a, c) => right(c) > right(a) ? c : a, 0);
+    const mark = (_, k) => k === rule.pixel ? 'is-pick' : '';
+    drawDigit('avg3', rule.avg3, { cls: mark });
+    drawDigit('avg9', rule.avg9, { cls: mark });
+    let searching = null, settled = false;
+
+    function drawRule(found) {
+        settled = found;
+        /* A narrow screen gets its own drawing, so that the numbers keep their size */
+        const room = $('rule-plot').clientWidth, small = room > 0 && room < 560, wide = small ? room : 720;
+        const left = small ? 24 : 34, step = (wide - left + (small ? 2 : 6)) / 17, bar = step - (small ? 3 : 10);
+        const cut = +$('cut').value, x = v => left + v * step, most = Math.max(...rule.three, ...rule.nine), h = n => n / most * 88;
+        $('cut-val').textContent = cut;
+        let s = '';
+        for (let v = 0; v <= 16; v++) {
+            const a = h(rule.three[v]), b = h(rule.nine[v]);
+            s += `<rect class="is-3${v < cut ? ' is-miss' : ''}" x="${x(v)}" y="${108 - a}" width="${bar}" height="${a}" rx="4"><title>${rule.three[v]} images of a 3 hold ${v} here</title></rect>`;
+            s += `<rect class="is-9${v >= cut ? ' is-miss' : ''}" x="${x(v)}" y="${134}" width="${bar}" height="${b}" rx="4"><title>${rule.nine[v]} images of a 9 hold ${v} here</title></rect>`;
+            if (!small || v % 2 === 0) s += `<text x="${x(v) + bar / 2}" y="126" text-anchor="middle">${v}</text>`;
         }
+        const at = x(cut) - (small ? 1.5 : 5);
+        $('rule-plot').innerHTML = `<svg viewBox="0 0 ${wide} 246" role="img" aria-label="Ink in the marked square, for all images of a 3 (top) and of a 9 (bottom)">
+            <text class="side" x="0" y="100">3s</text><text class="side" x="0" y="152">9s</text>${s}
+            <line class="cut" x1="${at}" x2="${at}" y1="6" y2="222"></line>
+            <text x="${at - 8}" y="242" text-anchor="end">${at > 84 ? 'called a 9' : ''}</text><text x="${at + 8}" y="242">${wide - at > 84 ? 'called a 3' : ''}</text></svg>`;
+        const n = right(cut), share = Math.round(n / total * 100);
+        if (found) setResult('rule-result', 'good', share + '%', `The program settled on ${cut}`, `It tried all 17 values, compared each result with the known answers and kept the best: ${n} of ${total} images. That search is the training, the ${cut} is the model. One square cannot do more, so a real model weighs all 64.`);
+        else setResult('rule-result', '', share + '%', `Your rule sorts ${n} of ${total} images correctly`, 'Pale bars are the images it gets wrong. Bars above the numbers are 3s, bars below are 9s.');
+    }
+    $('cut').addEventListener('input', () => { clearInterval(searching); searching = null; $('learn').disabled = false; drawRule(false); });
+    $('learn').addEventListener('click', () => {
+        let c = 0;
+        $('learn').disabled = true;
+        clearInterval(searching);
+        searching = setInterval(() => {
+            const end = c > 16;
+            $('cut').value = end ? best : c++;
+            LK.fill($('cut'));
+            drawRule(end);
+            if (end) { clearInterval(searching); searching = null; $('learn').disabled = false; }
+        }, 110);
     });
+    window.addEventListener('resize', () => { if (!searching) drawRule(settled); });
+    drawRule(false);
 </script>
 {% endblock %}

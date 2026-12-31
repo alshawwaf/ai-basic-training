@@ -7,7 +7,8 @@
 {# ── Stage (default view) ─────────────────────────────────────────────── #}
 {# The seal (the number of the stage, as on a stamp) stays in view while you scroll through the stage.    #}
 {# The progress numbers are filled in by the script at the end of this file. #}
-{% macro stage_band(stage) %}
+{# solo: true on the page of this stage. There the title is no link, and the band has the button that goes on. #}
+{% macro stage_band(stage, solo=false) %}
 {% set ids = stage.lessons | map(attribute='id') | join(',') %}
 <section class="hm-stage {{ stage.id }}" id="stage-{{ stage.id }}" data-stage="{{ stage.id }}" data-title="{{ stage.title }}" aria-labelledby="hm-{{ stage.id }}-title">
     <div class="hm-stage-mark" aria-hidden="true">
@@ -20,8 +21,15 @@
                     <span class="hm-stage-no">Stage {{ stage.num }}</span>
                     <span class="hm-stage-tier">{{ stage.tier }}</span>
                 </p>
-                <h2 id="hm-{{ stage.id }}-title">{{ stage.title }}</h2>
+                <h2 id="hm-{{ stage.id }}-title">{% if solo %}{{ stage.title }}{% else %}<a class="nv-stage-link" href="/stage/{{ stage.id }}">{{ stage.title }}<span class="nv-stage-open">Open stage<i class="nv-ico is-page" aria-hidden="true"></i></span></a>{% endif %}</h2>
                 <p class="hm-stage-desc">{{ stage.desc }}</p>
+                {% if solo %}{% set first = stage.lessons[0] %}
+                <a class="hm-next-link nv-stage-go" id="stageGo" href="/lesson/{{ first.id }}/">
+                    <span class="hm-next-no" data-go="no">{{ stage.num }}.{{ first.num }}</span>
+                    <span class="hm-next-body"><strong data-go="title">{{ first.title }}</strong><span data-go="sub">{{ fmt_time(first.minutes) }}</span></span>
+                    <span class="hm-next-go"><span data-go="go">Start</span><i aria-hidden="true"></i></span>
+                </a>
+                {% endif %}
             </div>
             <div class="hm-stage-prog">
                 <p class="hm-stage-count"><b data-stage-done>0</b><span data-stage-total>{{ stage.lessons | length }} lessons</span></p>
@@ -94,14 +102,15 @@
                 total += l.steps; done += l.seen.size;
                 if (!l.seen.size) return;
                 const complete = l.steps > 0 && l.seen.size >= l.steps;
+                const lesson = Course.find(l.id), quizOpen = complete && lesson && !Course.quizDone(lesson);
                 if (complete) lessonsDone++;
                 l.a.classList.add(complete ? 'is-done' : 'is-started');
                 const fill = l.a.querySelector('[data-lesson-fill]');
                 if (fill) fill.style.width = (l.steps ? Math.round(l.seen.size / l.steps * 100) : 100) + '%';
                 const state = $('badge-' + l.id);
-                if (state) state.textContent = complete ? 'Completed' : (l.steps ? l.seen.size + ' of ' + l.steps + ' steps' : l.seen.size + ' steps seen');
+                if (state) state.textContent = quizOpen ? 'Steps done, quiz open' : complete ? 'Completed' : (l.steps ? l.seen.size + ' of ' + l.steps + ' steps' : l.seen.size + ' steps seen');
                 const flag = l.a.querySelector('[data-lesson-flag]');
-                if (flag && complete) { flag.textContent = 'Done'; flag.hidden = false; }
+                if (flag && complete) { flag.textContent = quizOpen ? 'Quiz open' : 'Done'; flag.hidden = false; }
             });
             st.done = done; st.total = total;
             allDone += done; allTotal += total;

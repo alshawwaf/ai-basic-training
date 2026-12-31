@@ -1,4 +1,4 @@
-# Exercise 2 — Retrieval: Finding Relevant Chunks
+# Retrieval
 #
 # Builds a vector index from a security knowledge base, retrieves
 # the most relevant chunks for a query using cosine similarity,
@@ -74,7 +74,7 @@ QUERIES = [
     "how to limit attacker movement between network zones?",
 ]
 
-# Overlap chunking helper (reproduced from Exercise 1 for standalone use)
+# Overlap chunking helper (copied from the lab Document Chunking, so this script runs alone)
 def chunk_overlap(text, chunk_size=60, overlap=15):
     words = text.split()
     step = chunk_size - overlap
@@ -173,4 +173,4 @@ for query, correct in CORRECT_DOCS.items():
 mrr = sum(reciprocal_ranks) / len(reciprocal_ranks)
 print(f"\nMean Reciprocal Rank (MRR): {mrr:.4f}  (target >= 0.80)")
 
-print("\n--- Exercise 2 complete. Move to ../3_rag_pipeline/solution_rag_pipeline.py ---")
+print("\nDone: you found the chunks that fit a question and scored the retrieval.")

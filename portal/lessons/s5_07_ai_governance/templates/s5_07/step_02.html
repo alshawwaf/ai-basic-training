@@ -1,0 +1,106 @@
+{% extends "lesson_base.html" %}
+{% block content %}
+<style>
+    .pc-top { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 14px 24px; align-items: center; padding: 16px 20px; border: 1px solid var(--border); border-radius: 16px; background: var(--panel); }
+    .pc-sw { display: flex; flex-wrap: wrap; gap: 8px; }
+    .pc-sw button { display: inline-flex; align-items: center; gap: 10px; min-height: 40px; padding: 0 15px 0 10px; border: 1px solid var(--border-strong); border-radius: 12px; background: var(--bg-card); color: var(--text-dim); font: 600 15px/1.2 var(--font-ui); cursor: pointer; transition: border-color 0.2s, color 0.2s, background 0.2s; }
+    .pc-sw button::before { content: ''; width: 30px; height: 18px; border-radius: 9px; background: radial-gradient(circle at 9px 50%, var(--bg-card) 6px, transparent 6.5px), color-mix(in srgb, var(--text) 32%, transparent); transition: background 0.2s; }
+    .pc-sw button[aria-pressed="true"] { border-color: var(--c2); color: var(--text); background: color-mix(in srgb, var(--c2) 12%, var(--bg-card)); }
+    .pc-sw button[aria-pressed="true"]::before { background: radial-gradient(circle at 21px 50%, var(--bg-card) 6px, transparent 6.5px), var(--c2); }
+    .pc-score { text-align: right; font-size: 13.5px; color: var(--text-dim); }
+    .pc-score b { display: block; font: 700 34px/1 var(--font-display); letter-spacing: -0.03em; color: var(--text); }
+    .pc-score b.is-all { color: var(--good); }
+    .pc-acts { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 10px; padding-top: 14px; border-top: 1px solid var(--border); }
+    .pc-list { display: grid; gap: 7px; }
+    .pc-row { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr) minmax(0, 1fr) 84px; gap: 3px; align-items: stretch; border-radius: 13px; }
+    .pc-row.is-here { box-shadow: 0 0 0 2px var(--bg-card), 0 0 0 3.5px var(--stage-accent); }
+    .pc-row > * { display: flex; flex-direction: column; justify-content: center; min-height: 52px; padding: 7px 14px; border: 1px solid var(--border); background: var(--panel); font: 500 14.5px/1.3 var(--font-ui); text-align: left; color: var(--text-dim); }
+    .pc-row > :first-child { border-radius: 13px 4px 4px 13px; font-weight: 650; color: var(--text); cursor: pointer; }
+    .pc-row > :first-child:hover { border-color: var(--stage-accent); }
+    .pc-row > :nth-child(3) { cursor: pointer; }
+    .pc-row > :nth-child(3):hover { border-color: var(--c1); }
+    .pc-row > :last-child { align-items: center; padding: 0 6px; border-radius: 4px 13px 13px 4px; font-weight: 650; }
+    .pc-half.is-on { color: var(--text); border-color: color-mix(in srgb, var(--c) 55%, transparent); background: color-mix(in srgb, var(--c) 17%, transparent); }
+    .pc-half.is-none { background: none; border-style: dashed; }
+    .pc-row.is-ready > :last-child { color: var(--good); border-color: color-mix(in srgb, var(--good) 55%, transparent); background: color-mix(in srgb, var(--good) 14%, transparent); }
+    .pc-head { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr) minmax(0, 1fr) 84px; gap: 3px; padding: 0 14px; }
+    .pc-chain .lk-node { min-height: 132px; }
+    .pc-chain .lk-label { display: block; margin-bottom: 4px; }
+    @media (max-width: 700px) {
+        .pc-top { grid-template-columns: minmax(0, 1fr); } .pc-score { text-align: left; } .pc-head { display: none; }
+        .pc-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+        .pc-row > :first-child { grid-column: 1; border-radius: 13px 4px 4px 4px; } .pc-row > :last-child { grid-column: 2; grid-row: 1; border-radius: 4px 13px 4px 4px; }
+        .pc-row > :nth-child(2) { border-radius: 4px 4px 4px 13px; } .pc-row > :nth-child(3) { border-radius: 4px 4px 13px 4px; }
+        .pc-chain .lk-node { min-height: 112px; }
+    }
+</style>
+<div class="card lk">
+    <h3>The auditor arrives on Monday</h3>
+    <p>Eight requirements need proof. A row is ready only when both halves are filled. Switch on the products first and read the score. Then click the customer's half in each row.</p>
+    <div class="pc-top">
+        <div class="pc-sw" id="sw" role="group" aria-label="Products in use"></div>
+        <div class="pc-score"><b id="score"></b><span>rows ready</span></div>
+        <div class="pc-acts"><button class="btn btn-primary" type="button" id="allp">Switch on all four products</button><button class="btn" type="button" id="allc">Do all the customer's work</button><button class="btn" type="button" id="clear">Start again</button></div>
+    </div>
+    <div class="lk-result" id="say" role="status"></div>
+    <div class="pc-list" id="list"></div>
+</div>
+
+<div class="card lk">
+    <h3 id="cT"></h3>
+    <p class="lk-src" id="cS"></p>
+    <div class="lk-flow pc-chain" id="chain" role="status"></div>
+    <p class="lk-src">A teaching model: it counts halves, not quality. A real audit looks at each record. Orientation, not legal advice.</p>
+</div>
+{% endblock %}
+
+{% block security %}
+<div class="lk-note lk-sec"><i></i><b>Security angle</b><p>You know this from firewalls: the rule base does not pass the audit, the reviewed rule base with an owner does. Offer the evidence, and name the customer's half before they find it.</p></div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+    const $ = id => document.getElementById(id);
+    const PROD = { W: 'Workforce AI Security', G: 'AI Guardrails', A: 'AI Agent Security', R: 'AI Red Teaming' };
+    /* requirement, source, products, product's half, customer's half, control, evidence */
+    const REQ = [
+        ['Know which AI is in use', 'NIST AI RMF, Govern 1.6', 'WA', 'Finds tools and agents', 'Owner and purpose for each entry', 'An inventory that is kept up to date', 'The list, with a name in each row and a date'],
+        ['Rules for staff', 'ISO/IEC 42001, clause 5.2: AI policy', 'W', 'Enforces the rules in the tools', 'Write and approve the policy', 'An AI policy, turned into rules', 'The signed policy, and the events it caused'],
+        ['Training for staff', 'EU AI Act, Article 4', '', '', 'Train people, keep a record', 'Training that fits the role', 'Dates, contents and participants'],
+        ['Keep logs', 'EU AI Act, Article 26(6), for high-risk systems', 'GA', 'Logs each check and what it flagged', 'Keep the logs of the system itself, six months or more', 'Logging with a retention period', 'A log entry from last spring'],
+        ['Resist attacks', 'EU AI Act, Article 15 / NIST, Measure 2.7', 'RG', 'Attacks in a test, checks at run time', 'Repair, test again, sign off', 'Red teaming before each release', 'Two reports: before and after the repair'],
+        ['Rate the risks', 'ISO/IEC 42001, clause 6.1 / NIST, Map', 'A', 'Rates how each agent is set up', 'Judge the harm to people, decide what is acceptable', 'A risk assessment with a decision', 'The assessment, signed by the owner'],
+        ['A person in charge', 'EU AI Act, Article 26(2), for high-risk systems', '', '', 'Name and train a person who may stop it', 'Human oversight', 'The name, the training and one case where the person said no'],
+        ['Suitable data', 'EU AI Act, Articles 10 and 26(4), for high-risk systems', '', '', 'Check origin, quality and gaps', 'Data governance', 'A record of the source and the checks']
+    ];
+    let on = new Set(), mine = new Set(), here = 0;
+    $('sw').innerHTML = Object.keys(PROD).map(k => `<button type="button" data-k="${k}">${PROD[k]}</button>`).join('');
+    const half = i => [...REQ[i][2]].filter(k => on.has(k));
+    const ready = i => mine.has(i) && (!REQ[i][2] || half(i).length > 0);
+    function draw() {
+        $('sw').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', on.has(b.dataset.k)));
+        $('list').innerHTML = `<div class="pc-head"><span class="lk-label">Requirement</span><span class="lk-label">Product's half</span><span class="lk-label">Customer's half</span><span></span></div>` + REQ.map((r, i) => {
+            const p = half(i), none = !r[2];
+            return `<div class="pc-row${i === here ? ' is-here' : ''}${ready(i) ? ' is-ready' : ''}"><button type="button" data-see="${i}">${r[0]}</button><div class="pc-half${p.length ? ' is-on' : ''}${none ? ' is-none' : ''}" style="--c:var(--c2)">${none ? 'No product can do this' : p.length ? r[3] : 'Open'}</div><button type="button" class="pc-half${mine.has(i) ? ' is-on' : ''}" style="--c:var(--c1)" data-do="${i}" aria-pressed="${mine.has(i)}">${r[4]}</button><span>${ready(i) ? 'Ready' : 'Open'}</span></div>`; }).join('');
+        const n = REQ.filter((_, i) => ready(i)).length, c = mine.size;
+        $('score').textContent = `${n} of 8`; $('score').className = n === 8 ? 'is-all' : '';
+        const say = (t, a, b) => { $('say').className = 'lk-result' + (t ? ' is-' + t : ''); $('say').innerHTML = `<div><b>${a}</b><p>${b}</p></div>`; };
+        if (n === 8) say('good', 'All eight rows have proof', 'Products brought part of the evidence in five rows. The customer worked on all eight.');
+        else if (on.size === 4 && !c) say('bad', 'Every product is on, and nothing is ready', 'Five halves are filled. Without an owner, a policy or a decision they are only data. Three rows have no product at all.');
+        else if (c === 8 && !on.size) say('warn', 'Three rows are ready without any product', 'The other five need technical evidence: a list, a log or a test report. A customer can build that alone, but not by Monday.');
+        else if (!on.size && !c) say('', 'Nothing is proven yet', 'That says nothing about how safe the company is. It says that nobody can show it.');
+        else say(n ? '' : 'warn', `${n} of 8 rows are ready`, `Products in use: ${on.size}. Customer's halves done: ${c}.`);
+        const r = REQ[here];
+        $('cT').textContent = r[0] + ': from the text to the proof'; $('cS').textContent = 'Source: ' + r[1];
+        $('chain').innerHTML = `<div class="lk-node"><span class="lk-label">Control</span><b>${r[5]}</b></div><div class="lk-node is-here"><span class="lk-label">Evidence</span><b>${r[6]}</b></div><div class="lk-node"><span class="lk-label">Who brings it</span><b>${r[2] ? [...r[2]].map(k => PROD[k]).join(' or ') + ', and the customer' : 'Only the customer'}</b></div>`;
+    }
+    $('sw').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; const k = b.dataset.k; on.has(k) ? on.delete(k) : on.add(k); draw(); });
+    $('list').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; const i = +(b.dataset.see ?? b.dataset.do); here = i; if (b.dataset.do) mine.has(i) ? mine.delete(i) : mine.add(i); const sel = b.dataset.do ? `[data-do="${i}"]` : `[data-see="${i}"]`; draw(); $('list').querySelector(sel).focus({ preventScroll: true }); });
+    $('allp').onclick = () => { on = new Set(Object.keys(PROD)); draw(); };
+    $('allc').onclick = () => { mine = new Set(REQ.keys()); draw(); };
+    $('clear').onclick = () => { on = new Set(); mine = new Set(); here = 0; draw(); };
+    draw();
+})();
+</script>
+{% endblock %}

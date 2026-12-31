@@ -1,249 +1,116 @@
-# Lab — Exercise 2: Numeric Feature Extraction
+# Lab: Parse Hidden Numbers
 
-> Follow each step in order. Write the code into your script file as you go. By the final step you will have a complete, runnable Python script.
+You turn text and raw counts into features that describe behaviour, add your knowledge of ports and working hours, and measure what each column is worth. You need about 20 minutes and the file `firewall_log.py` from the lab The Raw Log.
 
----
+## Step 1: Parse the duration (Task 1)
 
-## Step 1: Create your script file
-
-Create a new file called `02_numeric_feature_extraction.py` in this folder.
-
----
-
-## Step 2: Add the imports
-
-Add these imports to the top of your file:
+Create `02_numeric_feature_extraction.py` next to `firewall_log.py`. Cut the `s` off, convert to a number, then divide the bytes by the seconds.
 
 ```python
 import numpy as np
 import pandas as pd
-```
+from firewall_log import raw_df
 
----
+raw_df['duration'] = raw_df['duration_str'].str.rstrip('s').astype(float)
+raw_df['bytes_per_second'] = np.where(
+    raw_df['duration'] > 0, raw_df['bytes_sent'] / raw_df['duration'], 0)
 
-## Step 3: Generate the raw log and create feat_df
-
-Add this data-generation block. Do not modify it — all tasks build on top of it.
-
-```python
-np.random.seed(42)
-n = 2000
-timestamps = pd.date_range('2024-01-15 08:00', periods=n, freq='45min')
-off_hours = (timestamps.hour < 9) | (timestamps.hour > 17) | (timestamps.dayofweek > 4)
-# Some connections are hostile, and a larger share of them arrive off hours
-hostile = np.random.rand(n) < np.where(off_hours, 0.35, 0.15)
-
-def pick(values, p_normal, p_hostile):
-    return np.where(hostile, np.random.choice(values, n, p=p_hostile),
-                             np.random.choice(values, n, p=p_normal))
-
-protocols = pick(['TCP', 'UDP', 'ICMP'], [0.88, 0.08, 0.04], [0.25, 0.40, 0.35])
-dst_ports = pick([80, 443, 22, 3389, 8080, 53], [0.30, 0.40, 0.05, 0.03, 0.10, 0.12],
-                                                [0.10, 0.15, 0.25, 0.25, 0.10, 0.15])
-durations = np.random.exponential(2, n).round(2)
-# Hostile traffic moves faster and sends more than it receives
-bytes_sent = (60 + durations * np.random.lognormal(np.where(hostile, 8.7, 8.0), 0.8)).astype(int)
-bytes_received = (bytes_sent * np.random.lognormal(np.where(hostile, -0.4, 0.4), 0.8)).astype(int)
-packets = 1 + np.random.poisson(durations * np.random.lognormal(np.where(hostile, 2.8, 2.0), 0.6))
-# The firewall blocks hostile traffic and gets 5% of its decisions wrong
-actions = np.where(hostile ^ (np.random.rand(n) < 0.05), 'BLOCK', 'ALLOW')
-
-src_ips = [f"192.168.{np.random.randint(0,5)}.{np.random.randint(1,254)}"
-              if np.random.rand() < 0.7 else
-              f"{np.random.randint(1,223)}.{np.random.randint(0,255)}.{np.random.randint(0,255)}.{np.random.randint(1,254)}"
-              for _ in range(n)]
-dst_ips = [f"{np.random.randint(1,223)}.{np.random.randint(0,255)}.0.{np.random.randint(1,254)}"
-              for _ in range(n)]
-
-raw_df = pd.DataFrame({
-    'timestamp': timestamps.astype(str),
-    'src_ip': src_ips,
-    'dst_ip': dst_ips,
-    'src_port': np.random.randint(1024, 65535, n),
-    'dst_port': dst_ports,
-    'protocol': protocols,
-    'bytes_sent': bytes_sent,
-    'bytes_received': bytes_received,
-    'packets': packets,
-    'duration_str': [f"{d}s" for d in durations],
-    'action': actions
-})
-feat_df = pd.DataFrame()
-```
-
----
-
-## Step 4: Task 1: Parse duration and compute bytes_per_second
-
-Add this to your file:
-
-```python
-print("=" * 60)
-print("TASK 1 — Parse duration, compute bytes_per_second")
-print("=" * 60)
-
-feat_df['duration'] = raw_df['duration_str'].str.replace('s', '').astype(float)
-feat_df['bytes_per_second'] = np.where(
-    feat_df['duration'] > 0,
-    raw_df['bytes_sent'] / feat_df['duration'],
-    0
-)
-sample = raw_df[['duration_str', 'bytes_sent']].copy()
-sample['duration_parsed'] = feat_df['duration']
-sample['bytes_per_second'] = feat_df['bytes_per_second']
-print(sample.head().to_string(index=False))
-print("\nbytes_per_second stats:")
-print(feat_df['bytes_per_second'].describe().round(1))
-```
-
-Run your file. You should see:
-
-```text
-TASK 1 — Parse duration, compute bytes_per_second
-
-duration_str  bytes_sent  duration_parsed  bytes_per_second
-       0.94s        1758             0.94       1870.212766
-...
-bytes_per_second stats:
-...
-mean      5298.5
-...
-max      89626.8
-...
-```
-
----
-
-## Step 5: Task 2: Derive packet_rate and bytes_ratio
-
-```python
-print("\n" + "=" * 60)
-print("TASK 2 — packet_rate and bytes_ratio")
-print("=" * 60)
-
-feat_df['packet_rate'] = np.where(
-    feat_df['duration'] > 0,
-    raw_df['packets'] / feat_df['duration'],
-    0
-)
-feat_df['bytes_ratio'] = raw_df['bytes_sent'] / (raw_df['bytes_received'] + 1)
-print("packet_rate stats:")
-print(feat_df['packet_rate'].describe().round(2))
-print("\nbytes_ratio stats (sent / received):")
-print(feat_df['bytes_ratio'].describe().round(2))
-
-# packet_rate — high values (>50) may indicate SYN flood
-# bytes_ratio — high values (>10) may indicate data exfiltration
+bps = raw_df['bytes_per_second']
+print(raw_df[['duration_str', 'duration', 'bytes_per_second']].head(3))
+print(f"mean {bps.mean():.1f}, max {bps.max():.1f}, min {bps.min():.1f}")
 ```
 
 ```text
-TASK 2 — packet_rate and bytes_ratio
-
-packet_rate stats:
-...
-mean       15.65
-...
-max       200.00
-...
-bytes_ratio stats (sent / received):
-...
-mean        1.25
-...
-max        14.22
-...
+mean 5298.5, max 89626.8, min 0.0
 ```
 
----
+`np.where` matters here: four connections lasted 0.0 seconds. Replace it with a plain division and the maximum becomes `inf`, which would stop a model later on. With `np.where` these four rows get 0, and that is the minimum you see.
 
-## Step 6: Task 3: Create port_risk_score
+## Step 2: Rate and direction (Task 2)
 
 ```python
-print("\n" + "=" * 60)
-print("TASK 3 — Port risk score")
-print("=" * 60)
+raw_df['packet_rate'] = np.where(
+    raw_df['duration'] > 0, raw_df['packets'] / raw_df['duration'], 0)
+raw_df['bytes_ratio'] = raw_df['bytes_sent'] / (raw_df['bytes_received'] + 1)
 
+for col in ['packet_rate', 'bytes_ratio']:
+    print(f"{col}: mean {raw_df[col].mean():.2f}, max {raw_df[col].max():.2f}")
+print(raw_df.nlargest(3, 'packet_rate')[['packets', 'duration', 'packet_rate']])
+```
+
+```text
+packet_rate: mean 15.65, max 200.00
+bytes_ratio: mean 1.25, max 14.22
+```
+
+Look at the three rows below these lines. 200 packets per second sounds like a flood, but each row has two packets in 0.01 seconds. Always read the rows behind a maximum.
+
+## Step 3: Score the ports (Task 3)
+
+The dictionary holds what you know about each port. Every other port gets 3 below 1024 and 1 above.
+
+```python
 port_risk_map = {80: 1, 443: 1, 53: 2, 8080: 2, 22: 3, 21: 4, 3389: 5}
-# Ports outside the map: 3 below 1024, otherwise 1, as in the lecture's table
-feat_df['port_risk_score'] = raw_df['dst_port'].apply(lambda p: port_risk_map.get(p, 3 if p < 1024 else 1))
-print("port_risk_score distribution:")
-for score, count in feat_df['port_risk_score'].value_counts().sort_index().items():
-    print(f" Risk={score}: {count:3d} connections")
+
+def port_to_risk(port):
+    return port_risk_map.get(port, 3 if port < 1024 else 1)
+
+raw_df['port_risk_score'] = raw_df['dst_port'].apply(port_to_risk)
+print(raw_df['port_risk_score'].value_counts().sort_index())
 ```
 
 ```text
-TASK 3 — Port risk score
-
-port_risk_score distribution:
- Risk=1: 1174 connections
- Risk=2: 419 connections
- Risk=3: 223 connections
- Risk=5: 184 connections
+1    1174
+2     419
+3     223
+5     184
 ```
 
----
+Score 4 is missing because nobody uses FTP in this log.
 
-## Step 7: Task 4 (BONUS) — Extract timestamp features
+## Step 4: Working hours (bonus, Task 4)
+
+`dayofweek` counts from 0 for Monday, so 5 and 6 are the weekend.
 
 ```python
-print("\n" + "=" * 60)
-print("TASK 4 (BONUS) — Timestamp features")
-print("=" * 60)
+ts = pd.to_datetime(raw_df['timestamp'])
+raw_df['hour_of_day'] = ts.dt.hour
+raw_df['day_of_week'] = ts.dt.dayofweek
+raw_df['is_business_hours'] = (
+    raw_df['hour_of_day'].between(9, 17) & (raw_df['day_of_week'] < 5)
+).astype(int)
 
-dt = pd.to_datetime(raw_df['timestamp'])
-feat_df['hour_of_day'] = dt.dt.hour
-feat_df['day_of_week'] = dt.dt.dayofweek
-feat_df['is_biz_hours'] = ((feat_df['hour_of_day'].between(9, 17)) &
-                            (feat_df['day_of_week'] <= 4)).astype(int)
-biz = feat_df[feat_df['is_biz_hours']==1]['bytes_per_second'].mean()
-off_hrs = feat_df[feat_df['is_biz_hours']==0]['bytes_per_second'].mean()
-print(f"Mean bytes/sec during business hours: {biz:.0f}")
-print(f"Mean bytes/sec off hours: {off_hrs:.0f}")
-print(f"(Higher off-hours activity may indicate malicious behaviour)")
+print(raw_df['is_business_hours'].value_counts())
+print(raw_df.groupby('is_business_hours')['bytes_per_second'].mean().round(1))
+```
 
-# Which columns move with the label? Raw fields first, then derived ones
+You get 540 connections in working hours and 1,460 outside them. Their average speeds are 4,700.0 and 5,519.8 bytes per second.
+
+## Step 5: What is each column worth?
+
+Compare the raw columns with the ones you made. A value near 0 means that the column does not move with the label.
+
+```python
 is_block = (raw_df['action'] == 'BLOCK').astype(int)
-print("\nCorrelation with BLOCK:")
-for col in ['bytes_sent', 'bytes_received', 'packets', 'dst_port']:
-    print(f" raw     {col:18s} {raw_df[col].corr(is_block):.2f}")
-for col in ['bytes_per_second', 'packet_rate', 'bytes_ratio', 'port_risk_score']:
-    print(f" derived {col:18s} {feat_df[col].corr(is_block):.2f}")
-
-print("\n--- Exercise 2 complete. Move to 03_categorical_encoding.py ---")
+raw_cols = ['bytes_sent', 'bytes_received', 'packets', 'dst_port']
+new_cols = ['bytes_per_second', 'packet_rate', 'bytes_ratio', 'port_risk_score']
+for col in raw_cols + new_cols:
+    print(f"{col:<18} {raw_df[col].corr(is_block):.2f}")
 ```
 
 ```text
-TASK 4 (BONUS) — Timestamp features
-
-Mean bytes/sec during business hours: 4700
-Mean bytes/sec off hours: 5520
-(Higher off-hours activity may indicate malicious behaviour)
-
-Correlation with BLOCK:
- raw     bytes_sent         0.17
- raw     bytes_received     -0.04
- raw     packets            0.24
- raw     dst_port           0.11
- derived bytes_per_second   0.32
- derived packet_rate        0.30
- derived bytes_ratio        0.35
- derived port_risk_score    0.44
+bytes_sent         0.17
+bytes_received     -0.04
+packets            0.24
+dst_port           0.11
+bytes_per_second   0.32
+packet_rate        0.30
+bytes_ratio        0.35
+port_risk_score    0.44
 ```
 
-A correlation runs from -1 to 1, and 0 means no straight-line link with the label. Every derived feature scores higher than every raw field in the list. `dst_port` reaches 0.11 as a plain number and 0.44 once you turn it into a risk score: same column, plus what you know about ports.
+All four new columns beat all four raw ones. The port shows it best: the same column rises from 0.11 to 0.44 once it carries what you know.
 
----
+## Check your work
 
-## Your completed script
-
-At this point your file contains all the working code. Compare it with the solution file [solution_numeric_feature_extraction.py](solution_numeric_feature_extraction.py) to check your work.
-
-The solution builds the same 2,000-row log and uses the same formulas for `duration`, `bytes_per_second`, `packet_rate`, `bytes_ratio` and `port_risk_score`, so its means, maximums and correlations match yours.
-
----
-
-## Where next
-
-- **Read the lecture:** [Exercise 2: Numeric Feature Extraction](lecture.md)
-- **Solution script:** [solution_numeric_feature_extraction.py](solution_numeric_feature_extraction.py)
-- **Next exercise:** [Categorical Encoding](../3_categorical_encoding/lecture.md)
-- **Lesson index:** [Lesson 2.1: Feature Engineering](../README.md)
+The solution uses the same formulas, so its means, maximums and correlations match yours. It prints a little more text around them.

@@ -1,80 +1,185 @@
 {% extends "lesson_base.html" %}
 {% block content %}
-<div class="card">
-    <h3>Complete CNN architecture</h3>
-    <p>The standard pattern for image classification stacks Conv+Pool blocks (feature extraction) followed by Dense layers (classification):</p>
+<style>
+    .px { display: block; width: 100%; aspect-ratio: 1; border: 1px solid var(--border-strong); border-radius: 8px; background: var(--panel); image-rendering: pixelated; }
+    .cn-bench { display: grid; grid-template-columns: minmax(220px, 280px) minmax(0, 1fr); gap: 28px; align-items: start; }
+    .cn-pad { display: grid; gap: 12px; }
+    #pad { border-radius: 16px; border: 1.5px dashed color-mix(in srgb, var(--stage-accent) 60%, transparent); cursor: crosshair; touch-action: none; image-rendering: auto; }
+    .cn-btns { display: flex; flex-wrap: wrap; gap: 10px; }
+    .cn-in { display: grid; grid-template-columns: 84px minmax(0, 1fr); gap: 14px; align-items: center; font-size: 13.5px; line-height: 1.45; color: var(--text-dim); }
+    .cn-out { display: grid; gap: 16px; min-width: 0; }
+    .cn-row { display: grid; gap: 8px; }
+    .cn-maps { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 8px; }
+    #m2 { grid-template-columns: repeat(16, minmax(0, 1fr)); gap: 6px; }
+    .cn-ten { display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 8px; }
+    .cn-ten div { display: grid; gap: 6px; justify-items: center; font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--text-dim); }
+    .cn-ten i { display: flex; align-items: end; width: 100%; height: 64px; border-radius: 7px; background: color-mix(in srgb, var(--text) 7%, transparent); overflow: hidden; }
+    .cn-ten i::before { content: ''; width: 100%; height: calc(var(--v, 0) * 1%); background: color-mix(in srgb, var(--stage-accent) 55%, transparent); transition: height 0.25s var(--ease); }
+    .cn-spare { visibility: hidden; }
+    .cn-ten .top { color: var(--text); } .cn-ten .top i::before { background: var(--stage-accent); }
+    @media (max-width: 1250px) { #m2 { grid-template-columns: repeat(8, minmax(0, 1fr)); } }
+    @media (max-width: 860px) { .cn-bench { grid-template-columns: minmax(0, 1fr); } #pad { max-width: 300px; margin: 0 auto; } }
+    @media (max-width: 700px) { .cn-maps, #m2 { grid-template-columns: repeat(4, minmax(0, 1fr)); } .cn-ten { gap: 4px; } }
+</style>
 
-    <table class="info-table">
-        <thead><tr><th>Layer</th><th>Output shape</th><th>Role</th></tr></thead>
-        <tbody>
-            <tr><td>Input</td><td>(28, 28, 1)</td><td>Greyscale image</td></tr>
-            <tr><td>Conv2D(32, (3,3), relu)</td><td>(26, 26, 32)</td><td>Detect low-level features: edges, corners</td></tr>
-            <tr><td>MaxPooling2D(2,2)</td><td>(13, 13, 32)</td><td>Downsample, retain strongest activations</td></tr>
-            <tr><td>Conv2D(64, (3,3), relu)</td><td>(11, 11, 64)</td><td>Combine features: curves, digit parts</td></tr>
-            <tr><td>MaxPooling2D(2,2)</td><td>(5, 5, 64)</td><td>Further downsample</td></tr>
-            <tr><td>Flatten()</td><td>(1600,)</td><td>Convert 2D maps to 1D for Dense layers</td></tr>
-            <tr><td>Dense(128, relu)</td><td>(128,)</td><td>Classification reasoning</td></tr>
-            <tr><td>Dense(10, softmax)</td><td>(10,)</td><td>One probability per digit class (0-9)</td></tr>
-        </tbody>
-    </table>
+<div class="card lk">
+    <h3>Draw a digit and watch a CNN read it</h3>
+    <p>A real CNN runs in your browser. Draw a digit from 0 to 9 with the mouse or a finger, and follow it from pixels to maps to an answer.</p>
+    <div class="cn-bench">
+        <div class="cn-pad">
+            <canvas class="px" id="pad" role="img" aria-label="Drawing area for a digit"></canvas>
+            <div class="cn-btns"><button class="btn btn-primary" type="button" id="clear">Clear and draw</button><button class="btn" type="button" id="sample">Next test digit</button></div>
+            <div class="lk-seg" id="centre" role="group" aria-label="Position of the digit"><button type="button" data-c="1" aria-pressed="true">Centred</button><button type="button" data-c="0" aria-pressed="false">As drawn</button></div>
+            <div class="cn-in"><canvas class="px" id="small" role="img" aria-label="The 28 by 28 image the network receives"></canvas><span>What the network gets: 28 × 28 pixels.</span></div>
+        </div>
+        <div class="cn-out">
+            <div class="cn-row"><span class="lk-label">First filters: 8 maps, 26 × 26</span><div class="cn-maps" id="m1"></div></div>
+            <div class="cn-row"><span class="lk-label">Second filters: 16 maps, 11 × 11</span><div class="cn-maps" id="m2"></div></div>
+            <div class="cn-row"><span class="lk-label">Dense layer: ten answers</span><div class="cn-ten" id="ten"></div></div>
+            <div class="lk-result" id="say" role="status" data-empty="Draw a digit on the left."></div>
+        </div>
+    </div>
+    <p class="lk-src">A small sister of the lab network: 8 and 16 filters, 5,258 parameters, trained on 60,000 digits and slightly moved copies. It reads 98.8% of the 10,000 test digits.</p>
 </div>
 
-<div class="card">
-    <h3>Building the CNN in Keras</h3>
-    <pre><code class="language-python">from tensorflow import keras
-
-model = keras.Sequential([
-    keras.layers.Conv2D(32, (3, 3), activation='relu',
-                        input_shape=(28, 28, 1)),
-    keras.layers.MaxPooling2D((2, 2)),
-
-    keras.layers.Conv2D(64, (3, 3), activation='relu'),
-    keras.layers.MaxPooling2D((2, 2)),
-
-    keras.layers.Flatten(),
-    keras.layers.Dense(128, activation='relu'),
-    keras.layers.Dense(10, activation='softmax'),
-])
-
-model.compile(optimizer='adam',
-              loss='sparse_categorical_crossentropy',
-              metrics=['accuracy'])
-
-model.summary()  # check the parameter counts per layer</code></pre>
-</div>
-
-<div class="card">
-    <h3>How Conv layers stack: the feature hierarchy</h3>
-    <p>Each successive Conv layer detects higher-level patterns by combining the features from the layer below:</p>
-
-    <table class="info-table">
-        <thead><tr><th>Layer depth</th><th>Detects</th><th>Receptive field</th></tr></thead>
-        <tbody>
-            <tr><td>Conv layer 1</td><td>Edges, lines, simple textures</td><td>3x3 pixels (local)</td></tr>
-            <tr><td>Conv layer 2</td><td>Corners, curves, shapes</td><td>8x8 pixels (combining layer 1 patterns after pooling)</td></tr>
-            <tr><td>Conv layer 3+</td><td>Object parts, complex structures</td><td>Increasingly larger regions</td></tr>
-        </tbody>
-    </table>
-</div>
-
-<div class="card">
-    <h3>CNN vs Dense baseline on MNIST</h3>
-    <p>Both trained on the same 6,000 images, the Dense model for 3 epochs and the CNN for 5. Your last digits may differ a little:</p>
-
-    <table class="info-table">
-        <thead><tr><th>Model</th><th>Parameters</th><th>Test accuracy</th><th>Spatial awareness</th></tr></thead>
-        <tbody>
-            <tr><td>Dense (784 -> 128 -> 10)</td><td>101,770</td><td>about 91%</td><td>None</td></tr>
-            <tr><td>CNN (Conv32 -> Conv64 -> Dense128)</td><td>225,034</td><td>about 97%</td><td>Full</td></tr>
-        </tbody>
-    </table>
-
-    <p style="margin-top:12px;">The CNN is more accurate because it uses <strong>spatial structure</strong>, not because it is smaller. Its convolutional layers are cheap (320 and 18,496 parameters), but the Dense layer after Flatten adds 204,928. With all 60,000 training images the CNN reaches about 99%.</p>
+<div class="card lk">
+    <h3>Where do the parameters sit?</h3>
+    <p>Compare the three networks of the lab, all trained on 6,000 images. Look at the layer after <button type="button" class="lk-term" data-term="Flatten" data-def="Lays the grids of all maps end to end into one list, so that a Dense layer can read them. It has no parameters.">Flatten</button>.</p>
+    <div class="lk-controls"><div class="lk-seg" id="net" role="group" aria-label="Network">
+        <button type="button" data-n="0" aria-pressed="false">Dense only</button><button type="button" data-n="1" aria-pressed="true">Two convolutions</button><button type="button" data-n="2" aria-pressed="false">Three convolutions</button>
+    </div></div>
+    <div class="lk-stats" aria-live="polite">
+        <div class="lk-stat"><span class="lk-label">Test accuracy</span><b id="nAcc"></b><span id="nErr"></span></div>
+        <div class="lk-stat"><span class="lk-label">Parameters</span><b id="nPar"></b><span id="nFlat"></span></div>
+    </div>
+    <div class="lk-bars" id="nBars"></div>
 </div>
 {% endblock %}
 
 {% block security %}
-<div class="security-callout">
-    <strong>Cybersecurity tie-in:</strong> The same Conv-Pool-Dense architecture used for MNIST applies directly to <strong>malware image classification</strong>. Convert binary files to greyscale images, then train a CNN to distinguish malware families. The Conv layers learn structural patterns (packed sections, code caves, import tables) that are visually consistent within a family even when the binary is slightly modified.
-</div>
+<div class="lk-note lk-sec"><i></i><b>Security angle</b><p>Any drawing gets an answer, even a scribble, and sometimes with high confidence. A malware classifier behaves the same way with a file unlike anything in its training data. Ask vendors what theirs does then.</p></div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+    // The weights of the small CNN as signed bytes, one scale per layer; the biases as numbers.
+    const NET = {"w1": "NUo4rtSWLvNO8y+WtOtD/RLDXM+qDDhgQyxb+xGp3D07+gwa/DJGRk2cFDwNN0JMV2zhYk/lhzYuPbc1Rj2BMjOztRJFavIS", "s1": 0.00584735, "b1": [-0.0197, -0.0018, 0.0004, 0.0283, -0.002, -0.0012, -0.0107, -0.0081], "w2": "EPcoHuv9/SXe9PAWAyLpBhPwESAWxiwguNAOOtANzQ0e7QgsC+HxCCIp8/8VDxsFFxffH+0ZKPAKwibwJeu0zzMT4iLYFjUV5tEP7CHSqO7/Iwb33jD9+vbL5gP+B9f3LdTBB+LpuN4LUd6/591XIfEaCOrnDxIG3fjy7QgD3xDzEC7O7Q7f2QLl/t0UGCoQ9/4ZIwgX+d7n/9sj0S8MHAEXDfPoFNshDzwV7/f8Jecz3uwE4eUq8uoiC/cQxA3XNdvW5N0EG9fiFezRE/Yd0xsEH98EFgT+EvQALArvBu/758nU9OzJFfFENe71wxv1/x8ezAsU+OYa+PPnBQUXERsgF80NIPHzBt4S+BDbJP7R8h6y+fv91QgUBzLq9PAfIyASlQTw9vsTA+voIQhIGSro4jguCPn+6uMAEd3cDvIuEM0mRQAADeziEvHP7eHpCQv8CS0P+zEUuAUl/bEiFPkI54H77vAb5h8l9gzRMuQYFh/hHP7iFibjBw8P1UcLHPgo/OXrDfDU2BcHFSqu//fbPgTsA/gWr79ETeYszQEQDiQVFd38Btrx5xEF+sIP/hLTEtvE8+/zHwkGJcgI5ST+2efK6wHy9D0m6RrmMLXvAhzhtfXn6fkdAQoIOrL8QswG6BwKNRcQyO3g/fAmGgQPJ/DoFgHU6gILCwgluQP1GCTY5/4O3Bvt6PXzJ+oc7d4byeAmKd8PufMj4C3lQC0UC9QC/PDt6ekJ2QQBIQEZ3cIC08UGFwM1IuoHzwzGEdm54LbrEgUAIQD0GdFE8v4CICDN9Q8CEwH6AQzeyAEn0/C3M/L5+usD9+Xj3lIQCRP/3+sAAP0Y9Rb1+fHOF+0PDAsX8PEE//L28vfNwxn48h7Z4vMd9Tb53hYM8/IUKBQV/zv01xUB5hX0HOMjAfPwqBT87SEqAgUJAQ8EM/IEC4Ig7egzIdQu6dX58/Lo6AvUJxIA6Cn4/Q7/AMWyEQjv065HF7cpzOEA4gPpEvYJEewkHA3/MxbyHhUPx+H33QcUxuzz/f7kIg0WEkEPAuT86/M34+bv/gILQ+k9GQcBASzp9e4r/dv78fgvE/Ty7+yY/ysNzwUGOOkYE9o+rckRsO4/6O0aAicOK+bZGrzwArLzCQDWGBgl/QbjU/kUJOgig/koPvvayk4r7rzHCdci5sgEEADtGy34Egol/RLdGOv76hIDByMIEgv9Kvwd7PHJCDUJ+g9B/R8e9T37RAwJKe7ZDDEODffe5iP8y+oRD7QtNvzSFAD+NiT/5DXaDCqmDksGAw/SFD0a7tQ55fbc6xvd7usbEyDw8gvgBvX87hPZCSk899kQDAcPxNQk9ADpHukHAg8kIBAFCPP6G/MV1CTIEiMC7CLiDPvu2yLZ5t8iEgIIHT7xDBr69Qsc/RTpKPAgGiocC+TlAges8DAi6TYTJCkf+CUeF8zdIxcSRb8HKCc73vsaIizo8DUQ8QDNN7/w9A3kCegQ4NsYDe8cyudJKz0TvwvvDiv91xj3G8opyxsWCeb4+hbw0Nv8", "s2": 0.00683825, "b2": [-0.0641, -0.1576, 0.1164, 0.2341, 0.1156, -0.0865, -0.2659, -0.1064, -0.0657, -0.0529, -0.0981, -0.1115, -0.2286, 0.0374, 0.139, -0.1785], "w3": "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", "s3": 0.00659225, "b3": [0.0435, 0.2266, 0.0573, -0.1416, -0.0895, 0.0566, 0.0054, -0.0587, -0.0476, -0.0194]};
+    // Test digits, one hex sign per pixel.
+    const SAMPLES = [
+        "000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000003b51000000000000000000000000affa3000000000000000000000007fffe6000000000000000000000007dfff820000000000000000000000579ff900000000000000000000000018ff70000000000000000000000000afc00000000000000000000000001ff10000000000000000000000006ff1000000000000000000000018efb000000000000000009fd987cffc2000000000000000009ffffffe72000000000000000000047deff900000000000000000000000018fe20000000000000000000000003ef20000000000000000074000003ef200000000000000005e200029cff20000000000000000af1127dffe800000000000000001fffffffb62000000000000000000bfff99300000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+        "0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000003330000000000000000000000016fffcccc9410000000000000001bffffffffffd100000000000003cffc7745549df900000000000008ffc100000009fc00000000000008ff100000004efc00000000000006ff60000002dff9000000000000009fd200029fffb1000000000000001cfc124effd8100000000000000001cfdeffe810000000000000000006dfffd51000000000000000004affffff7000000000000000028efffb74cff100000000000000aefffa3105eff3000000000000008fffc579cfffd10000000000000008effffffffd200000000000000000278ccccc71000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+        "0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000038effffffc800000000000000002dffffe8bdefb3000000000000003efffb200029fa1000000000000005bb400000008f900000000000000000000000000be500000000000000000000000007fa00000000000000000000000003fa00000000000000000000000003fa00000000000000000000000007fa0000000000000000000000000af50000000000000000000000001bc10000000000000000000000007fb0000000000000000000000001ff5000000000000000381000000bf9000000000000002afffb97007fe200000000000001bfd6ccffbaef7000000000000002fc10005efffe0000000000000002fe61039effff8200000000000001affddeffd35ff80000000000000003efffe61005ff700000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+        "000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001000225888edd5000000000006aaeaabfffffffff800000000004effffffbaaa535fd30000000002dfbdfc520000000510000000002ffb03d1000000000000000000008ffda632000000000000000000003ffffffd84000000000000000000022223afff840000000000000000000000037eff81000000000000000000000003affa10000000000000000000000008ff600000000000000000000000016fc10000000000000000000000005ff5000000000000000000000002dff200000000000000000000004cff600000000000000000000004dff90000000000000000400002cffe900000000000000000c835aeffc30000000000000000009fffffe81000000000000000000018cfd810000000000000000000000000000000000000000000000000000000000000000000000",
+        "000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001100000000000000000000000007de8355553000000000000000009ffffffffff8100000000000002cfffffec88cefa0000000000002dfdc78c200002bf800000000001dfe200000000000ee70000000007ff40000000000005ff000000004ff600000000000004ff00000000cfe000000000000004ff00000000ff7000000000000004ff00000000fe3000000000000008fb00000000ff400000000000001ff800000000ff40000000000004dfe200000000aff60000000027bffc10000000002dffb864888ceffe81000000000002afffffffffff720000000000000003abbcbbb753000000000000000000000100000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+        "000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000027effe700000000000000000003afffffff9000000000000000000bfffffffff600000000000000007ffec7209ffb1000000000000000fff800001dff7000000000000000ff80000004ffd100000000000004fe1000001dfff900000000000007fe100002bffffe00000000000004ff70002afffff900000000000000ffc639ffffffe4000000000000008ffffffffdffb00000000000000006aeffeb14ff50000000000000000003550001de20000000000000000000000001dd00000000000000000000000004f70000000000000000000000000afb0000000000000000000000000afe2000000000000000000000000aff5000000000000000000000000aff50000000000000000000000006ee30000000000000000000000000000000000000000000000000000000000000000",
+        "000000000000000000000000000000000000000000000000000000000000000000006900000000000000000000000002fa0000000000000000000000000df80000000000000000000000009f80000000000000000000000005f60000000000000000000000000ad10000000110000000000000004e600000017eea000000000000009c0000004effff40000000000000ea000001cfa4cf40000000000003d100000afa00ce0000000000000ad000004fc1009e0000000000000c900000bf5000ca0000000000000cb00000dd1003e80000000000000c700002ec001cf20000000000000cb00005f7007fa00000000000000ce00005f705ff3000000000000006f80005fa2de40000000000000000ae9106ffff7000000000000000005dfbbeffff500000000000000000038efd89d60000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+        "000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000d500000000000000000000000000d800000000000000000000017100d80000000000000000000002f400d80000000000000000000002f400d80000000000000000000006f600ba0000000000000000000008f5008e000000000000000000000df4008e000000000000000000008ff866da00000000000000000000effffff800000000000000000000efc533e900000000000000000000b40002e800000000000000000000000002e800000000000000000000000003f800000000000000000000000003f800000000000000000000000005f500000000000000000000000009f300000000000000000000000009f300000000000000000000000009d100000000000000000000000007700000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+        "0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000004bf88840000000000000000000008ffffffffff884000000000000004fffffffffffffb400000000000000448888ffffffff800000000000000000000004bfffff400000000000000000000004ffff8000000000000000000000004fff80000000000000000000000008fff0000000000000000000000008fff4000000000000000000000008fff8000000000000000000000008fff0000000000000000000000008ffb000000000000000000000000bff8000000000000000000000008fff400000000000000000000000fffb000000000000000000000000fff400000000000000000000000bfff000000000000000000000008fffb000000000000000000000008ffb0000000000000000000000008ff400000000000000000000000000000000000000",
+        "000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001df60000000000000000000000002ff90000000000000000000000004ff90000000000000000000000009ff90000000000000000000000009ff90000000000000000000000009ff90000000000000000000000009ff90000000000000000000000009ff90000000000000000000000005ffd1000000000000000000000002fff1000000000000000000000002fff1000000000000000000000002fff1000000000000000000000002fff1000000000000000000000002ffc1000000000000000000000002ff90000000000000000000000004ff9000000000000000000000001cff40000000000000000000000009fb1000000000000000000000001efa00000000000000000000000007a90000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+    ];
+    const bytes = (s, k) => Float32Array.from(atob(s), c => { const b = c.charCodeAt(0); return (b > 127 ? b - 256 : b) * k; });
+    const W1 = bytes(NET.w1, NET.s1), W2 = bytes(NET.w2, NET.s2), W3 = bytes(NET.w3, NET.s3);
+
+    // Keras order: weights [row][column][input map][filter]; the maps are stored as [row][column][map].
+    function conv(x, n, cin, W, B, cout) {
+        const m = n - 2, o = new Float32Array(m * m * cout);
+        for (let y = 0; y < m; y++) for (let c = 0; c < m; c++) for (let f = 0; f < cout; f++) {
+            let s = B[f];
+            for (let j = 0; j < 3; j++) for (let i = 0; i < 3; i++) for (let k = 0; k < cin; k++) s += x[((y + j) * n + c + i) * cin + k] * W[((j * 3 + i) * cin + k) * cout + f];
+            o[(y * m + c) * cout + f] = Math.max(0, s);
+        }
+        return o;
+    }
+    function pool(x, n, ch) {
+        const m = n >> 1, o = new Float32Array(m * m * ch);
+        for (let y = 0; y < m; y++) for (let c = 0; c < m; c++) for (let k = 0; k < ch; k++) o[(y * m + c) * ch + k] = Math.max(x[(2 * y * n + 2 * c) * ch + k], x[(2 * y * n + 2 * c + 1) * ch + k], x[((2 * y + 1) * n + 2 * c) * ch + k], x[((2 * y + 1) * n + 2 * c + 1) * ch + k]);
+        return o;
+    }
+    function run(x) {
+        const a = conv(x, 28, 1, W1, NET.b1, 8), b = conv(pool(a, 26, 8), 13, 8, W2, NET.b2, 16), f = pool(b, 11, 16);
+        const z = NET.b3.map((s, d) => { for (let i = 0; i < 400; i++) s += f[i] * W3[i * 10 + d]; return s; });
+        const top = Math.max(...z), e = z.map(v => Math.exp(v - top)), sum = e.reduce((p, q) => p + q);
+        return { a, b, p: e.map(v => v / sum) };
+    }
+
+    const $ = id => document.getElementById(id), S = 280;
+    const ink = document.createElement('canvas'); ink.width = ink.height = S;      // the drawing itself, in ink on nothing
+    const pen = ink.getContext('2d', { willReadFrequently: true });
+    pen.lineWidth = 24; pen.lineCap = pen.lineJoin = 'round'; pen.fillStyle = pen.strokeStyle = 'black';
+    let empty = true, centred = true, last = null, next = 0, x28 = new Float32Array(784);
+
+    function paint(cv, get, n, token) {
+        const px = Math.max(1, Math.round((cv.clientWidth || 60) * (window.devicePixelRatio || 1) / n));
+        cv.width = cv.height = px * n;
+        const g = cv.getContext('2d'); let top = 1e-6;
+        for (let i = 0; i < n * n; i++) top = Math.max(top, get(i));
+        if (token === '--text') top = 1;
+        g.fillStyle = LK.c(token);
+        for (let i = 0; i < n * n; i++) { const a = get(i) / top; if (a < 0.03) continue; g.globalAlpha = Math.min(1, a); g.fillRect(i % n * px, Math.floor(i / n) * px, px, px); }
+    }
+    // Shrink the drawing to 28 x 28. "Centred" does what the makers of MNIST did: fit it into 20 x 20 and centre its weight.
+    function shrink() {
+        const d = pen.getImageData(0, 0, S, S).data;
+        let x0 = S, y0 = S, x1 = -1, y1 = -1, sx = 0, sy = 0, sum = 0;
+        for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) { const a = d[(y * S + x) * 4 + 3]; if (a > 40) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); sx += x * a; sy += y * a; sum += a; } }
+        const out = new Float32Array(784); empty = x1 < 0; if (empty) return out;
+        const k = centred ? Math.max(x1 - x0, y1 - y0, 60) / 20 : S / 28, ox = centred ? sx / sum - 14 * k : 0, oy = centred ? sy / sum - 14 * k : 0;
+        for (let y = 0; y < 28; y++) for (let x = 0; x < 28; x++) {
+            let s = 0;
+            for (let j = 0; j < 6; j++) for (let i = 0; i < 6; i++) { const px = Math.floor(ox + (x + (i + 0.5) / 6) * k), py = Math.floor(oy + (y + (j + 0.5) / 6) * k); if (px >= 0 && py >= 0 && px < S && py < S) s += d[(py * S + px) * 4 + 3]; }
+            out[y * 28 + x] = s / 36 / 255;
+        }
+        return out;
+    }
+    function drawPad() {
+        const cv = $('pad'), w = Math.round((cv.clientWidth || S) * (window.devicePixelRatio || 1)); cv.width = cv.height = w;
+        const g = cv.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(ink, 0, 0, w, w); g.globalCompositeOperation = 'source-in'; g.fillStyle = LK.c('--text'); g.fillRect(0, 0, w, w);
+    }
+    const m1 = [], m2 = [];
+    for (let i = 0; i < 24; i++) { const c = document.createElement('canvas'); c.className = 'px'; c.setAttribute('aria-hidden', 'true'); $(i < 8 ? 'm1' : 'm2').append(c); (i < 8 ? m1 : m2).push(c); }
+    $('ten').innerHTML = [...Array(10).keys()].map(i => '<div><i></i>' + i + '</div>').join('');
+    function show() {
+        x28 = shrink(); drawPad();
+        const r = run(x28), best = r.p.indexOf(Math.max(...r.p)), pc = r.p[best] * 100;
+        paint($('small'), i => x28[i], 28, '--text');
+        m1.forEach((c, k) => paint(c, i => empty ? 0 : r.a[i * 8 + k], 26, '--stage-accent'));
+        m2.forEach((c, k) => paint(c, i => empty ? 0 : r.b[i * 16 + k], 11, '--stage-accent'));
+        [...$('ten').children].forEach((e, i) => { e.firstChild.style.setProperty('--v', empty ? 0 : r.p[i] * 100); e.className = !empty && i === best ? 'top' : ''; });
+        if (empty) { $('say').textContent = ''; return; }
+        const second = r.p.map((p, i) => [p, i]).sort((a, b) => b[0] - a[0])[1];
+        $('say').innerHTML = '<strong>' + best + '</strong><div><b>' + (pc > 99.5 ? 'Over 99' : Math.round(pc)) + '% sure</b><p>' + (pc > 90 ? 'One answer stands out.' : 'Second choice: ' + second[1] + ' with ' + Math.round(second[0] * 100) + '%.') + '</p></div>';
+    }
+    function sample() {
+        pen.clearRect(0, 0, S, S);
+        const s = SAMPLES[next++ % SAMPLES.length], t = document.createElement('canvas'); t.width = t.height = 28;
+        const g = t.getContext('2d'), im = g.createImageData(28, 28);
+        [...s].forEach((h, i) => { im.data[i * 4 + 3] = parseInt(h, 16) * 17; }); g.putImageData(im, 0, 0);
+        pen.imageSmoothingQuality = 'high'; pen.drawImage(t, 0, 0, S, S); show();
+    }
+    const at = e => { const r = $('pad').getBoundingClientRect(); return [(e.clientX - r.left) / r.width * S, (e.clientY - r.top) / r.height * S]; };
+    $('pad').addEventListener('pointerdown', e => { if (e.button) return; $('pad').setPointerCapture(e.pointerId); last = at(e); pen.beginPath(); pen.arc(last[0], last[1], 12, 0, 7); pen.fill(); show(); });
+    $('pad').addEventListener('pointermove', e => { if (!last) return; const p = at(e); pen.beginPath(); pen.moveTo(last[0], last[1]); pen.lineTo(p[0], p[1]); pen.stroke(); last = p; show(); });
+    ['pointerup', 'pointercancel'].forEach(t => $('pad').addEventListener(t, () => { last = null; }));
+    $('clear').onclick = () => { pen.clearRect(0, 0, S, S); show(); };
+    $('sample').onclick = sample;
+    $('centre').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; centred = b.dataset.c === '1'; [...$('centre').children].forEach(c => c.setAttribute('aria-pressed', c === b)); show(); });
+
+    const NETS = [
+        { acc: 0.907, flat: 'Flatten comes first: 784 values', l: [['Dense(128)', 100480], ['Dense(10)', 1290]] },
+        { acc: 0.969, flat: 'Flatten delivers 1,600 values', l: [['Conv2D(32)', 320], ['Conv2D(64)', 18496], ['Dense(128)', 204928], ['Dense(10)', 1290]] },
+        { acc: 0.967, flat: 'Flatten delivers 576 values', l: [['Conv2D(32)', 320], ['Conv2D(64)', 18496], ['Conv2D(64)', 36928], ['Dense(128)', 73856], ['Dense(10)', 1290]] }
+    ];
+    function net(i) {
+        const n = NETS[i], t = n.l.reduce((s, r) => s + r[1], 0), nice = v => v.toLocaleString('en-US');
+        $('nAcc').textContent = n.acc.toFixed(3); $('nErr').textContent = 'about ' + Math.round((1 - n.acc) * 100) + ' of 100 digits wrong';
+        $('nPar').textContent = nice(t); $('nFlat').textContent = n.flat;
+        $('nBars').innerHTML = n.l.map(r => '<div class="lk-bar"><span>' + r[0] + '</span><i style="--v:' + (r[1] / 204928 * 100) + '%"></i><output>' + nice(r[1]) + '</output></div>').join('') + '<div class="lk-bar cn-spare" aria-hidden="true"><span>-</span><i></i><output>0</output></div>'.repeat(5 - n.l.length);   // always five rows, so nothing below moves
+        [...$('net').children].forEach((b, k) => b.setAttribute('aria-pressed', k === i));
+    }
+    $('net').addEventListener('click', e => { const b = e.target.closest('button'); if (b) net(+b.dataset.n); });
+    LK.onTheme(show); new ResizeObserver(show).observe($('pad'));
+    sample(); net(1);
+})();
+</script>
 {% endblock %}

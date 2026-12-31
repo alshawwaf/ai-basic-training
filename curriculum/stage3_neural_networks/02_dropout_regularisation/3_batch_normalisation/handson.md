@@ -1,229 +1,112 @@
-# Lab -- Exercise 3: Batch Normalisation — Stabilise Training, Allow Higher Learning Rates
+# Batch Normalisation
 
-> **How to use this page:** Read the [lecture](lecture.md) first. Then follow each step in order and write the code into your script file as you go. By the final step you have a complete, runnable Python script.
+You add batch normalisation to the large network, compare the curves, and then combine it with dropout. Plan about 20 minutes. The script trains four networks, which can take a few minutes on a CPU.
 
----
+## Step 1: Add BatchNorm to every hidden layer (Task 1)
 
-## Step 1: Create your script file
-
-Create a new file called `03_batch_normalisation.py` in this folder.
-
----
-
-## Step 2: Add the imports
-
-Add these imports to the top of your file:
+Create `03_batch_normalisation.py` next to `overfit_lab.py` from the lab Demonstrate Overfitting. The function `build` takes two settings: which of the three hidden layers get a normalisation layer, and the dropout rate.
 
 ```python
-import os
-os.environ['TF_ENABLE_ONEDNN_OPTS'] = '0'   # set before importing tensorflow: fewer differences between PCs
-
 import numpy as np
 import matplotlib.pyplot as plt
-from sklearn.datasets import make_classification
-from sklearn.model_selection import train_test_split
-from sklearn.preprocessing import StandardScaler
-import tensorflow as tf
-from tensorflow import keras
+from overfit_lab import keras, train
 
-keras.utils.set_random_seed(42)                  # Python, NumPy and TensorFlow seeds
-tf.config.experimental.enable_op_determinism()   # same run, same numbers
-```
+def build(norm=(0, 1, 2), rate=0.0):
+    keras.utils.set_random_seed(42)
+    model = keras.Sequential()
+    for i in range(3):
+        shape = {'input_shape': (10,)} if i == 0 else {}
+        model.add(keras.layers.Dense(256, activation='relu', **shape))
+        if i in norm:
+            model.add(keras.layers.BatchNormalization())
+        if rate > 0:
+            model.add(keras.layers.Dropout(rate))
+    model.add(keras.layers.Dense(1, activation='sigmoid'))
+    return model
 
----
-
-## Step 3: Set up the dataset
-
-This code creates the data for this exercise. Add it after the imports:
-
-```python
-X, y = make_classification(n_samples=2000, n_features=10, n_informative=6,
-                            weights=[0.9, 0.1], flip_y=0.05, random_state=42)
-X_train, X_test, y_train, y_test = train_test_split(
-    X, y, test_size=0.2, random_state=42, stratify=y)
-scaler = StandardScaler()
-X_train = scaler.fit_transform(X_train)
-X_test = scaler.transform(X_test)
-print("Dataset ready.")
-```
-
----
-
-## Step 4: Add BatchNormalization after each Dense layer
-
-The architecture is three blocks of `Dense(256, relu)` followed by `BatchNormalization()`, then a sigmoid output.
-
-Add this to your file:
-
-```python
-print("=" * 60)
-print("TASK 1 — Train with BatchNormalization")
-print("=" * 60)
-keras.utils.set_random_seed(42)
-model_bn = keras.Sequential([
-    keras.layers.Dense(256, activation='relu', input_shape=(10,)),
-    keras.layers.BatchNormalization(),
-    keras.layers.Dense(256, activation='relu'),
-    keras.layers.BatchNormalization(),
-    keras.layers.Dense(256, activation='relu'),
-    keras.layers.BatchNormalization(),
-    keras.layers.Dense(1,   activation='sigmoid')
-])
-model_bn.compile(optimizer='adam', loss='binary_crossentropy',
-                 metrics=['accuracy'])
-history_bn = model_bn.fit(X_train, y_train, validation_split=0.2,
-                           epochs=50, batch_size=32, verbose=0)
-print(f"Final val_loss: {history_bn.history['val_loss'][-1]:.4f}")
-print(f"Final val_acc: {history_bn.history['val_accuracy'][-1]:.4f}")
+bn = train(build())
+print(f"BatchNorm: val_loss={bn['val_loss'][-1]:.4f}, "
+      f"val_acc={bn['val_accuracy'][-1]:.4f}")
 ```
 
 ```text
-Final val_loss: 0.5649
-Final val_acc: 0.9406
+BatchNorm: val_loss=0.5649, val_acc=0.9406
 ```
 
----
+The output layer gets no normalisation. Its sigmoid must stay between 0 and 1, so that you can read it as a probability.
 
-## Step 5: Compare training stability (smoother loss curve)
+## Step 2: Compare the training (Task 2)
 
-Build a baseline WITHOUT BatchNorm (same architecture, just no BN layers). Plot both training loss curves side by side. The BN version should fall faster and have a smoother curve. The code also counts the epochs in which the training loss went up.
+Train the same network without the normalisation layers and draw both runs.
 
 ```python
-print("\n" + "=" * 60)
-print("TASK 2 — Compare training stability")
-print("=" * 60)
-keras.utils.set_random_seed(42)
-model_no_bn = keras.Sequential([
-    keras.layers.Dense(256, activation='relu', input_shape=(10,)),
-    keras.layers.Dense(256, activation='relu'),
-    keras.layers.Dense(256, activation='relu'),
-    keras.layers.Dense(1,   activation='sigmoid')
-])
-model_no_bn.compile(optimizer='adam', loss='binary_crossentropy',
-                    metrics=['accuracy'])
-history_no_bn = model_no_bn.fit(X_train, y_train, validation_split=0.2,
-                                 epochs=50, batch_size=32, verbose=0)
-fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(12, 5))
-ax1.plot(history_no_bn.history['loss'], label='Train', color='blue')
-ax1.plot(history_no_bn.history['val_loss'], label='Val', color='red')
-ax1.set_title('No BatchNorm')
-ax1.set_xlabel('Epoch'), ax1.set_ylabel('Loss')
-ax1.legend(), ax1.grid(True, alpha=0.3)
-ax2.plot(history_bn.history['loss'], label='Train', color='blue')
-ax2.plot(history_bn.history['val_loss'], label='Val', color='red')
-ax2.set_title('With BatchNorm')
-ax2.set_xlabel('Epoch'), ax2.set_ylabel('Loss')
-ax2.legend(), ax2.grid(True, alpha=0.3)
-plt.suptitle('Training Stability: No BatchNorm vs BatchNorm')
+plain = train(build(norm=()))
+
+fig, axes = plt.subplots(1, 2, figsize=(12, 4))
+for ax, key in zip(axes, ['loss', 'val_loss']):
+    ax.plot(plain[key], label='No BatchNorm')
+    ax.plot(bn[key], label='With BatchNorm')
+    ax.set_xlabel('Epoch')
+    ax.set_title(key)
+    ax.legend()
 plt.tight_layout()
+plt.savefig('lesson3_2_ex3_batchnorm.png')
 plt.show()
-print("\nTraining loss, epoch by epoch:")
-for name, h in [('No BatchNorm', history_no_bn), ('With BatchNorm', history_bn)]:
-    loss = np.array(h.history['loss'])
-    print(f"{name:>14}: epoch 1 = {loss[0]:.4f}, epoch 3 = {loss[2]:.4f}, "
-          f"rose in {(np.diff(loss) > 0).sum()} epochs | "
-          f"final val_loss = {h.history['val_loss'][-1]:.4f}")
 ```
 
-```text
-Training loss, epoch by epoch:
-  No BatchNorm: epoch 1 = 0.3511, epoch 3 = 0.1679, rose in 12 epochs | final val_loss = 0.7792
-With BatchNorm: epoch 1 = 0.5504, epoch 3 = 0.1360, rose in 4 epochs | final val_loss = 0.5649
-```
-
-BatchNorm starts higher, but by epoch 3 it is already lower, and its loss rarely goes back up. It is still overfitting: the final validation loss is lower than without BatchNorm, but more than twice its own best value earlier in the run.
-
----
-
-## Step 6: Combine BatchNorm + dropout in one model
-
-Build the combined architecture: three blocks of `Dense(256, relu)` → `BatchNormalization()` → `Dropout(0.3)`, then a sigmoid output.
+A stable run seldom goes back up. Count the epochs in which the training loss rose:
 
 ```python
-print("\n" + "=" * 60)
-print("TASK 3 — Combined BatchNorm + Dropout")
-print("=" * 60)
-keras.utils.set_random_seed(42)
-model_combined = keras.Sequential([
-    keras.layers.Dense(256, activation='relu', input_shape=(10,)),
-    keras.layers.BatchNormalization(),
-    keras.layers.Dropout(0.3),
-    keras.layers.Dense(256, activation='relu'),
-    keras.layers.BatchNormalization(),
-    keras.layers.Dropout(0.3),
-    keras.layers.Dense(256, activation='relu'),
-    keras.layers.BatchNormalization(),
-    keras.layers.Dropout(0.3),
-    keras.layers.Dense(1,   activation='sigmoid')
-])
-model_combined.compile(optimizer='adam', loss='binary_crossentropy',
-                        metrics=['accuracy'])
-history_combined = model_combined.fit(X_train, y_train, validation_split=0.2,
-                                       epochs=50, batch_size=32, verbose=0)
-print(f"BatchNorm only val_acc: {history_bn.history['val_accuracy'][-1]:.4f}, "
-      f"val_loss: {history_bn.history['val_loss'][-1]:.4f}")
-print(f"Combined BN+DO val_acc: {history_combined.history['val_accuracy'][-1]:.4f}, "
-      f"val_loss: {history_combined.history['val_loss'][-1]:.4f}")
+def report(name, h):
+    loss = np.array(h['loss'])
+    print(f"{name:>14}: epoch 1 {loss[0]:.4f}, epoch 3 {loss[2]:.4f}, "
+          f"rose in {(np.diff(loss) > 0).sum()} epochs, "
+          f"val_loss {h['val_loss'][-1]:.4f}")
+
+report('No BatchNorm', plain)
+report('With BatchNorm', bn)
 ```
 
 ```text
-BatchNorm only val_acc: 0.9406, val_loss: 0.5649
-Combined BN+DO val_acc: 0.9438, val_loss: 0.3747
+  No BatchNorm: epoch 1 0.3511, epoch 3 0.1679, rose in 12 epochs, val_loss 0.7792
+With BatchNorm: epoch 1 0.5504, epoch 3 0.1360, rose in 4 epochs, val_loss 0.5649
 ```
 
-Adding dropout lowers the validation loss a lot. Compare it with exercise 2 as well: Dropout(0.3) without BatchNorm ended at 0.3526, so on this data BatchNorm adds nothing on top of dropout.
+BatchNorm starts with a higher loss and is ahead by epoch 3. It still overfits: its final validation loss is about twice its own best value earlier in the run.
 
----
+## Step 3: Combine it with dropout (Task 3)
 
-## Step 7: Remove BatchNorm from the middle layer (bonus)
-
-Build an asymmetric model: BN on layers 1 and 3 but NOT on layer 2. Train it and check whether its training loss is noisier than that of the fully normalised model. Print the number of epochs in which the loss went up.
+Each block is now `Dense, BatchNormalization, Dropout`.
 
 ```python
-print("\n" + "=" * 60)
-print("TASK 4 (BONUS) — Asymmetric BatchNorm placement")
-print("=" * 60)
-keras.utils.set_random_seed(42)
-model_asym = keras.Sequential([
-    keras.layers.Dense(256, activation='relu', input_shape=(10,)),
-    keras.layers.BatchNormalization(),
-    keras.layers.Dense(256, activation='relu'), # no BN here
-    keras.layers.Dense(256, activation='relu'),
-    keras.layers.BatchNormalization(),
-    keras.layers.Dense(1,   activation='sigmoid')
-])
-model_asym.compile(optimizer='adam', loss='binary_crossentropy',
-                   metrics=['accuracy'])
-history_asym = model_asym.fit(X_train, y_train, validation_split=0.2,
-                               epochs=50, batch_size=32, verbose=0)
-for name, h in [('Full BN', history_bn), ('Asymmetric BN', history_asym)]:
-    loss = np.array(h.history['loss'])
-    print(f"{name:>13}: loss rose in {(np.diff(loss) > 0).sum()} epochs, "
-          f"final val_loss = {h.history['val_loss'][-1]:.4f}")
-print("(More epochs with a rising loss = noisier, less stable training)")
-
-print("\n--- Exercise 3 complete. Move to 04_early_stopping.py ---")
+both = train(build(rate=0.3))
+print(f"BatchNorm only:    val_loss={bn['val_loss'][-1]:.4f}, "
+      f"val_acc={bn['val_accuracy'][-1]:.4f}")
+print(f"BatchNorm+Dropout: val_loss={both['val_loss'][-1]:.4f}, "
+      f"val_acc={both['val_accuracy'][-1]:.4f}")
 ```
 
 ```text
-      Full BN: loss rose in 4 epochs, final val_loss = 0.5649
-Asymmetric BN: loss rose in 0 epochs, final val_loss = 0.6630
-(More epochs with a rising loss = noisier, less stable training)
+BatchNorm only:    val_loss=0.5649, val_acc=0.9406
+BatchNorm+Dropout: val_loss=0.3747, val_acc=0.9438
 ```
 
-Leaving one BatchNorm layer out did not make training noisier here, although the final validation loss is higher in this run. In a network of only three layers, one missing BatchNorm layer does not break the model. Putting it in every block is still the simple and consistent choice.
+Dropout does the work against overfitting. In the lab Add Dropout, `Dropout(0.3)` alone ended at 0.3526, so on this data BatchNorm adds nothing on top. Measure a combination before you call it better.
 
----
+> **Warning:** Keep the order inside the block. Dropout spreads the values out during training and not during prediction. A normalisation layer directly behind it stores statistics that no longer fit when the model predicts.
 
-## Your completed script
+## Step 4: Leave one layer out (Task 4, bonus)
 
-At this point your file contains all the working code. If anything looks different, compare it with [solution_batch_normalisation.py](solution_batch_normalisation.py).
+Remove the normalisation from the middle layer only. Do you expect a noisier run?
 
-The solution uses the same data, models and seed and prints the same numbers. A few message lines are worded differently.
+```python
+asym = train(build(norm=(0, 2)))
+report('Full BN', bn)
+report('Asymmetric BN', asym)
+```
 
-The sample outputs in this lab come from a real run of the lab code with TensorFlow 2.22 on a CPU. The seeds make your own runs repeat exactly, but another TensorFlow version or processor can change the last digits.
+The full version rose in 4 epochs and ended at 0.5649. The version without the middle layer rose in 0 epochs and ended at 0.6630. So the run did not get noisier. In a network with three hidden layers, one missing normalisation layer makes no clear difference.
 
-**Next step**
+## Compare with the solution
 
-- [Exercise 4: Early Stopping](../4_early_stopping/lecture.md)
-- Back to the [lesson index](../README.md)
+The solution writes every model out layer by layer instead of using `build`, and it also prints a summary of the first model. The layers, the seed and the numbers are the same. They come from TensorFlow 2.22 on a CPU; another version or processor can change the last digits.

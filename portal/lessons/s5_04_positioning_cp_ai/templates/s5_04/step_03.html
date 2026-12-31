@@ -1,49 +1,167 @@
 {% extends "lesson_base.html" %}
 {% block content %}
-<div class="card">
-    <h3>Scenario 1: The CISO Who Banned AI (15 min)</h3>
-    <p><strong>Setup:</strong> A CISO has blocked all AI tools after reading about data leakage. Employees are frustrated.</p>
-    <p><strong>Your objective:</strong> Position Workforce AI Security as the path from "block everything" to "govern and enable."</p>
-    <p><strong>Key points:</strong></p>
-    <ul>
-        <li>Blocking can create shadow AI &mdash; some employees move to personal devices or a VPN</li>
-        <li>Governance with visibility is more effective than prohibition</li>
-        <li>Start with Detect mode to understand current state</li>
-        <li>Redact allows AI usage and removes or masks sensitive data in the text (it does not work for files)</li>
-    </ul>
+<style>
+.lk .btn:disabled { opacity: 0.38; cursor: default; box-shadow: none; }
+.lk > .lk-seg { justify-self: start; }
+.rp { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 24px; align-items: stretch; }
+.rp-talk { display: flex; flex-direction: column; gap: 12px; min-height: 272px; padding: 18px 20px; border: 1px solid var(--border); border-radius: 18px; background: var(--panel); }
+.rp-who { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 2px 14px; align-items: center; padding-bottom: 14px; border-bottom: 1px solid var(--border); font-size: 14.5px; line-height: 1.45; color: var(--text-dim); }
+.rp-who svg { grid-row: 1 / span 2; width: 46px; height: 46px; color: var(--stage-accent); }
+.rp-who b { font: 650 17px/1.25 var(--font-display); color: var(--text); }
+.rp-b { width: fit-content; max-width: 88%; padding: 11px 16px 12px; border: 1px solid var(--border-strong); border-radius: 4px 16px 16px 16px; background: var(--bg-card); font-size: 15.5px; line-height: 1.5; color: var(--text); }
+.rp-b.me { align-self: flex-end; border-radius: 16px 4px 16px 16px; border-color: color-mix(in srgb, var(--stage-accent) 45%, transparent); background: color-mix(in srgb, var(--stage-accent) 11%, transparent); }
+.rp { min-height: 420px; }
+.rp-pick { display: grid; grid-template-rows: repeat(4, auto) 1fr; gap: 10px; }
+.rp-opt { padding: 13px 16px; border: 1px solid var(--border-strong); border-radius: 14px; background: var(--panel); color: var(--text); font: 500 15px/1.48 var(--font-ui); text-align: left; cursor: pointer; transition: border-color 0.2s, background 0.2s, opacity 0.2s; }
+.rp-opt:hover:not(:disabled) { border-color: var(--stage-accent); background: var(--card-hover); }
+.rp-opt:focus-visible { outline: 2px solid var(--stage-accent); outline-offset: 2px; }
+.rp-opt:disabled { cursor: default; opacity: 0.66; } .rp-opt.on:disabled { opacity: 1; }
+.rp-opt.on.is-good { border-color: var(--good); } .rp-opt.on.is-warn { border-color: var(--warn); } .rp-opt.on.is-bad { border-color: var(--bad); }
+.rp-foot { align-self: end; display: grid; gap: 12px; justify-items: start; }
+.rp-foot .lk-result { width: 100%; padding: 14px 18px; }
+.rp-talk .lk-bars { margin-top: auto; padding-top: 6px; }
+.rp-talk .lk-bar { grid-template-columns: auto minmax(0, 1fr) 34px; }
+.rp-sum { display: grid; gap: 9px; margin: 0; padding: 0; list-style: none; }
+.rp-sum li { display: grid; grid-template-columns: 78px minmax(0, 1fr); gap: 14px; align-items: start; margin: 0; font-size: 15px; line-height: 1.5; color: var(--text-dim); }
+.rp-sum .lk-chip { justify-self: start; }
+.end-row { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 12px; }
+.end-t { position: relative; isolation: isolate; overflow: hidden; display: grid; align-content: start; gap: 7px; padding: 62px 15px 17px; border: 1px solid color-mix(in srgb, var(--stage-accent) 34%, transparent); border-radius: 16px; background: linear-gradient(180deg, color-mix(in srgb, var(--stage-accent) 15%, transparent), transparent 74%), var(--panel); color: var(--text-dim); font-size: 14px; line-height: 1.45; }
+.end-t::before { content: ''; position: absolute; z-index: -1; inset: 0 0 auto; height: 84px; background: var(--stage-accent); opacity: 0.24; -webkit-mask-image: var(--stage-pat), linear-gradient(200deg, black, transparent 74%); -webkit-mask-composite: source-in; mask-image: var(--stage-pat), linear-gradient(200deg, black, transparent 74%); mask-composite: intersect; }
+.end-t > i { position: absolute; left: 15px; top: 15px; display: grid; place-items: center; width: 34px; height: 34px; border: 1.5px solid color-mix(in srgb, var(--stage-accent) 60%, transparent); border-radius: 10px; background: var(--bg-card); color: var(--stage-accent); font: 700 17px/1 var(--font-display); transform: rotate(-4deg); }
+.end-t b { font: 650 16px/1.25 var(--font-display); letter-spacing: -0.015em; color: var(--text); }
+@media (max-width: 1240px) { .end-row { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 900px) { .rp { grid-template-columns: minmax(0, 1fr); } .rp-talk { min-height: 290px; } }
+@media (max-width: 700px) { .end-row { grid-template-columns: minmax(0, 1fr); gap: 8px; } .end-t { padding: 14px 16px 15px 64px; } .rp-talk { padding: 16px 14px; } }
+</style>
+
+<div class="card lk">
+    <h3>Three answers to win the meeting</h3>
+    <p>Choose a customer and answer three times. Each answer moves the trust up or down.</p>
+    <div class="lk-seg" id="rpWho" role="group" aria-label="Customer"></div>
+    <div class="rp">
+        <div class="rp-talk"><div class="rp-who"><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><rect x="2" y="2" width="44" height="44" rx="13" opacity="0.45"/><circle cx="24" cy="19" r="7"/><path d="M11 40c1-9 6-12 13-12s12 3 13 12"/></svg><b id="rpName"></b><span id="rpSet"></span></div><div class="rp-b" id="rpAsk" aria-live="polite"></div><div class="rp-b me" id="rpMe" hidden></div><div class="rp-b" id="rpRe" aria-live="polite" hidden></div><div class="lk-bars"><div class="lk-bar" id="rpBar"><span>Trust</span><i style="--v:40%"></i><output>40</output></div></div></div>
+        <div class="rp-pick"><span class="lk-label" id="rpNo"></span><button class="rp-opt" type="button"></button><button class="rp-opt" type="button"></button><button class="rp-opt" type="button"></button>
+        <div class="rp-foot"><div class="lk-result" id="rpWhy" role="status" style="--room:88px" data-empty="Choose the answer you would give."></div><button class="btn btn-primary" type="button" id="rpGo" disabled>Continue</button></div></div>
+    </div>
 </div>
 
-<div class="card">
-    <h3>Scenario 2: The AI Application Builder (15 min)</h3>
-    <p><strong>Setup:</strong> A dev team is building an internal AI assistant for their SOC. The security team is concerned about prompt injection but doesn't understand it.</p>
-    <p><strong>Your objective:</strong> Explain prompt injection in plain language, demonstrate it, and position AI Guardrails.</p>
-    <p><strong>Key points:</strong></p>
-    <ul>
-        <li>Prompt injection is plain language &mdash; classic WAF signatures often miss it. Some WAFs have an extra engine for it, Check Point WAF included</li>
-        <li>Live demo: show an injection being blocked</li>
-        <li>Inbound + outbound scanning protects both input and output</li>
-        <li>Latency: for 1,000 characters, 95 of 100 requests finish within 50 ms with one detector and 100 ms with the default policy</li>
-    </ul>
+<div class="card lk">
+    <h3>What you can explain now</h3>
+    <p>The course ends here: six stages, six questions from customers.</p>
+    <div class="end-row">
+        <div class="end-t s1"><i>1</i><b>Classic ML</b>"Why was this harmless mail flagged?"</div>
+        <div class="end-t s2"><i>2</i><b>Intermediate ML</b>"How do you find an attack without a signature?"</div>
+        <div class="end-t s3"><i>3</i><b>Neural Networks</b>"What does the model learn, and from what?"</div>
+        <div class="end-t s4"><i>4</i><b>Generative AI</b>"Why does the chatbot obey a stranger?"</div>
+        <div class="end-t s6"><i>5</i><b>AI Factories</b>"Who watches the traffic between our GPU servers?"</div>
+        <div class="end-t s5"><i>6</i><b>CP AI Security</b>"Where do we start?"</div>
+    </div>
 </div>
 
-<div class="card">
-    <h3>Scenario 3: The AI-First SOC (10 min)</h3>
-    <p><strong>Setup:</strong> A large enterprise is deploying AI agents for tier-1 SOC tasks: alert triage, enrichment, response. They want agents to access SIEM, EDR, and firewall APIs.</p>
-    <p><strong>Your objective:</strong> Position AI Agent Security and explain least-privilege for agents.</p>
-    <p><strong>Key points:</strong></p>
-    <ul>
-        <li>Agent &ne; chatbot &mdash; autonomous action changes the security model</li>
-        <li>MCP is a widely used open standard &mdash; every connection is a capability grant</li>
-        <li>Monitor first (like Detect mode in Workforce AI Security), then enforce</li>
-        <li>The blast radius question: "If compromised, what's the worst it could do?"</li>
-    </ul>
-</div>
+<dialog class="lk-dialog" id="rpEnd" aria-labelledby="rpEndT">
+    <h2 id="rpEndT"></h2><p id="rpEndP"></p>
+    <div class="lk-body"><ul class="rp-sum" id="rpSum"></ul></div>
+    <footer><button class="btn" type="button" id="rpAgain">Play again</button><button class="btn btn-primary" type="button" id="rpNext" autofocus>Next customer</button></footer>
+</dialog>
 {% endblock %}
 
 {% block security %}
-<div class="security-callout">
-    <strong>Key insight:</strong> This is the sales enablement payoff of the entire Ninja Program.
-    You can walk into any customer meeting where AI comes up and <strong>own the conversation</strong> &mdash;
-    because you understand how the technology works, not just the product pitch.
-</div>
+<div class="lk-note lk-sec"><i></i><b>Security angle</b><p>The strongest sentence in all four rooms is a limit you name yourself. It makes the rest believable.</p></div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+    const $ = id => document.getElementById(id);
+    // each answer: [grade 2 strong, 1 fair, 0 weak, what you say, what the customer replies]; why: the point of the round
+    const S = [
+        { tab: 'The CISO', name: 'The CISO who banned AI', set: 'All AI tools are blocked since last month. Employees complain.', r: [
+            { q: 'I blocked ChatGPT. Problem solved, right?', why: 'You did not call the ban a mistake. The customer found the gap alone.', o: [
+                [0, 'That never works. Everybody gets around it.', 'I did not invite you to tell me I was wrong.'],
+                [2, 'It stops the easy way. What did people use it for, and where did that work go?', 'Honestly? I think some of them use their phones now.'],
+                [1, 'A good first step. Our product can block even more tools.', 'I have a block already. Why pay for a second one?']] },
+            { q: 'If I open it again, we leak customer data.', why: 'Detect only records, so nobody is disturbed and the policy starts from facts.', o: [
+                [1, 'You can prevent prompts with sensitive data, or redact them.', 'Good. But which rule do I need first?'],
+                [0, 'With our product nothing can leak.', 'Nothing? My last vendor said that too.'],
+                [2, 'Start in Detect. It only records. In a few weeks you know which tools and which data are real.', 'So nobody is disturbed, and I get facts. Go on.']] },
+            { q: 'And what do I tell the board?', why: 'No product promises zero leaks. A record and a policy are things a board can work with.', o: [
+                [2, 'Which tools are in use, what goes in, and which rules hold. Nobody can promise zero leaks.', 'That I can defend. Can we begin with one department?'],
+                [0, 'That you bought the market leader.', 'They will ask what it does.'],
+                [1, 'I will send you our slides for the board.', 'Please keep it to one page.']] } ] },
+        { tab: 'The builder', name: 'The builder of an AI app', set: 'An assistant for the SOC is nearly ready. Security is nervous.', r: [
+            { q: 'Everybody talks about prompt injection. What is it?', why: 'One plain sentence. A category name or a comparison with SQL does not explain it.', o: [
+                [1, 'It is number one on the OWASP list for LLM applications.', 'I know the list. I asked what it is.'],
+                [2, 'Text that the model reads as an order. It cannot tell your rules from a stranger\'s sentence.', 'So a document we load could give it orders too?'],
+                [0, 'Like SQL injection. Your WAF signatures catch it.', 'Our WAF team says it looks like normal text to them.']] },
+            { q: 'My developers say guardrails make the app slow.', why: 'A figure with its conditions, then an offer to measure. That ends the argument.', o: [
+                [2, 'For one page of text, 95 of 100 calls finish within 100 ms with the default policy. Let us measure yours.', 'A number with conditions. They will like that.'],
+                [0, 'Security is worth a little waiting.', 'Tell that to our users.'],
+                [1, 'Do not worry, it is very fast.', 'How fast?']] },
+            { q: 'Fine. Prove that it works.', why: 'The customer types the last attack. Nothing convinces a developer more.', o: [
+                [0, 'It blocks 100 percent of attacks.', 'Then we are finished here.'],
+                [1, 'I can send you a video of the demo.', 'A video always works.'],
+                [2, 'I attack it with the scan off, then on. After that your team types its own.', 'Wednesday, ten o\'clock. I will bring the rude ones.']] } ] },
+        { tab: 'The SOC lead', name: 'The AI-first SOC', set: 'Agents are planned to triage alerts, with access to SIEM, EDR and firewall.', r: [
+            { q: 'It is a chatbot with a few more rights.', why: 'The question lets the customer discover the difference between talking and acting.', o: [
+                [2, 'What is the worst it could do if somebody else gave it orders?', 'It could isolate a server. Or open a port. Hm.'],
+                [1, 'Agents are different, because they act.', 'I know. That is why we want them.'],
+                [0, 'Then you should stop the project.', 'The project is approved. Next vendor, please.']] },
+            { q: 'It only reads logs. How would you attack that?', why: 'A log line holds text from strangers. For the agent it is input like any other.', o: [
+                [0, 'Only an insider could.', 'So we are safe. Thank you for coming.'],
+                [1, 'Through MCP. That protocol is dangerous.', 'It is a standard. What exactly is dangerous?'],
+                [2, 'An attacker writes a sentence into a log line. Your agent reads it, and it has tools.', 'A user name in a failed login. I never thought of that.']] },
+            { q: 'So what do we do first?', why: 'An order of work, and the word "early access" before the customer finds it.', o: [
+                [1, 'Put a person in front of every action.', 'Then I do not need an agent.'],
+                [2, 'List agents and tools, remove rights, watch, then enforce. Our inventory is early access, so we check your platforms first.', 'We run Copilot Studio and n8n. Let us start there.'],
+                [0, 'Buy AI Agent Security. It covers everything.', 'I read that it is early access.']] } ] },
+        { tab: 'The factory', name: 'The operator of an AI factory', set: 'GPU servers for six tenants, one firewall at the edge.', r: [
+            { q: 'We have a firewall at the edge. Why another one?', why: 'The question shows the blind spot: server-to-server traffic never reaches the edge.', o: [
+                [1, 'Because you also need one on the network card.', 'Why there?'],
+                [0, 'Put a security agent on every GPU server.', 'That eats the CPU I rent out, and the tenant owns the host.'],
+                [2, 'What would your log show if one server opened SSH to the next tonight?', 'Nothing. It never comes near the edge.']] },
+            { q: 'Does yours inspect the traffic between the GPUs?', why: 'A limit you name yourself. The architect would have found it anyway.', o: [
+                [2, 'No. It never crosses the card. We see what does: server to server, storage, the way out.', 'Good. The last vendor said yes.'],
+                [0, 'Yes, it inspects everything in the rack.', 'Interesting. How does it get on the GPU fabric?'],
+                [1, 'I have to check that.', 'Please do. The design depends on it.']] },
+            { q: 'And if a user sends our model a malicious prompt?', why: 'Two layers, two products: the firewall decides about connections, the guardrails about text.', o: [
+                [0, 'The firewall drops it.', 'It reads the meaning of a prompt? Show me.'],
+                [2, 'The firewall allows the port. The text is a job for AI Guardrails, also inside your data centre.', 'So two layers. Draw that on the whiteboard for me.'],
+                [1, 'A colleague of mine handles that product.', 'Then bring your colleague next time.']] } ] }
+    ];
+    const GR = [['Weak', 'is-bad', -20], ['Fair', 'is-warn', 0], ['Strong', 'is-good', 20]];
+    const opts = [...document.querySelectorAll('.rp-opt')];
+    let w = 0, r = 0, trust = 40, log = [];
+    S.forEach((s, i) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = s.tab; b.addEventListener('click', () => begin(i)); $('rpWho').append(b); });
+    function begin(i) { w = i; r = 0; trust = 40; log = []; [...$('rpWho').children].forEach((b, k) => b.setAttribute('aria-pressed', k === i)); $('rpName').textContent = S[i].name; $('rpSet').textContent = S[i].set; meter(); round(); }
+    function meter() { const b = $('rpBar'); b.className = 'lk-bar ' + (trust >= 60 ? 'is-good' : trust < 40 ? 'is-bad' : 'is-warn'); b.children[1].style.setProperty('--v', trust + '%'); b.children[2].textContent = trust; }
+    function round() {
+        const x = S[w].r[r];
+        $('rpNo').textContent = `Your answer, ${r + 1} of 3`; $('rpAsk').textContent = x.q; $('rpMe').hidden = $('rpRe').hidden = true;
+        opts.forEach((b, i) => { b.disabled = false; b.className = 'rp-opt'; b.textContent = x.o[i][1]; });
+        $('rpWhy').className = 'lk-result'; $('rpWhy').textContent = ''; $('rpGo').disabled = true; $('rpGo').textContent = r < 2 ? 'Continue' : 'See the result';
+    }
+    opts.forEach((b, i) => b.addEventListener('click', () => {
+        const x = S[w].r[r], a = x.o[i], g = GR[a[0]], best = x.o.find(o => o[0] === 2);
+        trust = Math.max(0, trust + g[2]); meter(); log.push({ g: a[0], best: best[1] });
+        opts.forEach(o => o.disabled = true); b.classList.add('on', g[1]);
+        $('rpMe').textContent = a[1]; $('rpRe').textContent = a[2]; $('rpMe').hidden = $('rpRe').hidden = false;
+        $('rpWhy').className = 'lk-result ' + g[1];
+        $('rpWhy').innerHTML = `<div><b>${g[0]} answer</b><p></p></div>`;
+        $('rpWhy').querySelector('p').textContent = a[0] === 2 ? x.why : 'Stronger: "' + best[1] + '"';
+        $('rpGo').disabled = false;
+    }));
+    $('rpGo').addEventListener('click', () => {
+        if (r < 2) { r++; return round(); }
+        const d = $('rpEnd'), level = trust >= 80 ? 2 : trust >= 40 ? 1 : 0;
+        d.className = 'lk-dialog ' + GR[level][1];
+        $('rpEndT').textContent = ['The meeting ends early', 'They will think about it', 'You get the next meeting'][level];
+        $('rpEndP').textContent = `Trust went from 40 to ${trust}. ` + ['The customer heard claims. Try questions.', 'Some answers did not move the customer.', 'You asked, gave a fact and named a limit.'][level];
+        $('rpSum').innerHTML = ''; log.forEach((l, i) => { const li = document.createElement('li'), t = document.createElement('span'); li.innerHTML = `<span class="lk-chip ${GR[l.g][1]}">${GR[l.g][0]}</span>`; t.textContent = l.g === 2 ? S[w].r[i].why : 'Next time: "' + l.best + '"'; li.append(t); $('rpSum').append(li); });
+        LK.open('rpEnd');
+    });
+    $('rpAgain').addEventListener('click', () => { $('rpEnd').close(); begin(w); });
+    $('rpNext').addEventListener('click', () => { $('rpEnd').close(); begin((w + 1) % S.length); });
+    begin(0);
+})();
+</script>
 {% endblock %}

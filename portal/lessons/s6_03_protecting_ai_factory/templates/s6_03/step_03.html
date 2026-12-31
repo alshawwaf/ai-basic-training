@@ -1,152 +1,129 @@
 {% extends "lesson_base.html" %}
+{% from "s6_03/_draw.html" import js %}
 {% block content %}
-<link rel="stylesheet" href="/static/lecture_assets/stage6.css">
 <link rel="stylesheet" href="/static/lecture_assets/s6_03-draw.css">
-<div class="card">
-    <h3>The firewall you know, in a container on an Arm processor</h3>
-    <p>Check Point's Guide defines the AI Factory Firewall as a software Next Generation Firewall for a DPU. In practice it is a Security Gateway in a container. It runs on the card's Arm cores, in the path of the traffic, below the tenant's operating system. The policy, the logs and SmartConsole are the ones you already use.</p>
-    <p>The product has had more than one name, and all of them still appear:</p>
-    <div class="s6k-scroll">
-        <table class="info-table s6k-stack">
-            <thead><tr><th>Name</th><th>What it is</th><th>Where you meet it</th></tr></thead>
-            <tbody>
-                <tr><td><strong>AIFF</strong></td><td>AI Factory Firewall, the product Check Point sells</td><td>The catalog, the Guide, the installer <code>AIFFctl</code></td></tr>
-                <tr><td><strong>GWAC</strong></td><td>Gateway as Container, the internal name</td><td>The container name, the image tag, variables that start with <code>GWAC_</code></td></tr>
-                <tr><td><strong>AI Cloud Protect</strong></td><td>The former name</td><td>Older field names such as <code>aicp_policy_name</code>, and NVIDIA's NGC catalog</td></tr>
-            </tbody>
-        </table>
+<div class="card lk">
+    <h3>What does one more blade cost?</h3>
+    <p>The gateway you know now runs in a container on the card. A new GPU server must pull its model through it. Set the size of the model, then switch blades on.</p>
+    <div class="lk-controls">
+        <label class="lk-ctl"><span>Size of the model</span><output id="gbOut">812 GB</output><input type="range" id="gb" min="10" max="1100" step="1" value="812"></label>
+        <div class="lk-seg" id="models" role="group" aria-label="Example model"><button type="button" data-v="245" aria-pressed="false">Mistral Large</button><button type="button" data-v="812" aria-pressed="true">Llama 3.1 405B</button><button type="button" data-v="1030" aria-pressed="false">Kimi K2</button></div>
     </div>
-    <h4 class="s6k-gap">How it got here</h4>
-    <ul class="s63-dates">
-        <li><time>March 2024</time><span>Announced with NVIDIA as AI Cloud Protect.</span></li>
-        <li><time>October 2025</time><span>Available for on-premises enterprise deployments.</span></li>
-        <li><time>March 2026</time><span>Orderable as AI Factory Firewall. First Getting Started Guide, v1.85.</span></li>
-        <li><time>October 2026</time><span>Guide v1.91, with an image based on R82.10.</span></li>
-        <li><time>December 2026</time><span>Guide v1.92, with an image based on R82.20. It adds Traffic Selection Rules.</span></li>
-    </ul>
-    <p class="s6k-src">Check Point press releases of 19 March 2024, 28 October 2025 and 23 March 2026; AI Factory Firewall Getting Started Guide v1.92, "Revision History", 1 December 2026; sk184795.</p>
-    <div class="info-box blue"><strong>Check before every deployment.</strong> The Guide and the packages are downloaded from Check Point's support site, and they change often: seven Guide versions between March and December 2026. sk184795 offers only the latest package. Read it again before each deployment, also if you did one last month.</div>
+    <div class="s63-names" id="blades" role="group" aria-label="Blades beside the Firewall"></div>
+    <div class="lk-result" id="pull" role="status"></div>
+    <div class="lk-bars s63-pull">
+        <div class="lk-bar" id="rowA"><span>Firewall, 40 Gbps</span><i id="bA"></i><output id="oA"></output></div>
+        <div class="lk-bar" id="rowB"><span>Threat prevention, 3.3 Gbps</span><i id="bB"></i><output id="oB"></output></div>
+    </div>
+    <p class="lk-src">The two rates are Check Point's published figures for one DPU, read in December 2026. The page names no test conditions. The times are our arithmetic, for one server with the full rate for itself. The page also gives 3.2 million concurrent and 61,000 new connections per second.</p>
 </div>
 
-<div class="card">
-    <h3>"Can it do X?"</h3>
-    <p>sk184795 gives a closed list, so this customer question has an answer you can check. Sort all 16 names. Eleven are supported blades. Five are not there.</p>
-    <div class="s6k-split s6k-gap">
-        <div>
-            <span class="s6k-kicker" id="s6_03-q-no"></span>
-            <div class="s6k-num" id="s6_03-q-name" style="margin:6px 0 14px;" aria-live="polite"></div>
-            <div class="s6k-row">
-                <button type="button" class="btn btn-tone" style="--tone:var(--green)" id="s6_03-yes">Supported</button>
-                <button type="button" class="btn btn-tone" style="--tone:var(--red)" id="s6_03-no">Not supported</button>
-                <button type="button" class="btn btn-sm" id="s6_03-again" hidden>Sort again</button>
-            </div>
-            <div class="s6k-out" id="s6_03-q-out" aria-live="polite"></div>
-        </div>
-        <div>
-            <div class="card"><h3>Supported</h3><div class="s6k-row" id="s6_03-l-yes"></div></div>
-            <div class="card"><h3>Not supported</h3><div class="s6k-row" id="s6_03-l-no"></div></div>
-        </div>
+<div class="card lk">
+    <h3>Which five are missing?</h3>
+    <p>The support article sk184795 has a closed list, so "can it do X?" has an answer. Eleven of these sixteen are supported blades. Mark the five that are not there.</p>
+    <div class="s63-names" id="list" role="group" aria-label="Sixteen features"></div>
+    <div class="s63-act">
+        <button type="button" class="btn btn-primary" id="check" disabled>Check my five</button>
+        <button type="button" class="btn" id="again">Clear</button>
     </div>
-    <p class="s6k-src">sk184795, "Supported Software Blades" and "Limitations", December 2026.</p>
+    <div class="lk-result" id="why" role="status" data-empty="Mark five and check them. Then click any name to read about it."></div>
 </div>
 
-<div class="card">
-    <h3>Which blades will run?</h3>
-    <p>Deep inspection is software on the card's Arm cores: IPS, Anti-Virus, application identification. The card has no hardware engine that does it for the firewall. Hardware acceleration only forwards connections that the policy has already accepted. Switch blades on and see if it can still apply.</p>
-    <div class="btn-group s6k-gap" id="s6_03-blades" role="group" aria-label="Blades on this gateway" style="display:flex;flex-wrap:wrap;gap:6px;"></div>
-    <div class="s6k-out" id="s6_03-b-out" aria-live="polite"></div>
-    <div class="s6k-grid s6k-tight s6k-gap">
-        <div class="metric-card" id="s6_03-mc-fw"><div class="name">Firewall throughput, per DPU</div><div class="val">40 Gbps</div></div>
-        <div class="metric-card" id="s6_03-mc-tp"><div class="name">Threat prevention</div><div class="val">3.3 Gbps</div></div>
-        <div class="metric-card"><div class="name">Concurrent connections</div><div class="val">3.2 M</div></div>
-        <div class="metric-card"><div class="name">New connections per second</div><div class="val">61,000</div></div>
+<div class="card lk">
+    <h3>One product, several names</h3>
+    <p>You will meet older names in documents and files. In container names it is GWAC, Gateway as Container.</p>
+    <div class="lk-flow">
+        <div class="lk-node"><b>March 2024</b>Announced with NVIDIA as AI Cloud Protect</div>
+        <div class="lk-node"><b>October 2025</b>Available for on-premises data centers</div>
+        <div class="lk-node"><b>March 2026</b>Can be ordered as AI Factory Firewall</div>
+        <div class="lk-node is-here"><b>December 2026</b>Guide v1.92 adds Traffic Selection Rules</div>
     </div>
-    <p class="s6k-src">Check Point's published figures, November 2026 ("AI Data Center &amp; AI Factory", accessed 29 November 2026). The page states no test conditions, no traffic mix and no BlueField model. For the customer's own traffic, the answer is a test on their hardware. Figures of Quantum Force appliances are a different product.</p>
 </div>
 
-<div class="card">
-    <h3>How it ships, and how it is upgraded</h3>
-    <div class="s6k-grid">
-        <div class="card"><h3>Three packages</h3><p class="s6k-note">One for the Management Server, with the provider's scripts. Two for the DPU: the deployment package with the installer, and the container images.</p></div>
-        <div class="card"><h3>One DPU</h3><p class="s6k-note">Copy the packages to the card, make the installer executable and run it:</p><p class="s6k-mono">./AIFFctl install</p></div>
-        <div class="card"><h3>Hundreds of DPUs</h3><p class="s6k-note">NVIDIA's DOCA Platform Framework (DPF) rolls it out. The firewall is then a Helm chart in the customer's private registry. DPF changes the delivery, not the firewall.</p></div>
-    </div>
-    <p class="s6k-gap"><strong>An upgrade is a new container image</strong>, put in place by the same installer. There is no appliance to swap, no separate Gaia upgrade on the card and no new BFB to write. But plan a maintenance window: the running container stops, and traffic passes again only when the new one runs. The Guide gives no duration. Hotfixes come from Check Point Support as container images too.</p>
-    <p class="s6k-src">sk184795, "Downloads", "Upgrade" and "Installation of Hotfixes"; Getting Started Guide v1.92, 1 December 2026.</p>
-</div>
+<dialog class="lk-dialog" id="five" aria-labelledby="fiveT">
+    <h2 id="fiveT"></h2>
+    <p>Remember ClusterXL first: there is no failover pair on the card, so the service itself must survive the loss of a server. Click any name on the page to read about it.</p>
+    <footer><button class="btn btn-primary" type="button" data-close autofocus>Close</button></footer>
+</dialog>
 {% endblock %}
 
 {% block security %}
-<div class="security-callout">
-    <strong>Say the missing part early.</strong> A customer who expects ClusterXL high availability on a DPU must hear in the first meeting that it is not there, not in the design review.
-</div>
+<div class="lk-note lk-sec"><i></i><b>Security angle</b><p>Say the missing part first. A customer who expects ClusterXL on the card must hear in the first meeting that it is not there, not in the design review.</p></div>
 {% endblock %}
 
 {% block scripts %}
 <script>
+{{ js() }}
 (function () {
-    function el(id) { return document.getElementById('s6_03-' + id); }
-    var YES = ['Firewall', 'IPS', 'Monitoring', 'HTTPS Inspection', 'Identity Awareness', 'Anti-Bot & Advanced DNS', 'Anti-Virus', 'Application Control', 'URL Filtering', 'Anti-Spam & Email Security', 'Content Awareness'];
-    var NO = {
-        'ClusterXL': 'There is no ClusterXL high availability on the DPU. Tell the customer early.',
-        'Scalable Platform': 'Maestro Hyperscale belongs to the perimeter layer of the blueprint. It is a separate estate.',
-        'VSNext': 'Tenants are separated by Domains on the Management Server and by their own gateways, not by virtual systems on the card.',
-        'Traditional VSX': 'Tenants are separated by Domains on the Management Server and by their own gateways, not by virtual systems on the card.',
-        'SD-WAN': 'It is on the list of features that are not supported.'
+    const { $, pick, say, room, set } = S63;
+    const YES = ['Firewall', 'IPS', 'Anti-Bot & Advanced DNS', 'Anti-Virus', 'Application Control', 'URL Filtering', 'HTTPS Inspection', 'Identity Awareness', 'Content Awareness', 'Anti-Spam & Email Security', 'Monitoring'];
+    const NO = ['ClusterXL', 'Scalable Platform', 'VSNext', 'Traditional VSX', 'SD-WAN'];
+    const THREAT = ['IPS', 'Anti-Bot & Advanced DNS', 'Anti-Virus'];
+    const button = (box, text, fn) => {
+        const b = document.createElement('button');
+        b.type = 'button'; b.textContent = text; b.setAttribute('aria-pressed', 'false');
+        b.addEventListener('click', () => fn(b, text)); box.appendChild(b); return b;
     };
-    function esc(t) { return t.replace(/&/g, '&amp;'); }
-    var deck, at, good;
-    function start() {
-        deck = YES.concat(Object.keys(NO));
-        for (var i = deck.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)), t = deck[i]; deck[i] = deck[j]; deck[j] = t; }
-        at = 0; good = 0;
-        el('l-yes').innerHTML = ''; el('l-no').innerHTML = ''; el('q-out').innerHTML = '';
-        el('yes').hidden = el('no').hidden = false; el('again').hidden = true;
-        show();
-    }
-    function show() {
-        el('q-no').textContent = 'Name ' + (at + 1) + ' of ' + deck.length;
-        el('q-name').textContent = deck[at];
-    }
-    function answer(said) {
-        if (at >= deck.length) return;
-        var n = deck[at], is = YES.indexOf(n) > -1, ok = said === is, o = el('q-out');
-        if (ok) good++;
-        o.style.setProperty('--tone', ok ? 'var(--green)' : 'var(--red)');
-        o.innerHTML = '<h4>' + (ok ? 'Right: ' : 'No: ') + esc(n) + ' is ' + (is ? 'supported' : 'not supported') + '</h4><p>' + (is ? 'It is one of the eleven blades in the closed list of sk184795.' + (n === 'Firewall' ? ' It is also the only blade that leaves hardware acceleration possible.' : '') : NO[n]) + '</p>';
-        el(is ? 'l-yes' : 'l-no').insertAdjacentHTML('beforeend', '<span class="s6k-chip" style="--tone:' + (is ? 'var(--green)' : 'var(--red)') + ';white-space:normal">' + esc(n) + '</span>');
-        at++;
-        if (at < deck.length) { show(); return; }
-        el('q-no').textContent = 'All 16 sorted';
-        el('q-name').textContent = good + ' of 16 right';
-        el('yes').hidden = el('no').hidden = true; el('again').hidden = false;
-    }
-    el('yes').addEventListener('click', function () { answer(true); });
-    el('no').addEventListener('click', function () { answer(false); });
-    el('again').addEventListener('click', start);
 
-    var on = {};
-    YES.forEach(function (n) {
-        var b = document.createElement('button');
-        b.type = 'button'; b.className = 'btn btn-sm'; b.textContent = n;
-        if (n === 'Firewall') { b.classList.add('active'); b.setAttribute('aria-pressed', 'true'); b.setAttribute('aria-disabled', 'true'); b.title = 'Always on in this example'; }
-        else {
-            b.setAttribute('aria-pressed', 'false');
-            b.addEventListener('click', function () {
-                if (on[n]) delete on[n]; else on[n] = 1;
-                b.classList.toggle('active', !!on[n]); b.setAttribute('aria-pressed', on[n] ? 'true' : 'false'); blades();
-            });
-        }
-        el('blades').appendChild(b);
-    });
-    function blades() {
-        var k = Object.keys(on), o = el('b-out');
-        o.style.setProperty('--tone', k.length ? 'var(--violet)' : 'var(--cyan)');
-        o.innerHTML = k.length
-            ? '<h4>Hardware acceleration cannot apply</h4><p>' + esc(k.join(', ')) + (k.length > 1 ? ' are' : ' is') + ' on beside the Firewall. The gateway inspects in software and nothing is offloaded.</p>'
-            : '<h4>Hardware acceleration can apply</h4><p>The Firewall is the only blade. If acceleration is on, accepted TCP and UDP connections over IPv4 can be forwarded by the card. Everything else stays in software.</p>';
+    /* pull time */
+    const on = new Set();
+    const time = (gb, rate) => gb * 8 / rate;                    /* seconds */
+    const show = s => s < 90 ? Math.round(s) + ' s' : s < 600 ? (s / 60).toFixed(1) + ' min' : Math.round(s / 60) + ' min';
+    const NOFIGURE = ' the traffic in software. Check Point publishes no rate for this mix. Test it with the customer\'s own traffic.';
+    function pull() {
+        const gb = +$('gb').value, a = time(gb, 40), b = time(gb, 3.3), names = [...on], threat = names.some(n => THREAT.includes(n)), t = $('pull');
+        $('gbOut').textContent = gb + ' GB'; set($('models'), gb);
+        $('bA').style.setProperty('--v', a / time(1100, 3.3) * 100 + '%'); $('oA').textContent = show(a);
+        $('bB').style.setProperty('--v', b / time(1100, 3.3) * 100 + '%'); $('oB').textContent = show(b);
+        $('rowA').className = 'lk-bar' + (names.length ? '' : ' is-good'); $('rowB').className = 'lk-bar' + (threat ? ' is-bad' : '');
+        if (!names.length) say(t, 'is-good', 'Hardware acceleration can apply', 'The Firewall is the only blade. After the policy has accepted the pull, the card can forward it by itself.', show(a));
+        else if (threat) say(t, 'is-bad', 'Twelve times as long', 'Threat prevention looks inside every packet, in software on the Arm cores. Acceleration no longer applies.', show(b));
+        else say(t, 'is-warn', 'Acceleration is gone, and there is no figure', (names.length > 1 ? 'These ' + names.length + ' blades keep' : names[0].replace(/&/g, '&amp;') + ' keeps') + NOFIGURE, '?');
     }
-    start(); blades();
+    YES.slice(1).forEach(n => button($('blades'), n, b => {
+        if (on.has(n)) on.delete(n); else on.add(n);
+        b.setAttribute('aria-pressed', on.has(n)); pull();
+    }));
+    $('gb').addEventListener('input', pull);
+    pick($('models'), v => { $('gb').value = v; LK.fill($('gb')); pull(); });
+    pull();
+    room($('pull'), [['', 'Hardware acceleration can apply', 'The Firewall is the only blade. After the policy has accepted the pull, the card can forward it by itself.', '2.7 min'],
+        ['', 'Twelve times as long', 'Threat prevention looks inside every packet, in software on the Arm cores. Acceleration no longer applies.', '8.5 min'],
+        ['', 'Acceleration is gone, and there is no figure', 'Anti-Spam &amp; Email Security keeps' + NOFIGURE, '?']]);
+
+    /* the five that are missing: mark, check, then read the reason of each name */
+    const REASON = {
+        'ClusterXL': 'There is no failover pair on the card. The service itself must survive the loss of a server.',
+        'Scalable Platform': 'Maestro belongs to the perimeter, not to a card in a server.',
+        'VSNext': 'Tenants are kept apart by Domains and by their own gateways, not by virtual systems.',
+        'Traditional VSX': 'Tenants are kept apart by Domains and by their own gateways, not by virtual systems.',
+        'SD-WAN': 'The article lists it among the limitations and gives no reason.'
+    };
+    const reason = n => NO.includes(n) ? ['is-bad', n + ' is not supported', REASON[n]] : ['is-good', n.replace(/&/g, '&amp;') + ' is supported', 'It is one of the eleven blades on the list. With any blade beside the Firewall, hardware acceleration does not apply.'];
+    let done = false;
+    const all = YES.concat(NO).sort((a, b) => a.localeCompare(b)), names = () => [...$('list').children];
+    const marked = () => names().filter(b => b.getAttribute('aria-pressed') === 'true');
+    function state() {
+        const n = marked().length;
+        names().forEach(b => { b.disabled = !done && n === 5 && b.getAttribute('aria-pressed') !== 'true'; });
+        $('check').disabled = done || n !== 5; $('check').textContent = done ? 'Checked' : n === 5 ? 'Check my five' : n + ' of 5 marked';
+    }
+    all.forEach(n => button($('list'), n, b => {
+        if (done) { names().forEach(x => x.setAttribute('aria-pressed', x === b)); say($('why'), ...reason(n)); return; }
+        b.setAttribute('aria-pressed', b.getAttribute('aria-pressed') !== 'true'); state();
+    }));
+    $('check').addEventListener('click', () => {
+        const right = marked().filter(b => NO.includes(b.textContent)).length;
+        done = true;
+        names().forEach(b => { b.className = NO.includes(b.textContent) ? 'is-bad' : 'is-good'; b.setAttribute('aria-pressed', b.textContent === 'ClusterXL'); });
+        say($('why'), ...reason('ClusterXL'));
+        $('five').className = 'lk-dialog ' + (right === 5 ? 'is-good' : 'is-warn');
+        $('fiveT').textContent = right === 5 ? 'All five found' : right + ' of 5 found';
+        state(); LK.open('five');
+    });
+    $('again').addEventListener('click', () => { done = false; names().forEach(b => { b.className = ''; b.setAttribute('aria-pressed', 'false'); }); $('why').className = 'lk-result'; $('why').innerHTML = ''; state(); });
+    room($('why'), all.map(reason));
+    state();
 })();
 </script>
 {% endblock %}

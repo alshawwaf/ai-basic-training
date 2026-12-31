@@ -1,13 +1,16 @@
-# Facilitator Guide — Session 5.3: AI Guardrails
+# Facilitator Guide — Session 6.2: AI Guardrails
 
-> **Stage:** 5  |  **Week:** 15  |  **Content:** `stage5_cp_ai_security/03_ai_guardrails/`  |  **Total time:** 90 min
+> **Stage:** 6  |  **Week:** 14  |  **Content:** `stage5_cp_ai_security/03_ai_guardrails/`  |  **Total time:** 90 min (the lesson takes 75, plus recap, theory and wrap-up)
+>
+> **Steps of the lesson (4):** The Threat Landscape · How Guardrails Work · Hands-On Lab · Positioning Guardrails
 
 ---
 
 ## Pre-Session Checklist
 
-- [ ] Reviewed the README.md and discussion_guide.md in the content folder
-- [ ] Tested the AI Guardrails playground (github.com/alshawwaf/ai-guardrails-demo) end-to-end with the project in Enforce mode; in Detect mode it blocks nothing
+- [ ] Read the four lectures, and the discussion guide for the exercises and their times (`discussion_guide.md` in the content folder)
+- [ ] Asked participants to read the first two steps and to design three attacks before the session
+- [ ] Tested the AI Guardrails playground (github.com/alshawwaf/ai-guardrails-demo) end-to-end with the project in Enforce mode; in Detect mode it blocks nothing. Started it on the day before, because the first run of the benchmark downloads 738 MB
 - [ ] Prepared competitive positioning notes (guardrails vs WAF, vs native LLM provider controls)
 
 ---
@@ -16,12 +19,13 @@
 
 | Time | Section | Activity |
 |------|---------|----------|
-| 0:00 – 0:05 | Recap | Recap 5.2. Ask: "What was the most dangerous agent threat you identified in the lab — and how would you explain it to a customer?" |
-| 0:05 – 0:20 | LLM threat landscape | Walk through the attack categories: prompt injection (direct and indirect), jailbreaking, data extraction, toxic content, and PII extraction. For each category, show a concrete example. Ask: "Which of these would a WAF catch? Which would it miss entirely?" |
-| 0:20 – 0:30 | How guardrails work | Explain the technical architecture: the application calls an API with the prompt and the answer, detectors classify the text, the API returns `flagged`, and the application decides. Connect to Stages 1-4: "Detecting prompt injection is a classification problem, like the ones you've already solved." |
-| 0:30 – 1:10 | Hands-on lab | Run the AI Guardrails playground lab. Participants design and execute attacks against a protected LLM, then observe how guardrails detect and block them. Encourage creativity — the goal is to understand both the attack and the defence. |
-| 1:10 – 1:25 | Attack debrief + competitive positioning | Debrief: "Which attacks got through? Why?" Then cover competitive positioning: how guardrails differ from native LLM provider safety filters, WAFs, and DLP. |
-| 1:25 – 1:30 | Wrap-up | Summarise the session. Preview Session 5.4: "Next session, you'll bring everything together — workforce security, agent security, and guardrails — into a unified positioning that you can deliver to any customer." |
+| 0:00 – 0:05 | Recap | Recap 6.1. Ask: "What was the most surprising thing your group found in the Workforce AI Security discussion?" |
+| 0:05 – 0:15 | LLM threat landscape | Compare the attacks that participants brought. Walk through the attack categories: prompt injection (direct and indirect), jailbreaking, data extraction, toxic content, and PII extraction. For each category, show a concrete example. Ask: "Which of these would a WAF catch? Which would it miss entirely?" |
+| 0:15 – 0:20 | How guardrails work | Explain the technical architecture: the application calls an API with the prompt and the answer, detectors classify the text, the API returns `flagged`, and the application decides. Connect to Stages 1-4: "Detecting prompt injection is a classification problem, like the ones you've already solved." |
+| 0:20 – 1:10 | Hands-on lab | Run the AI Guardrails playground lab. Participants design and execute attacks against a protected LLM, then observe how guardrails detect and block them. Encourage creativity — the goal is to understand both the attack and the defence. |
+| 1:10 – 1:15 | Attack debrief | "Which attacks got through? Why?" |
+| 1:15 – 1:25 | Competitive positioning | How guardrails differ from native LLM provider safety filters, WAFs, and DLP. Then play the role-play "Our system prompt is enough" in pairs. |
+| 1:25 – 1:30 | Wrap-up | Summarise the session. Preview Session 6.3 (AI Agent Security + MCP): "So far the model only writes text. Next session it gets tools and acts on its own, and we put guardrails around it." Remind participants to set up Docker and the playground of Session 6.3 before the session. |
 
 ---
 

@@ -1,97 +1,49 @@
-# Bias-Variance Tradeoff
+# Bias and Variance
 
-> Back to [Lesson 2.4: Cross-Validation & Overfitting](../README.md)
+Two detectors reach the same poor score on new traffic. One asks a single question; the other asks up to twenty. Do they have the same problem? No, and the cure for one makes the other worse. Before you change a model, find out in which direction it is wrong.
 
----
+## Two ways to be wrong
 
-## What You Will Learn
+**Bias** is the error of a model that is too simple. It cannot follow the real pattern, whatever data it gets. Think of one alarm threshold for the whole day. It is too strict at midday and too loose at night, and another month of logs will not repair it. This is underfitting.
 
-- What "high bias" (underfitting) and "high variance" (overfitting) mean
-- How to visualise all three regimes: underfit, good fit, overfit
-- How to describe bias-variance in terms of security model behaviour
+**Variance** is the error of a model that reacts too strongly to its training data. Train it on the logs of two different weeks and you get two different detectors. Each has learned the accidents of its own week. This is overfitting, seen from the side: the model depends on which rows it happened to see.
 
----
+Usually you trade one for the other. More depth lowers the bias and raises the variance. The best model lies between the extremes, where the sum of both errors is smallest.
 
-## Concept: Bias and Variance
+## How to tell them apart
 
-**Bias** is the error from wrong assumptions. A high-bias model is too simple to capture the true pattern — it underfits. Every time you train it on different data, you get the same wrong answer.
+Compare two numbers: the score on the training data and the score on validation data. The lab does this for three trees.
 
-**Variance** is the error from sensitivity to small fluctuations in training data. A high-variance model is too complex — it overfits. Train it on different data subsets and you get wildly different models.
+| Tree | Training | Validation | Gap | Diagnosis |
+|:--|--:|--:|--:|:--|
+| Depth 1 | 0.767 | 0.787 | -0.020 | High bias |
+| Depth 5 | 0.882 | 0.863 | 0.019 | Good balance |
+| Depth 50 | 1.000 | 0.787 | 0.213 | High variance |
 
-| Regime | Depth | Bias | Variance | Train | Val | Gap | Decision boundary |
-|:--|:--|:--|:--|:--|:--|:--|:--|
-| **Underfit** | 1 | High | Low | 76.7% | 78.7% | -2.0% | A flat line, too simple to learn the pattern |
-| **Good fit** | 5 | Medium | Medium | 88.2% | 86.3% | 1.9% | A clean split that captures the real decision boundary |
-| **Overfit** | 50 | Low | High | 100% | 78.7% | 21.3% | A wiggly line around noise that memorises every training point |
+The validation score alone cannot separate the first tree from the last: both have 0.787. The training score can. The simple tree is weak even on the data it learned from. The complex tree is perfect there and loses 21 points on new data. The small negative gap at depth 1 is chance: these 400 validation rows were slightly easier than the training rows.
 
-The Train, Val and Gap columns are the lab results. Underfit and overfit get the same validation score here, but the training score tells them apart: low for the underfit tree, perfect for the overfit one. The small negative gap at depth 1 is chance, because this validation set was slightly easier than the training set. The other columns describe the general pattern.
-
-**The sweet spot** is the depth where both bias and variance are low enough — validation accuracy is highest.
+The picture shows the same three depths as maps. Look at the shape of the border between the two areas.
 
 <div class="lecture-visual">
-  <img src="/static/lecture_assets/cv_decision_boundaries.png" alt="Three side-by-side scatter plots in 2D PCA space showing the decision regions for depth 1, depth 5 and depth 50, with cyan benign and red attack validation points on top. Depth 1 has one straight vertical boundary and scores 0.720. Depth 5 has one main boundary with a few steps and strips and scores 0.733. Depth 50 has many small jagged boxes and scores 0.667.">
-  <div class="vis-caption">Same data, three depth regimes. Depth 1 cuts the plane in two: high bias. Depth 5 follows the edge between the two classes more closely. Depth 50 wraps individual training points: high variance. These trees see only two PCA values instead of six features, so they score lower than the trees in the table.</div>
+  <img src="/static/lecture_assets/cv_decision_boundaries.png" alt="Three maps of the same connections. Depth 1 has one straight border and scores 0.720. Depth 5 has a border with a few steps and strips and scores 0.733. Depth 50 has many small boxes and scores 0.667">
+  <div class="vis-caption">One cut, a few steps, many small boxes. These trees see only two combined values (PCA) instead of six features, so they score lower than in the table.</div>
 </div>
+
+## Does more data help?
+
+It depends on the problem. A **learning curve** trains the same model on more and more rows and records both scores each time.
 
 <div class="lecture-visual">
-  <img src="/static/lecture_assets/cv_learning_curves.png" alt="Three side-by-side line charts of accuracy versus training set size, from 96 to 960 rows. Depth 1: train and validation end together at about 0.77 (high bias, more data does not help). Depth 5: train falls from 0.93 to 0.89 while validation rises from 0.80 to 0.82, a small gap. Depth 50: train stays at 1.00 and validation stays near 0.75, a large gap that does not close with more data.">
-  <div class="vis-caption">Learning curves show bias and variance at a glance. Both lines flat and low → bias. Both lines moving towards each other → good fit. A wide, stable gap → variance.</div>
+  <img src="/static/lecture_assets/cv_learning_curves.png" alt="Three charts of accuracy against the number of training rows, from 96 to 960. Depth 1: both lines end together near 0.77. Depth 5: the lines move towards each other, to 0.89 and 0.82. Depth 50: training stays at 1.00 and validation ends near 0.75">
+  <div class="vis-caption">Learning curves of the lab, each point an average of five runs. Two low lines that meet mean bias. A wide gap means variance.</div>
 </div>
 
-> **Want to go deeper?** [Bias-variance tradeoff (Wikipedia)](https://en.wikipedia.org/wiki/Bias%E2%80%93variance_tradeoff)
+At depth 1 both lines meet near 0.77. More rows of the same kind will not lift them; the model needs more depth or better features. At depth 5 the lines move towards each other, so more data can still pay off. At depth 50 the gap stays wide: ten times the rows lift validation only from 0.72 to 0.75. A simpler tree helps much more.
 
----
+This decides where the budget goes. Labelling another 10,000 alerts can help against variance, but it is wasted against bias. A random forest is another cure for variance: it averages many deep trees whose accidents differ.
 
-## Concept: Security Implications
+> **Security angle:** You already sell both extremes. A fixed threshold in a monitoring rule has high bias: easy to explain, wrong at every unusual hour. A blocklist of file hashes has no tolerance at all: one changed byte, and the known file is unknown again. In the lab, the simple tree misses 64 of 200 attacks. The overfit tree misses 38 but raises 47 false alarms on 200 benign connections, against 25 for the balanced one.
 
-| Regime                  | Security impact                                                |
-|:------------------------|:---------------------------------------------------------------|
-| Underfit (high bias)    | Misses many attacks — model is too simple to learn the pattern |
-| Good fit                | Balanced detection and false-positive rates                    |
-| Overfit (high variance) | Works on training data but fails on new attack variants        |
+<!-- -->
 
-In the lab, the underfit tree catches 68% of the attacks in the validation set, the good fit 85% and the overfit tree 81%. The overfit tree also flags more benign traffic by mistake: 23.5% against 12.5% for the good fit.
-
-An overfitted intrusion detector may look perfect on its training data but miss new attacks in production because it has memorised the training set's specific noise, not the general attack pattern.
-
----
-
-## What Each Task Asks You to Do
-
-### Task 1: Train Three Models
-
-Train depth=1 (underfit), depth=5 (good fit), depth=50 (overfit). Print train and val accuracy for each.
-
-### Task 2: Compare Classification Reports
-
-Print classification_report for all three on the validation set. Show how each regime manifests in per-class metrics.
-
-### Task 3: Visualise the Three Regimes in PCA Space
-
-Use PCA to project to 2D. Plot three side-by-side scatter plots showing the decision boundary for each depth.
-
-### Task 4 (BONUS) — Learning Curves
-
-Use `learning_curve()` from sklearn to show how training set size affects bias/variance for depth=1 vs depth=5 vs depth=50.
-
----
-
-## Expected Outputs
-
-```text
-TASK 1 — Three regimes: underfit vs good vs overfit
-Depth     Regime |   Train |     Val |    Gap
---------------------------------------------------
-    1   UNDERFIT |   0.767 |   0.787 | -0.020
-    5   GOOD FIT |   0.882 |   0.863 |  0.019
-   50    OVERFIT |   1.000 |   0.787 |  0.213
-```
-
----
-
-## Where next
-
-- **Do the lab:** [Lab 2: Bias-Variance Tradeoff](handson.md)
-- **Solution script:** [solution_bias_variance.py](solution_bias_variance.py)
-- **Next exercise:** [K-Fold Cross-Validation](../3_kfold_crossval/lecture.md)
-- **Lesson index:** [Lesson 2.4: Cross-Validation & Overfitting](../README.md)
+> **Takeaway:** Low scores everywhere mean the model is too simple. A perfect training score with a weak validation score means it is too complex. Look at both numbers before you change anything.

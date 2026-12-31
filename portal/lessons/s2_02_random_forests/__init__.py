@@ -1,6 +1,6 @@
 """
 Lesson 2.2 — Random Forests
-Flask Blueprint for the malware classification with random forests workshop.
+Flask Blueprint: sort malware from benign files with a random forest.
 """
 
 from flask import Blueprint, render_template
@@ -18,16 +18,16 @@ LESSON_TITLE = "Random Forests"
 
 STEPS = [
     {"id": 0, "title": "From Tree to Forest",
-     "sub": "Why a single tree overfits and how bagging fixes it",
+     "sub": "Why one deep tree learns the mistakes, and how a vote removes them",
      "icon": "tree-to-forest"},
     {"id": 1, "title": "Train a Random Forest",
-     "sub": "RandomForestClassifier, OOB score, tree vs forest",
+     "sub": "Two random draws per tree, and a test score for free",
      "icon": "forest-grid"},
     {"id": 2, "title": "Feature Importance",
-     "sub": "Stable importance rankings across many trees",
+     "sub": "Which file features decide, and what an attacker does with the list",
      "icon": "bar-ranked"},
     {"id": 3, "title": "Tune the Forest",
-     "sub": "n_estimators sweep, max_features, learning curve",
+     "sub": "How many trees are enough, and what extra trees cost",
      "icon": "dial-tuning"},
 ]
 
@@ -35,79 +35,90 @@ STEPS = [
 
 QUIZ = [
     {
-        "q": "What is the core idea of a Random Forest, and why does it work better than a single tree?",
+        "q": "Why does a random forest judge new files better than one deep decision tree?",
         "options": [
-            "It uses larger trees that can memorise more data",
-            "It trains many trees on bootstrap samples and averages them &mdash; bagging cancels out individual trees' overfitting noise",
-            "It uses gradient descent instead of splits",
-            "It runs the same tree many times for redundancy",
+            "Its trees are deeper, so they remember more files",
+            "Its trees make different mistakes, and the vote cancels many of them",
+            "It removes the wrong verdicts from the training data first",
+            "It trains the same tree many times and keeps the best copy",
         ],
         "answer": 1,
-        "explanation": "A Random Forest is <strong>bagging</strong>: train N trees on N different bootstrap samples, then average their votes. Each individual tree overfits its sample, but the trees make different mistakes, so averaging them produces a model that <em>generalises</em> much better than any single tree. In the lab, one tree scores 0.729 on new files and the forest 0.844.",
+        "explanation": "Each tree learns from its own random sample of the files, so each one memorises other mistakes. The vote keeps what the trees agree on. In the lab one tree gets 0.729 of the new files right, and 100 trees get 0.844.",
     },
     {
-        "q": "You set <code>oob_score=True</code> and get OOB accuracy = 0.837. Your test set accuracy is 0.844. What does this tell you?",
+        "q": "A decision tree with no depth limit reaches 100% training accuracy on malware data. What do you conclude?",
         "options": [
-            "OOB and test scores should never match",
-            "The model is generalising well &mdash; OOB acts as built-in cross-validation, and the close match shows the estimate can be trusted",
-            "The model is overfitting",
-            "OOB is broken when it matches the test score",
+            "The model is ready for production",
+            "The data contains no wrong verdicts",
+            "Nothing about new files: a tree with no limit can memorise any training set",
+            "The tree needs even more depth",
         ],
-        "answer": 1,
-        "explanation": "Each tree in the forest never sees ~37% of the data (those are its <strong>out-of-bag samples</strong>). Predicting on those gives a free, built-in validation estimate. When OOB closely matches your held-out test score, you have strong evidence the model will perform similarly in production.",
+        "answer": 2,
+        "explanation": "A tree with no limit keeps cutting until every training file fits, wrong verdicts included. Only files it has not seen show what it learned. In the lab the same tree drops from 1.000 to 0.729.",
     },
     {
-        "q": "Why should you be cautious about <strong>publishing</strong> a Random Forest's feature importances when it's used for security?",
+        "q": "Your forest reports an OOB score of 0.837. Which files was each tree judged on?",
         "options": [
-            "They are usually wrong",
-            "Once attackers know which features the model relies on, they can craft inputs that manipulate those exact features &mdash; adversarial evasion",
-            "They reveal trade secrets about scikit-learn",
-            "They violate GDPR",
+            "The training files that this tree did not draw, about 37% of them",
+            "The files of the test set",
+            "All training files, including the ones it learned from",
+            "New files that arrived after training",
         ],
-        "answer": 1,
-        "explanation": "If your malware classifier puts a lot of weight on <code>file_entropy</code>, an attacker can <strong>pad the binary</strong> to lower entropy and bypass detection. Feature importances are useful internally for debugging, but they're an attack surface when exposed externally.",
+        "answer": 0,
+        "explanation": "OOB means out of bag. A sample drawn with replacement misses about 37% of the training files, and those files can test the tree fairly. The test score of 0.844 in the lab confirms the estimate.",
     },
     {
-        "q": "You sweep <code>n_estimators</code> from 1 to 500. Accuracy is within 0.5% of its best from 50 trees on, but training time keeps climbing. What do you recommend?",
+        "q": "Why does a random forest offer only 2 of the 7 features at each cut?",
         "options": [
-            "Use 500 trees &mdash; more is always better",
-            "At least 50 trees, the elbow of the learning curve, and 100 as a safe default; many more add cost for almost no accuracy",
-            "Use 10 trees &mdash; fastest is best",
-            "It doesn't matter",
+            "The other 5 features contain errors",
+            "It makes every single tree more accurate",
+            "scikit-learn cannot compare more than 2 features at a time",
+            "So that the trees differ, and one strong feature does not start all of them",
         ],
-        "answer": 1,
-        "explanation": "The <strong>elbow</strong> of the curve is the minimum. In the lab, 50 trees score 0.842, 100 trees 0.844 and 500 trees 0.845. Going from 100 to 500 trees costs about 5x the CPU and memory for 0.1 points &mdash; in a security pipeline processing millions of events/day, that slowdown matters and the accuracy gain doesn't.",
+        "answer": 3,
+        "explanation": "With all features on offer, almost every tree would begin with <code>has_packer_sig</code>, and similar trees make the same mistakes. A random choice of 2 costs each tree little and gives the vote more variety.",
     },
     {
-        "q": "A single deep decision tree gets 100% training accuracy on a malware dataset. Should you ship it?",
+        "q": "A customer wants to publish the feature importances of its malware detector. What is the main risk?",
         "options": [
-            "Yes &mdash; 100% accuracy is the best you can do",
-            "No &mdash; 100% on training is a red flag for overfitting; it has memorised the training samples and will fail on novel malware",
-            "Yes, but only if test accuracy is also 100%",
-            "Only after retraining 5 more times",
+            "Importances change every hour, so the list is out of date",
+            "Attackers learn which features to fake first",
+            "The list reveals which files are in the training data",
+            "There is none, because importances are only averages",
         ],
         "answer": 1,
-        "explanation": "100% training accuracy with an unbounded tree means it has <strong>memorised</strong> every sample, including noise. The test accuracy will be much lower (0.729 in the lab), and the production accuracy on new malware variants will be lower still. This is precisely the gap a Random Forest is designed to close.",
+        "explanation": "In the lab data, the forest catches 99% of the real malware. If the attacker makes the top three features look benign, it catches fewer than 2%. The list is useful inside the team and dangerous outside it.",
+    },
+    {
+        "q": "In the lab, 100 trees score 0.844 and 500 trees score 0.845. The forest will scan files in the traffic path. What do you recommend?",
+        "options": [
+            "500 trees, because the higher score always wins",
+            "1 tree, because it is the fastest",
+            "About 100 trees, because five times the work buys almost nothing",
+            "It makes no difference to the customer",
+        ],
+        "answer": 2,
+        "explanation": "Every file visits every tree, so 500 trees do five times the work of 100. The gain of 0.1 points is smaller than the difference between two random seeds. Far fewer than 50 trees would cost real accuracy.",
     },
 ]
 
 
 CHALLENGES = {
     0: {
-        "q": "A single decision tree with no depth limit reaches 100% training accuracy on your malware dataset. Is that good news?",
-        "a": "No -- it is a <strong>red flag</strong>. 100% training accuracy with an unbounded tree means the tree has memorised every training sample, including noise and outliers. On new malware samples it has never seen, accuracy drops significantly. This is <strong>overfitting</strong>. Bagging (Random Forest) fixes this by averaging many trees, each trained on a different bootstrap sample, which cancels out the individual trees' memorised noise.",
+        "q": "A threat feed marks 400 copies of one harmless installer as malware, all with the same wrong verdict. You train a random forest on the feed. Will the vote of the trees remove this mistake?",
+        "a": "<strong>No.</strong> A vote cancels mistakes that differ from tree to tree, such as single wrong verdicts scattered over the data. These 400 copies look alike, and each tree draws about 63% of them. So nearly every tree learns the same wrong rule, and the forest agrees with itself. The cure is in the data: remove duplicates and check a sample of every large cluster before training.",
     },
     1: {
-        "q": "You train a Random Forest with oob_score=True and get OOB accuracy of 0.837. Your test accuracy is 0.844. What does the close match tell you?",
-        "a": "The close match between OOB and test accuracy is a <strong>good sign</strong>. OOB samples are data points each tree never saw during training (~37% per tree), so OOB accuracy is a built-in cross-validation estimate. When it closely matches the held-out test score, it shows that the estimate can be trusted: expect about 84% on new files that resemble the training data. In a SOC context, new malware families can still look different, so keep measuring in production.",
+        "q": "Your forest has an OOB score of 0.837 and a test accuracy of 0.844. What does the close match tell you, and what does it not tell you?",
+        "a": "It tells you that the OOB score is an honest estimate here: two sets of unseen files give nearly the same answer. Expect about 84% on new files <strong>that resemble the training data</strong>. It does not tell you how the forest does on next month's malware, because both sets come from the same collection. Keep measuring after the rollout, with files that analysts have checked.",
     },
     2: {
-        "q": "Your random forest ranks file_entropy among its most important features for malware detection. An attacker learns this. What could they do?",
-        "a": "The attacker could craft malware with <strong>artificially lowered entropy</strong> -- for example, by padding the binary with structured data or using a custom packer that produces output with entropy similar to benign files. This is <strong>adversarial evasion</strong>: once attackers know which features the model relies on, they can manipulate those exact features. This is why security teams should <strong>not publicise model feature importances</strong> and should use diverse, hard-to-manipulate features.",
+        "q": "Hiding the packer signature alone barely lowers the detection rate of the lab forest, from 99.2% to 98.7%. Faking file entropy alone lowers it to 71%. How would you use this result to make the detector harder to fool?",
+        "a": "Test every feature the way an attacker would: change it to a benign value and measure what is still caught. Features that are <strong>cheap to fake and heavy in the forest</strong>, such as entropy, need support. Add features that cost the attacker something, for example what the file does in a sandbox, and combine the forest with other engines. Then keep the importance list inside the team.",
     },
     3: {
-        "q": "You sweep n_estimators from 1 to 500. Accuracy is within 0.5% of its best from 50 trees on, but training time keeps climbing. What do you recommend?",
-        "a": "Recommend <strong>at least 50 trees</strong> (the elbow of the learning curve) and 100 as a safe default. In the lab, 50 trees score 0.842, 100 trees 0.844 and 500 trees 0.845. In a security pipeline processing thousands of PE files per hour, <strong>inference speed matters</strong>. A 500-tree forest does 5x the work of a 100-tree forest with negligible accuracy gain. Always pick the <strong>most cost-effective</strong> configuration -- especially when the model runs in a real-time detection pipeline.",
+        "q": "A customer wants 500 trees \"to be on the safe side\". The forest checks every file that passes the gateway. What do you answer?",
+        "a": "100 trees are already on the safe side. In the lab they score 0.844, and 500 trees score 0.845. That gain is <strong>smaller than the luck of the seed</strong>: 20 forests of 100 trees range from 0.841 to 0.846. The price is real, because each file visits every tree, five times the work. Offer a measurement on the customer's own files instead: raise the number of trees until the OOB score stops moving.",
     },
 }
 

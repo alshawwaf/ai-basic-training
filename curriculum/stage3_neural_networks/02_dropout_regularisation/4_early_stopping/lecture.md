@@ -1,139 +1,66 @@
 # Early Stopping
 
-> **How to use this page:** Read this page first, then open the [lab](handson.md). The finished script is [solution_early_stopping.py](solution_early_stopping.py).
+You retrain a phishing model every night. How many epochs should the job run? Ten may be too few to learn a new campaign, and two hundred may teach the model yesterday's mails by heart. Early stopping gives the decision to the validation loss: train until it stops falling, then go back to the best epoch.
 
----
+## What the callback does
 
-## What you will learn
-
-- How `EarlyStopping` monitors validation loss and stops training automatically
-- How `restore_best_weights=True` ensures the model ends with its best state
-- How `patience` controls the balance between stopping too early vs too late
-- How to read the training history to report on what actually happened
-
----
-
-## Concept: Why early stopping?
-
-Setting `epochs=200` without early stopping means the model trains for the full 200 epochs — even when val_loss stopped improving long before. In a full 200-epoch run of the lab's network, the best epoch is about number 12. The more than 180 epochs after it:
-
-- Waste computation time
-- Allow the model to slowly overfit (val_loss gradually worsens)
-
-Early Stopping solves both problems automatically.
-
----
-
-## Concept: How EarlyStopping works
+A callback is code that Keras runs after every epoch. This one compares the validation loss with the best value so far:
 
 ```python
-keras.callbacks.EarlyStopping(
-    monitor='val_loss', # metric to watch
-    patience=5, # wait this many non-improving epochs
-    restore_best_weights=True, # rewind to the best epoch
-    min_delta=0.001 # minimum change to count as improvement
+stop = keras.callbacks.EarlyStopping(
+    monitor='val_loss',
+    patience=5,
+    restore_best_weights=True
 )
+model.fit(X_train, y_train, validation_split=0.2,
+          epochs=200, callbacks=[stop])
 ```
 
-Timeline example with `patience=5`. The numbers in the picture and the tables are an example, not the lab run:
+A new best value sets a counter to 0. Every other epoch adds 1. When the counter reaches the **patience**, training ends. `epochs=200` is now an upper limit and no longer a guess.
 
-<div class="lecture-visual">
-  <img src="/static/lecture_assets/dr_patience_timeline.png" alt="Six rounded boxes in a horizontal row, each representing one epoch. Box 1 (green) labelled 'Epoch 18, val_loss = 0.169, ↓ best'. Boxes 2-5 (orange) labelled 'Epoch 19-22, val_loss = 0.174-0.181, count = 1-4'. Box 6 (red) labelled 'Epoch 23, val_loss = 0.184, count = 5, STOP'. A gold curved arrow loops from the last box back to the first, with a label below 'restore_best_weights=True → rewind to epoch 18'.">
-  <div class="vis-caption">Patience walkthrough. Each non-improving epoch increments a counter; when it reaches <code>patience=5</code>, training halts and <code>restore_best_weights=True</code> rewinds the model back to the epoch with the lowest val_loss.</div>
-</div>
+Follow the counter from left to right in this example:
 
-The model that gets restored is from epoch 18 (val_loss = 0.169) — the best it ever achieved.
+<div class="lecture-visual"><img src="/static/lecture_assets/dr_patience_timeline.png" alt="Six epochs in a row. Epoch 18 has the best validation loss, 0.169. Epochs 19 to 22 are worse and raise the counter from 1 to 4. At epoch 23 the counter reaches 5 and training stops. An arrow leads back to epoch 18."><div class="vis-caption">Example numbers with a patience of 5. The arrow is the work of <code>restore_best_weights</code>: the model returns to epoch 18.</div></div>
 
-**The same run as a table:**
+## The last epoch is not the best one
 
-| Epoch  | val_loss         | Patience counter | Event                                                |
-|:-------|:-----------------|:----------------:|:-----------------------------------------------------|
-| 15     | 0.178            |        0         | New best                                             |
-| 16     | 0.174            |        0         | New best                                             |
-| 17     | 0.171            |        0         | New best                                             |
-| **18** | **0.169 (best)** |      **0**       | New best, weights saved here                         |
-| 19     | 0.174            |        1         | Worse than best                                      |
-| 20     | 0.177            |        2         | Still worse                                          |
-| 21     | 0.179            |        3         | Still worse                                          |
-| 22     | 0.181            |        4         | Still worse                                          |
-| **23** | 0.184            |   **5: STOP**    | Patience exhausted, weights restored from epoch 18   |
+The run in the picture stops at epoch 23, and its best epoch was 18. In between the model got worse. By default Keras keeps the weights of the last epoch, so you would ship the worse model.
 
----
+`restore_best_weights=True` stores the weights at every new best value and puts them back at the end. The two settings give different models from the same run:
 
-## Concept: restore_best_weights
+| | `False` (default) | `True` |
+|:--|:--|:--|
+| Training stops after | epoch 23 | epoch 23 |
+| The model keeps | epoch 23, loss 0.184 | epoch 18, loss 0.169 |
 
-Without `restore_best_weights=True`:
+There is hardly ever a reason to leave it off.
 
-- Model stops at epoch 23 but keeps epoch-23 weights
-- Epoch 23 weights may be slightly overfit compared to epoch 18
+> **Warning:** `restore_best_weights=True` cannot find an epoch that never ran. If the patience is too short, the run may end just before a better epoch.
 
-With `restore_best_weights=True`:
+## How patient should you be
 
-- Model stops at epoch 23 but restores epoch-18 weights
-- You get the best model for free, automatically
+The lab trains the network with `Dropout(0.3)` and a patience of 5. The shaded part of the chart is the time the callback waited in vain.
 
-**Same training run, two final-state policies**
+<div class="lecture-visual"><img src="/static/lecture_assets/dr_early_stopping_curves.png" alt="Training and validation loss over ten epochs. The training loss falls almost all the way. The validation loss is lowest at epoch 5, marked with a dot. The five epochs after it are shaded, and a dashed line marks the stop at epoch 10."><div class="vis-caption">Measured in the lab. The model keeps epoch 5. The callback needed five more epochs to be sure, and it saved the other 190.</div></div>
 
-|                            | `restore_best_weights=False` | `restore_best_weights=True`                |
-|:---------------------------|:-----------------------------|:-------------------------------------------|
-| Epoch where training stops | 23                           | 23                                         |
-| Weights kept at the end    | epoch 23 (slightly overfit)  | **epoch 18** (the best the model ever was) |
-| Final `val_loss`           | 0.184                        | **0.169**                                  |
+The validation loss is never a smooth line. With too little patience you stop at the first bump:
 
-The "stop epoch" and the "best epoch" are different things. `restore_best_weights=True` gives you the best model for free — there's almost no reason to leave it off.
+| Patience | Epochs run | Best epoch | Its validation loss |
+|--:|--:|--:|--:|
+| 1 | 6 | 5 | 0.248 |
+| 5 | 10 | 5 | 0.248 |
+| 20 | 32 | 12 | 0.244 |
 
-<div class="lecture-visual">
-  <img src="/static/lecture_assets/dr_early_stopping_curves.png" alt="Line chart of train and val loss over the 10 epochs of a real EarlyStopping run. Cyan train loss falls. Red val loss falls to its lowest point at epoch 5, marked by a large gold dot, and is slightly higher afterwards. A grey dashed vertical line marks epoch 10, where training was halted, with an orange shaded region between the best epoch and the stop epoch labelled '5 non-improving epochs'.">
-  <div class="vis-caption">Real run from <code>solution_early_stopping.py</code>. The gold dot is where the model is rewound to (epoch 5). The dashed line is where training halts after 5 epochs in a row without a new best (epoch 10). Without early stopping the run would have gone on for 190 more epochs. Your own numbers can differ a little: another TensorFlow version or processor changes the last digits.</div>
-</div>
+Patience 20 found the better epoch 12. A full run over 200 epochs confirms that no later epoch beats it. The gain is only 0.004 here, and it costs 22 more epochs.
 
-Always use `restore_best_weights=True` unless you have a specific reason not to.
+So a long patience costs time and not quality, because the best weights come back. Start with 5 to 10. Take more when the curve is noisy or an epoch is cheap.
 
----
+## Security angle: the threshold is a second decision
 
-## Concept: Choosing patience
+At a threshold of 50%, the early-stopped network finds 31 of the 48 attacks among the 400 test rows and raises 8 false alarms. The overtrained network from the first lab finds 35. Is it better? No. It is surer of its mistakes, and its threshold hardly moves anything.
 
-| patience | Effect                         | Risk                            |
-|:--------:|:-------------------------------|:--------------------------------|
-|   1–2    | Stops very aggressively        | May stop before model converges |
-|   5–10   | Standard balanced choice       | None significant                |
-|  15–20   | Lenient, rides out plateaus    | Costs more epochs               |
-|   50+    | Essentially no early stopping  | Defeats the purpose             |
+The early-stopped network can still be adjusted. At a threshold of 20% it finds 40 attacks with 28 false alarms. You can shift the same trade into training with class weights: if every rare attack counts about seven times as much, the network finds 40 with 34 false alarms at 50%.
 
-Rule of thumb: use `patience = max(5, 10% of expected_epochs)`.
+Early stopping gives you a sound model. How many alarms the SOC can handle, a person has to say.
 
-> **Want to go deeper?** [Overfitting (Wikipedia)](https://en.wikipedia.org/wiki/Overfitting)
-
----
-
-## What each task asks you to do
-
-### Task 1: Train with EarlyStopping
-
-Create the callback with `patience=5, restore_best_weights=True`. Pass it in `callbacks=[early_stop]`. Set `epochs=200`. Print how many epochs actually ran — should be well under 200.
-
-### Task 2: Plot with stop marker
-
-Add a vertical dashed line at the actual stop epoch and a gold dot at the minimum val_loss point. This visually demonstrates that training was halted at the right time.
-
-### Task 3: Training efficiency report
-
-Calculate how many epochs were "saved" and estimate the time saved. On real datasets with millions of samples, early stopping can save hours of GPU time.
-
-### Task 4: Compare patience values (bonus)
-
-Train with patience=1, 5, and 20. Print a table of the epochs run, the best epoch, and the val_loss and val_accuracy at that epoch. patience=1 can stop too early and miss a better epoch; patience=20 searches longer and costs more epochs. With `restore_best_weights=True` those extra epochs do not hurt the final model.
-
----
-
-## Common mistakes
-
-- **Monitoring train loss instead of val_loss**: If you monitor `loss` instead of `val_loss`, early stopping triggers when train loss stops improving — which may never happen (train loss keeps falling with overfitting). Always monitor `val_loss`.
-- **Forgetting `restore_best_weights=True`**: Without it, you get the weights from the final epoch, not the best epoch. Always set it to True.
-- **Setting patience=0 or patience=1**: With noisy val_loss curves, setting patience too low causes premature stopping. Use at least 3-5.
-- **Not passing callbacks as a list**: Keras documents `callbacks` as a list. Always use `callbacks=[early_stop]` (a list).
-
-**Next step**
-
-- Do the [lab](handson.md)
-- Back to the [lesson index](../README.md)
+> **Takeaway:** Let the validation loss end the training, wait a few epochs to be sure, and always go back to the best one. Then choose the alert threshold as a separate step.

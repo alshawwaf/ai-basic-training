@@ -1,174 +1,58 @@
-# Precision, Recall, and F1
+# Precision, Recall, F1
 
-> Back to [Lesson 1.5: Model Evaluation](../README.md)
+A detector can fail in two ways: it cries wolf, or it stays silent. Precision measures the first failure and recall the second. F1 puts both into one number. You know the two formulas from the confusion matrix. Now you learn how they behave together, and which one to put first for a given product.
 
----
+## Two questions a customer understands
 
-## What You Will Learn
+**Precision** answers: when it raises an alert, can I trust it? Low precision means alert fatigue. If nine alerts in ten are false, people stop opening them, and then the tenth goes unread too.
 
-- The precise definitions of precision, recall, and F1
-- The precision-recall tradeoff and why it matters in security
-- When to prioritise precision vs recall for different security tools
-- How to use `classification_report` effectively
+**Recall** answers: when an attack happens, will I hear about it? Low recall means attacks pass in silence, and nobody notices that the tool failed.
 
----
+Each of them is easy to push to 100% on its own. Raise one alert, for the clearest case of the year, and your precision is perfect. Flag every event, and your recall is perfect. Neither of these detectors is of any use, so never accept one figure without the other.
 
-## Concept: Precision vs Recall
+## They pull against each other
 
-> **Want to go deeper?** [Precision and recall — Wikipedia](https://en.wikipedia.org/wiki/Precision_and_recall)
+A model gives each event a score, and the threshold decides which scores become alerts. Move the threshold up and only the clear cases remain: precision rises and recall falls. Move it down and the reverse happens. In the picture, follow the two solid lines from left to right.
 
-**Precision** answers: "Of all the alerts my system raised, what fraction were real attacks?"
+<div class="lecture-visual"><img src="/static/lecture_assets/me_pr_tradeoff.png" alt="Precision, recall and F1 of the lab model for thresholds from 0.05 to 0.95. Precision climbs, recall falls, and F1 is a flat hill with its top near 0.485."><div class="vis-caption">One trained model at every threshold. Recall falls from 0.95 to 0.56 while precision climbs from 0.47 to 0.98. F1 hardly moves in the middle.</div></div>
 
-- High precision = low false alarm rate = analysts can trust alerts
-- Low precision = alert fatigue = analysts start ignoring alerts
+Only a better model or better data improves both at once. How to pick a point on these lines is the subject of the last step, Threshold Tuning.
 
-**Recall** answers: "Of all the real attacks that occurred, what fraction did my system catch?"
+## Why F1 is not the average
 
-- High recall = few missed attacks
-- Low recall = attackers slip through undetected
+Take the detector that flags all 2,000 test events. Its recall is 1.00 and its precision 0.05, because 100 of the alerts are real. The plain average is 0.525, which sounds acceptable. F1 is 0.095.
 
-These two metrics pull in opposite directions:
-
-- To increase recall: lower the decision threshold → more alerts → more true positives → but also more false alarms → lower precision
-- To increase precision: raise the threshold → fewer, more confident alerts → fewer true positives → lower recall
-
-**Precision and Recall -- which cells they use**
-
-|                   | Predicted Benign | Predicted Attack |                                                                            |
-|:------------------|:----------------:|:----------------:|:---------------------------------------------------------------------------|
-| **Actual Benign** |        TN        |        FP        | Precision = TP / (TP + FP) -- "Of all alerts, how many were real attacks?" |
-| **Actual Attack** |        FN        |        TP        | Recall = TP / (TP + FN) -- "Of all real attacks, how many did we catch?"   |
-
-F1 = 2 * Precision * Recall / (Precision + Recall) -- balances both; punishes if either is low
-
-<div class="lecture-visual">
-  <img src="/static/lecture_assets/me_pr_tradeoff.png" alt="Line plot of precision (violet), recall (red) and F1 (cyan dashed) against decision threshold from 0.05 to 0.95. Precision rises from 0.47 to 0.98 as the threshold increases. Recall falls from 0.95 to 0.56. F1 peaks at threshold 0.485 at about 0.85. A vertical orange line marks the max-F1 threshold and a grey dotted line marks the default 0.5">
-  <div class="vis-caption">Real precision-recall tradeoff from the trained LogisticRegression. Pushing the threshold up trades recall for precision: the same model behaves differently at every threshold.</div>
-</div>
-
----
-
-## Concept: F1 Score
-
-F1 is the harmonic mean of precision and recall:
-
-```text
-F1 = 2 × Precision × Recall / (Precision + Recall)
+```python
+f1 = 2 * precision * recall / (precision + recall)
 ```
 
-It gives a single number that balances both. The harmonic mean penalises imbalance: a model with P=0.99 and R=0.01 has F1 = 0.02, not 0.50. Both metrics must be reasonable for F1 to be high.
+F1 stays close to the weaker of the two. It is only high when both are high, so nobody can buy a good F1 with one extreme. That makes it a fair single number for comparing models.
 
-**Fbeta score** generalises this: `F_beta = (1 + β²) × P × R / (β²P + R)`
+F1 treats both mistakes as equally bad. In security they rarely are. **F2** is the same idea with more weight on recall. In the lab the two scores disagree about the winner:
 
-- β=1: equal weight (standard F1)
-- β=2: recall weighted twice as heavily (good for catch-all security tools)
-- β=0.5: precision weighted twice as heavily (good for high-fidelity alerting)
+| Model | Precision | Recall | F1 | F2 |
+|:--|--:|--:|--:|--:|
+| Always benign | 0.000 | 0.000 | 0.000 | 0.000 |
+| Logistic regression | 0.928 | 0.770 | **0.842** | 0.797 |
+| Decision tree | 0.878 | 0.790 | 0.832 | **0.806** |
 
-<div class="lecture-visual">
-  <img src="/static/lecture_assets/me_f1_f2_compare.png" alt="Grouped bar chart comparing F1 (cyan) and F2 (red) across three models. DummyClassifier scores 0.00 on both. LogisticRegression: F1=0.84, F2=0.80. DecisionTree: F1=0.83, F2=0.81">
-  <div class="vis-caption">F1 vs F2 on the three lab models. F2 weighs recall higher, so it is lower than F1 for both trained models: recall is their weaker side. The ranking flips, because the tree catches two more attacks.</div>
-</div>
+The tree catches two attacks more and raises five more false alarms. F1 prefers the regression, F2 prefers the tree. The gap is small, so do not take it as proof. It shows that choosing a score already means choosing what matters.
 
----
+## Which one comes first
 
-## Concept: Security Use Case Guidelines
+Ask what happens after a mistake. If a person or a second check comes after the alert, false alarms are affordable and recall leads. If a machine acts on its own, each false alarm hurts someone, and precision leads.
 
-| Use case                               | Priority                             | Metric to optimise |
-|:---------------------------------------|:-------------------------------------|:-------------------|
-| Email phishing filter                  | Catch all phishing, FP is acceptable | High recall        |
-| High-fidelity threat intelligence feed | Only flag confirmed threats          | High precision     |
-| IDS (intrusion detection)              | Balance both                         | F1 or F2 score     |
-| Incident response auto-escalation      | High confidence required             | High precision     |
-| Malware sandbox submission             | Cast wide net                        | High recall        |
+| Product | First | Because |
+|:--|:--|:--|
+| Email quarantine | Recall | A missed phish can cost a password; a held mail can be released |
+| Sending files to a sandbox | Recall | An extra file costs minutes, a missed one an infection |
+| Automatic blocking rule | Precision | A false hit cuts off real business traffic |
+| Paging the on-call team at night | Precision | People who are woken for nothing stop reacting |
 
----
+One warning about reports. `classification_report` also prints averages over both classes. For the dummy that catches nothing, the weighted F1 is still 0.93. Read the row of the attack class and skip the averages.
 
-## Concept: Per-class vs Macro vs Weighted Average
+> **Security angle:** In a meeting, turn both figures into counts. "Precision 0.93, recall 0.77" becomes: "Out of 100 alerts, 93 are real. Out of 100 attacks, we report 77." The customer can now ask the right question: what happens to the other 23? That opens the talk about a second layer, such as threat emulation behind the first check, instead of a debate about decimals.
 
-`classification_report` shows several average types:
+<!-- keeps the two boxes apart -->
 
-| Average      | How it's computed                 | When to use                            |
-|:-------------|:----------------------------------|:---------------------------------------|
-| Per-class    | Metrics for each individual class | Always check attack class specifically |
-| Macro avg    | Unweighted mean across classes    | When both classes matter equally       |
-| Weighted avg | Average weighted by class support | Overall summary. It hides a weak rare class: the dummy that catches no attack still gets a weighted F1 of 0.93 |
-
-For security with class imbalance: **always read per-class metrics for the attack class**, not the macro average.
-
----
-
-## What Each Task Asks You to Do
-
-### Task 1: Compare Models on Precision and Recall
-
-Train DummyClassifier, LogisticRegression, and DecisionTreeClassifier. Print a summary table with precision, recall, and F1 for the attack class only.
-
-### Task 2: F1 Score Breakdown
-
-For the LogisticRegression model, print the full `classification_report`. Identify which metric you would focus on if your goal is (a) to catch every attack, (b) to minimise false alarms.
-
-### Task 3: The Tradeoff Illustrated
-
-For LogisticRegression, compute precision and recall at nine thresholds from 0.1 to 0.9. Plot precision and recall as two lines on the same chart with threshold on the x-axis.
-
-### Task 4 (BONUS) — F2 Score
-
-Compute the F2 score (recall-weighted F1) for each model. Explain why F2 is often more appropriate than F1 for security applications.
-
----
-
-## Expected Outputs
-
-```text
-TASK 1 — Model comparison: attack-class metrics
-Model                     Precision  Recall      F1
--------------------------------------------------------
-DummyClassifier               0.000   0.000   0.000
-LogisticRegression            0.928   0.770   0.842
-DecisionTree                  0.878   0.790   0.832
-
-TASK 2 — Full classification report
-              precision    recall  f1-score   support
-
-      benign       0.99      1.00      0.99      1900
-      attack       0.93      0.77      0.84       100
-
-    accuracy                           0.99      2000
-   macro avg       0.96      0.88      0.92      2000
-weighted avg       0.98      0.99      0.98      2000
-
-To catch every attack: optimise RECALL for attack class
-To minimise false alarms: optimise PRECISION for attack class
-
-TASK 3 — Precision and recall across thresholds
-Precision-recall vs threshold plot created.
-
-TASK 4 (BONUS) — F1 vs F2 score
-Model                          F1      F2
-------------------------------------------
-DummyClassifier             0.000   0.000
-LogisticRegression          0.842   0.797
-DecisionTree                0.832   0.806
-```
-
-> **What the chart in Task 3 shows:** Two lines that cross. From threshold 0.1 to 0.9, precision climbs from 0.617 to 0.984 and recall falls from 0.920 to 0.600.
-
----
-
-## Common Mistakes
-
-| Mistake                                                     | Consequence                                              | Fix                                       |
-|:------------------------------------------------------------|:---------------------------------------------------------|:------------------------------------------|
-| Reading macro-average recall instead of attack-class recall | Hides poor attack detection                              | Always check per-class metrics            |
-| Optimising F1 when recall is what matters                   | Some attacks still slip through                          | Use F2 score or explicit recall threshold |
-| Reporting precision without recall                          | Misleading — high precision with low recall is still bad | Always report both                        |
-| Using `average='macro'` in precision_score for attack class | Gets average over both classes                           | Leave `average` out (the default scores class 1) or read the report |
-
----
-
-## Where next
-
-- **Do the lab:** [Lab 3: Precision, Recall, and F1](handson.md)
-- **Solution script:** [solution_precision_recall_f1.py](solution_precision_recall_f1.py)
-- **Next exercise:** [ROC Curve and AUC](../4_roc_and_auc/lecture.md)
-- **Lesson index:** [Lesson 1.5: Model Evaluation](../README.md)
+> **Takeaway:** Precision is trust in the alerts, recall is coverage of the attacks. Always quote both, and let the cost of a mistake decide which one leads.

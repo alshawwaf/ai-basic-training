@@ -18,35 +18,35 @@ LESSON_TITLE = "Retrieval-Augmented Generation"
 
 STEPS = [
     {"id": 0, "title": "Vector Databases",
-     "sub": "Why they exist and how they work",
+     "sub": "Find texts by meaning, and know when a keyword is better",
      "icon": "vector-db"},
     {"id": 1, "title": "Document Chunking",
-     "sub": "Split documents into embeddable pieces",
+     "sub": "Cut documents so that every fact stays whole",
      "icon": "chunk-doc"},
     {"id": 2, "title": "Retrieval",
-     "sub": "Find the most relevant chunks for any query",
+     "sub": "Test the search on its own, then repair it",
      "icon": "retrieval-match"},
     {"id": 3, "title": "The Full RAG Pipeline",
-     "sub": "Retrieve, augment, generate -- end to end",
+     "sub": "Put the right chunks and clear rules into one prompt",
      "icon": "rag-pipeline"},
 ]
 
 CHALLENGES = {
     0: {
-        "q": "A SQL query <code>WHERE text LIKE '%credential theft%'</code> returns 3 results from your ticket database. You suspect there are more incidents described with different wording. How would a vector database help, and what would you need to build one?",
-        "a": "A vector database would also find tickets described as <em>'stolen login tokens'</em> or <em>'password harvesting'</em> &mdash; similar in meaning to 'credential theft' even though the exact words never appear. To build one you need: <strong>(1)</strong> an embedding model (e.g. <code>all-MiniLM-L6-v2</code> from Lesson 4.2), <strong>(2)</strong> encode every ticket once with <code>model.encode()</code>, and <strong>(3)</strong> store the vectors in a vector DB. At query time, encode the question with the same model and call <code>search(top_k=10)</code>. Technical names are harder: with this small model <em>'LSASS memory dumping'</em> scores only 0.16 against 'credential theft', so many systems combine semantic and keyword search.",
+        "q": "A search in your ticket system for <code>credential theft</code> returns 3 tickets. You suspect that colleagues described more cases in other words. How would a vector database help, what do you need to build one, and what would you still search by keyword?",
+        "a": "It also finds tickets about <em>stolen session tokens</em> or <em>a password typed into a fake login page</em>, because they mean something similar. You need <strong>an embedding model</strong>, one pass over all tickets to <strong>encode them once</strong>, and <strong>a store</strong> for the vectors. The search text goes through the same model. Keep the keyword search for names: CVE numbers, host names, hashes and tools. With the small model of this lesson, <em>LSASS memory dumping</em> scores only 0.16 against <em>credential theft</em>. That is why many systems run both searches.",
     },
     1: {
-        "q": "Chunk a 1000-word CVE advisory with chunk_size=100 and overlap=0, then again with overlap=20. Count the chunks produced. Which approach would you trust more for a question that falls right on a chunk boundary?",
-        "a": "Without overlap you get <strong>10 chunks</strong>; with overlap=20 you get <strong>13 chunks</strong>, because a new one starts every 80 words. The overlapping version repeats the last 20 words of each chunk, so a question about content near a split point has a better chance of retrieving a complete answer. In security advisories, <strong>mitigation steps often follow vulnerability descriptions</strong> -- if the split falls between them, a zero-overlap chunking loses the connection. Overlap is a safety net against boundary information loss.",
+        "q": "You cut a 1,000-word advisory into chunks of 100 words, first without overlap and then with an overlap of 20 words. How many chunks do you get each time, and what do the extra chunks buy you?",
+        "a": "Without overlap you get <strong>10 chunks</strong>. With overlap a new chunk starts every 80 words, so you get <strong>13</strong>. You store about a quarter more words. In return, every passage of up to 21 words is whole in at least one chunk, wherever the cut lands. A longer sentence can still be cut. In clean prose, cutting between sentences does the same without storing anything twice.",
     },
     2: {
-        "q": "Your security knowledge base has a chunk about 'SSH brute force detection' and another about 'SSH key rotation best practices'. A user queries 'how to secure SSH'. Which chunk ranks higher? Is this the right behaviour for an incident responder vs a compliance auditor?",
-        "a": "Both chunks are close to the query and score nearly the same: with <code>all-MiniLM-L6-v2</code> the two titles alone get 0.52 (brute force detection) and 0.48 (key rotation), and a few more words in the chunks can <strong>swap the order</strong>. For an <strong>incident responder</strong>, detection first is right -- they want detection rules. For a <strong>compliance auditor</strong>, key rotation is more relevant. This shows that <strong>retrieval alone cannot distinguish user intent</strong>. Production RAG systems add metadata filters (role, document type) or use a re-ranker to personalise results.",
+        "q": "Your knowledge base has one chunk about <em>SSH brute force detection</em> and one about <em>SSH key rotation best practices</em>. Somebody asks: <em>How to secure SSH?</em> Which one should come first, and can the search know that?",
+        "a": "It depends on who asks. An incident responder wants the detection, an auditor wants the key rotation. The search cannot know: with <code>all-MiniLM-L6-v2</code> the two titles score 0.53 and 0.49, which is close to a tie, and a few more words can swap them. So send <strong>both</strong> chunks to the model, or <strong>filter by metadata</strong> such as document type or role. A re-ranker sorts more carefully, but it does not know the person either.",
     },
     3: {
-        "q": "Ask your RAG pipeline a question that IS in the knowledge base, then ask one that is NOT. Compare the two responses. Does the model admit when it does not know?",
-        "a": "For in-context questions, the model produces a <strong>grounded, specific answer</strong> citing the retrieved chunks. For out-of-context questions, a well-prompted model should say 'the provided context does not contain information about this'. Without the grounding instruction ('answer based on context only'), the model is more likely to <strong>hallucinate</strong>: it fills the gap with plausible-sounding security guidance from its pre-training. In a SOC setting, <strong>hallucinated remediation steps are dangerous</strong>. The 'based on context only' instruction is an important safety control. It lowers the risk but is not a guarantee, so check the source as well.",
+        "q": "Your assistant tells an analyst to switch off the LSASS alerts, and it cites a page from the company wiki. The prompt contains the rule to answer ONLY from the context. What went wrong, and what do you check first?",
+        "a": "The rule worked: the answer came from the context. <strong>The context was bad.</strong> Look at the retrieved chunks first, then at the page: who wrote it, and when? If somebody planted it, remove it and encode the index again. Then close the door: decide <strong>who may add documents</strong>, index only sources that you trust, and inspect retrieved text before the model reads it. No prompt rule can tell a false document from a true one.",
     },
 }
 
@@ -54,59 +54,70 @@ CHALLENGES = {
 
 QUIZ = [
     {
-        "q": "What is the fundamental advantage of a <strong>vector database</strong> over a SQL <code>LIKE</code> query?",
+        "q": "What does a <strong>vector database</strong> find that a keyword search misses?",
         "options": [
-            "It's faster at exact-match lookups",
-            "It finds semantically similar documents even when the exact words are different",
-            "It stores more data per row",
-            "It supports JOIN operations",
+            "Rows in a table that match an exact value",
+            "Texts with a similar meaning that use other words",
+            "Texts that contain the same word more often",
+            "Typing errors in the stored documents",
         ],
         "answer": 1,
-        "explanation": "A SQL <code>LIKE '%ransomware%'</code> only finds the literal word. A vector database encodes meaning as vectors and finds documents about 'encryption malware demanding bitcoin' even though the word 'ransomware' never appears. <strong>Semantic similarity is the entire point.</strong>",
+        "explanation": "It compares vectors, and vectors stand for meaning. The text <em>Files were encrypted and a ransom note appeared</em> scores 0.66 against <em>ransomware</em>, although the word is not in it. A keyword search never returns that text.",
     },
     {
-        "q": "Why must documents be <strong>chunked</strong> before embedding?",
+        "q": "An analyst searches for <code>CVE-2021-44228</code>. The vector search gives three different CVE numbers almost the same score. What helps most?",
         "options": [
-            "To save disk space",
-            "Embedding models have a maximum input length (256 tokens for <code>all-MiniLM-L6-v2</code>); a full document is too long and its embedding would be too vague",
-            "Chunking is optional and only used for performance",
-            "The vector database requires fixed-size inputs",
-        ],
-        "answer": 1,
-        "explanation": "Embedding models collapse an entire input into one vector. Give <code>all-MiniLM-L6-v2</code> a 10-page document and it reads only the first 256 tokens and ignores the rest without a warning. A model that reads more still has to press every topic into one vector &mdash; too vague to match specific questions. Chunking produces focused vectors that match specific queries.",
-    },
-    {
-        "q": "You chunk a document with <code>overlap=0</code>. A question about content right at a chunk boundary fails to retrieve a useful answer. What went wrong?",
-        "options": [
-            "The embedding model is too small",
-            "The chunk size is too large",
-            "The relevant sentence was split across two chunks and neither chunk contains the full answer &mdash; overlap would have duplicated boundary content",
-            "The vector database index is corrupted",
+            "Send more results to the analyst",
+            "Encode every document twice",
+            "Run a keyword search as well and merge the results",
+            "Remove the CVE numbers from the documents",
         ],
         "answer": 2,
-        "explanation": "Without overlap, a sentence spanning a chunk boundary appears in neither chunk completely. <strong>Overlap duplicates boundary content</strong>, so a sentence that is not longer than the overlap is whole in at least one chunk. For security documents where mitigation steps often follow vulnerability descriptions, this is critical.",
+        "explanation": "To a small embedding model all CVE numbers look alike. A keyword search finds the exact string. Running both is called <strong>hybrid search</strong>, and it is the usual answer for names, numbers and hashes.",
     },
     {
-        "q": "What does the instruction 'answer based ONLY on the provided context' do in a RAG prompt?",
+        "q": "You cut a runbook after every 60 words, without overlap. The question <em>Which event ID shows LSASS access?</em> returns a chunk that ends in the middle of the answer. What is the best repair?",
         "options": [
-            "Makes the model respond faster",
-            "Tells the model not to blend pre-training knowledge with your documents &mdash; a safety control that lowers the risk of hallucination",
-            "Limits the response length",
-            "Enables multi-turn conversation",
+            "Repeat some words at each border, or cut between sentences",
+            "Use a larger language model",
+            "Lower the number of returned chunks",
+            "Make every chunk as long as the whole runbook",
         ],
-        "answer": 1,
-        "explanation": "Without this instruction, the model freely mixes its general knowledge with your retrieved chunks. The answer might sound correct but contain fabricated details. In a security context, <strong>hallucinated remediation advice during an active incident could cause real damage</strong>. Grounding lowers that risk. It is an instruction, not a guarantee, so check the cited source.",
+        "answer": 0,
+        "explanation": "The sentence was cut, so no chunk holds the whole fact. Overlap or sentence borders keep it in one piece. A larger language model cannot read what the search did not return, and the embedding model of this lesson ignores everything after 256 tokens.",
     },
     {
-        "q": "Compared to a pure LLM call, what is the key <strong>attribution</strong> advantage of RAG?",
+        "q": "Four test questions find the right document at rank 1, rank 1, rank 2, and not in the top 5. What is the <strong>mean reciprocal rank</strong>?",
         "options": [
-            "RAG is cheaper per query",
-            "RAG responses are always shorter",
-            "You know exactly which document chunks were used to generate the answer &mdash; you can verify and cite sources",
-            "RAG never hallucinates",
+            "0.75",
+            "0.50",
+            "1.00",
+            "0.63",
+        ],
+        "answer": 3,
+        "explanation": "Take 1 divided by each rank, and 0 for the miss: 1 + 1 + 0.5 + 0 = 2.5. Divided by 4 questions this is 0.625. The value 1.00 would mean that the right document always comes first.",
+    },
+    {
+        "q": "The assistant says that it does not have the information, but you know that the runbook contains it. Where do you look first?",
+        "options": [
+            "At the training data of the language model",
+            "At the length limit for the answer",
+            "At the chunks that the search put into the prompt",
+            "At the wording of the question in the log",
         ],
         "answer": 2,
-        "explanation": "A pure LLM gives you an answer with no source trail. RAG returns the retrieved chunks alongside the answer, so you can <strong>verify every claim against the original document</strong>. This is essential when the answer is 'your incident response procedure says to do X' &mdash; you need to know it actually says that.",
+        "explanation": "The model can only use what is in the prompt. In the lab, the chunk with Sysmon Event ID 10 comes third, so a prompt with one chunk leads to exactly this answer. Repair the search or send more chunks before you change the model.",
+    },
+    {
+        "q": "The prompt says: <em>Answer using ONLY the information in the context.</em> What does this rule <strong>not</strong> protect against?",
+        "options": [
+            "A false page that somebody planted in the knowledge base",
+            "General advice that the model mixes in from its training",
+            "A guess when the documents hold no answer",
+            "An answer without a source",
+        ],
+        "answer": 0,
+        "explanation": "The rule makes the model stay with the context, and a planted page is part of the context. So the rule even helps the attacker. Protection has to come earlier: control who adds documents, and inspect what is retrieved. The other three cases become rarer with a good prompt, but not impossible.",
     },
 ]
 

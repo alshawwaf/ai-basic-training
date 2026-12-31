@@ -1,96 +1,175 @@
 {% extends "lesson_base.html" %}
 {% block content %}
-<div class="card">
-    <h3>Parameters vs hyperparameters</h3>
-    <p>These two categories look similar but are fundamentally different in how they are determined:</p>
+<style>
+    /* settings and result on the left, the figure on the right, so both are on one screen */
+    .hy-lab { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.75fr); gap: 18px; align-items: start; }
+    .hy-side { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
+    .hy-side .lk-controls { gap: 14px; }
+    .hy-side .lk-ctl { flex: 1 1 100%; max-width: none; }
+    .hy-side .lk-ctl:has(.lk-seg) { align-items: center; }
+    @media (max-width: 1100px) { .hy-lab { grid-template-columns: minmax(0, 1fr); } }
+    .hp-maps { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px 24px; width: 100%; }
+    .hp-maps > div { display: grid; grid-template-rows: auto auto minmax(0, 1fr); gap: 10px; min-width: 0; }
+    .hp-maps canvas { display: block; width: 100%; height: 290px; border: 1px solid var(--border); border-radius: 12px; }
+    .hp-maps .lk-legend { justify-content: flex-start; }
+    @media (min-width: 701px) { .hp-rec td:first-child { width: 64px; } }
+    @media (max-width: 700px) { .hp-rec td:first-child:not([colspan])::before { content: "Run "; } }
+    @media (max-width: 700px) { .hp-maps { grid-template-columns: minmax(0, 1fr); } .hp-maps canvas { height: 220px; } }
+</style>
+<div class="card lk">
+    <h3>You choose the settings, training finds the weights</h3>
+    <p>This page trains a real, small network in your browser. It learns to separate attacks from normal connections by two features. Pick three settings and press Train.</p>
 
-    <table class="info-table">
-        <thead><tr><th>Property</th><th>Parameters (weights)</th><th>Hyperparameters</th></tr></thead>
-        <tbody>
-            <tr><td>Set by</td><td>Training (gradient descent)</td><td>You, before training starts</td></tr>
-            <tr><td>Stored in</td><td><code>layer.weights</code></td><td>Code / config file</td></tr>
-            <tr><td>Initial values</td><td>Small random numbers</td><td>Your deliberate choice</td></tr>
-            <tr><td>Updated during training</td><td>Yes -- every batch</td><td>No -- fixed for the entire run</td></tr>
-            <tr><td>Examples</td><td>Dense layer weights, biases</td><td>Learning rate, batch size, number of layers</td></tr>
-        </tbody>
-    </table>
+    <div class="hy-lab"><div class="hy-side">
+    <div class="lk-controls">
+        <div class="lk-ctl"><span>Units in the hidden layer</span><div class="lk-seg" role="group" aria-label="Units in the hidden layer" data-set="units"><button type="button" aria-pressed="false" value="2">2</button><button type="button" aria-pressed="true" value="8">8</button><button type="button" aria-pressed="false" value="32">32</button></div></div>
+        <div class="lk-ctl"><span>Learning rate</span><div class="lk-seg" role="group" aria-label="Learning rate" data-set="lr"><button type="button" aria-pressed="false" value="0.0001">0.0001</button><button type="button" aria-pressed="true" value="0.01">0.01</button><button type="button" aria-pressed="false" value="1">1</button></div></div>
+        <div class="lk-ctl"><span>Random seed</span><div class="lk-seg" role="group" aria-label="Random seed" data-set="seed"><button type="button" aria-pressed="true" value="1">1</button><button type="button" aria-pressed="false" value="2">2</button><button type="button" aria-pressed="false" value="3">3</button></div></div>
+        <button class="btn btn-primary" type="button" id="hpTrain">Train 40 epochs</button>
+    </div>
+
+    <div class="lk-result" id="hpResult" role="status" data-empty="No run yet. The weights in the figure are still random."></div>
+    </div>
+
+    <figure class="lk-fig">
+        <div class="hp-maps">
+            <div>
+                <span class="lk-label">What the network decides</span>
+                <div class="lk-legend"><span style="--c:var(--c2)">Normal (dots)</span><span style="--c:var(--bad)">Attack (crosses)</span></div>
+                <canvas id="hpMap" role="img" aria-label="Map of the two features. The shading shows where the network says attack."></canvas>
+            </div>
+            <div>
+                <span class="lk-label">The <span id="hpCount">33</span> numbers it learns</span>
+                <div class="lk-legend"><span style="--c:var(--c1)">Positive</span><span style="--c:var(--c3)">Negative</span></div>
+                <canvas id="hpWeights" role="img" aria-label="Every weight and bias of the network as a coloured cell."></canvas>
+            </div>
+        </div>
+        <figcaption><b>Watch the cells while it trains.</b> A stronger colour is a larger number. Training corrects all of them 400 times and never touches your settings.</figcaption>
+    </figure>
+    </div>
 </div>
 
-<div class="card">
-    <h3>A hyperparameter inventory</h3>
-    <p>Every Keras model has dozens of hyperparameters. Here are the most impactful ones, grouped by category:</p>
-
-    <table class="info-table">
-        <thead><tr><th>Category</th><th>Hyperparameter</th><th>Typical values</th></tr></thead>
-        <tbody>
-            <tr><td>Architecture</td><td>Number of hidden layers</td><td>1-5</td></tr>
-            <tr><td>Architecture</td><td>Units per layer</td><td>16, 32, 64, 128, 256</td></tr>
-            <tr><td>Architecture</td><td>Activation function</td><td>relu, tanh, leaky_relu</td></tr>
-            <tr><td>Training</td><td>Learning rate</td><td>0.0001, 0.001, 0.01</td></tr>
-            <tr><td>Training</td><td>Batch size</td><td>32, 64, 128, 256</td></tr>
-            <tr><td>Training</td><td>Optimizer</td><td>adam, sgd, rmsprop</td></tr>
-            <tr><td>Regularisation</td><td>Dropout rate</td><td>0.1 - 0.5</td></tr>
-            <tr><td>Regularisation</td><td>Early stopping patience</td><td>5 - 20</td></tr>
-        </tbody>
-    </table>
-</div>
-
-<div class="card">
-    <h3>Inspecting weights before and after training</h3>
-    <p>To see the distinction concretely, examine the actual weight values:</p>
-
-    <pre><code class="language-python">from tensorflow import keras
-import numpy as np
-
-keras.utils.set_random_seed(42)   # same start weights in every run
-
-model = keras.Sequential([
-    keras.layers.Dense(64, activation='relu', input_shape=(10,)),
-    keras.layers.Dense(1, activation='sigmoid'),
-])
-model.compile(optimizer=keras.optimizers.Adam(learning_rate=0.001),
-              loss='binary_crossentropy')
-
-# BEFORE training: weights are small random numbers
-w_before = model.layers[0].get_weights()[0]
-print(f"Before training - mean: {w_before.mean():.4f}, std: {w_before.std():.4f}")
-
-# Train...
-model.fit(X_train, y_train, epochs=20, batch_size=32, verbose=0)
-
-# AFTER training: weights have shifted to encode learned patterns
-w_after = model.layers[0].get_weights()[0]
-print(f"After training  - mean: {w_after.mean():.4f}, std: {w_after.std():.4f}")
-print(f"Weight change   - mean shift: {(w_after - w_before).mean():.4f}")</code></pre>
-</div>
-
-<div class="card">
-    <h3>Why reproducibility matters</h3>
-    <p>Random seeds control the initial parameter values. Hyperparameters must be recorded for reproducibility:</p>
-    <p><strong>Why one Keras call?</strong> Python, NumPy and TensorFlow have <em>independent</em> random number generators, and a training run can use all three. <code>keras.utils.set_random_seed()</code> sets all of them in one call. Seeding only NumPy does not fix the initial weights.</p>
-
-    <pre><code class="language-python">import tensorflow as tf
-from tensorflow import keras
-
-# Set seeds for reproducible results
-keras.utils.set_random_seed(42)                  # Python, NumPy and TensorFlow seeds
-tf.config.experimental.enable_op_determinism()   # same run, same numbers
-
-# Document your hyperparameters
-config = {
-    'units': 64,
-    'learning_rate': 0.001,
-    'batch_size': 32,
-    'epochs': 50,
-    'dropout_rate': 0.3,
-    'random_seed': 42,
-}
-print("Experiment config:", config)</code></pre>
+<div class="card lk">
+    <h3>Your training record</h3>
+    <p>Train the same settings with seeds 1, 2 and 3. The spread you see is luck. A setting is only better if it wins by more than that.</p>
+    <div class="lk-table hp-rec"><table>
+        <thead><tr><th>Run</th><th class="num">Units</th><th class="num">Learning rate</th><th class="num">Seed</th><th class="num">Validation accuracy</th></tr></thead>
+        <tbody id="hpRows"><tr><td colspan="5">Your runs appear here, the newest first.</td></tr></tbody>
+    </table></div>
 </div>
 {% endblock %}
 
 {% block security %}
-<div class="security-callout">
-    <strong>Cybersecurity tie-in:</strong> In a regulated security environment, you must be able to <strong>reproduce model training exactly</strong>. If an IDS model flags a transaction as fraud and the decision is challenged, you need to show the exact hyperparameters, random seed, and training data that produced that model. Version-controlling hyperparameters is as important as version-controlling code.
-</div>
+<div class="lk-note lk-sec"><i></i><b>Security angle: what changed?</b><p>When recall falls after a retraining, that is the first question. A training record answers it: settings, seed and score for each run. Keep it under version control, like a firewall rule base.</p></div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+    /* A network with one hidden ReLU layer and one sigmoid output, trained with Adam in batches of 32. */
+    function rng(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+    function gauss(r){return Math.sqrt(-2*Math.log(1-r()))*Math.cos(2*Math.PI*r());}
+    function makeRows(n,seed){const r=rng(seed),o=[];for(let i=0;i<n;i++){const y=i%2,t=Math.PI*r();
+     let a=y?1-Math.cos(t):Math.cos(t),b=y?0.5-Math.sin(t):Math.sin(t);
+     o.push([(a-0.5+0.2*gauss(r))/0.9,(b-0.25+0.2*gauss(r))/0.6,y]);}return o;}
+    const TRAIN=makeRows(320,7),VAL=makeRows(200,8);
+    function newNet(u,seed){const r=rng(seed*977+13),n=4*u+1,w=new Float64Array(n),L=Math.sqrt(6/(u+2)),L2=Math.sqrt(6/(u+1));
+     for(let i=0;i<2*u;i++)w[i]=(r()*2-1)*L;for(let i=3*u;i<4*u;i++)w[i]=(r()*2-1)*L2;
+     return{u,w,start:w.slice(),m:new Float64Array(n),v:new Float64Array(n),t:0,r};}
+    function predict(net,a,b){const{u,w}=net;let z=w[4*u];for(let j=0;j<u;j++){const h=a*w[j]+b*w[u+j]+w[2*u+j];if(h>0)z+=h*w[3*u+j];}return 1/(1+Math.exp(-Math.max(-40,Math.min(40,z))));}
+    function epoch(net,lr){const{u,w,m,v,r}=net,n=w.length,idx=TRAIN.map((_,i)=>i);
+     for(let i=idx.length-1;i>0;i--){const k=Math.floor(r()*(i+1));[idx[i],idx[k]]=[idx[k],idx[i]];}
+     for(let s=0;s<idx.length;s+=32){const g=new Float64Array(n),part=idx.slice(s,s+32);
+      for(const i of part){const[a,b,y]=TRAIN[i],d=(predict(net,a,b)-y)/part.length;g[4*u]+=d;
+       for(let j=0;j<u;j++){const h=a*w[j]+b*w[u+j]+w[2*u+j];if(h>0){g[3*u+j]+=d*h;const e=d*w[3*u+j];g[j]+=e*a;g[u+j]+=e*b;g[2*u+j]+=e;}}}
+      net.t++;for(let i=0;i<n;i++){m[i]=0.9*m[i]+0.1*g[i];v[i]=0.999*v[i]+0.001*g[i]*g[i];w[i]-=lr*(m[i]/(1-0.9**net.t))/(Math.sqrt(v[i]/(1-0.999**net.t))+1e-7);}}}
+    function accuracy(net){return VAL.filter(([a,b,y])=>(predict(net,a,b)>0.5)===(y===1)).length/VAL.length;}
+
+    const EPOCHS = 40, cfg = { units: 8, lr: 0.01, seed: 1 }, runs = [];
+    const map = document.getElementById('hpMap'), wcv = document.getElementById('hpWeights');
+    const button = document.getElementById('hpTrain'), result = document.getElementById('hpResult');
+    let net = newNet(cfg.units, cfg.seed), busy = false;
+
+    function fit(cv) {
+        const d = window.devicePixelRatio || 1, w = cv.clientWidth, h = cv.clientHeight;
+        cv.width = Math.round(w * d); cv.height = Math.round(h * d);
+        const g = cv.getContext('2d'); g.setTransform(d, 0, 0, d, 0, 0); g.clearRect(0, 0, w, h);
+        return [g, w, h];
+    }
+    function draw() {
+        const [g, w, h] = fit(map), R = 2.4, step = 6;
+        const tone = { good: a => LK.c('--c2', a), bad: a => LK.c('--bad', a) };
+        const shades = [0.06, 0.13, 0.2, 0.27, 0.34].map(a => [tone.good(a), tone.bad(a)]);
+        for (let x = 0; x < w; x += step) for (let y = 0; y < h; y += step) {
+            const p = predict(net, ((x + step / 2) / w * 2 - 1) * R, (1 - (y + step / 2) / h * 2) * R);
+            g.fillStyle = shades[Math.min(4, Math.floor(Math.abs(p - 0.5) * 10))][p > 0.5 ? 1 : 0];
+            g.fillRect(x, y, step, step);
+        }
+        const dot = tone.good(1), cross = tone.bad(1);
+        VAL.forEach(([a, b, y]) => {
+            const x = (a / R + 1) / 2 * w, z = (1 - b / R) / 2 * h;
+            g.beginPath();
+            if (y) { g.strokeStyle = cross; g.lineWidth = 1.8; g.moveTo(x - 3, z - 3); g.lineTo(x + 3, z + 3); g.moveTo(x + 3, z - 3); g.lineTo(x - 3, z + 3); g.stroke(); }
+            else { g.fillStyle = dot; g.arc(x, z, 2.8, 0, 7); g.fill(); }
+        });
+        drawWeights();
+    }
+    function drawWeights() {
+        const [g, w, h] = fit(wcv), n = net.w.length, cols = net.u === 2 ? 3 : net.u === 8 ? 7 : 15, rows = Math.ceil(n / cols);
+        const cw = w / cols, ch = h / rows, plus = LK.c('--c1', 1), minus = LK.c('--c3', 1);
+        net.w.forEach((v, i) => {
+            g.globalAlpha = Math.min(1, 0.06 + Math.abs(v) / 2.6);
+            g.fillStyle = v >= 0 ? plus : minus;
+            g.fillRect((i % cols) * cw + 1, Math.floor(i / cols) * ch + 1, cw - 2, ch - 2);
+        });
+        g.globalAlpha = 1;
+        document.getElementById('hpCount').textContent = n;
+    }
+    const pct = v => (v * 100).toFixed(1) + '%';
+    function say(tone, head, title, text) {
+        result.className = 'lk-result' + (tone ? ' ' + tone : '');
+        result.innerHTML = '<strong>' + head + '</strong><div><b>' + title + '</b><p>' + text + '</p></div>';
+    }
+    function finish() {
+        const acc = accuracy(net), moved = net.w.reduce((s, v, i) => s + Math.abs(v - net.start[i]), 0) / net.w.length;
+        const same = runs.filter(r => r.units === cfg.units && r.lr === cfg.lr && r.seed !== cfg.seed);
+        const twin = runs.some(r => r.units === cfg.units && r.lr === cfg.lr && r.seed === cfg.seed);
+        runs.push({ units: cfg.units, lr: cfg.lr, seed: cfg.seed, acc });
+        const facts = net.w.length + ' numbers moved by ' + moved.toFixed(2) + ' on average.';
+        if (twin) say('', pct(acc), 'The same number as before', 'Same settings and same seed give the same network. This is why you record both.');
+        else if (same.length) {
+            const all = same.map(r => r.acc).concat(acc), gap = (Math.max(...all) - Math.min(...all)) * 100;
+            say('', pct(acc), 'Same settings, another seed', 'Your seeds differ by ' + gap.toFixed(1) + ' points so far. A smaller gain proves nothing.');
+        }
+        else if (cfg.lr < 0.001) say('is-warn', pct(acc), 'It has hardly started', facts + ' So this score is mostly the luck of the start. Try another seed.');
+        else if (cfg.lr >= 1) say('is-warn', pct(acc), 'Large steps, rough result', facts + ' Try other seeds: the score depends on luck.');
+        else if (cfg.units === 2) say('is-warn', pct(acc), 'Too small for this shape', facts + ' Two units can bend the border only twice.');
+        else say(acc >= 0.94 ? 'is-good' : '', pct(acc), acc >= 0.94 ? 'It found the curved border' : 'Close, but not there yet', facts + ' Change one setting and compare.');
+        document.getElementById('hpRows').innerHTML = runs.slice(-6).reverse().map((r, i) =>
+            '<tr' + (i ? '' : ' class="is-here"') + '><td>' + (runs.length - i) + '</td><td class="num" data-label="Units">' + r.units + '</td><td class="num" data-label="Learning rate">' + r.lr +
+            '</td><td class="num" data-label="Seed">' + r.seed + '</td><td class="num" data-label="Validation accuracy">' + pct(r.acc) + '</td></tr>').join('');
+    }
+    function train() {
+        if (busy) return;
+        busy = true; button.disabled = true;
+        net = newNet(cfg.units, cfg.seed);
+        let e = 0;
+        (function next() {
+            for (let k = 0; k < 2 && e < EPOCHS; k++, e++) epoch(net, cfg.lr);
+            draw();
+            say('', e, 'epochs of ' + EPOCHS, 'Training corrects the weights.');
+            if (e < EPOCHS) return setTimeout(next, 45);
+            finish(); busy = false; button.disabled = false;
+        })();
+    }
+    document.querySelectorAll('[data-set]').forEach(seg => seg.addEventListener('click', ev => {
+        const b = ev.target.closest('button'); if (!b || busy) return;
+        seg.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b));
+        cfg[seg.dataset.set] = Number(b.value);
+        net = newNet(cfg.units, cfg.seed); result.className = 'lk-result'; result.textContent = ''; draw();
+    }));
+    button.addEventListener('click', train);
+    LK.onTheme(draw); window.addEventListener('resize', draw); draw();
+})();
+</script>
 {% endblock %}

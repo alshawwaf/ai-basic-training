@@ -1,143 +1,59 @@
-# Compile and Train
+# The Training Loop
 
-> Read this guide fully before opening the lab.
+A new network guesses. How do 2,817 random numbers turn into a detector? By a loop: predict, measure the error, correct every weight a little, repeat. The lab runs this loop 800 times in 20 epochs, and the error on the training data falls from 0.446 to 0.129.
 
----
+## One turn of the loop
 
-## What You Will Learn
+Training works on small portions of the data. Each portion (a batch, 32 rows in the lab) goes through four steps:
 
-- How `model.fit()` controls the training loop (epochs, batch_size, validation_split)
-- What the `history` object stores and how to extract values from it
-- How to interpret training vs validation accuracy curves
-- When to stop training (before overfitting begins)
+| Step | What happens |
+|:--|:--|
+| Forward pass | The network predicts a probability for each of the 32 rows |
+| Loss | One number says how wrong these predictions are |
+| Backward pass | For each weight: would the loss rise or fall if this weight grew? |
+| Update | Every weight moves a small step in the direction that lowers the loss |
 
----
-
-## Concept: The Training Loop
-
-When you call `model.fit()`, Keras runs the following loop for each epoch:
-
-```text
-For each epoch:
-    Shuffle training data (optional)
-    For each mini-batch of batch_size samples:
-        1. Forward pass — compute predictions
-        2. Compute loss between predictions and true labels
-        3. Backward pass — compute gradients via backpropagation
-        4. Update all weights: w = w - learning_rate × gradient
-    Compute validation metrics (no weight updates during validation)
-    Print epoch summary
-```
+The answer of the backward pass is called the gradient. It is one number for each weight and gives the direction and the steepness of the change in loss. The method that computes all 2,817 of them in one sweep from the output back to the input is backpropagation.
 
 <div class="lecture-visual">
-  <img src="/static/lecture_assets/nn_training_loop.png" alt="Two-row diagram of a single training step. Top row labelled 'FORWARD PASS — predict → compute loss': five boxes connected by left-to-right arrows: Batch input (32 × 10), Dense(64) relu, Dense(32) relu, Dense(1) sigmoid, Loss (BCE). A vertical arrow drops from the loss box down to the bottom row. Bottom row labelled 'BACKWARD PASS — propagate gradients → update weights': five boxes connected by right-to-left arrows: ∂L/∂output, Grad W3, Grad W2, Grad W1, Update all W. A box on the right reads 'repeat for every batch: 40 steps = one epoch'.">
-  <div class="vis-caption">One mini-batch step inside <code>model.fit()</code>. The forward pass computes a prediction and a loss; the backward pass propagates gradients back through every layer and updates the weights. Repeat for every batch in every epoch.</div>
+  <img src="/static/lecture_assets/nn_training_loop.png" alt="Two rows of boxes. The upper row runs from left to right: batch input 32 by 10, Dense(64), Dense(32), Dense(1), loss. The lower row runs back from right to left: gradient of the output, gradients of the three weight tables, update of all weights. A box says: repeat for every batch, 40 steps are one epoch.">
+  <div class="vis-caption">One batch: forward to the loss along the upper row, back to the weights along the lower row. After 40 batches the network has seen all its training rows once.</div>
 </div>
 
-One **epoch** = one complete pass through all training data.
-One **batch** = `batch_size` samples processed before updating weights.
+Moving every weight a small step against its gradient is called **gradient descent**. The learning rate is the size of each correction. Too large, and the weights jump over the good values; too small, and training takes for ever. The lab uses Adam, an optimiser that adapts the step for each weight. In Keras it starts from a learning rate of 0.001.
 
-With 1,600 training samples and `batch_size=32`:
+## How wrong is wrong?
 
-- 1600 / 32 = **50 gradient updates per epoch**
-- The lab also sets `validation_split=0.2`, which leaves 1,280 samples for training, so Keras shows 1280 / 32 = **40** steps per epoch
+The loss for a yes-or-no question is called binary cross-entropy. It looks at the probability the network gave to the correct answer and punishes confident mistakes hard:
 
-With `batch_size=1600` (one big batch):
+| Probability given to the correct answer | Loss |
+|--:|--:|
+| 0.9 | 0.11 |
+| 0.5 | 0.69 |
+| 0.1 | 2.30 |
+| 0.01 | 4.61 |
 
-- **1 gradient update per epoch** — slow learning
+Accuracy cannot drive the training. It changes only when a prediction crosses 0.5, so it gives no hint which way a weight should move. The loss reacts to every small change.
 
-> **Want to go deeper?** [Backpropagation (Wikipedia)](https://en.wikipedia.org/wiki/Backpropagation)
+## Epochs, batches and three lines of code
 
----
-
-## Concept: The History Object
-
-`model.fit()` returns a `History` object. Access metrics as a dictionary:
+One pass through all training rows is an epoch. The lab holds back 20% of its 1,600 training rows for checking, which leaves 1,280. With 32 rows in a batch that gives 40 updates in each epoch, and 800 in 20 epochs. One batch with all 1,280 rows would give a single update per epoch, and learning would crawl.
 
 ```python
-history = model.fit(...)
-
-history.history.keys()
-
-# dict_keys(['accuracy', 'loss', 'val_accuracy', 'val_loss'])
-history.history['accuracy']  # list of 20 values (one per epoch)
-history.history['val_accuracy'][-1]  # final validation accuracy
+model.compile(optimizer='adam', loss='binary_crossentropy',
+              metrics=['accuracy'])
+history = model.fit(X_train_s, y_train, epochs=20, batch_size=32,
+                    validation_split=0.2)
 ```
 
-The length of each list equals the number of epochs trained.
+`compile` chooses the loss and the optimiser, `fit` runs the loop. Keep what `fit` returns: `history.history` holds the loss and the accuracy of every epoch, and you cannot plot a curve without it.
 
----
+Most of the learning happens early. The training loss of the lab falls from 0.446 after the first epoch to 0.206 after the fifth. The following 15 epochs take it to 0.129. The loss of a single batch can jump up now and then, because 32 rows are a small sample. The trend over the epochs counts. If it rises, the learning rate is often too high.
 
-## Concept: Reading Training Curves
+## Security angle: the loop believes the labels
 
-A healthy run shows two curves climbing together, `accuracy` (on training data) and `val_accuracy` (on the validation portion), both rising sharply at first and then flattening as the model runs out of new things to learn. These are the numbers of the 100-epoch run in the lab. Your own numbers can differ a little: another TensorFlow version or processor changes the last digits.
+The loop has no idea what an attack is. It pulls the weights towards the labels, whether these are right or not. The lab contains 5% of rows with a random label for this reason, because real alert histories contain mistakes too.
 
-<div class="lecture-visual">
-  <img src="/static/lecture_assets/nn_training_curves.png" alt="Two side-by-side line charts showing 100 epochs of training history. Left panel 'Loss: train keeps falling, val turns upward': the cyan train loss falls from about 0.45 to about 0.03, the red val loss reaches its lowest point at epoch 8, marked by a green dashed line, and then climbs to about 0.32. Right panel 'Accuracy: train climbs, val stays at about 0.93': cyan train accuracy reaches about 0.99 while red val accuracy stays flat after the first epochs.">
-  <div class="vis-caption">Real <code>model.fit()</code> output for the lab dataset. Validation accuracy hardly moves after the first epochs, so the loss tells the story: the lowest validation loss comes at about epoch 8, and after that it climbs while the training loss keeps falling.</div>
-</div>
+An attacker who can influence the labels or the data steers the weights. This is data poisoning: traffic that is slowly raised until it counts as normal, or false reports that mark malware as clean. So ask where the training data comes from, who labels it and who can change it. A detector that retrains on live traffic needs this answer most.
 
-| Epoch range | `accuracy`             | `val_accuracy`         | `loss`                | `val_loss`                 | What it means                                                     |
-|:------------|:-----------------------|:-----------------------|:----------------------|:---------------------------|:------------------------------------------------------------------|
-| 1 to 5      | 0.865 to 0.938         | 0.869 to 0.919         | 0.446 to 0.206        | 0.372 to 0.243             | **rapid learning**: picking up obvious patterns                   |
-| 5 to 20     | rises slowly to 0.961  | plateaus at about 0.93 | falls to 0.128        | flat, lowest 0.239 at 8    | **fine-tuning**: little left to gain                              |
-| 20 to 100   | creeps up to 0.990     | stays at about 0.93    | falls to 0.032        | climbs to 0.321            | **overfitting**: training on noise specific to the train set      |
-
-The single most important signal: when `val_loss` starts **rising** while `loss` keeps **falling**, stop. The model has begun memorising the training data.
-
----
-
-## Concept: validation_split vs Test Set
-
-`validation_split=0.2` reserves the **last 20% of your training data** for validation.
-
-<div class="lecture-visual">
-  <img src="/static/lecture_assets/nn_validation_split.png" alt="Horizontal stacked bar chart of 2000 samples split into three coloured segments. Cyan 'Training portion (1280)' on the left labelled 'weights actually update here'. Orange 'Validation (320)' in the middle labelled 'per-epoch monitoring (no updates)'. Red 'Test (400)' on the right labelled 'sealed until the very end'. A grey bracket above the first two segments marks 'X_train (1600 — fed to model.fit)' and a separate bracket above the third segment marks 'X_test (untouched)'.">
-  <div class="vis-caption">Where <code>validation_split=0.2</code> carves the data inside <code>model.fit()</code>. The training portion is the only part where weights change; the validation portion is monitored each epoch; the test set is sealed until Exercise 4.</div>
-</div>
-
-| Subset             | Size                    | Source                             | What it is used for                                               |
-|:-------------------|:------------------------|:-----------------------------------|:------------------------------------------------------------------|
-| Training portion   | 1280 (80% of `X_train`) | `X_train`, first 80%               | gradient updates — weights actually change here                   |
-| Validation portion | 320 (20% of `X_train`)  | `X_train`, last 20%                | per-epoch monitoring — no weight updates                          |
-| Test set           | 400                     | `X_test`, never touched by `fit()` | held back until **after** all training, used for the final report |
-
-Never use `X_test` inside the training loop. The test set evaluates how well the trained model generalises to truly unseen data.
-
----
-
-## What Each Task Asks You to Do
-
-### Task 1: Train for 20 Epochs
-
-Call `model.fit()` with `validation_split=0.2`, `epochs=20`, `batch_size=32`. Store the returned object in `history`. Watch the per-epoch output to see loss decreasing.
-
-### Task 2: Extract Final Accuracy
-
-Access `history.history['accuracy'][-1]` and `history.history['val_accuracy'][-1]`. Print both and compute the gap. As a rule of thumb, a gap below 0.02 means the model is not significantly overfitting. The lab prints 0.033: overfitting has started, but it is still mild.
-
-### Task 3: Plot Training Curves
-
-Create side-by-side plots for loss and accuracy, both showing train vs validation. For a healthy model they track each other closely. Here they start to part after about epoch 5.
-
-### Task 4 (BONUS) — Train Longer and Find the Peak
-
-Train the same architecture for 100 epochs. Use `np.argmax()` on `val_accuracy` to find which epoch had the best validation accuracy. Compare that to the final epoch accuracy, then do the same with `np.argmin()` on `val_loss`. The loss shows the cost of overtraining much more clearly than the accuracy does.
-
----
-
-## Common Mistakes
-
-- **Not storing the return value of model.fit()**: `model.fit(...)` without assignment — you lose the history and can't plot curves.
-- **Printing from `history.history` before training**: `history` doesn't exist until after `model.fit()` completes.
-- **Confusing validation_split with the test set**: The validation portion of X_train and X_test are different things. Never evaluate on X_test until the very end.
-- **Plotting loss on wrong axis**: Loss and accuracy have different scales. Always put them on separate subplots.
-
----
-
-## Where next
-
-- **Do the lab:** [Lab 3: Compile and Train](handson.md)
-- **Solution script:** [solution_compile_and_train.py](solution_compile_and_train.py)
-- **Next exercise:** [Evaluate and Improve](../4_evaluate_and_improve/lecture.md)
-- **Lesson index:** [Lesson 3.1: Your First Neural Network in Keras](../README.md)
+> **Takeaway:** Training is a loop of predict, measure and correct. The network becomes as good as the labels it is corrected with.

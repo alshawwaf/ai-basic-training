@@ -1,102 +1,95 @@
 {% extends "lesson_base.html" %}
 {% block content %}
-<div class="card step6-compact">
-    <p class="step6-intro">Pick a digit and drag the slider to remove its samples. Watch the imbalance ratio grow — and watch the lazy-model warning appear.</p>
-
-    <div class="controls">
-        <label>Target class:
-            <select id="sel-class" onchange="updateBalance()">
-                {% for d in range(10) %}<option value="{{ d }}" {{ 'selected' if d == 5 }}>Digit {{ d }}</option>{% endfor %}
-            </select>
-        </label>
-        <div class="slider-group">
-            <label>Remove %</label>
-            <input type="range" id="remove-pct" min="0" max="95" step="5" value="0"
-                   oninput="updateBalance()">
+{% include "s1_01/_digits_css.html" %}
+<style>
+.hay svg { display: block; width: 100%; height: auto; }
+.hay .rest { fill: color-mix(in srgb, var(--text) 24%, transparent); }
+.hay .rare { fill: var(--stage-accent); stroke: var(--bg-card); stroke-width: 1; }
+.cb { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 24px 36px; align-items: center; }
+.cb-bars { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); grid-template-rows: repeat(2, auto); gap: 4px 28px; }
+.cb-bars .lk-bar { grid-template-columns: auto minmax(0, 1fr) 34px; gap: 12px; }
+.cb .lk-stat { padding: 14px 16px; }
+.cb-bars .lk-bar:not(.is-here) > i::before { background: color-mix(in srgb, var(--text) 38%, transparent); }
+.cb-bars .is-here { font-weight: 650; }
+@media (max-width: 1200px) { .cb { grid-template-columns: minmax(0, 1fr); } .cb-bars { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 700px) { .cb #ratio-tile { grid-column: 1 / -1; } }
+</style>
+<div class="card lk">
+    <h3>Turn one digit into a rare event</h3>
+    <p>Every mark is one image of the dataset. The coloured ones are the digit you choose. Remove more and more of them, and it becomes as rare as an attack among normal connections.</p>
+    <div class="lk-controls">
+        <div class="lk-seg" id="sel-class" role="group" aria-label="Digit that becomes rare">{% for d in range(10) %}<button type="button" data-v="{{ d }}" aria-pressed="{{ 'true' if d == 5 else 'false' }}">{{ d }}</button>{% endfor %}</div>
+        <label class="lk-ctl"><span>Remove this share</span><output id="pct-val">0%</output><input type="range" id="remove-pct" min="0" max="95" step="5" value="0"></label>
+    </div>
+    <div class="cb">
+        <div class="hay" id="hay"></div>
+        <div class="dg-side">
+            <div class="lk-result" id="balance-info" role="status" style="--room:150px"></div>
+            <div class="lk-stats">
+                <div class="lk-stat" id="ratio-tile"><span class="lk-label">Imbalance</span><b id="ratio"></b><span>largest class to smallest</span></div>
+                <div class="lk-stat"><span class="lk-label">To learn from</span><b id="learn"></b><span id="learn-of"></span></div>
+                <div class="lk-stat"><span class="lk-label">To test with</span><b id="test"></b><span id="test-of"></span></div>
+            </div>
         </div>
-        <div class="slider-value" id="pct-val">0%</div>
     </div>
+</div>
 
-    <!-- Preset scenario buttons -->
-    <div class="btn-group">
-        <button class="btn btn-sm" onclick="setScenario(5, 0)">Balanced</button>
-        <button class="btn btn-sm" onclick="setScenario(5, 50)">Mild imbalance</button>
-        <button class="btn btn-sm" onclick="setScenario(5, 85)">Strong imbalance</button>
-        <button class="btn btn-sm" onclick="setScenario(5, 95)">Extreme (needle in haystack)</button>
-    </div>
-
-    <div id="balance-bars"></div>
-
-    <div class="info-box blue" id="balance-info"></div>
-    <div class="info-box red hidden" id="balance-warn"></div>
+<div class="card lk">
+    <h3>Images of each digit</h3>
+    <div class="cb-bars" id="balance-bars"></div>
 </div>
 {% endblock %}
 
 {% block security %}
-<div class="security-callout">
-    <strong>Cybersecurity tie-in:</strong> In real-world security data, attacks are the rare class.
-    Suppose 99.9% of traffic is normal. A model that says "normal" every time gets 99.9% accuracy — but
-    catches zero attacks. This is why class balance matters.
-</div>
+<div class="lk-note lk-sec"><i></i><b>Security angle</b><p>Ask a customer how many confirmed incidents of one kind they have on file. With nine cases a model sees nine variants, and the tenth looks new to it. The number of rare examples matters more than the number of log lines.</p></div>
 {% endblock %}
 
 {% block scripts %}
+{% include "s1_01/_digits_js.html" %}
 <script>
-    const origCounts = {{ class_counts | tojson }};
-    const maxOrig = Math.max(...origCounts);
+    const origCounts = {{ class_counts | tojson }}, maxOrig = Math.max(...origCounts);
+    let cls = 5;
 
-    function setScenario(cls, pct) {
-        document.getElementById('sel-class').value = cls;
-        document.getElementById('remove-pct').value = pct;
-        updateBalance();
+    // One place for each image, mixed once with a fixed start value, so the marks do not jump
+    const places = origCounts.flatMap((n, d) => Array(n).fill(d));
+    let seed = 7;
+    for (let i = places.length - 1; i > 0; i--) {
+        seed = (seed * 16807) % 2147483647;
+        const j = seed % (i + 1);
+        [places[i], places[j]] = [places[j], places[i]];
     }
 
     function updateBalance() {
-        const cls = +document.getElementById('sel-class').value;
-        const pct = +document.getElementById('remove-pct').value;
-        document.getElementById('pct-val').textContent = pct + '%';
+        const pct = +$('remove-pct').value, counts = [...origCounts];
+        // Rounded down, as for the models of the step Accuracy Trap, so both pages show the same counts
+        counts[cls] = Math.max(1, Math.floor(origCounts[cls] * (1 - pct / 100)));
+        const n = counts[cls], all = counts.reduce((a, b) => a + b, 0), ratio = Math.max(...counts) / Math.min(...counts), test = Math.max(1, Math.round(n * 0.3));
+        $('pct-val').textContent = pct + '%';
 
-        const counts = [...origCounts];
-        counts[cls] = Math.max(1, Math.round(origCounts[cls] * (1 - pct / 100)));
-
-        const majority = Math.max(...counts);
-        const minority = Math.min(...counts);
-        const ratio = majority / minority;
-        // Accuracy of a detector for this digit that always answers "no"
-        const naiveAcc = 1 - counts[cls] / counts.reduce((a, b) => a + b, 0);
-
-        // Render bars
-        const barsEl = document.getElementById('balance-bars');
-        barsEl.innerHTML = '';
-        counts.forEach((count, d) => {
-            const pctW = (count / maxOrig * 100).toFixed(0);
-            const color = d === cls ? 'red' : 'blue';
-            barsEl.innerHTML += `
-                <div class="bar-row">
-                    <div class="bar-label">Digit ${d}</div>
-                    <div class="bar-track">
-                        <div class="bar-fill ${color}" style="width:${pctW}%"></div>
-                    </div>
-                    <div class="bar-count">${count}</div>
-                </div>`;
+        let rest = '', rare = '', left = n;
+        places.forEach((d, i) => {
+            const x = (i % 60) * 11 + 6, y = Math.floor(i / 60) * 11 + 6;
+            if (d !== cls) rest += `M${x - 2.5} ${y - 2.5}h5v5h-5z`;
+            else if (left-- > 0) rare += `M${x} ${y - 6}l6 6-6 6-6-6z`;
         });
+        $('hay').innerHTML = `<svg viewBox="0 0 660 336" role="img" aria-label="${n} marks for the digit ${cls} among ${all - n} others"><path class="rest" d="${rest}"/><path class="rare" d="${rare}"/></svg>`;
+        $('balance-bars').innerHTML = counts.map((c, d) => `<div class="lk-bar${d === cls ? ' is-here' : ''}"><span>Digit ${d}</span><i style="--v:${(c / maxOrig * 100).toFixed(1)}%"></i><output>${c}</output></div>`).join('');
 
-        document.getElementById('balance-info').innerHTML =
-            `Imbalance ratio: <strong>${ratio.toFixed(1)}:1</strong>` +
-            (ratio > 10 ? ` — that's severe!` : '');
+        const level = ratio <= 3 ? 'good' : ratio < 10 ? 'warn' : 'bad';
+        $('ratio').innerHTML = `${ratio.toFixed(ratio < 2 ? 2 : 1)}<small>to 1</small>`;
+        $('ratio-tile').className = 'lk-stat is-' + level;
+        $('learn').textContent = n - test;
+        $('learn-of').textContent = `images of ${aDigit(cls)}, with 70% for training`;
+        $('test').textContent = test;
+        $('test-of').textContent = `images of ${aDigit(cls)}, in the other 30%`;
 
-        const warnEl = document.getElementById('balance-warn');
-        if (ratio > 5) {
-            warnEl.innerHTML =
-                `A lazy detector that always says "not a ${cls}" gets <strong>${(naiveAcc * 100).toFixed(1)}%</strong> accuracy — while catching <strong>0%</strong> of digit ${cls}.`;
-            warnEl.classList.remove('hidden');
-            if (ratio > 20) warnEl.classList.add('pulse');
-            else warnEl.classList.remove('pulse');
-        } else {
-            warnEl.classList.add('hidden');
-        }
+        const lazy = ((1 - n / all) * 100).toFixed(1);
+        const jump = test <= 4 ? `With ${test} test image${test > 1 ? 's' : ''}, the share you find can only be ${Array.from({ length: test + 1 }, (_, k) => Math.round(k / test * 100) + '%').join(', ').replace(/, (\S+)$/, ' or $1')}.` : `Each missed test image costs ${(100 / test).toFixed(0)} points of the share you find.`;
+        setResult('balance-info', level, '', ratio <= 3 ? 'Balanced enough' : ratio < 10 ? 'Keep an eye on it' : 'Plan for it',
+            `${jump} A detector that always answers "not ${aDigit(cls)}" would already be right for ${lazy}% of all images.`);
     }
-
+    onChoice('sel-class', v => { cls = +v; updateBalance(); });
+    $('remove-pct').addEventListener('input', updateBalance);
     updateBalance();
 </script>
 {% endblock %}

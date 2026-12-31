@@ -1,29 +1,44 @@
-{# The animation player of lesson 6.1. One per step page.
+{# The animation player of lesson 5.1. One per step page.
    tm_player(title, intro, label) draws the card; tm_scripts(stages) loads the animation and starts it.
-   stages: the stages of the token machine this step shows, counted from 0. #}
+   stages: the scenes of the token machine this step shows, counted from 0 (the code calls a scene a stage).
+   The controls stand above the picture, and the picture is no taller than the lesson area leaves, so both fit on one screen. #}
 
 {% macro tm_player(title, intro, label) %}
 <link rel="stylesheet" href="/static/lecture_assets/stage6.css">
+<style>
+.s601-bar { align-items: center; gap: 10px 16px; padding: 10px 14px; }
+.s601-bar .lk-ctl { display: flex; align-items: center; gap: 14px; flex: 1 1 240px; max-width: none; }
+.s601-bar .lk-ctl input { flex: 1 1 0; min-width: 0; }
+.s601-bar .lk-ctl output { min-width: 104px; font: 500 14px/1.3 var(--font-ui); letter-spacing: 0; text-align: right; white-space: nowrap; color: var(--text-dim); }
+.s601-bar .lk-seg[hidden] { display: none; }
+.s601-film canvas { cursor: pointer; }
+.s601-cap { min-height: 4.5em; margin: 10px 0 0; font-size: 15px; line-height: 1.5; color: var(--text); }
+.s601-cap[hidden] { display: none; }
+@media (min-width: 901px) {
+    /* 490px: the bars, the banner and the tab row of the page, and the control row above the picture */
+    .s601-film { grid-template-columns: minmax(0, min(62%, max(480px, (100dvh - 490px) * 16 / 9))) minmax(0, 1fr); gap: 20px; }
+}
+</style>
 <div class="card" id="s601Player">
     <h3>{{ title }}</h3>
     <p>{{ intro }}</p>
-    <div class="s6k-split">
+    <div class="lk-controls s601-bar s6k-gap">
+        <button type="button" class="btn btn-primary" data-tm="play">Play</button>
+        <button type="button" class="btn" data-tm="restart">From the start</button>
+        <label class="lk-ctl"><input type="range" data-tm="seek" value="0" aria-label="Position in the animation, in seconds"><output data-tm="time" aria-live="off"></output></label>
+        <div class="lk-seg" data-tm="tabs" role="group" aria-label="Scene shown"></div>
+    </div>
+    <div class="s6k-split s601-film s6k-gap">
         <div>
             <div class="s6k-screen"><canvas width="1280" height="720" role="img" aria-label="{{ label }}"></canvas></div>
-            <div class="s6k-row s6k-gap">
-                <button type="button" class="btn btn-primary" data-tm="play">Play</button>
-                <button type="button" class="btn" data-tm="restart">From the start</button>
-                <span class="s6k-note" data-tm="time" aria-live="off"></span>
-            </div>
-            <input type="range" class="s6k-range s6k-gap" data-tm="seek" value="0" aria-label="Position in the animation, in seconds">
-            <div class="btn-group s6k-row s6k-gap" data-tm="tabs" role="group" aria-label="Stage shown"></div>
+            <p class="s601-cap" data-tm="cap" hidden></p>
         </div>
         <div>
             <div class="s6k-kicker">What to watch</div>
             <div class="s6k-cues s6k-gap" data-tm="cues"></div>
         </div>
     </div>
-    <p class="s6k-src">The animation has no sound. Select a line on the right to jump to that moment, or drag the slider. The picture keeps its own colours in the dark and in the light theme.</p>
+    <p class="lk-src s6k-gap">The animation has no sound. Select a line under "What to watch" to jump to that moment, or drag the slider.</p>
 </div>
 {% endmacro %}
 

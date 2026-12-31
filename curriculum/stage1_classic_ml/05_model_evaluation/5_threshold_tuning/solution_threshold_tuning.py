@@ -1,7 +1,6 @@
 import sys
 import numpy as np
 import pandas as pd
-import matplotlib.pyplot as plt
 from sklearn.linear_model import LogisticRegression
 from sklearn.model_selection import train_test_split
 from sklearn.preprocessing import StandardScaler
@@ -114,8 +113,6 @@ if scenario_b_thresh is None:
 print("\n" + "=" * 60)
 print("TASK 4 (BONUS) — Stakeholder report")
 print("=" * 60)
-print("\n--- Exercise 5 complete. Lesson 1.5 workshop done! ---")
-print("--- Stage 1 complete! Next: stage2_intermediate/ ---")
 # Translate metrics into real-world SOC numbers: analyst time, missed attacks, false alarms
 daily_attacks = 500    # 5% of 10,000
 mins_per_alert = 5

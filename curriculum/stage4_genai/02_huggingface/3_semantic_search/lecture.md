@@ -1,117 +1,61 @@
-# Semantic Search over a Security Knowledge Base
+# Semantic Search
 
-> **How to use this page:** Read this page first, then open the [lab](handson.md). The finished script is [solution_semantic_search.py](solution_semantic_search.py).
+An analyst types "how to stop credential theft" into the knowledge base. The right article explains Mimikatz, "plaintext passwords and NTLM hashes", and never uses the word "theft". Keyword search returns nothing. **Semantic search** compares meanings instead of strings, and it puts that article first.
 
----
+## Do the slow work once
 
-## What you will learn
-
-- How to build a minimal semantic search engine from scratch
-- How to pre-compute and store embeddings for a document corpus
-- How to rank results by cosine similarity
-- When to use keyword search instead
-- Why this is the retrieval half of a RAG pipeline
-
----
-
-## Concept: The two-phase architecture
-
-**Phase 1 — Indexing (done once, offline):**
-
-```text
-documents → encode → embedding matrix (N × 384)
-```
-
-**Phase 2 — Query (done at search time):**
-
-```text
-query string → encode → query vector (1 × 384)
-             ↓
-cosine_similarity(query_vector, embedding_matrix)
-             ↓
-top-k scores → return ranked documents
-```
-
-Phase 2 is fast because document embeddings were computed in Phase 1. Only the query needs encoding at runtime.
-
-**Semantic search — two-phase architecture**
-
-| Phase           | When it runs                    | Input                            | Operation                                                          | Output                                                                 |
-|:----------------|:--------------------------------|:---------------------------------|:-------------------------------------------------------------------|:-----------------------------------------------------------------------|
-| **1. Indexing** | offline, once per corpus update | `Doc 1 … Doc N`                  | `model.encode(docs)`                                               | Embedding matrix `(N, 384)`, kept in memory in the lab                 |
-| **2. Query**    | real-time, every search         | `"how to stop credential theft"` | `model.encode(query)` → `cosine_similarity(q, matrix)` → `argsort` | top-k documents with scores: `mimikatz (0.4074)`, `phishing (0.1931)`  |
-
-Phase 1 is the expensive step (encode every document once). Phase 2 only encodes the *query* and runs a single matrix-vector cosine similarity, so it stays fast even with thousands of documents. In a test, comparing one query with 10,000 vectors took 0.04 to 0.1 seconds on a CPU.
+A semantic search engine works in two phases. In the first, the model encodes every document and keeps the vectors. This collection of vectors is the **index**. In the second, it encodes only the question and compares it with the index. The picture shows both:
 
 <div class="lecture-visual">
-  <img src="/static/lecture_assets/gn_search_two_phase.png" alt="A two-row pipeline diagram. Top row labelled 'PHASE 1 — Indexing (offline, once per corpus update)' shows three boxes: 'Doc 1 ... Doc N' → 'model.encode(docs)' → 'Embedding matrix (N, 384) on disk'. Bottom row labelled 'PHASE 2 — Query (real-time, every search)' shows four boxes: '&quot;how to stop credential theft&quot;' → 'encode(query) (1, 384)' → 'cosine vs index' → 'top-k results'. Caption at the bottom notes 'phase 1 is the slow step — phase 2 only encodes the query'.">
-  <div class="vis-caption">The two phases in one picture. Phase 1 happens once. A real system saves the result on disk, the lab keeps it in memory. Phase 2 runs every time a user searches and is fast, because all document vectors are already there.</div>
+  <img src="/static/lecture_assets/gn_search_two_phase.png" alt="Two rows. Phase 1, indexing, runs once: documents go through model.encode and become an embedding matrix with N rows of 384 numbers. Phase 2, query, runs at every search: the question is encoded, compared with the matrix by cosine similarity, and the best results come back.">
+  <div class="vis-caption">Phase 1 runs once for each version of the documents, phase 2 at every search. A real system saves the matrix on disk; the lab keeps it in memory.</div>
 </div>
 
----
-
-## Concept: Semantic search and keyword search
-
-Here is the same query against the six documents of the lab:
-
-<div class="lecture-visual">
-  <img src="/static/lecture_assets/gn_keyword_vs_semantic.png" alt="Two side-by-side panels under the query 'how to stop credential theft'. Left red-bordered panel 'Keyword search': the text must contain 'credential' and 'theft', result 0 of 6 documents, because the Mimikatz text says 'plaintext passwords and NTLM hashes' and never 'theft'. Right green-bordered panel 'Semantic search': 1. Mimikatz Credential Theft 0.4074, 2. Phishing Email Analysis 0.1931, 3. Lateral Movement Detection 0.1570. A note says that places 2 and 3 do not answer the question, and that semantic search always returns something.">
-  <div class="vis-caption">Real results for the six documents of the lab. Keyword search finds nothing, because no document text has both words. Semantic search puts the right document first.</div>
-</div>
-
-The Mimikatz text talks about "plaintext passwords and NTLM hashes" and never uses the word "theft". Semantic search still puts it first, because it compares meaning. Keyword search compares strings.
-
-Now the other way round. Take 20 lines such as "CVE-2021-44228: remote code execution in Apache Log4j", each about a different vulnerability. The query is only the number, for example "CVE-2021-44228":
-
-| Search   | Right line in first place |
-|:---------|:--------------------------|
-| Keyword  | 20 of 20                  |
-| Semantic | 3 of 20                   |
-
-A number says very little to a model that was trained on the meaning of sentences. Semantic search put the Log4j line in place 11.
-
-**Keyword vs semantic search: which one for what**
-
-|                  | Keyword search                                      | Semantic search                                                              |
-|:-----------------|:----------------------------------------------------|:-----------------------------------------------------------------------------|
-| **It matches**   | the exact string                                    | the topic of the sentence                                                    |
-| **Good for**     | CVE numbers, IP addresses, hashes, host names       | questions in your own words                                                  |
-| **Failure mode** | misses text that says the same thing in other words | returns something even when nothing fits; the right document can be far down  |
-
----
-
-## Concept: Knowledge base structure
+The comparison itself is quick. In a test for this lesson, one question against 10,000 vectors took about 0.06 seconds on a CPU. The search itself fits into three lines:
 
 ```python
-KB = [
-    {"id": "log4shell", "title": "CVE-2021-44228 Log4Shell", "text": "..."},
-    {"id": "mimikatz", "title": "Mimikatz Credential Theft", "text": "..."},
-]
+query_vector = model.encode([query])                        # (1, 384)
+scores = cosine_similarity(query_vector, doc_vectors)[0]    # one per document
+best = np.argsort(scores)[::-1][:3]                         # the three highest
 ```
 
-The `text` field is what gets encoded. `title` and `id` are metadata returned with results but not used for matching.
+## Meaning and exact strings need different tools
 
----
+Here is the question from the start, asked in both ways against the six documents of the lab. Compare what each side finds:
 
-## What each task asks you to do
+<div class="lecture-visual">
+  <img src="/static/lecture_assets/gn_keyword_vs_semantic.png" alt="Two panels for the question how to stop credential theft. Keyword search finds 0 of 6 documents, because no text contains both words. Semantic search returns Mimikatz Credential Theft with 0.4074, Phishing Email Analysis with 0.1931 and Lateral Movement Detection with 0.1570.">
+  <div class="vis-caption">Real results for the six documents of the lab. Semantic search puts the right document first, but places 2 and 3 do not answer the question.</div>
+</div>
 
-### Task 1: Index the knowledge base
+Now the other way round. Take 20 lines such as "CVE-2021-44228: remote code execution in Apache Log4j" and search for the number alone. Keyword search puts the right line first 20 times out of 20. We tested this with three different lists, and semantic search got 1, 2 or 3 of the 20 right. A number says very little to a model that learned from sentences.
 
-Encode all 6 document `text` fields. Print confirmation with embedding shape.
+| | Keyword search | Semantic search |
+|:--|:--|:--|
+| Compares | strings | topics |
+| Good for | CVE numbers, IP addresses, hashes, host names | questions in your own words |
+| Typical failure | misses the same thing said differently | returns something even when nothing fits |
 
-### Task 2: Implement the search function
+Many products run both and merge the two lists. This is called **hybrid search**.
 
-Write `search(query, top_k=3, min_score=0.0)` → list of `(score, doc)` tuples. Sort by score descending.
+## A search always answers
 
-### Task 3: Run 3 queries
+Semantic search ranks what it has. Ask the lab's knowledge base for "best pizza restaurants nearby" and it still returns a best match, the article on network segmentation, with a score of 0.11. You need a **minimum score**, below which the search says "nothing found".
 
-Test with 3 security questions. Print ranked results with scores. Check whether the right document is first, and by how much.
+Which number? For this lesson we asked 18 questions that the six documents answer and 8 that they do not. The right document came first for 17 of the 18.
 
-### Task 4: Use threshold filtering (bonus)
+| Minimum score | Right documents kept | Off-topic questions answered |
+|:--|--:|--:|
+| 0.1 | 17 of 18 | 4 of 8 |
+| 0.2 | 17 of 18 | 0 of 8 |
+| 0.4 | 9 of 18 | 0 of 8 |
 
-Call `search()` with `min_score` set to 0.4 and then to 0.2. See which questions still get an answer, and whether the stricter threshold hides a right one.
+Here 0.2 works well and 0.4 hides half of the good answers. With another model or other documents the best number changes, so test it with questions whose answers you know.
 
-**Next step**
+What you encode matters as much. The ransomware playbook never says "ransomware" in its text, only in its title. The question "what should I do when ransomware hits?" scores 0.23 against the text alone and 0.62 against title and text together.
 
-- Do the [lab](handson.md)
-- Back to the [lesson index](../README.md)
+> **Security angle:** The search itself knows nothing about access rights. If HR files and runbooks share one index, a question in plain words can bring up a passage that the person may not open. Ask the customer whether the search checks permissions for each result. Ask also who can add documents, because a planted text that fits a common question can rank high.
+
+<!-- keeps the two boxes apart -->
+
+> **Takeaway:** Semantic search encodes the documents once and compares every question with them by meaning. Keep keyword search for exact strings, and set a minimum score so that the system can say "nothing found".

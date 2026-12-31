@@ -1,18 +1,10 @@
-# Lab — Exercise 2: Embeddings: Tokens as Vectors
+# Lab: Embeddings
 
-> **How to use this page:** Read the [lecture](lecture.md) first. Then follow each step in order and write the code into your script file as you go. By the final step you have a complete, runnable Python script.
+You build the table that gives each of the 20 tokens its own row of four numbers, and you look up single words in it. The script needs NumPy. The lab of the next step, Comparing Embeddings, continues with the same file.
 
----
+## Step 1: Create the script and the vocabulary
 
-## Step 1: Create your script file
-
-Create a new file called `02_embeddings.py` in this folder.
-
----
-
-## Step 2: Add the imports and vocabulary
-
-NumPy provides the array and linear algebra operations needed for this exercise. The vocabulary from Exercise 1 is reproduced here so the file runs standalone.
+Create a file called `02_embeddings.py`. The vocabulary is the one from the tokenisation lab. It is repeated here, so that this script runs on its own:
 
 ```python
 import numpy as np
@@ -25,13 +17,9 @@ vocab = {
 }
 ```
 
----
+## Step 2: Build the table
 
-## Step 3: Build the embedding matrix
-
-Each row in this 20×4 matrix is the embedding vector for one token. The values are hand-crafted for this lab: threat words (malicious, suspicious, attack) cluster together, network words (network, traffic, port, firewall) form a second cluster, and benign/normal point away from the threat words. The four columns stand roughly for threat level, network, allowed or blocked, and detection. In a real model a single number has no such clear meaning.
-
-Add this to your file:
+Each row belongs to the token with that ID: row 6 is "malicious". The four columns stand roughly for threat, network, action (above zero for allowed, below zero for blocked) and detection.
 
 ```python
 embeddings = np.array([
@@ -60,17 +48,17 @@ embeddings = np.array([
 print("Embedding matrix shape:", embeddings.shape)
 ```
 
-Run your file. You should see:
-
 ```text
 Embedding matrix shape: (20, 4)
 ```
 
----
+The shape must be `(20, 4)`: one row for each token, four numbers in each row. If you see `(20,)` or an error about the shape, one row has a number too few or a comma is missing.
 
-## Step 4: Look up embeddings for individual words
+> **Note:** The values are written by hand. A real model learns its table during training, has thousands of columns, and none of them has a name.
 
-The `get_embedding` function converts a word to its ID and returns the corresponding row of the embedding matrix.
+## Step 3: Look up words
+
+`get_embedding` turns the word into its ID and then takes that row. It is all that the first layer of an LLM does. An unknown word gets row 0, which holds only zeros.
 
 ```python
 def get_embedding(word):
@@ -83,8 +71,6 @@ for word in ["malicious", "benign", "attack"]:
     print(f"  {word:<10}: {vec}")
 ```
 
-Output:
-
 ```text
 Word embeddings:
   malicious : [ 0.9   0.25 -0.5   0.65]
@@ -92,96 +78,10 @@ Word embeddings:
   attack    : [ 0.95  0.4  -0.3   0.5 ]
 ```
 
----
+Compare the rows by eye. "malicious" and "attack" have the same signs and similar sizes. "benign" is negative where "malicious" is positive, and the reverse, except in the network column.
 
-## Step 5: Compute cosine similarity
+## Check your work
 
-Cosine similarity measures the angle between two vectors: +1 means identical direction (same meaning), -1 means opposite, 0 means unrelated. Threat words should score near +1 with each other and clearly below 0 with benign/normal words. The tiny `1e-8` prevents a division by zero for `<UNK>`, whose vector is all zeros.
+Your file now does tasks 1 and 2 of the finished script, which also prints a heading above each task.
 
-```python
-def cosine_sim(a, b):
-    return np.dot(a, b) / (np.linalg.norm(a) * np.linalg.norm(b) + 1e-8)
-
-pairs = [
-    ("malicious", "suspicious"),
-    ("malicious", "benign"),
-    ("firewall", "traffic"),
-    ("the", "attack"),
-]
-
-print("\nCosine similarities:")
-for w1, w2 in pairs:
-    score = cosine_sim(get_embedding(w1), get_embedding(w2))
-    print(f"  {w1:<10} vs {w2:<10} : {score:.4f}")
-```
-
-Run your file. You should see:
-
-```text
-Cosine similarities:
-  malicious  vs suspicious : 0.9946
-  malicious  vs benign     : -0.9080
-  firewall   vs traffic    : 0.9308
-  the        vs attack     : -0.2082
-```
-
-The two pairs that belong together score above 0.9 and the opposites score -0.91. "the" and "attack" have nothing to do with each other, so their score is much closer to 0.
-
----
-
-## Step 6: Find most similar words (bonus)
-
-This function computes cosine similarity between a query word and every word in the vocabulary, then returns the top N matches. Special tokens and the query itself are excluded.
-
-```python
-def most_similar(query_word, top_n=5):
-    query_vec = get_embedding(query_word)
-    scores = []
-    for word, id_ in vocab.items():
-        if word in (query_word, "<UNK>", "<EOS>"):
-            continue
-        score = cosine_sim(query_vec, embeddings[id_])
-        scores.append((word, score))
-    scores.sort(key=lambda x: x[1], reverse=True)
-    return scores[:top_n]
-
-for query in ["attack", "network"]:
-    print(f"\nTop 5 words most similar to '{query}':")
-    for rank, (word, score) in enumerate(most_similar(query), 1):
-        print(f"  {rank}. {word:<12} {score:.4f}")
-
-print("\n--- Exercise 2 complete. Next: Exercise 3, attention ---")
-```
-
-Output:
-
-```text
-Top 5 words most similar to 'attack':
-  1. suspicious   0.9758
-  2. malicious    0.9714
-  3. alert        0.8165
-  4. endpoint     0.7685
-  5. detected     0.6920
-
-Top 5 words most similar to 'network':
-  1. traffic      0.9993
-  2. connection   0.9884
-  3. port         0.9642
-  4. firewall     0.9334
-  5. endpoint     0.8874
-
---- Exercise 2 complete. Next: Exercise 3, attention ---
-```
-
-The two lists show the two clusters. "attack" has the other two threat words on top and "network" has the network words on top. Only "endpoint" appears in both, because its vector lies between the clusters.
-
----
-
-## Your completed script
-
-At this point your file contains all the working code. If anything looks different, compare it with [solution_embeddings.py](solution_embeddings.py). The solution uses the same data and prints the same lines, with a heading above each task.
-
-**Next step**
-
-- [Exercise 3: Attention: Which Words Matter to Which](../3_attention/lecture.md)
-- Back to the [lesson index](../README.md)
+Before you go on, pick two words that you expect to be close, for example "port" and "traffic". Look at their rows in the table and judge how similar they are. In the next lab a formula gives you the score, and you can see how good your eye was.

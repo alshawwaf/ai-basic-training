@@ -1,4 +1,4 @@
-# Exercise 1 — Demonstrate Overfitting
+# Demonstrate Overfitting
 #
 # Shows how a model with too much capacity relative to the training
 # data memorises noise instead of learning real patterns. The signature
@@ -18,14 +18,15 @@ from sklearn.model_selection import train_test_split
 from sklearn.preprocessing import StandardScaler
 
 print("=" * 60)
-print("EXERCISE 1 — Demonstrate Overfitting")
+print("Demonstrate Overfitting")
 print("=" * 60)
 
 keras.utils.set_random_seed(42)                  # Python, NumPy and TensorFlow seeds
 tf.config.experimental.enable_op_determinism()   # same run, same numbers
 
 # ── Dataset setup ────────────────────────────────────────────────────────────────
-# Same data as Lesson 3.1: 2000 samples, 10 features, 10% attacks.
+# Same data as in the lesson First Neural Network in Keras: 2000 samples, 10 features,
+# 239 of them labelled as attacks (about 12%: 10% real ones plus wrong labels).
 # flip_y=0.05 gives 5% of the rows a random label. A big network can only
 # get those rows right by memorising them, which is what makes it overfit.
 X, y = make_classification(
@@ -108,7 +109,7 @@ print("Plot saved to lesson3_2_ex1_overfitting.png")
 # ── TASK 3 — Measure the Gap ────────────────────────────────────────────────────
 # Accuracy gap > 0.05 is significant. A loss gap has no such limit: what counts
 # is that it grows after the epoch with the lowest val_loss.
-# These numbers become your baseline to compare against in exercises 2-4.
+# These numbers become your baseline for the other labs of this lesson.
 print("\n" + "=" * 60)
 print("TASK 3 — Measure the Gap")
 print("=" * 60)
@@ -161,4 +162,4 @@ print(f"5-layer gap: accuracy {deep_gap:.4f}, loss {deep_loss_gap:.4f}")
 print(f"Lowest 3-layer val loss: {min(history.history['val_loss']):.4f} "
       f"at epoch {int(np.argmin(history.history['val_loss'])) + 1}")
 
-print("\n--- Exercise 1 complete. Move to ../2_add_dropout/solution_add_dropout.py ---")
+print("\nDone: you made a network overfit and measured the gap.")

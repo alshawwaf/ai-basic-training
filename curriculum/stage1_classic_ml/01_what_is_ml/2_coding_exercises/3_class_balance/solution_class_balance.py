@@ -1,5 +1,4 @@
 import sys
-import numpy as np
 import pandas as pd
 from sklearn.datasets import load_digits
 
@@ -43,7 +42,7 @@ print(f"Normal connections : {normal_count:4d}  ({normal_count/total*100:.1f}%)"
 print(f"Attack connections : {attack_count:4d}   ({attack_count/total*100:.1f}%)")
 print()
 print("A naive model (always predicts 'normal'):")
-print(f"  Accuracy       : {naive_accuracy*100:.1f}%   <- looks great!")
+print(f"  Accuracy       : {naive_accuracy*100:.1f}%   <- looks great")
 print(f"  Attacks caught :  {attack_recall*100:.1f}%   <- completely useless")
 print()
 print("This is why accuracy alone is a dangerous metric in security.")
@@ -60,4 +59,4 @@ for label, count in counts.items():
     bar = "█" * filled + "░" * (BAR_WIDTH - filled)
     print(f"{label} | {bar} ({count})")
 
-print("\n--- Class Balance & the Accuracy Trap — complete ---")
+print("\nDone: you counted the classes and saw what accuracy can hide.")

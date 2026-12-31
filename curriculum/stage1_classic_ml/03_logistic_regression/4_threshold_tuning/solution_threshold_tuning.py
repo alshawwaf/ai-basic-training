@@ -6,7 +6,7 @@ from sklearn.preprocessing import StandardScaler
 from sklearn.model_selection import train_test_split
 from sklearn.metrics import precision_score, recall_score, f1_score, precision_recall_curve
 
-# Reuse the same dataset, split, scaling, and model from exercise 3
+# Reuse the same dataset, split, scaling, and model as in the lab Train and Evaluate
 np.random.seed(42)
 n, half = 1000, 500
 def make_urls(n_legit, n_phish):
@@ -98,8 +98,6 @@ for thresh in np.arange(0.9, 0.0, -0.01):
 print("\n" + "=" * 60)
 print("TASK 4 (BONUS) — Precision-recall curve")
 print("=" * 60)
-print("\n--- Exercise 4 complete. Lesson 1.3 workshop done! ---")
-print("--- Next: stage1_classic_ml/04_decision_trees/ ---")
 # PR curve shows the precision/recall trade-off across all possible thresholds
 precision_vals, recall_vals, thresholds_pr = precision_recall_curve(y_test, probs)
 plt.figure(figsize=(8, 6))

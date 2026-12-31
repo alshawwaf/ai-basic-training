@@ -1,15 +1,17 @@
-# Facilitator Guide — Session 4.4: RAG (Retrieval-Augmented Generation)
+# Facilitator Guide — Session 4.4: Retrieval-Augmented Generation (RAG)
 
 > **Stage:** 4  |  **Week:** 12  |  **Lecture deck:** `Lecture-17-RAG.pptx`  |  **Total time:** 60 min
+>
+> **Steps of the lesson (4):** Vector Databases · Document Chunking · Retrieval · The Full RAG Pipeline
 
 ---
 
 ## Pre-Session Checklist
 
-- [ ] Reviewed the lecture slides and all 3 exercise guides
-- [ ] Run through the chunking exercise — confirmed all three strategies (fixed-size, overlap, sentence-boundary) produce sensible chunks from the Mimikatz sample document
-- [ ] Run through the retrieval exercise — confirmed that queries return relevant chunks from the security knowledge base, and that irrelevant queries rank low
-- [ ] Run through the full RAG pipeline exercise — confirmed the LLM generates an answer grounded in the retrieved context, citing specific details from the knowledge base
+- [ ] Reviewed the lecture slides and the 3 labs of the lesson
+- [ ] Run through the lab Document Chunking — confirmed all three strategies (fixed-size, overlap, sentence-boundary) produce sensible chunks from the Mimikatz sample document
+- [ ] Run through the lab Retrieval — confirmed that queries return relevant chunks from the security knowledge base, and that irrelevant queries rank low
+- [ ] Run through the lab The Full RAG Pipeline — confirmed the LLM generates an answer grounded in the retrieved context, citing specific details from the knowledge base
 - [ ] Prepared a whiteboard-ready diagram of the RAG pipeline: Question → Embed → Retrieve top-k chunks → Inject into prompt → LLM generates grounded answer
 
 ---
@@ -20,11 +22,11 @@
 |------|---------|----------|
 | 0:00 – 0:05 | Bridge from LLM APIs | "Last session, we called LLMs via API and got impressive results. But the model only knows what was in its training data. Ask it about your internal CVE database, your runbooks, your incident history — and it guesses. Today, we fix that." |
 | 0:05 – 0:15 | With vs without RAG | Show two examples side by side. Without RAG: ask the LLM about a specific internal threat (e.g., "What is our remediation procedure for Log4Shell?") — it gives a generic, possibly wrong answer. With RAG: the same question, but relevant document chunks are injected into the prompt — the answer can be specific and cite your own sources. Draw this on the whiteboard as two flows: direct question → answer from training data vs question → retrieve → grounded answer. |
-| 0:15 – 0:25 | The RAG pipeline | Walk through the four stages: (1) Chunk — split documents into digestible pieces; (2) Embed — convert each chunk into a vector using a sentence embedding model; (3) Retrieve — given a query, embed it and find the most similar chunks via cosine similarity; (4) Generate — pass the retrieved chunks as context to the LLM and ask it to answer based only on the provided information. Emphasise that participants already know steps 2 and 3 from the HuggingFace session. |
+| 0:15 – 0:25 | The RAG pipeline | Walk through the four stages: (1) Chunk — split documents into digestible pieces; (2) Embed — convert each chunk into a vector using a sentence embedding model; (3) Retrieve — given a query, embed it and find the most similar chunks via cosine similarity; (4) Generate — pass the retrieved chunks as context to the LLM and ask it to answer based only on the provided information. Emphasise that participants already know Embed and Retrieve from the HuggingFace session. What is new is the store: a vector database keeps the vectors and finds the nearest ones fast (the step Vector Databases). |
 | 0:25 – 0:30 | Chunking strategies | Explain why chunking matters: too large and the embedding loses specificity, too small and you lose context. The embedding model of this lesson also reads only 256 tokens, about 115 to 185 words of security text, and ignores the rest without a warning: about 100 words per chunk with 20 words of overlap is a good start. Walk through three strategies: fixed-size (simple, fast), overlapping windows (preserves context at boundaries), and sentence-boundary splitting (respects natural breaks). The exercise compares all three. |
-| 0:30 – 0:50 | Hands-on exercises | Participants work through Exercises 1-3: document chunking (three strategies on a Mimikatz article), retrieval (embedding and querying a security knowledge base), and the full RAG pipeline (chunk → embed → retrieve → generate). Circulate and help — the final exercise requires both a sentence-transformer model and an LLM API key. |
+| 0:30 – 0:50 | Hands-on exercises | Participants work through the three labs: Document Chunking (three strategies on a Mimikatz article), Retrieval (embedding and querying a security knowledge base), and The Full RAG Pipeline (chunk → embed → retrieve → generate). Circulate and help — the last lab requires both a sentence-transformer model and an LLM API key. |
 | 0:50 – 0:55 | Grounding and the capstone | Discuss grounding: RAG doesn't eliminate hallucination, but it lowers the risk by giving the model source material to draw from. The model can still misinterpret or over-generalise, so human review remains essential. Then preview the capstone: "The Stage 4 project ties everything together — you'll build a security assistant grounded in your own threat intel. This is the demo kit you can take into customer conversations." |
-| 0:55 – 1:00 | Wrap-up and reflection | This is the last lecture session of Stage 4. Acknowledge the journey: "In Stage 1, you didn't know what a feature vector was. Now you're building RAG pipelines. That's real, demonstrable expertise." Preview the capstone project and Stage 5 (Check Point AI security). |
+| 0:55 – 1:00 | Wrap-up and reflection | This is the last lecture session of Stage 4. Acknowledge the journey: "In Stage 1, you didn't know what a feature vector was. Now you're building RAG pipelines. That's real, demonstrable expertise." Preview the capstone project and Stage 5 (AI Factories): "You have built the assistant. Next you see where its answers are computed, what that costs, and how such a place is protected." |
 
 ---
 
@@ -59,9 +61,9 @@ A: Absolutely. The embedding step (chunking + cosine similarity search) already 
 
 ## Facilitator Notes
 
-- The chunking exercise (Exercise 1) is pure Python with no API key required. It's a good warm-up that builds intuition before the heavier exercises. Have participants compare the three chunking strategies on the same document and discuss which produces the most useful chunks for retrieval.
-- The retrieval exercise (Exercise 2) connects directly to the semantic search exercise from Session 4.2 (HuggingFace). Call back to that experience: "You've already done the hard part — embedding and cosine similarity. RAG retrieval is just semantic search with a purpose."
-- The full RAG pipeline exercise (Exercise 3) is the climax of Stage 4. It requires both a sentence-transformer model and an LLM API key. If any participant lacks an API key, pair them with a neighbour. When the pipeline produces a grounded answer with citations, pause and compare it to a direct LLM response without retrieval — the difference is the "aha moment."
+- The lab Document Chunking is pure Python with no API key required. It's a good warm-up that builds intuition before the heavier exercises. Have participants compare the three chunking strategies on the same document and discuss which produces the most useful chunks for retrieval.
+- The lab Retrieval connects directly to the step Semantic Search of Session 4.2 (HuggingFace). Call back to that experience: "You've already done the hard part — embedding and cosine similarity. RAG retrieval is just semantic search with a purpose."
+- The lab The Full RAG Pipeline is the climax of Stage 4. It requires both a sentence-transformer model and an LLM API key. If any participant lacks an API key, pair them with a neighbour. When the pipeline produces a grounded answer with citations, pause and compare it to a direct LLM response without retrieval — the difference is the "aha moment."
 - This is the last lecture session of Stage 4. Take a moment at the end to acknowledge progress and build confidence. Participants have gone from zero ML knowledge to building a RAG pipeline — that's a significant achievement.
 
 ---

@@ -1,126 +1,115 @@
 {% extends "lesson_base.html" %}
 {% block content %}
-<div class="card">
-    <h3>Dataset dimensions</h3>
-    <p>Before training any model, you must know the shape of your data.</p>
-
-    <div style="display:flex; gap:24px; flex-wrap:wrap; margin: 6px 0 4px;">
-        <div class="stat"><div class="value" id="stat-samples">0</div><div class="label">Samples</div></div>
-        <div class="stat"><div class="value" id="stat-features">0</div><div class="label">Features (pixels)</div></div>
-        <div class="stat"><div class="value" id="stat-classes">0</div><div class="label">Classes (digits 0-9)</div></div>
-        <div class="stat"><div class="value">8 x 8</div><div class="label">Image size</div></div>
+{% include "s1_01/_digits_css.html" %}
+<style>
+.dt { display: grid; gap: 5px; }
+.dt-line { display: grid; grid-template-columns: 58px minmax(0, 1fr) 62px; gap: 12px; align-items: center; width: 100%; padding: 4px 6px; border: 1px solid transparent; border-radius: 10px; background: none; color: var(--text); font: 600 14.5px/1.2 var(--font-ui); font-variant-numeric: tabular-nums; text-align: left; }
+button.dt-line { cursor: pointer; }
+button.dt-line:hover { background: var(--card-hover); }
+button.dt-line[aria-pressed="true"] { border-color: color-mix(in srgb, var(--stage-accent) 55%, transparent); background: color-mix(in srgb, var(--stage-accent) 11%, transparent); }
+.dt-cells { display: grid; grid-template-columns: repeat(64, minmax(0, 1fr)); gap: 2px; height: 26px; }
+.dt-cells > i { border-radius: 2px; background: linear-gradient(color-mix(in srgb, var(--stage-accent) calc(var(--v, 0) * 1%), transparent) 0 0), color-mix(in srgb, var(--text) 6%, transparent); }
+.dt-cells > .is-pick { outline: 2px solid var(--text); }
+.dt-y { display: grid; place-items: center; height: 26px; border: 1.5px solid var(--c3); border-radius: 8px; background: color-mix(in srgb, var(--c3) 10%, transparent); }
+.dt-head { color: var(--text-dim); font-size: 13px; }
+.dt-head > :last-child { text-align: center; }
+.dt-num { width: 104px; padding: 9px 12px; border: 1px solid var(--border-strong); border-radius: 11px; background: var(--input-bg); color: var(--text); font: 600 16px/1.2 var(--font-ui); font-variant-numeric: tabular-nums; }
+.dt-field { display: grid; gap: 7px; font-size: 14.5px; font-weight: 500; color: var(--text-dim); }
+@media (max-width: 700px) { .dt-cells { gap: 0; } .dt-cells > i { border-radius: 0; } .dt-line { grid-template-columns: 40px minmax(0, 1fr) 34px; gap: 8px; padding: 4px 2px; } }
+</style>
+<div class="card lk">
+    <h3>Six rows of the table</h3>
+    <p>The whole dataset is one table. Each line below is a sample, each narrow column a feature, and a strong colour is a high value. Choose a row, then a column.</p>
+    <div class="lk-controls">
+        <label class="dt-field">Row, 0 to {{ n_samples - 1 }}<input class="dt-num" type="number" id="sample-idx" value="0" min="0" max="{{ n_samples - 1 }}"></label>
+        <label class="lk-ctl"><span>Column</span><output id="col-val">pixel_20</output><input type="range" id="col" min="0" max="63" step="1" value="20"></label>
+        <button class="btn btn-primary" type="button" onclick="showBatch(randomRows())">Six random rows</button>
+    </div>
+    <div class="dt">
+        <div class="dt-line dt-head" aria-hidden="true"><span>Row</span><span>X: 64 features, pixel_0 to pixel_63</span><span>y: label</span></div>
+        <div class="dt" id="rows"></div>
+    </div>
+    <div class="dg-bench">
+        <figure class="dg-fig"><div class="dg" id="sample-grid" style="--w:190px" role="img" aria-label="The chosen row, drawn as a picture"></div><figcaption id="sample-label"></figcaption></figure>
+        <div class="lk-result" id="cell" role="status" style="--room:120px" data-empty="Loading the first rows."></div>
     </div>
 </div>
 
-<div class="card">
-    <h3>Explore any sample</h3>
-    <p>Enter an index (0-{{ n_samples - 1 }}) or use <span class="kbd">&#8592;</span> <span class="kbd">&#8594;</span> arrow keys to browse.</p>
-
-    <div class="controls">
-        <input type="number" id="sample-idx" value="0" min="0" max="{{ n_samples - 1 }}"
-               class="guess-input" style="width:100px;">
-        <button class="btn btn-primary" onclick="loadSample()">Load</button>
-        <button class="btn" onclick="prevSample()">&#8592; Prev</button>
-        <button class="btn" onclick="nextSample()">Next &#8594;</button>
-        <button class="btn" onclick="randomSample()">Random</button>
-        <button class="btn" onclick="showBatch()">Show 5 random</button>
+<div class="card lk">
+    <h3>The shape in four figures</h3>
+    <div class="lk-stats">
+        <div class="lk-stat"><span class="lk-label">Samples</span><b>{{ '{:,}'.format(shape[0]) }}</b><span>rows, one for each image</span></div>
+        <div class="lk-stat"><span class="lk-label">Features</span><b>{{ shape[1] }}</b><span>columns that the model may see</span></div>
+        <div class="lk-stat"><span class="lk-label">Label</span><b>1</b><span>answer for each row, kept apart</span></div>
+        <div class="lk-stat"><span class="lk-label">Classes</span><b>10</b><span>possible answers, 0 to 9</span></div>
     </div>
-
-    <div class="grids-row" id="sample-area">
-        <div class="grid-container">
-            <div class="label" id="sample-label">Sample 0</div>
-            <div class="digit-grid medium" id="sample-grid"></div>
-        </div>
-    </div>
-
-    <div id="sample-error" class="info-box red hidden"></div>
 </div>
 {% endblock %}
 
 {% block security %}
-<div class="security-callout">
-    <strong>Cybersecurity tie-in:</strong> The shape of your data tells you everything about
-    the problem. 1,797 samples x 64 features. In a network dataset it might be 500,000
-    connections x 12 features. Same structure. Same tools.
-</div>
+<div class="lk-note lk-sec"><i></i><b>Security angle</b><p>A day of firewall logs may be 500,000 rows with 12 columns. The table looks the same, with one difference: the column y is empty until somebody decides which of the connections were attacks.</p></div>
 {% endblock %}
 
 {% block scripts %}
+{% include "s1_01/_digits_js.html" %}
 <script>
     const nSamples = {{ n_samples }};
+    let rows = [], here = 0;
 
-    // Animated stat counters on load
-    animateValue(document.getElementById('stat-samples'), 0, {{ shape[0] }}, 800);
-    animateValue(document.getElementById('stat-features'), 0, {{ shape[1] }}, 600);
-    animateValue(document.getElementById('stat-classes'), 0, 10, 400);
+    function drawRows() {
+        const col = +$('col').value;
+        $('rows').replaceChildren(...rows.map((r, n) => {
+            const line = document.createElement('button');
+            line.type = 'button';
+            line.className = 'dt-line';
+            line.setAttribute('aria-pressed', String(n === here));
+            line.setAttribute('aria-label', `Row ${r.idx}, label ${r.label}`);
+            line.innerHTML = `<span>${r.idx}</span><span class="dt-cells">${r.flat.map((v, k) => `<i style="--v:${Math.round(v / 16 * 100)}"${k === col ? ' class="is-pick"' : ''}></i>`).join('')}</span><span class="dt-y">${r.label}</span>`;
+            line.addEventListener('click', e => {
+                const k = [...line.querySelectorAll('i')].indexOf(e.target);
+                if (k >= 0) { $('col').value = k; LK.fill($('col')); }
+                here = n;
+                $('sample-idx').value = r.idx;
+                drawRows();
+                $('rows').children[n].focus({ preventScroll: true });
+            });
+            return line;
+        }));
+        $('col-val').textContent = 'pixel_' + col;
+        const r = rows[here], v = r.flat[col];
+        drawDigit('sample-grid', r.flat, { cls: (_, k) => k === col ? 'is-pick' : '' });
+        $('sample-label').textContent = `Row ${r.idx} as a picture`;
+        setResult('cell', '', v, `Row ${r.idx}, column pixel_${col}`,
+            `${v === 0 ? 'Empty paper' : v < 9 ? 'Some ink' : 'A lot of ink'} at row ${Math.floor(col / 8)}, column ${col % 8} of the picture. The label of this sample is ${r.label}. Look down the column to compare the six samples.`);
+    }
 
     async function loadSample() {
-        const idx = document.getElementById('sample-idx').value;
-        const errEl = document.getElementById('sample-error');
-        errEl.classList.add('hidden');
-
-        // Reset to single grid view
-        const area = document.getElementById('sample-area');
-        area.innerHTML = `<div class="grid-container">
-            <div class="label" id="sample-label">Loading...</div>
-            <div class="digit-grid medium" id="sample-grid"></div>
-        </div>`;
-
-        try {
-            const data = await fetchJSON(`${urlPrefix}/api/sample/${idx}`);
-            if (data.error) {
-                errEl.textContent = data.error;
-                errEl.classList.remove('hidden');
-                return;
-            }
-            document.getElementById('sample-label').textContent =
-                `Sample ${idx} — label: ${data.label}`;
-            renderGrid('sample-grid', data.image, {animate: true});
-        } catch(e) {
-            errEl.textContent = 'Error loading sample';
-            errEl.classList.remove('hidden');
+        const idx = $('sample-idx').value;
+        const data = await fetchJSON(`${urlPrefix}/api/sample/${idx}`).catch(() => ({ error: true }));
+        if (data.error) {
+            setResult('cell', 'bad', '', `There is no row ${idx || 'without a number'}`, `The table has ${nSamples.toLocaleString('en-GB')} rows, and counting starts at 0. Enter a whole number from 0 to ${nSamples - 1}.`);
+            $('cell').scrollIntoView({ block: 'nearest' });
+            return;
         }
+        const known = rows.findIndex(r => r.idx === +idx);
+        if (known >= 0) here = known;
+        else { rows = [{ idx: +idx, flat: data.flat, label: data.label }, ...rows].slice(0, 6); here = 0; }
+        drawRows();
     }
 
-    function prevSample() {
-        const el = document.getElementById('sample-idx');
-        el.value = Math.max(0, parseInt(el.value) - 1);
-        loadSample();
-    }
-
-    function nextSample() {
-        const el = document.getElementById('sample-idx');
-        el.value = Math.min(nSamples - 1, parseInt(el.value) + 1);
-        loadSample();
-    }
-
-    function randomSample() {
-        document.getElementById('sample-idx').value =
-            Math.floor(Math.random() * nSamples);
-        loadSample();
-    }
-
-    async function showBatch() {
-        const area = document.getElementById('sample-area');
-        area.innerHTML = '';
-        for (let n = 0; n < 5; n++) {
-            const idx = Math.floor(Math.random() * nSamples);
+    const randomRows = () => Array.from({ length: 6 }, () => Math.floor(Math.random() * nSamples));
+    async function showBatch(list) {
+        rows = await Promise.all(list.map(async idx => {
             const data = await fetchJSON(`${urlPrefix}/api/sample/${idx}`);
-            const container = document.createElement('div');
-            container.className = 'grid-container';
-            container.innerHTML = `<div class="label">#${idx} = ${data.label}</div><div class="digit-grid small" id="batch-${n}"></div>`;
-            area.appendChild(container);
-            renderGrid(`batch-${n}`, data.image, {animate: true});
-        }
+            return { idx, flat: data.flat, label: data.label };
+        }));
+        here = 0;
+        $('sample-idx').value = rows[0].idx;
+        drawRows();
     }
 
-    // Keyboard: left/right for sample navigation (when input focused)
-    document.getElementById('sample-idx').addEventListener('keydown', (e) => {
-        if (e.key === 'ArrowUp' || e.key === 'ArrowRight') { e.preventDefault(); nextSample(); }
-        if (e.key === 'ArrowDown' || e.key === 'ArrowLeft') { e.preventDefault(); prevSample(); }
-        if (e.key === 'Enter') loadSample();
-    });
-
-    loadSample();
+    $('sample-idx').addEventListener('change', loadSample);
+    $('col').addEventListener('input', () => { if (rows.length) drawRows(); });
+    showBatch([0, 1, 2, 3, 4, 5]);
 </script>
 {% endblock %}

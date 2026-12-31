@@ -59,4 +59,4 @@ print(f"Test R²:     {test_r2:.3f}")
 # parameters cannot memorise 400 rows, so the gap here is tiny.
 print(f"Gap (overfit indicator): {abs(train_r2 - test_r2):.3f}")
 
-print("\n--- Exercise 2 complete. Move to ../3_fit_and_predict/solution_fit_and_predict.py ---")
+print("\nDone: you split the data and scored the model on rows it had not seen.")

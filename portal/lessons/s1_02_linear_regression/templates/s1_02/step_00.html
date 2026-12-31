@@ -1,73 +1,142 @@
 {% extends "lesson_base.html" %}
 {% block content %}
-<div class="card">
-    <h3>Regression vs Classification</h3>
-    <p>Machine learning problems split into two types depending on the output:</p>
-    <table class="info-table">
-        <thead><tr><th>Property</th><th>Regression</th><th>Classification</th></tr></thead>
-        <tbody>
-            <tr><td>Output</td><td>A continuous number</td><td>A category / label</td></tr>
-            <tr><td>Example</td><td>145 ms response time</td><td>"attack" or "benign"</td></tr>
-            <tr><td>Error metric</td><td>MSE, RMSE, R&sup2;</td><td>Accuracy, F1, AUC</td></tr>
-            <tr><td>sklearn class</td><td><code>LinearRegression</code></td><td><code>LogisticRegression</code></td></tr>
-        </tbody>
-    </table>
-    <p><strong>Rule of thumb:</strong> if you can put your output on a number line and care about <em>how far off</em> you are, use regression. If you only care about <em>which bucket</em>, use classification.</p>
+{% include "s1_02/_lab.html" %}
+<style>
+    .sort-ask { display: grid; gap: 14px; justify-items: center; padding: 6px 0 2px; text-align: center; }
+    .sort-ask > b { min-height: 1.3em; display: grid; place-items: center; font-family: var(--font-display); font-size: 25px; font-weight: 650; line-height: 1.25; letter-spacing: -0.02em; color: var(--text); text-wrap: balance; }
+    .sort-ask > div { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; }
+    .sort-lane { display: flex; flex-wrap: wrap; gap: 8px; align-content: flex-start; min-height: 30px; }
+    @media (max-width: 700px) { .sort-ask > b { min-height: 3.8em; font-size: 22px; } }
+</style>
+<div class="card lk">
+    <h3>A number or a label?</h3>
+    <p>Six questions from a security team. Sort each one by its answer. If the answer is a number, you need <strong>regression</strong>. If it is a label, you need <strong>classification</strong>.</p>
+    <div class="sort-ask">
+        <span class="lk-label" id="sortCount">Question 1 of 6</span>
+        <b id="sortText"></b>
+        <div id="sortButtons">
+            <button class="btn" type="button" data-kind="number">The answer is a number</button>
+            <button class="btn" type="button" data-kind="label">The answer is a label</button>
+        </div>
+    </div>
+    <div class="lk-result" id="sortResult" role="status" data-empty="Choose an answer to see why it fits."></div>
+    <div class="lk-pair is-versus">
+        <div class="lk-side"><span class="lk-label">Regression: how much?</span><div class="sort-lane" id="laneNumber"></div></div>
+        <div class="lk-side"><span class="lk-label">Classification: which one?</span><div class="sort-lane" id="laneLabel"></div></div>
+    </div>
 </div>
 
-<div class="card">
-    <h3>The Dataset: Server Response Time</h3>
-    <p>You're monitoring a web server. As traffic increases, response time goes up. Can you predict response time from requests-per-second?</p>
-    <table class="info-table">
-        <thead><tr><th>Column</th><th>Type</th><th>Meaning</th></tr></thead>
-        <tbody>
-            <tr><td><code>requests_per_second</code></td><td>Float</td><td>HTTP requests arriving each second (input feature)</td></tr>
-            <tr><td><code>response_time_ms</code></td><td>Float</td><td>Average response time in milliseconds (target)</td></tr>
-        </tbody>
-    </table>
-    <p>500 synthetic measurements, approximately linear relationship, with Gaussian noise.</p>
-</div>
-
-<div class="card">
-    <h3>Key Code Pattern</h3>
-    <p style="margin-bottom:10px;"><strong>One thing you'll see in nearly every ML script:</strong> <code>np.random.seed(42)</code>. The number 42 is arbitrary &mdash; any integer works. Setting a seed locks NumPy's random number generator so every run produces the exact same "random" data. This is called <em>reproducibility</em>: it lets a teammate re-run your code and get identical results, which is essential for debugging, peer review, and audit trails. You'll see <code>random_state=42</code> on sklearn objects later for the same reason.</p>
-    <pre><code class="language-python">import numpy as np
-import pandas as pd
-
-# Generate synthetic data with a known relationship
-np.random.seed(42)   # lock the random number generator so every run produces identical data
-n = 500
-requests_per_second = np.random.uniform(5, 200, n)
-response_time_ms = 1.8 * requests_per_second + 30 + np.random.normal(0, 15, n)
-
-df = pd.DataFrame({
-    'requests_per_second': requests_per_second,
-    'response_time_ms': response_time_ms
-})
-
-print(df.shape)          # (500, 2)
-print(df.describe())     # summary statistics
-</code></pre>
-</div>
-
-<div class="card">
-    <h3>Exploratory Data Analysis (EDA)</h3>
-    <p>Before fitting any model, always inspect your data:</p>
-    <ol>
-        <li><strong>Shape</strong> &mdash; how many rows and columns?</li>
-        <li><strong>Types</strong> &mdash; are columns numeric or categorical?</li>
-        <li><strong>Summary stats</strong> &mdash; mean, min, max, standard deviation</li>
-        <li><strong>Missing values</strong> &mdash; any NaN entries?</li>
-        <li><strong>Scatter plot</strong> &mdash; does it suggest linearity?</li>
-    </ol>
-    <p>These steps catch problems early and tell you whether a linear model is appropriate.</p>
+<div class="card lk">
+    <h3>Would you trust a straight line here?</h3>
+    <p>This lesson predicts how long a web server takes to answer, from the requests it gets each second. Before you fit a line, look at the points. Choose a data set and compare the cloud with its best line.</p>
+    <div class="lab-bench"><div class="lab-side">
+    <div class="lk-controls">
+        <div class="lk-seg" id="shapes" role="group" aria-label="Data set">
+            <button type="button" data-shape="lab" aria-pressed="true">The lab data</button>
+            <button type="button" data-shape="bend" aria-pressed="false">Server at its limit</button>
+            <button type="button" data-shape="none" aria-pressed="false">No connection</button>
+            <button type="button" data-shape="far" aria-pressed="false">Six strange rows</button>
+        </div>
+    </div>
+    <div class="lk-result" id="shapeResult" role="status"></div>
+    </div>
+    <figure class="lk-fig">
+        <div class="lk-legend"><span style="--c:var(--c1)">Measurements</span><span style="--c:var(--c3)">Best straight line</span></div>
+        <div class="lk-plot" style="--h:290px;--w:1000px"><canvas id="shapePlot" role="img" aria-label="Scatter plot of response time against requests per second, with the best straight line"></canvas></div>
+        <figcaption>The lab data has 500 synthetic measurements. The other three clouds are made from it to show what can go wrong.</figcaption>
+    </figure></div>
 </div>
 {% endblock %}
 
 {% block security %}
-<div class="security-callout">
-    <strong>Cybersecurity tie-in:</strong> A trained baseline says "at X rps, the server should respond in Y ms &plusmn; Z ms".
-    Any observation that deviates far beyond that band is suspicious &mdash; it could indicate a DoS flood, resource exhaustion,
-    or a background process consuming CPU. This is the foundation of anomaly detection.
-</div>
+<div class="lk-note lk-sec"><i></i><b>Security angle</b><p>300 ms is normal for this server at 150 requests per second and very strange at 20. A baseline that knows the load sees the difference. A fixed limit does not.</p></div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(() => {
+    const $ = id => document.getElementById(id);
+
+    /* ── the sorting game ── */
+    const asks = [
+        ['How many alerts will the SOC receive tomorrow?', 'number', 'Alerts tomorrow', '480 or 520 alerts: the miss has a size.'],
+        ['Is this login really from the user?', 'label', 'Real login', 'There are two answers, yes and no. Nothing lies between them.'],
+        ['How many gigabytes will leave this host tonight?', 'number', 'Outgoing data', 'A forecast of 2.1 GB against a real 2.3 GB is a small miss.'],
+        ['Which malware family does this file belong to?', 'label', 'Malware family', 'More than two labels are still labels. One family is not "larger" than another.'],
+        ['Should the gateway allow or block this connection?', 'label', 'Allow or block', 'The gateway needs a decision, and a decision is a label.'],
+        ['How long should the server take at this load?', 'number', 'Response time', 'This is the question of the whole lesson, and its answer is in milliseconds.']
+    ];
+    let at = 0, right = 0;
+    function ask() {
+        $('sortCount').textContent = 'Question ' + (at + 1) + ' of ' + asks.length;
+        $('sortText').textContent = asks[at][0];
+    }
+    function verdict(ok, title, text) {
+        const box = $('sortResult');
+        box.className = 'lk-result ' + (ok ? 'is-good' : 'is-bad');
+        box.innerHTML = '<div><b></b><p></p></div>';
+        box.querySelector('b').textContent = title;
+        box.querySelector('p').textContent = text;
+    }
+    function restart() {
+        at = right = 0;
+        $('laneNumber').textContent = $('laneLabel').textContent = $('sortResult').textContent = '';
+        $('sortResult').className = 'lk-result';
+        $('sortButtons').querySelectorAll('[data-kind]').forEach(b => { b.hidden = false; });
+        $('sortAgain')?.remove();
+        ask();
+    }
+    $('sortButtons').addEventListener('click', e => {
+        const kind = e.target.dataset.kind;
+        if (!kind) return;
+        const [, answer, name, why] = asks[at], ok = kind === answer;
+        right += ok;
+        const chip = document.createElement('span');
+        chip.className = 'lk-chip ' + (ok ? 'is-good' : 'is-bad');
+        chip.textContent = name + (ok ? '' : ' (missed)');
+        $(answer === 'number' ? 'laneNumber' : 'laneLabel').append(chip);
+        verdict(ok, (ok ? 'Right: ' : 'Not quite: ') + (answer === 'number' ? 'regression' : 'classification'), why);
+        if (++at < asks.length) return ask();
+        $('sortCount').textContent = 'All six are sorted';
+        $('sortText').textContent = right + ' of 6 right';
+        $('sortButtons').querySelectorAll('[data-kind]').forEach(b => { b.hidden = true; });
+        const again = document.createElement('button');
+        again.id = 'sortAgain'; again.type = 'button'; again.className = 'btn'; again.textContent = 'Start again';
+        again.onclick = restart;
+        $('sortButtons').append(again);
+        again.focus({ preventScroll: true });
+    });
+    ask();
+
+    /* ── four clouds, one line ── */
+    const noise = LAB.y.map((v, i) => v - 1.8 * LAB.x[i] - 30);
+    const strange = LAB.all.filter(i => LAB.x[i] > 15 && LAB.x[i] < 60).slice(0, 6);
+    const shapes = {
+        lab: { y: LAB.y, tone: 'is-good', title: 'Yes, use a line', text: 'The cloud is narrow and straight. The line misses by a typical 15 ms, and that is only noise.' },
+        bend: { y: LAB.x.map((v, i) => 25 + 0.9 * v + 260 * (v / 200) ** 6 + noise[i]), tone: 'is-bad', title: 'No, the points bend', text: 'Near its limit the server slows down suddenly. The line is too high in the middle and far too low at the end.' },
+        none: { y: LAB.x.map((_, i) => LAB.y[(i + 137) % 500]), tone: 'is-bad', title: 'No, there is nothing to learn', text: 'The load says nothing about the response time. The best line is almost flat and explains nothing.' },
+        far: { y: LAB.y.map((v, i) => strange.includes(i) ? v + 260 : v), tone: 'is-warn', title: 'First look at the six rows', text: 'They sit far above the rest at low load. They may be an incident, and an incident must not become part of "normal".' }
+    };
+    let shape = 'lab';
+    const draw = LAB.chart('shapePlot', () => {
+        const s = shapes[shape];
+        return { data: { datasets: [
+            LAB.line(LAB.straight(LAB.fit(LAB.x, s.y)), '--c3'),
+            LAB.points(LAB.x.map((x, i) => ({ x, y: s.y[i] })), '--c1', { pointRadius: LAB.x.map((_, i) => shape === 'far' && strange.includes(i) ? 7 : 3) })
+        ] }, options: LAB.options({ y1: 500, yStep: 100 }) };
+    });
+    function tell() {
+        const s = shapes[shape], m = LAB.fit(LAB.x, s.y), r = LAB.score(s.y, LAB.x.map(x => m.w * x + m.b));
+        $('shapeResult').className = 'lk-result ' + s.tone;
+        $('shapeResult').innerHTML = '<strong>' + Math.round(r.rmse) + ' ms</strong><div><b>' + s.title + '</b><p>' + s.text + '</p></div>';
+    }
+    $('shapes').addEventListener('click', e => {
+        if (!e.target.dataset.shape) return;
+        shape = e.target.dataset.shape;
+        $('shapes').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b === e.target));
+        draw(); tell();
+    });
+    tell();
+})();
+</script>
 {% endblock %}

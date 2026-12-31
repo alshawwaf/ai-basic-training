@@ -1,65 +1,78 @@
 {% extends "lesson_base.html" %}
+{% from "s4_01/_parts.html" import parts_style, parts_script %}
 {% block content %}
-<div class="card">
-    <h3>Text &rarr; Tokens &rarr; IDs</h3>
-    <p>Before an LLM can process text, it must convert words into numbers. Type a sentence to see how a toy 20-token vocabulary encodes it.</p>
-
-    <div class="controls">
-        <input type="text" id="tok-input" placeholder="Type a sentence..."
-               value="the firewall blocked malicious traffic"
-               style="flex:1;padding:10px;border:2px solid var(--border);border-radius:8px;background:var(--input-bg);color:var(--text);font-family:var(--font-mono);font-size:14px;"
-               oninput="tokenize()">
+{{ parts_style() }}
+<style>
+.tk-ids { min-height: 58px; padding: 16px 20px; border: 1px solid var(--code-border); border-radius: 14px; background: var(--code-bg); font: 500 17px/1.5 var(--font-mono); color: var(--code-text); overflow-wrap: anywhere; }
+#cut { min-height: 104px; }
+.tk-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 8px; }
+</style>
+<div class="card lk">
+    <h3>From text to the numbers a model reads</h3>
+    <p>This tokeniser has a list of 20 tokens. It writes your text in lower case, cuts it at the spaces and looks up each word. Type a sentence, or select words in the list below to add them.</p>
+    <div class="lk-controls">
+        <label class="hw-field">Your sentence<input type="text" id="in" value="the firewall blocked malicious traffic" maxlength="120" spellcheck="false" autocomplete="off"></label>
+        <button class="btn" type="button" id="clear">Clear</button>
     </div>
+    <div class="hw-part"><span class="lk-label">Tokens and their IDs</span><div class="hw-toks" id="toks"></div></div>
+    <div class="hw-part"><span class="lk-label">All that the model receives</span><div class="tk-ids" id="ids"></div></div>
+    <div class="lk-result" role="status" id="say"></div>
+    <div class="hw-part"><span class="lk-label">The whole list</span><div class="tk-list" id="list"></div></div>
+</div>
 
-    <div id="tok-output" style="margin-top:16px;"></div>
-
-    <div class="info-box" id="tok-info" style="margin-top:16px;"></div>
-
-    <div class="card" style="margin-top:16px;">
-        <h3>The vocabulary ({{ words | length }} tokens)</h3>
-        <div style="display:flex; flex-wrap:wrap; gap:6px;">
-            {% for w in words %}
-            <span class="token-chip" style="font-size:12px;">{{ w }}<span class="token-id">{{ loop.index0 }}</span></span>
-            {% endfor %}
-        </div>
+<div class="card lk">
+    <h3>Three ways to cut the same text</h3>
+    <p>Real models read far more than 20 words. Compare three ways to cut "Investigate the ransomware".</p>
+    <div class="lk-seg hw-alone" role="group" aria-label="Way to cut" id="way">
+        <button type="button" data-v="chars" aria-pressed="false">Characters</button>
+        <button type="button" data-v="words" aria-pressed="false">Whole words</button>
+        <button type="button" data-v="subs" aria-pressed="true">Subwords</button>
     </div>
+    <div class="hw-toks" id="cut"></div>
+    <div class="lk-result" role="status" id="cutSay"></div>
 </div>
 {% endblock %}
 
 {% block security %}
-<div class="security-callout">
-    <strong>Cybersecurity tie-in:</strong> Security text is <strong>token-expensive</strong>. IP addresses
-    (192.168.1.1: 7 tokens), CVE IDs (CVE-2024-1234: 7 tokens in GPT-4), and hashes (SHA-256: 35 tokens) are split into many tokens.
-    This affects API cost and context window usage when building security AI tools.
-</div>
+<div class="lk-note lk-sec"><i></i><b>Security angle</b><p>A filter and the model behind it may cut the same text differently. In the TokenBreak research, one extra letter such as "finstructions" hid an attack from some filters. Test yours with misspelt attacks.</p></div>
 {% endblock %}
 
 {% block scripts %}
+{{ parts_script() }}
 <script>
-    const vocab = {{ vocab | tojson }};
-
-    function tokenize() {
-        const text = document.getElementById('tok-input').value.trim().toLowerCase();
-        const words = text.split(/\s+/).filter(w => w.length > 0);
-        const tokens = words.map(w => ({word: w, id: vocab[w] !== undefined ? vocab[w] : 0, known: vocab[w] !== undefined}));
-        tokens.push({word: '<EOS>', id: 19, known: true});
-
-        const output = document.getElementById('tok-output');
-        output.innerHTML = tokens.map(t =>
-            `<span class="token-chip ${t.known ? '' : 'token-unk'}">${t.word}<span class="token-id">${t.id}</span></span>`
-        ).join('');
-
-        const unkCount = tokens.filter(t => !t.known).length;
-        const info = document.getElementById('tok-info');
-        if (unkCount === 0) {
-            info.className = 'info-box green';
-            info.innerHTML = `All ${tokens.length} tokens found in vocabulary. No information lost.`;
-        } else {
-            info.className = 'info-box orange';
-            info.innerHTML = `<strong>${unkCount}</strong> word(s) not in vocabulary → mapped to &lt;UNK&gt; (ID 0). Meaning is lost for those words.`;
-        }
+(function () {
+    const $ = HW.id, vocab = {{ vocab | tojson }}, words = {{ words | tojson }};
+    const has = w => Object.prototype.hasOwnProperty.call(vocab, w);
+    $('list').innerHTML = words.map((w, i) => /</.test(w) ? `<span class="hw-tok" data-id="${i}">${HW.esc(w)}<small>${i}</small></span>` : `<button type="button" class="hw-tok" data-id="${i}" data-w="${w}">${w}<small>${i}</small></button>`).join('');
+    function draw() {
+        const list = $('in').value.trim().toLowerCase().split(/\s+/).filter(Boolean).map(w => ({ w, id: has(w) ? vocab[w] : 0 }));
+        const lost = list.filter(t => t.id === 0).length;
+        $('toks').innerHTML = list.map(t => t.id ? `<span class="hw-tok">${HW.esc(t.w)}<small>${t.id}</small></span>` : `<span class="hw-tok is-lost"><s>${HW.esc(t.w)}</s><small>&lt;UNK&gt; 0</small></span>`).join('') + '<span class="hw-tok is-new">&lt;EOS&gt;<small>19</small></span>';
+        const ids = list.map(t => t.id).concat(19);
+        $('ids').textContent = '[' + ids.join(', ') + ']';
+        document.querySelectorAll('#list .hw-tok').forEach(el => el.classList.toggle('is-new', ids.includes(+el.dataset.id)));
+        if (!list.length) HW.say($('say'), '', '1 token', 'Only the end mark is left', '<EOS> is added to every text, so that the model knows where it ends.');
+        else if (lost) HW.say($('say'), 'bad', lost + ' lost', lost === 1 ? 'One word is not on the list' : lost + ' words are not on the list', 'Each of them becomes <UNK> with the ID 0. The model cannot find out which word stood there.');
+        else HW.say($('say'), 'good', ids.length + ' tokens', 'Every word is on the list', 'The words can be recovered from these IDs. The last one, <EOS>, marks the end of the text.');
     }
+    $('in').addEventListener('input', draw);
+    $('clear').onclick = () => { $('in').value = ''; draw(); $('in').focus(); };
+    $('list').addEventListener('click', e => { const b = e.target.closest('[data-w]'); if (!b) return; $('in').value = ($('in').value.trim() + ' ' + b.dataset.w).trim(); draw(); });
+    draw();
 
-    tokenize();
+    // The subwords are the real split of GPT-4's tokeniser (cl100k_base)
+    const TEXT = 'Investigate the ransomware';
+    const CUTS = {
+        chars: [TEXT.split('').map(c => c === ' ' ? 'space' : c), 'warn', 'A tiny list, but long sequences', 'About 100 signs cover all of English. A single letter tells the model almost nothing.'],
+        words: [TEXT.split(' '), 'bad', 'Short sequences, but new words are lost', 'A malware name from last week is not on the list, so it becomes <UNK>.'],
+        subs: [['Invest', 'igate', 'the', 'ransom', 'ware'], 'good', 'The middle way of GPT-4 and other LLMs', 'Common words stay whole, rare ones are built from pieces. This is the real split of GPT-4.']
+    };
+    function cut(v) {
+        const c = CUTS[v];
+        $('cut').innerHTML = c[0].map(t => `<span class="hw-tok">${t}</span>`).join('');
+        HW.say($('cutSay'), c[1], c[0].length + ' tokens', c[2], c[3]);
+    }
+    HW.seg($('way'), cut); cut('subs');
+})();
 </script>
 {% endblock %}

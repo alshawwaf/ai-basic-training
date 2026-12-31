@@ -1,18 +1,10 @@
-# Lab — Exercise 3: Fit and Predict
+# Lab: Fit and Predict
 
-> Follow each step in order. Write the code into your script file as you go. By the final step you will have a complete, runnable Python script.
+You train the line, read its two numbers and use it to predict response times. Add each block to the same file and run the file after each step.
 
----
+## Step 1: Set up the data and the split
 
-## Step 1: Create your script file
-
-Create a new file called `03_fit_and_predict.py` in this folder.
-
----
-
-## Step 2: Add the imports and setup
-
-Add these imports to the top of your file:
+Create a file `03_fit_and_predict.py`:
 
 ```python
 import numpy as np
@@ -36,11 +28,9 @@ X_train, X_test, y_train, y_test = train_test_split(
 )
 ```
 
----
+## Step 2: Fit the line
 
-## Step 3: Fit the model and inspect its parameters
-
-After `.fit()`, `model.coef_[0]` is the slope and `model.intercept_` is the y-intercept. Add this to your file:
+One call to `fit()` does all the learning. Afterwards you read the two numbers from the model:
 
 ```python
 print("=" * 60)
@@ -55,20 +45,11 @@ print(f"Slope (coef):  {slope:.2f} ms per request/second")
 print(f"Intercept:     {intercept:.2f} ms (baseline overhead)")
 ```
 
-Run your file. You should see:
+You should see 1.82 and 28.07. The data was made with 1.8 and 30, so the model came close from 400 noisy rows. If you call `predict()` before `fit()`, you get a `NotFittedError`.
 
-```text
-Slope (coef):  1.82 ms per request/second
-Intercept:     28.07 ms (baseline overhead)
-```
+## Step 3: Predict the test rows
 
-The data was generated with a slope of 1.8 and an intercept of 30. The model found both closely from 400 noisy rows.
-
----
-
-## Step 4: Predict on the test set
-
-`model.predict(X_test)` applies the learned equation to every row in the test set. Add this to your file:
+Now the model meets 100 rows it has never seen. Put its answers next to the real ones. The third column is the residual, the actual value minus the prediction:
 
 ```python
 print("\n" + "=" * 60)
@@ -84,8 +65,6 @@ results = pd.DataFrame({
 print(results.head().round(1).to_string(index=False))
 ```
 
-Run your file. You should see:
-
 ```text
  actual  predicted  residual
   253.5      265.2     -11.7
@@ -95,13 +74,11 @@ Run your file. You should see:
   357.4      358.9      -1.4
 ```
 
-The residuals (actual minus predicted) are small: these five are all within ±20 ms. That all five are negative is chance. Over the whole test set the average residual is 1.1 ms.
+All five residuals are negative by chance. Over the whole test set their average is 1.1 ms.
 
----
+## Step 4: Predict for loads you choose
 
-## Step 5: Predict at specific load values
-
-`model.predict()` requires a 2D input — use `np.array([[value]])` for a single prediction. Add this to your file:
+What does the model expect at 50, 100 and 150 requests per second? `predict()` wants a table, so each load gets its own pair of brackets. A plain list such as `[50, 100, 150]` ends in the error `Expected 2D array`.
 
 ```python
 print("\n" + "=" * 60)
@@ -114,26 +91,19 @@ for rps, ms in zip([50, 100, 150], predictions):
     print(f"At {rps:3d} rps: predicted response time = {ms:.1f} ms")
 ```
 
-```text
-At  50 rps: predicted response time = 119.0 ms
-At 100 rps: predicted response time = 209.9 ms
-At 150 rps: predicted response time = 300.8 ms
-```
+The answers are 119.0, 209.9 and 300.8 ms. You also see a `UserWarning` about feature names: the model was fitted on a named column and now gets a plain array. The predictions are correct.
 
-You will also see a `UserWarning` that X does not have valid feature names. It appears because the model was fitted on a DataFrame with a named column and now receives a plain array. The predictions are correct, so you can ignore it here.
+## Step 5: Draw the line
 
----
-
-## Step 6: Visualise the regression line
-
-Plot the test set as scatter and overlay the fitted line in red. Add this to your file:
+To draw the model, ask it for 200 predictions from the smallest to the largest load, and connect them. The test points go into the same picture:
 
 ```python
 print("\n" + "=" * 60)
 print("TASK 4 (BONUS) — Regression line visualisation")
 print("=" * 60)
 
-x_line = np.linspace(X.min().values[0], X.max().values[0], 200).reshape(-1, 1)
+x_min, x_max = X.min().values[0], X.max().values[0]
+x_line = np.linspace(x_min, x_max, 200).reshape(-1, 1)
 y_line = model.predict(x_line)
 
 plt.figure(figsize=(8, 5))
@@ -145,27 +115,8 @@ plt.title("Server Load vs Response Time — Regression Line")
 plt.legend()
 plt.tight_layout()
 plt.show()
+
+print("\nDone: you fitted a line and used it to predict response times.")
 ```
 
----
-
-## Step 7: Add the completion message
-
-```python
-print("\n--- Exercise 3 complete. Move to 04_evaluate_regression.py ---")
-```
-
----
-
-## Your completed script
-
-At this point your file contains all the working code. Compare it against the matching [solution_fit_and_predict.py](solution_fit_and_predict.py) file if anything looks different. It uses the same data and prints the same numbers.
-
----
-
-## Where next
-
-- **Read the lecture:** [Exercise 3: Fit and Predict](lecture.md)
-- **Solution script:** [solution_fit_and_predict.py](solution_fit_and_predict.py)
-- **Next exercise:** [Evaluate Regression and Build a Security Baseline](../4_evaluate_regression/lecture.md)
-- **Lesson index:** [Lesson 1.2: Linear Regression](../README.md)
+The line runs through the middle of the test points, although it never saw them. Points above the line answered more slowly than expected. Remember them for the next step.

@@ -4,38 +4,23 @@ Generate visuals for the four Random Forest lectures (Stage 2.2).
 
 Reproduces the synthetic PE-file dataset (8,000 files, 7 features, 15% wrong labels) and
 trains the same trees / forests the four solution_*.py files do.
+
+The numbers are worked out once; then every picture is drawn for the light
+look ("x.png") and for the dark look ("x.dark.png"), see _look.py. In all of
+them the single tree has the first series colour and the forest the second.
 """
-from pathlib import Path
 import time
 import numpy as np
 import pandas as pd
 import matplotlib.pyplot as plt
+from matplotlib.colors import to_rgb
 from matplotlib.patches import FancyBboxPatch, FancyArrowPatch, Rectangle, Circle
 from sklearn.tree import DecisionTreeClassifier
 from sklearn.ensemble import RandomForestClassifier
 from sklearn.model_selection import train_test_split
 from sklearn.metrics import accuracy_score
 
-OUT = Path(__file__).resolve().parent
-
-DPI = 140
-SAVE = dict(dpi=DPI, bbox_inches="tight", facecolor="white")
-ACCENT = "#0891b2"
-VIOLET = "#8b5cf6"
-RED    = "#dc2626"
-ORANGE = "#f59e0b"
-GREEN  = "#16a34a"
-GREY   = "#64748b"
-LIGHT  = "#e2e8f0"
-
-plt.rcParams.update({
-    "font.family": "DejaVu Sans",
-    "axes.titlesize": 13,
-    "axes.labelsize": 11,
-    "xtick.labelsize": 10,
-    "ytick.labelsize": 10,
-    "legend.fontsize": 10,
-})
+from _look import each_look, save
 
 # ── Reproduce the PE feature dataset (matches every Stage 2.2 solution) ───────
 np.random.seed(42)
@@ -106,91 +91,8 @@ def importance_runs(n_runs=20):
     return tree_imps, forest_imps
 
 
-def card(ax, x, y, w, h, label, fill=LIGHT, edge=GREY, fc_label="#0f172a", fontsize=10):
-    box = FancyBboxPatch((x, y), w, h, boxstyle="round,pad=0.02,rounding_size=0.06",
-                         linewidth=1.4, edgecolor=edge, facecolor=fill)
-    ax.add_patch(box)
-    ax.text(x + w/2, y + h/2, label, ha="center", va="center",
-            fontsize=fontsize, color=fc_label)
-
-
-# ══════════════════════════════════════════════════════════════════════════════
-# 1. rf_overfit_gap — single tree train vs test bars
-# ══════════════════════════════════════════════════════════════════════════════
-def viz_overfit_gap():
-    fig, ax = plt.subplots(figsize=(8.0, 4.4))
-    bars = ax.bar(["Training accuracy", "Test accuracy"],
-                  [single_train, single_test],
-                  color=[GREEN, RED], edgecolor="white", linewidth=2)
-    ax.set_ylim(0, 1.08)
-    ax.set_ylabel("accuracy")
-    ax.set_title("Single DecisionTree(max_depth=None) memorises the training set")
-    for b, v in zip(bars, [single_train, single_test]):
-        ax.text(b.get_x() + b.get_width()/2, v + 0.02, f"{v:.3f}",
-                ha="center", fontsize=12, fontweight="bold")
-    gap = single_train - single_test
-    ax.annotate("", xy=(1, single_test + 0.075), xytext=(1, single_train - 0.005),
-                arrowprops=dict(arrowstyle="<->", color=ORANGE, lw=2))
-    ax.text(1.18, (single_train + single_test) / 2,
-            f"overfit gap\n= {gap:.3f}",
-            ha="left", va="center", fontsize=10.5, color=ORANGE, fontweight="bold")
-    ax.spines["top"].set_visible(False); ax.spines["right"].set_visible(False)
-    plt.savefig(OUT / "rf_overfit_gap.png", **SAVE); plt.close(fig)
-
-
-# ══════════════════════════════════════════════════════════════════════════════
-# 2. rf_bagging_flow — bootstrap → trees → vote diagram
-# ══════════════════════════════════════════════════════════════════════════════
-def viz_bagging_flow():
-    fig, ax = plt.subplots(figsize=(11.0, 5.4))
-    ax.set_xlim(0, 14); ax.set_ylim(0, 8); ax.axis("off")
-
-    # Training data
-    card(ax, 5.2, 6.5, 3.6, 1.0, "Training data (N rows)",
-         fill="#f8fafc", edge=GREY, fontsize=11)
-
-    # bootstrap labels
-    samples = ["Sample 1", "Sample 2", "Sample 3", "Sample K"]
-    trees   = ["Tree 1",   "Tree 2",   "Tree 3",   "Tree K"]
-    preds   = [1, 0, 1, 1]
-    x_centers = [1.7, 5.0, 8.3, 11.6]
-    for i, (s, t, p, xc) in enumerate(zip(samples, trees, preds, x_centers)):
-        # arrow from training data
-        ax.add_patch(FancyArrowPatch((7.0, 6.4), (xc, 5.65), arrowstyle="-|>",
-                                     mutation_scale=14, color=GREY, linewidth=1.4))
-        # bootstrap sample card
-        card(ax, xc-1.2, 4.6, 2.4, 1.0, s, fill="#ecfeff", edge=ACCENT, fc_label=ACCENT)
-        # arrow to tree
-        ax.add_patch(FancyArrowPatch((xc, 4.55), (xc, 3.85), arrowstyle="-|>",
-                                     mutation_scale=14, color=GREY, linewidth=1.4))
-        # tree card
-        card(ax, xc-1.2, 2.85, 2.4, 1.0, t, fill="#f3e8ff", edge=VIOLET, fc_label=VIOLET)
-        # arrow to prediction
-        ax.add_patch(FancyArrowPatch((xc, 2.80), (xc, 2.10), arrowstyle="-|>",
-                                     mutation_scale=14, color=GREY, linewidth=1.4))
-        # prediction label
-        c = GREEN if p == 1 else RED
-        ax.add_patch(Circle((xc, 1.7), 0.30, facecolor=c, edgecolor="white", linewidth=2))
-        ax.text(xc, 1.7, str(p), ha="center", va="center", color="white",
-                fontsize=12, fontweight="bold")
-
-    # ellipsis between Tree 3 and Tree K
-    for dx in [-0.18, 0, 0.18]:
-        ax.add_patch(Circle((9.95 + dx, 3.35), 0.05, facecolor=GREY))
-
-    # vote box
-    ax.add_patch(FancyArrowPatch((6.7, 1.4), (6.7, 0.85), arrowstyle="-|>",
-                                 mutation_scale=14, color=GREY, linewidth=1.4))
-    card(ax, 3.9, 0.05, 5.6, 0.75, "Majority vote → final prediction = 1",
-         fill="#0f172a", edge="#0f172a", fc_label="white", fontsize=11)
-    plt.savefig(OUT / "rf_bagging_flow.png", **SAVE); plt.close(fig)
-
-
-# ══════════════════════════════════════════════════════════════════════════════
-# 3. rf_variance_reduction — 20 single trees vs 20 forests scatter
-# ══════════════════════════════════════════════════════════════════════════════
-def viz_variance_reduction():
-    n_runs = 20
+def variance_runs(n_runs=20):
+    """Test accuracy of 20 trees and 20 forests, each pair on one fresh bootstrap sample (as in lab 1)."""
     tree_accs, forest_accs = [], []
     # Same draws as lab 1: ten bootstrap samples for the manual bagging, then a fresh one per run
     np.random.set_state(AFTER_DATA)
@@ -203,71 +105,180 @@ def viz_variance_reduction():
         tree_accs.append(accuracy_score(y_test, t.predict(X_test)))
         rf = RandomForestClassifier(n_estimators=100, random_state=i, n_jobs=-1).fit(Xb, yb)
         forest_accs.append(accuracy_score(y_test, rf.predict(X_test)))
-    tree_accs = np.array(tree_accs); forest_accs = np.array(forest_accs)
+    return np.array(tree_accs), np.array(forest_accs)
 
-    fig, ax = plt.subplots(figsize=(10.0, 4.6))
-    ax.scatter(range(n_runs), tree_accs,   s=80, color=RED,   label=f"Single tree   μ={tree_accs.mean():.3f}, σ={tree_accs.std():.3f}",
-               edgecolor="white", linewidth=1.4, zorder=3)
-    ax.scatter(range(n_runs), forest_accs, s=80, color=ACCENT, label=f"Random forest μ={forest_accs.mean():.3f}, σ={forest_accs.std():.3f}",
-               edgecolor="white", linewidth=1.4, zorder=3)
-    ax.axhline(tree_accs.mean(),   color=RED,    linestyle="--", linewidth=1, alpha=0.5)
-    ax.axhline(forest_accs.mean(), color=ACCENT, linestyle="--", linewidth=1, alpha=0.5)
-    ax.set_xticks(range(0, n_runs, 2))
+
+def tree_count_runs():
+    """Test accuracy and training time for more and more trees."""
+    accs, times = [], []
+    for nt in TREE_COUNTS:
+        # CPU time on one core: other programs on the computer hardly disturb it
+        t0 = time.process_time()
+        rf = RandomForestClassifier(n_estimators=nt, random_state=42, n_jobs=1).fit(X_train, y_train)
+        times.append(time.process_time() - t0)
+        accs.append(accuracy_score(y_test, rf.predict(X_test)))
+    return accs, times
+
+
+def max_features_runs():
+    """OOB scores: the test set is not used for tuning."""
+    return [RandomForestClassifier(n_estimators=100, max_features=mf, oob_score=True,
+                                   random_state=42, n_jobs=-1).fit(X_train, y_train).oob_score_
+            for mf in MAX_FEATURES]
+
+
+TREE_COUNTS  = [1, 5, 10, 25, 50, 100, 200, 500]
+MAX_FEATURES = [1, 2, 3, 4, 5, 'sqrt', 'log2', None]
+
+tree_imps, forest_imps = importance_runs()
+tree_accs, forest_accs = variance_runs()
+count_accs, count_times = tree_count_runs()
+max_features_oob = max_features_runs()
+# 200 trees, as in lab 1
+rf200 = RandomForestClassifier(n_estimators=200, oob_score=True, random_state=42, n_jobs=-1).fit(X_train, y_train)
+oob200, test200 = rf200.oob_score_, accuracy_score(y_test, rf200.predict(X_test))
+
+
+def on(P, fill):
+    """The text colour that reads best on a filled area: dark or light ink."""
+    lum = lambda c: sum(w * (v / 12.92 if v <= 0.03928 else ((v + 0.055) / 1.055) ** 2.4)
+                        for w, v in zip((0.2126, 0.7152, 0.0722), to_rgb(c)))
+    ratio = lambda a, b: (max(lum(a), lum(b)) + 0.05) / (min(lum(a), lum(b)) + 0.05)
+    return max((P.text, P.card), key=lambda ink: ratio(ink, fill))
+
+
+def canvas(height):
+    """An empty drawing area 66 units wide: one unit is 0.1 inch in both directions."""
+    fig = plt.figure(figsize=(6.68, (height + 0.8) / 10))
+    ax = fig.add_axes([0, 0, 1, 1])
+    ax.set_xlim(-0.4, 66.4); ax.set_ylim(-0.4, height + 0.4)   # room for the edges of the boxes
+    ax.axis("off")
+    return fig, ax
+
+
+def box(ax, P, x, y, w, h, label, colour, solid=False, **text):
+    """A rounded box: a soft fill with a coloured edge, or filled with the colour."""
+    face = colour if solid else P.soft(colour, 0.14)
+    ax.add_patch(FancyBboxPatch((x + 0.4, y + 0.4), w - 0.8, h - 0.8,
+                                boxstyle="round,pad=0.4,rounding_size=0.9",
+                                facecolor=face, edgecolor=colour, linewidth=1.4))
+    style = dict(ha="center", va="center", color=on(P, face), fontsize=10.5, linespacing=1.35)
+    style.update(text)
+    ax.text(x + w / 2, y + h / 2, label, **style)
+
+
+def cell(ax, P, x, y, w, h, label, face=None, **text):
+    """One cell of a table."""
+    ax.add_patch(Rectangle((x, y), w, h, facecolor=face or P.soft(P.dim, 0.05),
+                           edgecolor=P.line_strong, linewidth=0.8))
+    style = dict(ha="center", va="center", color=on(P, face) if face else P.text, fontsize=10.5)
+    style.update(text)
+    ax.text(x + w / 2, y + h / 2, label, **style)
+
+
+def arrow(ax, start, end, colour, style="-"):
+    ax.add_patch(FancyArrowPatch(start, end, arrowstyle="-|>", mutation_scale=15, color=colour,
+                                 linewidth=1.8, linestyle=style, shrinkA=0, shrinkB=0))
+
+
+def upright_bars(ax):
+    """Bars that stand on the names of the groups: only the level lines stay."""
+    ax.grid(False, axis="x")
+    ax.tick_params(axis="x", length=0, labelsize=11)
+
+
+# ══════════════════════════════════════════════════════════════════════════════
+# 1. rf_overfit_gap — single tree train vs test bars
+# ══════════════════════════════════════════════════════════════════════════════
+def viz_overfit_gap(P):
+    fig, ax = plt.subplots(figsize=(6.6, 4.0))
+    ax.bar(["Training accuracy", "Test accuracy"], [single_train, single_test], width=0.62, color=P.c1)
+    ax.set_ylim(0, 1.12)
+    ax.set_xlim(-0.5, 1.95)
+    ax.set_ylabel("accuracy")
+    upright_bars(ax)
+    for x, v in enumerate([single_train, single_test]):
+        ax.text(x, v - 0.03, f"{v:.3f}", ha="center", va="top", fontsize=13, fontweight="bold",
+                color=on(P, P.c1))
+    ax.plot([0.31, 1.31], [single_train] * 2, color=P.warn, linestyle="--", lw=1.4)
+    ax.annotate("", xy=(1, single_test), xytext=(1, single_train),
+                arrowprops=dict(arrowstyle="<->", color=P.warn, lw=2.2, shrinkA=1, shrinkB=1))
+    ax.text(1.38, (single_train + single_test) / 2, f"overfit gap\n= {single_train - single_test:.3f}",
+            ha="left", va="center", fontsize=12, color=P.warn, fontweight="bold")
+    save(fig, "rf_overfit_gap", P)
+
+
+# ══════════════════════════════════════════════════════════════════════════════
+# 2. rf_bagging_flow — bootstrap → trees → vote diagram
+# ══════════════════════════════════════════════════════════════════════════════
+def viz_bagging_flow(P):
+    fig, ax = canvas(45)
+    box(ax, P, 20, 39.5, 26, 5, "Training data (N rows)", P.neutral, fontsize=11.5)
+    for name, vote, x in (("1", 1, 7), ("2", 0, 23), ("3", 1, 39), ("K", 1, 59)):
+        arrow(ax, (33 + (x - 33) * 0.35, 39.2), (x, 33.3), P.dim)
+        box(ax, P, x - 7, 28, 14, 5, f"Sample {name}", P.c2, fontsize=11.5)
+        arrow(ax, (x, 27.7), (x, 23.3), P.dim)
+        box(ax, P, x - 7, 18, 14, 5, f"Tree {name}", P.c1, fontsize=11.5)
+        arrow(ax, (x, 17.7), (x, 13.9), P.dim)
+        # a filled circle votes 1, an open circle votes 0
+        ax.add_patch(Circle((x, 11.2), 2.3, facecolor=P.text if vote else P.card, edgecolor=P.text, linewidth=1.8))
+        ax.text(x, 11.1, str(vote), ha="center", va="center", fontsize=13, fontweight="bold",
+                color=P.card if vote else P.text)
+        arrow(ax, (x, 8.6), (33 + (x - 33) * 0.45, 5.5), P.dim)
+    for y in (30.5, 20.5, 11.2):
+        ax.text(49, y, "…", ha="center", va="center", fontsize=16, color=P.dim)
+    box(ax, P, 13, 0.2, 40, 5, "Majority vote → final prediction = 1", P.text, solid=True,
+        fontsize=11.5, fontweight="bold")
+    save(fig, "rf_bagging_flow", P)
+
+
+# ══════════════════════════════════════════════════════════════════════════════
+# 3. rf_variance_reduction — 20 single trees vs 20 forests scatter
+# ══════════════════════════════════════════════════════════════════════════════
+def viz_variance_reduction(P):
+    fig, ax = plt.subplots(figsize=(6.6, 4.4))
+    runs = range(len(tree_accs))
+    for accs, colour, marker, name in ((forest_accs, P.c2, "s", "Random forest"), (tree_accs, P.c1, "o", "Single tree")):
+        ax.scatter(runs, accs, s=62, color=colour, marker=marker, zorder=3,
+                   label=f"{name}:  μ={accs.mean():.3f}, σ={accs.std():.3f}")
+        ax.axhline(accs.mean(), color=colour, linestyle="--", linewidth=1.3)
+    ax.text(9.5, (max(tree_accs) + min(forest_accs)) / 2,
+            f"σ ratio: a single tree is {tree_accs.std() / forest_accs.std():.1f}× more variable",
+            fontsize=11.5, fontweight="bold", ha="center", va="center")
+    ax.legend(loc="lower left", bbox_to_anchor=(0, 1.0), handletextpad=0.2)
+    ax.grid(False)
+    ax.set_xticks(range(0, len(tree_accs), 2))
     ax.set_xlabel("run (each on a fresh bootstrap sample)")
     ax.set_ylabel("test accuracy")
-    ax.set_title("Single trees scatter from sample to sample; forests stay close together")
-    ax.set_ylim(min(tree_accs) - 0.01, max(forest_accs) + 0.03)
-    ax.legend(loc="center right")
-    ax.spines["top"].set_visible(False); ax.spines["right"].set_visible(False)
-    ratio = tree_accs.std() / forest_accs.std()
-    ax.text(0.02, 0.97, f"σ ratio: single tree is {ratio:.1f}× more variable",
-            transform=ax.transAxes, va="top", fontsize=10,
-            color=ORANGE, fontweight="bold")
-    plt.savefig(OUT / "rf_variance_reduction.png", **SAVE); plt.close(fig)
-    return tree_accs, forest_accs
+    ax.set_ylim(min(tree_accs) - 0.01, max(forest_accs) + 0.01)
+    save(fig, "rf_variance_reduction", P)
 
 
 # ══════════════════════════════════════════════════════════════════════════════
 # 4. rf_oob_concept — out-of-bag samples diagram
 # ══════════════════════════════════════════════════════════════════════════════
-def viz_oob_concept():
-    # 200 trees, as in lab 1
-    rf = RandomForestClassifier(n_estimators=200, oob_score=True, random_state=42, n_jobs=-1).fit(X_train, y_train)
-    oob200, test200 = rf.oob_score_, accuracy_score(y_test, rf.predict(X_test))
-    fig, ax = plt.subplots(figsize=(10.4, 4.6))
-    ax.set_xlim(0, 12); ax.set_ylim(0, 6); ax.axis("off")
-    ax.text(6, 5.5, "Each bootstrap leaves ≈ 37 % of rows untouched — those are the OOB sample",
-            ha="center", fontsize=11, color="#0f172a")
-
-    # Training rows as a strip of cells
+def viz_oob_concept(P):
+    fig, ax = canvas(23)
     n_cells = 30
-    cell_w = 11.0 / n_cells
     rng = np.random.default_rng(0)
     chosen = set(rng.choice(n_cells, size=int(n_cells*0.63), replace=False))
+    ax.text(0, 21.3, "Training rows, as one tree sees them", fontsize=11.5, fontweight="bold", va="center")
     for i in range(n_cells):
-        c = ACCENT if i in chosen else ORANGE
-        ax.add_patch(Rectangle((0.5 + i*cell_w, 3.4), cell_w-0.05, 0.9,
-                               facecolor=c, edgecolor="white", linewidth=1))
-    ax.text(0.5 + n_cells*cell_w/2, 4.5, "Training rows", ha="center",
-            fontsize=10.5, color="#475569", fontweight="bold")
-    # legend
-    ax.add_patch(Rectangle((1.5, 1.7), 0.5, 0.45, facecolor=ACCENT))
-    ax.text(2.15, 1.92, "in this tree's bootstrap (≈63%)  → used for fit",
-            va="center", fontsize=10)
-    ax.add_patch(Rectangle((1.5, 0.95), 0.5, 0.45, facecolor=ORANGE))
-    ax.text(2.15, 1.17, "out-of-bag (≈37%)  → free validation set",
-            va="center", fontsize=10)
-    ax.text(6, 0.2,
-            f"oob_score_ of the lab forest (200 trees) = {oob200:.3f}  (test = {test200:.3f}) — "
-            "OOB tracks the held-out test score for free",
-            ha="center", fontsize=10.5, color=ACCENT, fontweight="bold", style="italic")
-    plt.savefig(OUT / "rf_oob_concept.png", **SAVE); plt.close(fig)
+        ax.add_patch(Rectangle((i * 2.2, 14), 1.9, 5.4,
+                               facecolor=P.c1 if i in chosen else P.c2, edgecolor="none"))
+    for y, colour, text in ((9.3, P.c1, "in the bootstrap sample (≈ 63%): used for fit"),
+                            (5.6, P.c2, "out-of-bag (≈ 37%): free validation set")):
+        ax.add_patch(Rectangle((0, y), 2.4, 2.4, facecolor=colour, edgecolor="none"))
+        ax.text(3.8, y + 1.15, text, va="center", fontsize=11.5)
+    ax.text(0, 1.6, f"Lab forest, 200 trees:  oob_score_ = {oob200:.3f}   test = {test200:.3f}",
+            fontsize=11.5, fontweight="bold", va="center")
+    save(fig, "rf_oob_concept", P)
 
 
 # ══════════════════════════════════════════════════════════════════════════════
 # 5. rf_feature_subsampling — feature pool → random subset per tree
 # ══════════════════════════════════════════════════════════════════════════════
-def viz_feature_subsampling():
+def viz_feature_subsampling(P):
     pool = ['file_entropy', 'has_packer_sig', 'virtual_size_ratio',
             'num_imports', 'import_entropy', 'code_section_size', 'num_sections']
     subsets = [
@@ -275,232 +286,171 @@ def viz_feature_subsampling():
         (['virtual_size_ratio', 'num_imports'],   'virtual_size_ratio'),
         (['file_entropy', 'import_entropy'],      'file_entropy'),
     ]
-    two_lines = lambda name: name.replace("_", "_\n", 1)   # so that long names fit into the cards
-    fig, ax = plt.subplots(figsize=(13.6, 5.6))
-    ax.set_xlim(0, 17.4); ax.set_ylim(0, 8); ax.axis("off")
-    ax.text(8, 7.4, "Feature pool (all 7 features)", ha="center",
-            fontsize=11, color="#475569", fontweight="bold")
-    pool_w = 1.7
-    for i, f in enumerate(pool):
-        x0 = 1.6 + i*1.85
-        ax.add_patch(FancyBboxPatch((x0, 6.2), pool_w, 0.85,
-                                    boxstyle="round,pad=0.02,rounding_size=0.06",
-                                    facecolor="#f8fafc", edgecolor=GREY, linewidth=1.2))
-        ax.text(x0+pool_w/2, 6.62, two_lines(f), ha="center", va="center", fontsize=9.2,
-                family="monospace")
-
-    # three trees, each with their subset
-    tree_colors = [ACCENT, VIOLET, ORANGE]
-    for ti, ((subset, chosen), c) in enumerate(zip(subsets, tree_colors)):
-        y = 4.4 - ti*1.55
-        ax.text(0.4, y+0.4, f"Tree {ti+1}", fontsize=11, fontweight="bold", color=c)
-        for i, f in enumerate(pool):
-            x0 = 1.6 + i*1.85
-            in_subset = f in subset
-            face = "#ffffff"
-            edge = c if in_subset else "#cbd5e1"
-            ax.add_patch(FancyBboxPatch((x0, y), pool_w, 0.85,
-                                        boxstyle="round,pad=0.02,rounding_size=0.06",
-                                        facecolor=face, edgecolor=edge,
-                                        linewidth=2 if in_subset else 1))
-            text_color = "#0f172a" if in_subset else "#cbd5e1"
-            weight = "bold" if f == chosen else "normal"
-            ax.text(x0+pool_w/2, y+0.42, two_lines(f), ha="center", va="center", fontsize=9.2,
-                    family="monospace", color=text_color, fontweight=weight)
-        # arrow + chosen split
-        ax.add_patch(FancyArrowPatch((14.5, y+0.42), (15.2, y+0.42), arrowstyle="-|>",
-                                     mutation_scale=12, color=c, linewidth=1.8))
-        ax.text(15.3, y+0.42, f"splits on\n{chosen}", ha="left", va="center", fontsize=9.2,
-                color=c, fontweight="bold")
-    ax.text(8, 0.2,
-            "max_features='sqrt' → each tree sees only 2 features at every split (√7 ≈ 2.6). "
-            "Different trees pick different splits even when one feature is genuinely strong.",
-            ha="center", fontsize=10, color="#475569", style="italic")
-    plt.savefig(OUT / "rf_feature_subsampling.png", **SAVE); plt.close(fig)
+    fig, ax = canvas(38.5)
+    top = 34.5
+    ax.text(0, top + 2.6, "Pool: all 7 features", fontsize=11.5, fontweight="bold", va="center")
+    for t in range(3):
+        ax.text(23 + t * 14.5 + 7, top + 2.6, f"Tree {t + 1}", fontsize=11.5, fontweight="bold",
+                ha="center", va="center")
+    for r, feature in enumerate(pool):
+        y = top - 4.2 * (r + 1)
+        ax.text(0, y + 1.9, feature, fontsize=10.5, family="monospace", va="center")
+        for t, (subset, chosen) in enumerate(subsets):
+            x = 23 + t * 14.5
+            if feature == chosen:
+                cell(ax, P, x, y, 14, 3.8, "splits here", P.c1, fontsize=11, fontweight="bold")
+            elif feature in subset:
+                cell(ax, P, x, y, 14, 3.8, "drawn", P.soft(P.c1, 0.25), fontsize=11)
+            else:
+                cell(ax, P, x, y, 14, 3.8, "–", color=P.dim)
+    ax.text(0, 1.6, "max_features='sqrt': 2 of 7 features are drawn at every split (√7 ≈ 2.6)",
+            fontsize=10.5, color=P.dim, va="center")
+    save(fig, "rf_feature_subsampling", P)
 
 
 # ══════════════════════════════════════════════════════════════════════════════
 # 6. rf_tree_vs_forest — side-by-side comparison bar chart
 # ══════════════════════════════════════════════════════════════════════════════
-def viz_tree_vs_forest():
-    fig, ax = plt.subplots(figsize=(9.0, 4.6))
-    labels = ["Train acc", "Test acc"]
-    x = np.arange(len(labels)); w = 0.34
-    tree_vals   = [single_train, single_test]
-    forest_vals = [forest_train, forest_test]
-    ax.bar(x - w/2, tree_vals,   w, label="Single Tree",   color=RED,    edgecolor="white", linewidth=2)
-    ax.bar(x + w/2, forest_vals, w, label="Random Forest", color=ACCENT, edgecolor="white", linewidth=2)
-    ax.set_xticks(x); ax.set_xticklabels(labels)
-    ax.set_ylim(0, 1.08); ax.set_ylabel("accuracy")
-    ax.set_title("Both fit the train set — only the forest holds up on test")
-    for xi, v in zip(x - w/2, tree_vals):
-        ax.text(xi, v + 0.015, f"{v:.3f}", ha="center", fontsize=10.5, color=RED, fontweight="bold")
-    for xi, v in zip(x + w/2, forest_vals):
-        ax.text(xi, v + 0.015, f"{v:.3f}", ha="center", fontsize=10.5, color=ACCENT, fontweight="bold")
-    # OOB callout
-    ax.axhline(forest_oob, color=ACCENT, linestyle=":", alpha=0.6)
-    ax.set_xlim(-0.45, 2.05)
-    ax.text(2.03, forest_oob + 0.015, f"OOB = {forest_oob:.3f}",
-            color=ACCENT, fontsize=9.5, ha="right", fontweight="bold")
-    ax.legend(loc="lower right")
-    ax.spines["top"].set_visible(False); ax.spines["right"].set_visible(False)
-    plt.savefig(OUT / "rf_tree_vs_forest.png", **SAVE); plt.close(fig)
+def viz_tree_vs_forest(P):
+    fig, ax = plt.subplots(figsize=(6.6, 4.2))
+    x = np.arange(2); w = 0.38
+    for shift, vals, name, colour in ((-w/2, [single_train, single_test], "Single tree", P.c1),
+                                      (w/2, [forest_train, forest_test], "Random forest", P.c2)):
+        ax.bar(x + shift, vals, w - 0.02, label=name, color=colour)
+        for xi, v in zip(x + shift, vals):
+            ax.text(xi, v - 0.03, f"{v:.3f}", ha="center", va="top", fontsize=12, fontweight="bold",
+                    color=on(P, colour))
+    ax.set_xticks(x); ax.set_xticklabels(["Train accuracy", "Test accuracy"])
+    ax.set_ylim(0, 1.05); ax.set_ylabel("accuracy")
+    ax.set_xlim(-0.45, 1.95)
+    upright_bars(ax)
+    ax.axhline(forest_oob, color=P.text, linestyle=":", lw=1.6)
+    ax.text(1.94, forest_oob + 0.02, f"forest OOB\n= {forest_oob:.3f}", fontsize=11, ha="right", va="bottom",
+            fontweight="bold")
+    ax.legend(loc="lower left", bbox_to_anchor=(0, 1.0), ncol=2)
+    save(fig, "rf_tree_vs_forest", P)
 
 
 # ══════════════════════════════════════════════════════════════════════════════
 # 7. rf_feature_importance_bars — sorted bar chart with error bars
 # ══════════════════════════════════════════════════════════════════════════════
-def viz_feature_importance_bars():
-    _, imps = importance_runs()
-    mean = imps.mean(axis=0); se = imps.std(axis=0)
-    order = np.argsort(mean)[::-1]
-    feats_sorted = [feature_cols[i] for i in order]
-    mean_sorted  = mean[order]
-    se_sorted    = se[order]
-
-    fig, ax = plt.subplots(figsize=(10.0, 6.0))
-    y_pos = np.arange(len(feats_sorted))
-    bars  = ax.barh(y_pos, mean_sorted, xerr=se_sorted,
-                    color=ACCENT, edgecolor="white", capsize=4,
-                    error_kw=dict(ecolor=ORANGE, lw=1.6))
-    ax.set_yticks(y_pos); ax.set_yticklabels(feats_sorted, fontsize=10)
+def feature_rows(ax, order):
+    ax.set_yticks(range(len(order)))
+    ax.set_yticklabels([feature_cols[i] for i in order], fontsize=11)
+    ax.tick_params(axis="y", length=0)
+    ax.grid(False, axis="y")
     ax.invert_yaxis()
-    ax.set_xlabel("mean Gini importance (20 random forest runs)")
-    ax.set_title("PE feature importance — error bars = std across 20 bootstrap samples")
-    ax.spines["top"].set_visible(False); ax.spines["right"].set_visible(False)
-    for b, v in zip(bars, mean_sorted):
-        ax.text(0.004, b.get_y() + b.get_height()/2, f"{v:.3f}",
-                va="center", fontsize=9.5, color="white", fontweight="bold")
-    plt.tight_layout()
-    plt.savefig(OUT / "rf_feature_importance_bars.png", **SAVE); plt.close(fig)
-    return feats_sorted, mean_sorted, se_sorted
+
+
+def viz_feature_importance_bars(P):
+    mean = forest_imps.mean(axis=0); std = forest_imps.std(axis=0)
+    order = np.argsort(mean)[::-1]
+    fig, ax = plt.subplots(figsize=(6.6, 4.4))
+    ax.barh(range(len(order)), mean[order], xerr=std[order], height=0.7, color=P.c2, capsize=4,
+            error_kw=dict(ecolor=P.text, lw=1.7, capthick=1.7))
+    feature_rows(ax, order)
+    ax.set_xlabel("mean Gini importance (20 forests, error bar = std)")
+    for y, v in enumerate(mean[order]):
+        ax.text(0.004, y, f"{v:.3f}", va="center", fontsize=11, color=on(P, P.c2), fontweight="bold")
+    save(fig, "rf_feature_importance_bars", P)
 
 
 # ══════════════════════════════════════════════════════════════════════════════
 # 8. rf_importance_stability — single tree std vs forest std
 # ══════════════════════════════════════════════════════════════════════════════
-def viz_importance_stability():
-    tree_imps, forest_imps = importance_runs()
-    tree_std   = tree_imps.std(axis=0)
-    forest_std = forest_imps.std(axis=0)
+def viz_importance_stability(P):
+    tree_std = tree_imps.std(axis=0); forest_std = forest_imps.std(axis=0)
     order = np.argsort(tree_std)[::-1]
-    feats = [feature_cols[i] for i in order]
-
-    fig, ax = plt.subplots(figsize=(10.4, 5.8))
-    y_pos = np.arange(len(feats))
-    w = 0.4
-    ax.barh(y_pos - w/2, tree_std[order],   w, color=RED,    label="Single tree", edgecolor="white")
-    ax.barh(y_pos + w/2, forest_std[order], w, color=ACCENT, label="Random forest", edgecolor="white")
-    ax.set_yticks(y_pos); ax.set_yticklabels(feats, fontsize=9.5)
-    ax.invert_yaxis()
-    ax.set_xlabel("std of feature importance across 20 runs  (lower = more stable)")
-    ax.set_title("Forest importances are more stable for every feature")
-    ax.legend(loc="lower right")
-    ax.spines["top"].set_visible(False); ax.spines["right"].set_visible(False)
-    ratio = tree_std.mean() / forest_std.mean()
-    ax.text(0.98, 0.16, f"on average {ratio:.1f}× more stable in the forest",
-            transform=ax.transAxes, ha="right", va="bottom",
-            color=ACCENT, fontsize=10.5, fontweight="bold")
-    plt.tight_layout()
-    plt.savefig(OUT / "rf_importance_stability.png", **SAVE); plt.close(fig)
+    fig, ax = plt.subplots(figsize=(6.6, 5.0))
+    y_pos = np.arange(len(order)); w = 0.4
+    ax.barh(y_pos - w/2, tree_std[order],   w, color=P.c1, label="Single tree")
+    ax.barh(y_pos + w/2, forest_std[order], w, color=P.c2, label="Random forest")
+    feature_rows(ax, order)
+    ax.set_xlabel("std of the importance across 20 runs (lower = more stable)")
+    ax.legend(loc="lower left", bbox_to_anchor=(0, 1.0), ncol=2)
+    ax.text(0.99, 0.05, f"on average {tree_std.mean() / forest_std.mean():.1f}× more\nstable in the forest",
+            transform=ax.transAxes, ha="right", va="bottom", fontsize=11.5, fontweight="bold")
+    save(fig, "rf_importance_stability", P)
 
 
 # ══════════════════════════════════════════════════════════════════════════════
 # 9. rf_learning_curve — n_estimators vs accuracy
 # ══════════════════════════════════════════════════════════════════════════════
-def viz_learning_curve():
-    tree_counts = [1, 5, 10, 25, 50, 100, 200, 500]
-    accs, times = [], []
-    for nt in tree_counts:
-        # CPU time on one core: other programs on the computer hardly disturb it
-        t0 = time.process_time()
-        rf = RandomForestClassifier(n_estimators=nt, random_state=42, n_jobs=1).fit(X_train, y_train)
-        times.append(time.process_time() - t0)
-        accs.append(accuracy_score(y_test, rf.predict(X_test)))
-
-    fig, ax = plt.subplots(figsize=(9.6, 4.6))
-    ax.plot(tree_counts, accs, marker="o", color=ACCENT, linewidth=2.2, markersize=9,
-            markerfacecolor="white", markeredgewidth=2)
+def viz_learning_curve(P):
+    accs = count_accs
+    fig, ax = plt.subplots(figsize=(6.6, 4.2))
+    ax.plot(TREE_COUNTS, accs, marker="o", color=P.c2, linewidth=2.4, markersize=9)
     # the elbow is the smallest forest within 0.5% of the best accuracy, as in lab 4
-    elbow = next(n for n, a in zip(tree_counts, accs) if max(accs) - a < 0.005)
-    for x, a in zip(tree_counts, accs):
-        at_line = x == elbow        # keep this label clear of the dashed line
-        ax.text(x * 0.95 if at_line else x, a + 0.005, f"{a:.3f}",
-                ha="right" if at_line else "center", fontsize=9, color="#0f172a")
-    ax.set_ylim(min(accs) - 0.008, max(accs) + 0.018)
+    elbow = next(n for n, a in zip(TREE_COUNTS, accs) if max(accs) - a < 0.005)
+    for x, a in zip(TREE_COUNTS, accs):
+        # keep the labels clear of the curve and of the dashed line
+        shift, side = ((3, -18) if x == 25 else (9, -13), "left") if x <= 25 else ((-6, 10), "right") if x == elbow else ((0, 10), "center")
+        ax.annotate(f"{a:.3f}", (x, a), xytext=shift, textcoords="offset points", ha=side, fontsize=10.5)
+    ax.set_ylim(min(accs) - 0.014, max(accs) + 0.018)
     ax.set_xscale("log")
-    ax.set_xticks(tree_counts)
+    ax.set_xticks(TREE_COUNTS)
     ax.get_xaxis().set_major_formatter(plt.ScalarFormatter())
+    ax.minorticks_off()
+    ax.grid(False, axis="x")
     ax.set_xlabel("n_estimators (log scale)")
     ax.set_ylabel("test accuracy")
-    ax.set_title("Random forest learning curve — diminishing returns past the elbow")
-    # mark elbow
-    ax.axvline(elbow, color=ORANGE, linestyle="--", linewidth=1.5)
-    ax.text(elbow*1.1, min(accs) + 0.005, f"elbow = {elbow}\n(within 0.5% of the best)",
-            color=ORANGE, fontsize=10, fontweight="bold")
-    ax.spines["top"].set_visible(False); ax.spines["right"].set_visible(False)
-    plt.tight_layout()
-    plt.savefig(OUT / "rf_learning_curve.png", **SAVE); plt.close(fig)
-    return tree_counts, accs, times
+    ax.axvline(elbow, color=P.good, linestyle="--", linewidth=2, zorder=1.5)
+    ax.text(elbow*1.1, min(accs) + 0.005, f"elbow = {elbow}\n(within 0.5%\nof the best)",
+            color=P.good, fontsize=11.5, fontweight="bold")
+    save(fig, "rf_learning_curve", P)
 
 
 # ══════════════════════════════════════════════════════════════════════════════
 # 10. rf_max_features — bar chart for max_features comparison
 # ══════════════════════════════════════════════════════════════════════════════
-def viz_max_features():
-    options = [1, 2, 3, 4, 5, 'sqrt', 'log2', None]
-    accs = []   # OOB scores: the test set is not used for tuning
-    for mf in options:
-        rf = RandomForestClassifier(n_estimators=100, max_features=mf, oob_score=True,
-                                    random_state=42, n_jobs=-1).fit(X_train, y_train)
-        accs.append(rf.oob_score_)
-    fig, ax = plt.subplots(figsize=(9.6, 4.4))
-    labels = [str(o) for o in options]
-    colours = [ACCENT if o == 'sqrt' else GREY for o in options]
-    bars = ax.bar(labels, accs, color=colours, edgecolor="white", linewidth=2)
-    ax.set_ylim(min(accs) - 0.01, max(accs) + 0.006)
-    ax.set_ylabel("OOB score (axis is cut)")
+def viz_max_features(P):
+    accs = max_features_oob
+    fig, ax = plt.subplots(figsize=(6.6, 4.0))
+    ax.bar([f"{o}\n(default)" if o == 'sqrt' else str(o) for o in MAX_FEATURES], accs, width=0.74,
+           color=[P.c2 if o == 'sqrt' else P.soft(P.dim, 0.40) for o in MAX_FEATURES])
+    ax.set_ylim(min(accs) - 0.01, max(accs) + 0.004)
+    upright_bars(ax)
+    ax.grid(False)
+    ax.set_ylabel(f"OOB score (axis starts at {min(accs) - 0.01:.3f})")
     ax.set_xlabel("max_features")
-    ax.set_title("Cyan = the default 'sqrt': close to the best, all gaps are small")
-    for b, v in zip(bars, accs):
-        ax.text(b.get_x() + b.get_width()/2, v + 0.0006, f"{v:.3f}",
-                ha="center", fontsize=10, fontweight="bold")
-    ax.spines["top"].set_visible(False); ax.spines["right"].set_visible(False)
-    plt.tight_layout()
-    plt.savefig(OUT / "rf_max_features.png", **SAVE); plt.close(fig)
-    return options, accs
+    for x, v in enumerate(accs):
+        ax.text(x, v + 0.0003, f"{v:.3f}", ha="center", va="bottom", fontsize=10.5, fontweight="bold")
+    save(fig, "rf_max_features", P)
 
 
 # ══════════════════════════════════════════════════════════════════════════════
-# 11. rf_time_vs_acc — scatter sweet spot plot
+# 11. rf_time_vs_accuracy — scatter sweet spot plot
 # ══════════════════════════════════════════════════════════════════════════════
-def viz_time_vs_accuracy(tree_counts, accs, times):
-    fig, ax = plt.subplots(figsize=(9.4, 4.6))
-    ax.scatter(times, accs, s=160, color=ACCENT, edgecolor="white", linewidth=1.6, zorder=3)
-    for t, a, n in zip(times, accs, tree_counts):
-        ax.annotate(f"n={n}", (t, a), xytext=(8, -12 if n == 25 else 6), textcoords="offset points",
-                    fontsize=9.5, color="#0f172a")
-    ax.set_ylim(min(accs) - 0.008, max(accs) + 0.018)
+def viz_time_vs_accuracy(P):
+    times, accs = count_times, count_accs
+    fig, ax = plt.subplots(figsize=(6.6, 4.2))
+    ax.scatter(times, accs, s=95, color=P.c2, edgecolor=P.card, linewidth=1, zorder=3)
+    for t, a, n in zip(times, accs, TREE_COUNTS):
+        # keep the labels of close dots apart
+        shift = (9, -4) if n <= 10 else (7, -16) if n in (25, 100) else (4, 9)
+        best = n == 50
+        ax.annotate(f"n={n}", (t, a), xytext=shift, textcoords="offset points",
+                    fontsize=11, color=P.good if best else P.text, fontweight="bold" if best else "normal")
+        if best:
+            ax.scatter([t], [a], s=260, facecolor="none", edgecolor=P.good, linewidth=2.2, zorder=4)
+            ax.annotate("sweet spot", (t, a), xytext=(4, 24), textcoords="offset points",
+                        fontsize=11.5, color=P.good, fontweight="bold")
+    ax.set_ylim(min(accs) - 0.008, max(accs) + 0.025)
     ax.set_xlim(-0.02 * max(times), max(times) * 1.1)
     ax.set_xlabel("training time (CPU seconds on one core)")
     ax.set_ylabel("test accuracy")
-    ax.set_title("Sweet spot: cheapest training time at the accuracy plateau")
-    ax.spines["top"].set_visible(False); ax.spines["right"].set_visible(False)
-    plt.tight_layout()
-    plt.savefig(OUT / "rf_time_vs_accuracy.png", **SAVE); plt.close(fig)
+    save(fig, "rf_time_vs_accuracy", P)
 
 
 if __name__ == "__main__":
-    print("Generating Stage 2.2 Random Forests visuals...")
-    viz_overfit_gap();          print("  ✓ rf_overfit_gap.png")
-    viz_bagging_flow();         print("  ✓ rf_bagging_flow.png")
-    viz_variance_reduction();   print("  ✓ rf_variance_reduction.png")
-    viz_oob_concept();          print("  ✓ rf_oob_concept.png")
-    viz_feature_subsampling();  print("  ✓ rf_feature_subsampling.png")
-    viz_tree_vs_forest();       print("  ✓ rf_tree_vs_forest.png")
-    viz_feature_importance_bars(); print("  ✓ rf_feature_importance_bars.png")
-    viz_importance_stability(); print("  ✓ rf_importance_stability.png")
-    tc, accs, times = viz_learning_curve(); print("  ✓ rf_learning_curve.png")
-    viz_max_features();         print("  ✓ rf_max_features.png")
-    viz_time_vs_accuracy(tc, accs, times); print("  ✓ rf_time_vs_accuracy.png")
-    print("Done.")
+    pictures = [viz_overfit_gap, viz_bagging_flow, viz_variance_reduction, viz_oob_concept,
+                viz_feature_subsampling, viz_tree_vs_forest, viz_feature_importance_bars,
+                viz_importance_stability, viz_learning_curve, viz_max_features, viz_time_vs_accuracy]
+    for P in each_look():
+        for picture in pictures:
+            picture(P)
+        print(f"  {len(pictures)} random forest pictures written for the {P.look} look")
+    print("importance", dict(zip(feature_cols, forest_imps.mean(axis=0).round(3))))
+    print("std tree", tree_imps.std(axis=0).round(3), "std forest", forest_imps.std(axis=0).round(3))
+    print("trees", dict(zip(TREE_COUNTS, np.round(count_accs, 3))), np.round(count_times, 2))
+    print("max_features", dict(zip(map(str, MAX_FEATURES), np.round(max_features_oob, 3))), f"oob200 {oob200:.3f} {test200:.3f}")

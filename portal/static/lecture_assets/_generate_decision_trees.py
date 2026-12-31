@@ -1,27 +1,27 @@
 """
 Generate visuals for the four Decision Tree lectures (Stage 1.4).
     python portal/static/lecture_assets/_generate_decision_trees.py
+
+Every picture is written for both looks of the site: "x.png" and "x.dark.png".
 """
-from pathlib import Path
 import numpy as np
 import pandas as pd
 import matplotlib.pyplot as plt
-from matplotlib.patches import Rectangle
-from sklearn.tree import DecisionTreeClassifier, plot_tree
+from matplotlib.colors import ListedColormap
+from matplotlib.lines import Line2D
+from matplotlib.patches import FancyBboxPatch, Patch
+from sklearn.tree import DecisionTreeClassifier
 from sklearn.model_selection import train_test_split
 
-OUT = Path(__file__).resolve().parent
+from _look import each_look, save
 
-DPI = 140
-SAVE = dict(dpi=DPI, bbox_inches="tight", facecolor="white")
-ACCENT = "#0891b2"
-VIOLET = "#8b5cf6"
-RED = "#dc2626"
-ORANGE = "#f59e0b"
-GREEN = "#16a34a"
-
-CLASS_COLORS = [ACCENT, VIOLET, GREEN, RED]
 CLASS_NAMES = ["benign", "port_scan", "exfil", "DoS"]
+MARKERS = ["o", "s", "^", "D"]
+
+
+def class_colours(P):
+    """One colour per class, the same in every picture and on the Explore pages of this lesson."""
+    return [P.c2, P.c1, P.c4, P.c3]
 
 
 # ── Build the lab dataset (matches solution_how_trees_make_decisions.py) ──
@@ -78,27 +78,38 @@ X_train, X_test, y_train, y_test = train_test_split(
     X, y, test_size=0.2, random_state=42, stratify=y)
 
 
-# ── 1. Gini impurity intuition — three nodes pure / mixed / max ──────────
-fig, axes = plt.subplots(1, 3, figsize=(11, 3.6))
-node_data = [
-    ([100, 0, 0, 0], "Pure node\n(all benign)", "Gini = 0.000"),
-    ([60, 0, 0, 40], "Mixed (binary)\n60 benign / 40 DoS", "Gini = 0.480"),
-    ([25, 25, 25, 25], "Maximum impurity\n4 classes equal", "Gini = 0.750"),
-]
-for ax, (counts, title, gini_label) in zip(axes, node_data):
-    ax.bar(CLASS_NAMES, counts, color=CLASS_COLORS,
-           edgecolor="#222", linewidth=0.8)
-    ax.set_title(title + "\n" + gini_label,
-                 fontsize=10, family="monospace")
-    ax.set_ylim(0, 110)
-    ax.set_ylabel("samples", family="monospace", fontsize=8)
-    ax.tick_params(axis='x', rotation=30, labelsize=8)
-    ax.grid(axis="y", alpha=0.3)
-fig.suptitle("Gini impurity: 0 = perfectly pure   ➜   higher = more mixed",
-             fontsize=11, family="monospace")
-plt.tight_layout()
-plt.savefig(OUT / "dt_gini_intuition.png", **SAVE)
-plt.close(fig)
+def class_legend(where, P, points=False, **kwargs):
+    """The four classes in one row above the picture."""
+    if points:
+        handles = [Line2D([], [], marker=m, linestyle="none", markersize=8, color=c, label=n)
+                   for n, c, m in zip(CLASS_NAMES, class_colours(P), MARKERS)]
+    else:
+        handles = [Patch(facecolor=c, label=n) for n, c in zip(CLASS_NAMES, class_colours(P))]
+    opts = dict(handles=handles, loc="lower center", bbox_to_anchor=(0.5, 1.01), ncol=4,
+                fontsize=11.5, handlelength=1.1, columnspacing=1.8)
+    opts.update(kwargs)
+    where.legend(**opts)
+
+
+# ── 1. Gini impurity intuition: three nodes pure / mixed / max ────────────
+def draw_gini(P):
+    fig, axes = plt.subplots(1, 3, figsize=(6.6, 3.2), sharey=True, gridspec_kw=dict(wspace=0.1))
+    nodes = [([100, 0, 0, 0], "Pure\nGini = 0.000"),
+             ([60, 0, 0, 40], "Two classes\nGini = 0.480"),
+             ([25, 25, 25, 25], "Four, equal\nGini = 0.750")]
+    for ax, (counts, title) in zip(axes, nodes):
+        ax.bar(range(4), counts, color=class_colours(P), width=0.76)
+        for k, v in enumerate(counts):
+            if v:
+                ax.text(k, v + 2, str(v), ha="center", fontsize=11.5, fontweight="bold")
+        ax.set_title(title)
+        ax.set_xticks([])
+        ax.set_xlim(-0.6, 3.6)
+        ax.set_ylim(0, 114)
+        ax.set_yticks([0, 50, 100])
+    axes[0].set_ylabel("samples")
+    class_legend(fig, P, loc="upper center", bbox_to_anchor=(0.5, 0.08))
+    save(fig, "dt_gini_intuition", P)
 
 
 # ── 2. Information gain split visualisation ─────────────────────────────
@@ -107,247 +118,257 @@ plt.close(fig)
 #   left  child:  58 benign,  2 DoS
 #   right child:   2 benign, 38 DoS
 def gini_counts(c):
-    c = np.array(c)
-    if c.sum() == 0:
-        return 0
-    p = c / c.sum()
+    p = np.array(c) / np.sum(c)
     return 1 - np.sum(p ** 2)
 
 
-parent_counts = [60, 40]
-left_counts = [58, 2]
-right_counts = [2, 38]
-g_p = gini_counts(parent_counts)
-g_l = gini_counts(left_counts)
-g_r = gini_counts(right_counts)
-n_p = sum(parent_counts)
-weighted = (sum(left_counts) / n_p) * g_l + (sum(right_counts) / n_p) * g_r
-gain = g_p - weighted
-
-fig, axes = plt.subplots(1, 3, figsize=(11, 3.8))
-panels = [
-    (parent_counts, f"Parent (all data)\nGini = {g_p:.3f}",
-     f"{n_p} samples"),
-    (left_counts,
-     f"Left: rate ≤ 50\nGini = {g_l:.3f}",
-     f"{sum(left_counts)} samples"),
-    (right_counts,
-     f"Right: rate > 50\nGini = {g_r:.3f}",
-     f"{sum(right_counts)} samples"),
-]
-for ax, (counts, title, sub_title) in zip(axes, panels):
-    bars = ax.bar(["benign", "DoS"], counts, color=[ACCENT, RED],
-                  edgecolor="#222", linewidth=0.8)
-    for b, v in zip(bars, counts):
-        ax.text(b.get_x() + b.get_width() / 2, v + 1.5, str(v),
-                ha="center", fontsize=9, family="monospace", weight="bold")
-    ax.set_title(title, fontsize=10, family="monospace")
-    ax.set_xlabel(sub_title, fontsize=8, family="monospace")
-    ax.set_ylim(0, max(parent_counts) * 1.18)
-    ax.grid(axis="y", alpha=0.3)
-fig.suptitle(
-    f"Splitting on connection_rate ≤ 50 → Information gain = "
-    f"{g_p:.3f} − {weighted:.3f} = {gain:.3f}",
-    fontsize=11, family="monospace")
-plt.tight_layout()
-plt.savefig(OUT / "dt_information_gain.png", **SAVE)
-plt.close(fig)
+def draw_gain(P):
+    parent, left, right = [60, 40], [58, 2], [2, 38]
+    g_p, g_l, g_r = gini_counts(parent), gini_counts(left), gini_counts(right)
+    weighted = (sum(left) * g_l + sum(right) * g_r) / sum(parent)
+    fig, axes = plt.subplots(1, 3, figsize=(6.6, 3.2), sharey=True, gridspec_kw=dict(wspace=0.1))
+    for ax, counts, title in [(axes[0], parent, f"Parent\nGini = {g_p:.3f}"),
+                              (axes[1], left, f"Left: rate ≤ 50\nGini = {g_l:.3f}"),
+                              (axes[2], right, f"Right: rate > 50\nGini = {g_r:.3f}")]:
+        ax.bar(["benign", "DoS"], counts, color=[P.c2, P.c3], width=0.66)
+        for k, v in enumerate(counts):
+            ax.text(k, v + 1.5, str(v), ha="center", fontsize=12, fontweight="bold")
+        ax.set_title(title, fontsize=12)
+        ax.set_xlabel(f"{sum(counts)} samples")
+        ax.tick_params(axis="x", length=0, labelsize=11, labelcolor=P.text)
+        ax.set_ylim(0, 70)
+        ax.set_yticks([0, 20, 40, 60])
+        ax.grid(axis="x", visible=False)
+    axes[0].set_ylabel("samples")
+    fig.text(0.5, 1.09, f"gain = {g_p:.3f} − {weighted:.3f} = {g_p - weighted:.3f}",
+             ha="center", fontsize=14, color=P.good, fontweight="bold")
+    save(fig, "dt_information_gain", P)
 
 
-# ── 3. Class scatter — connection_rate vs bytes_sent ─────────────────────
-fig, ax = plt.subplots(figsize=(8, 5.4))
-for label_i, name in enumerate(CLASS_NAMES):
-    mask = y == label_i
-    ax.scatter(df.loc[mask, 'connection_rate'],
-               df.loc[mask, 'bytes_sent'],
-               s=14, alpha=0.55, color=CLASS_COLORS[label_i],
-               edgecolor="none", label=name)
-ax.set_xscale("log")
-ax.set_yscale("log")
-ax.set_xlabel("connection_rate (log)", family="monospace")
-ax.set_ylabel("bytes_sent (log)", family="monospace")
-ax.set_title("Two features pull the four classes apart, with overlap (log axes)",
-             fontsize=11, family="monospace")
-ax.legend(loc="lower left", fontsize=9, framealpha=0.95)
-ax.grid(alpha=0.3, which="both")
-plt.tight_layout()
-plt.savefig(OUT / "dt_class_scatter.png", **SAVE)
-plt.close(fig)
+# ── 3. Class scatter: connection_rate vs bytes_sent ──────────────────────
+def log_axes(ax, P):
+    ax.set_xscale("log")
+    ax.set_yscale("log")
+    ax.grid(False)
+    ax.minorticks_off()
 
 
-# ── 4. Trained tree (depth=4) plot_tree ─────────────────────────────────
-tree4 = DecisionTreeClassifier(max_depth=4, random_state=42).fit(X_train, y_train)
-fig, ax = plt.subplots(figsize=(23, 11))
-plot_tree(
-    tree4,
-    feature_names=FEATURES,
-    class_names=CLASS_NAMES,
-    filled=True,
-    rounded=True,
-    fontsize=9,
-    ax=ax,
-)
-ax.set_title("DecisionTreeClassifier(max_depth=4) trained on the network dataset",
-             fontsize=11, family="monospace")
-plt.tight_layout()
-plt.savefig(OUT / "dt_tree_depth4.png", **SAVE)
-plt.close(fig)
+def draw_scatter(P):
+    fig, ax = plt.subplots(figsize=(6.6, 4.5))
+    for k, colour in enumerate(class_colours(P)):
+        mask = y == k
+        ax.scatter(df.loc[mask, 'connection_rate'], df.loc[mask, 'bytes_sent'],
+                   s=19, alpha=0.62, color=colour, marker=MARKERS[k], edgecolor="none")
+    log_axes(ax, P)
+    ax.set_xlabel("connection_rate (log)")
+    ax.set_ylabel("bytes_sent (log)")
+    class_legend(ax, P, points=True)
+    save(fig, "dt_class_scatter", P)
+
+
+# ── 4. Trained tree (depth=4) ───────────────────────────────────────────
+# sklearn's plot_tree draws the same tree about 23 inches wide, which cannot be
+# read in the page. This draws it from the same fitted model with less text.
+full_tree = DecisionTreeClassifier(max_depth=4, random_state=42).fit(X_train, y_train)
+SHORT = {'connection_rate': 'rate', 'unique_dest_ports': 'ports', 'duration_seconds': 'duration'}
+
+
+def draw_tree(P):
+    t = full_tree.tree_
+    colours = class_colours(P)
+    pos, depth, cursor = {}, {}, [0.0]
+
+    def place(n, d):
+        depth[n] = d
+        kids = [t.children_left[n], t.children_right[n]]
+        if kids[0] < 0:
+            wide = 1.0 if d == 4 else 0.8
+            pos[n] = cursor[0] + wide / 2
+            cursor[0] += wide
+        else:
+            for k in kids:
+                place(k, d + 1)
+            pos[n] = (pos[kids[0]] + pos[kids[1]]) / 2
+    place(0, 0)
+
+    fig, ax = plt.subplots(figsize=(6.6, 5.5))
+    fig.subplots_adjust(left=0, right=1, bottom=0, top=1)
+    ax.set_xlim(0, 6.6)
+    ax.set_ylim(0.2, 5.7)
+    ax.axis("off")
+    unit = 6.6 / cursor[0]
+    level_y = [5.25, 4.1, 2.95, 1.8, 0.62]
+    half = [0.34, 0.34, 0.34, 0.34, 0.30]
+
+    for n in pos:
+        x, d = pos[n] * unit, depth[n]
+        y0 = level_y[d]
+        counts = t.value[n][0]
+        samples = int(t.n_node_samples[n])
+        k = int(np.argmax(counts))
+        leaf = t.children_left[n] < 0
+        if leaf:
+            w = 0.52
+            name = CLASS_NAMES[k].replace("_", "\n")
+            text = f"{name}\n{samples}"
+            h = 0.30 if "\n" not in name else 0.36
+            fill, edge = P.soft(colours[k], 0.30), colours[k]
+        else:
+            feat = FEATURES[t.feature[n]]
+            w = [1.48, 1.48, 1.40, 0.96][d]
+            feat = SHORT.get(feat, feat) if d == 3 else feat
+            limit = f"{t.threshold[n]:,.2f}"
+            text = f"{feat}\n≤ {limit}\n{samples} rows"
+            h, fill, edge = half[d], P.soft(P.dim, 0.07), P.line_strong
+            for side, kid in (("yes", t.children_left[n]), ("no", t.children_right[n])):
+                kx, ky = pos[kid] * unit, level_y[depth[kid]]
+                ax.plot([x, x, kx, kx], [y0 - h, y0 - h - 0.2, y0 - h - 0.2, ky + 0.2],
+                        color=P.dim, linewidth=1.3, zorder=0, solid_joinstyle="round")
+                if d < 2:
+                    ax.text((x + kx) / 2, y0 - h - 0.17, side, ha="center", va="bottom",
+                            fontsize=11, color=P.dim)
+        x = min(max(x, w / 2 + 0.01), 6.59 - w / 2)
+        ax.add_patch(FancyBboxPatch((x - w / 2, y0 - h), w, 2 * h, linewidth=1.3,
+                                    boxstyle="round,pad=0,rounding_size=0.06",
+                                    facecolor=fill, edgecolor=edge))
+        ax.text(x, y0, text, ha="center", va="center", linespacing=1.25,
+                fontsize=10 if leaf or d == 3 else 10.5,
+                fontweight="bold" if n == 0 else "normal")
+    save(fig, "dt_tree_depth4", P)
 
 
 # ── 5. Decision regions on a 2D slice (connection_rate, bytes_sent) ───
 # Train a 2-feature tree and plot regions
 two_features_idx = [FEATURES.index('connection_rate'), FEATURES.index('bytes_sent')]
 X_train_2 = X_train[:, two_features_idx]
-tree2 = DecisionTreeClassifier(max_depth=4, random_state=42).fit(X_train_2, y_train)
-
-x_min = max(1, X_train_2[:, 0].min())
-x_max = X_train_2[:, 0].max()
-y_min = max(40, X_train_2[:, 1].min())
-y_max = X_train_2[:, 1].max()
-xs = np.logspace(np.log10(x_min), np.log10(x_max), 300)
-ys = np.logspace(np.log10(y_min), np.log10(y_max), 300)
+xs = np.logspace(np.log10(0.88 * max(1, X_train_2[:, 0].min())), np.log10(1.12 * X_train_2[:, 0].max()), 500)
+ys = np.logspace(np.log10(0.85 * max(40, X_train_2[:, 1].min())), np.log10(1.15 * X_train_2[:, 1].max()), 500)
 XX, YY = np.meshgrid(xs, ys)
-ZZ = tree2.predict(np.c_[XX.ravel(), YY.ravel()]).reshape(XX.shape)
 
-from matplotlib.colors import ListedColormap
-region_cmap = ListedColormap(["#cffafe", "#ede9fe", "#dcfce7", "#fee2e2"])
-fig, ax = plt.subplots(figsize=(8, 5.4))
-ax.pcolormesh(XX, YY, ZZ, cmap=region_cmap, shading="auto", alpha=0.85)
-for label_i, name in enumerate(CLASS_NAMES):
-    mask = y_train == label_i
-    ax.scatter(X_train_2[mask, 0], X_train_2[mask, 1],
-               s=14, color=CLASS_COLORS[label_i],
-               edgecolor="#222", linewidth=0.2, label=name, alpha=0.85)
-ax.set_xscale("log")
-ax.set_yscale("log")
-ax.set_xlabel("connection_rate (log)", family="monospace")
-ax.set_ylabel("bytes_sent (log)", family="monospace")
-ax.set_title("Decision regions: tree carves the feature space into rectangles",
-             fontsize=11, family="monospace")
-ax.legend(loc="lower left", fontsize=9, framealpha=0.95)
-plt.tight_layout()
-plt.savefig(OUT / "dt_decision_regions.png", **SAVE)
-plt.close(fig)
+
+def region_plot(ax, P, depth_, size):
+    m = DecisionTreeClassifier(max_depth=depth_, random_state=42).fit(X_train_2, y_train)
+    Z = m.predict(np.c_[XX.ravel(), YY.ravel()]).reshape(XX.shape)
+    colours = class_colours(P)
+    ax.pcolormesh(XX, YY, Z, cmap=ListedColormap([P.soft(c, 0.30) for c in colours]),
+                  vmin=-0.5, vmax=3.5, shading="auto", rasterized=True)
+    for k in range(4):
+        mask = y_train == k
+        ax.scatter(X_train_2[mask, 0], X_train_2[mask, 1], s=size, color=colours[k],
+                   marker=MARKERS[k], edgecolor=P.card, linewidth=0.25, alpha=0.9)
+    log_axes(ax, P)
+    ax.set_xlim(xs[0], xs[-1])
+    ax.set_ylim(ys[0], ys[-1])
+    return m
+
+
+def draw_regions(P):
+    fig, ax = plt.subplots(figsize=(6.6, 4.5))
+    region_plot(ax, P, 4, 17)
+    ax.set_xlabel("connection_rate (log)")
+    ax.set_ylabel("bytes_sent (log)")
+    class_legend(ax, P, points=True)
+    save(fig, "dt_decision_regions", P)
 
 
 # ── 6. Feature importance bar chart ────────────────────────────────────
-full_tree = DecisionTreeClassifier(max_depth=4, random_state=42).fit(X_train, y_train)
 imp = full_tree.feature_importances_
-order = np.argsort(imp)
-fig, ax = plt.subplots(figsize=(8, 4.2))
-bars = ax.barh([FEATURES[i] for i in order], imp[order],
-               color=ACCENT, edgecolor="#055e76", linewidth=0.6)
-# Highlight top-3
-top3_idx = np.argsort(imp)[-3:]
-for i, b in zip(order, bars):
-    if i in top3_idx:
-        b.set_color(RED)
-        b.set_edgecolor("#7f1d1d")
-for b, v in zip(bars, imp[order]):
-    ax.text(v + 0.005, b.get_y() + b.get_height() / 2,
-            f"{v:.3f}", va="center", fontsize=9, family="monospace")
-ax.set_xlabel("feature_importances_  (sums to 1.0)", family="monospace")
-ax.set_title("DecisionTreeClassifier feature importances — top 3 in red",
-             fontsize=11, family="monospace")
-ax.set_xlim(0, max(imp) * 1.18)
-ax.grid(axis="x", alpha=0.3)
-plt.tight_layout()
-plt.savefig(OUT / "dt_feature_importance.png", **SAVE)
-plt.close(fig)
+top3_idx = list(np.argsort(imp)[-3:][::-1])
+
+
+def draw_importance(P):
+    order = np.argsort(imp)
+    fig, ax = plt.subplots(figsize=(6.6, 3.5))
+    ax.barh([FEATURES[i] for i in order], imp[order], height=0.66,
+            color=[P.c1 if i in top3_idx else P.c2 for i in order])
+    for k, v in enumerate(imp[order]):
+        ax.text(v + 0.006, k, f"{v:.3f}", va="center", fontsize=12,
+                fontweight="bold" if order[k] in top3_idx else "normal")
+    ax.set_xlabel("importance (all six sum to 1.0)")
+    ax.set_xlim(0, imp.max() * 1.18)
+    ax.tick_params(axis="y", length=0, labelsize=11.5, labelcolor=P.text)
+    ax.grid(axis="y", visible=False)
+    ax.legend(handles=[Patch(facecolor=P.c1, label="top 3"), Patch(facecolor=P.c2, label="the rest")],
+              loc="lower right", fontsize=11.5)
+    save(fig, "dt_feature_importance", P)
 
 
 # ── 7. Top-3 vs full feature accuracy comparison ───────────────────────
-top3 = [FEATURES[i] for i in np.argsort(imp)[-3:][::-1]]
-top3_idx = [FEATURES.index(f) for f in top3]
 small_tree = DecisionTreeClassifier(max_depth=4, random_state=42).fit(
     X_train[:, top3_idx], y_train)
 acc_full = full_tree.score(X_test, y_test)
 acc_small = small_tree.score(X_test[:, top3_idx], y_test)
 
-fig, ax = plt.subplots(figsize=(6.4, 3.8))
-labels = [f"Full\n(6 features)", f"Top-3\n({', '.join(top3)})"]
-vals = [acc_full, acc_small]
-bars = ax.bar(labels, vals, color=[ACCENT, RED],
-              edgecolor="#222", linewidth=0.8, width=0.55)
-for b, v in zip(bars, vals):
-    ax.text(b.get_x() + b.get_width() / 2, v + 0.015,
-            f"{v:.3f}", ha="center", fontsize=11,
-            family="monospace", weight="bold")
-ax.set_ylabel("test accuracy", family="monospace")
-ax.set_ylim(0, 1.05)
-ax.set_title(f"Dropping 3 features costs only {(acc_full - acc_small) * 100:.1f} pp",
-             fontsize=10, family="monospace")
-ax.grid(axis="y", alpha=0.3)
-plt.tight_layout()
-plt.savefig(OUT / "dt_top3_comparison.png", **SAVE)
-plt.close(fig)
+
+def draw_top3(P):
+    fig, ax = plt.subplots(figsize=(6.6, 3.5))
+    names = ["all 6 features", "top 3 features:\n" + ", ".join(FEATURES[i] for i in top3_idx[:2])
+             + ",\n" + FEATURES[top3_idx[2]]]
+    ax.bar([0, 1], [acc_full, acc_small], color=[P.c2, P.c1], width=0.5)
+    for k, v in enumerate([acc_full, acc_small]):
+        ax.text(k, v + 0.02, f"{v:.3f}", ha="center", fontsize=14, fontweight="bold")
+    ax.set_xticks([0, 1], names)
+    ax.tick_params(axis="x", length=0, labelsize=11, labelcolor=P.text)
+    ax.set_xlim(-0.55, 1.6)
+    ax.set_ylabel("test accuracy")
+    ax.set_ylim(0, 1.0)
+    ax.grid(axis="x", visible=False)
+    save(fig, "dt_top3_comparison", P)
 
 
-# ── 8. Depth sweep — train vs test accuracy ─────────────────────────────
+# ── 8. Depth sweep: train vs test accuracy ──────────────────────────────
 depths = list(range(1, 16))
 train_acc, test_acc = [], []
 for d in depths:
     m = DecisionTreeClassifier(max_depth=d, random_state=42).fit(X_train, y_train)
     train_acc.append(m.score(X_train, y_train))
     test_acc.append(m.score(X_test, y_test))
-
 best_depth = depths[int(np.argmax(test_acc))]
 
-fig, ax = plt.subplots(figsize=(8.5, 4.6))
-ax.plot(depths, train_acc, "-o", color=ACCENT, linewidth=2,
-        markersize=6, label="train accuracy")
-ax.plot(depths, test_acc, "--o", color=RED, linewidth=2,
-        markersize=6, label="test accuracy")
-ax.axvline(best_depth, color=VIOLET, linestyle=":", linewidth=2,
-           label=f"sweet spot: depth={best_depth}")
-ax.fill_between(depths, train_acc, test_acc, color=RED, alpha=0.08)
-# Annotate the underfit and overfit zones
-ax.annotate("underfit\n(both low)", xy=(2.9, 0.56), fontsize=9,
-            family="monospace", color="#444", ha="center")
-ax.annotate("overfit gap", xy=(13.4, 0.89), fontsize=9,
-            family="monospace", color=RED, ha="center")
-ax.set_xlabel("max_depth", family="monospace")
-ax.set_ylabel("accuracy", family="monospace")
-ax.set_title("Depth sweep — train vs test accuracy reveals overfitting",
-             fontsize=11, family="monospace")
-ax.set_xticks(depths)
-ax.legend(loc="lower right", fontsize=9, framealpha=0.95)
-ax.grid(alpha=0.3)
-ax.set_ylim(0.4, 1.02)
-plt.tight_layout()
-plt.savefig(OUT / "dt_depth_sweep.png", **SAVE)
-plt.close(fig)
+
+def draw_sweep(P):
+    fig, ax = plt.subplots(figsize=(6.6, 4.1))
+    ax.fill_between(depths, train_acc, test_acc, color=P.soft(P.bad, 0.22), linewidth=0, zorder=0.9)
+    ax.axvline(best_depth, color=P.c1, linestyle=":", linewidth=2.4)
+    ax.plot(depths, train_acc, "-o", color=P.c2, linewidth=2.4, markersize=6, label="train accuracy")
+    ax.plot(depths, test_acc, "--s", color=P.c3, linewidth=2.4, markersize=6, label="test accuracy")
+    ax.text(best_depth + 0.25, 0.68, f"sweet spot:\ndepth = {best_depth}", fontsize=12,
+            color=P.c1, fontweight="bold", va="center")
+    ax.text(2.7, 0.55, "underfit", fontsize=12, color=P.dim, fontweight="bold")
+    ax.text(12.9, 0.888, "overfit gap", fontsize=12, color=P.bad, fontweight="bold",
+            ha="center", va="center")
+    ax.set_xlabel("max_depth")
+    ax.set_ylabel("accuracy")
+    ax.set_xticks(depths)
+    ax.set_ylim(0.44, 1.01)
+    ax.legend(loc="lower right", fontsize=12)
+    save(fig, "dt_depth_sweep", P)
 
 
-# ── 9. Three trees side by side — depth 1, sweet, 15 ───────────────────
-fig, axes = plt.subplots(1, 3, figsize=(15, 5.4))
-configs = [
-    (1, "max_depth=1\nUNDERFIT"),
-    (best_depth, f"max_depth={best_depth}\nGOOD FIT"),
-    (15, "max_depth=15\nOVERFIT"),
-]
-for ax, (d, title) in zip(axes, configs):
-    m = DecisionTreeClassifier(max_depth=d, random_state=42).fit(X_train_2, y_train)
-    Z = m.predict(np.c_[XX.ravel(), YY.ravel()]).reshape(XX.shape)
-    ax.pcolormesh(XX, YY, Z, cmap=region_cmap, shading="auto", alpha=0.85)
-    for label_i in range(4):
-        mask = y_train == label_i
-        ax.scatter(X_train_2[mask, 0], X_train_2[mask, 1],
-                   s=8, color=CLASS_COLORS[label_i],
-                   edgecolor="#222", linewidth=0.15, alpha=0.7)
-    ax.set_xscale("log")
-    ax.set_yscale("log")
-    tr = m.score(X_train_2, y_train)
-    te = m.score(X_test[:, two_features_idx], y_test)
-    ax.set_title(f"{title}\ntrain={tr:.3f}  test={te:.3f}",
-                 fontsize=10, family="monospace")
-    ax.set_xlabel("connection_rate", family="monospace", fontsize=8)
-axes[0].set_ylabel("bytes_sent", family="monospace", fontsize=8)
-fig.suptitle("Same data, three depths — boundaries get jagged as the tree memorises",
-             fontsize=11, family="monospace")
-plt.tight_layout()
-plt.savefig(OUT / "dt_overfit_compare.png", **SAVE)
-plt.close(fig)
+# ── 9. Three trees side by side: depth 1, sweet, 15 ────────────────────
+def draw_overfit(P):
+    fig, axes = plt.subplots(1, 3, figsize=(6.6, 3.4), sharey=True, gridspec_kw=dict(wspace=0.08))
+    for ax, d, word in zip(axes, (1, best_depth, 15), ("underfit", "good fit", "overfit")):
+        m = region_plot(ax, P, d, 5)
+        ax.set_title(f"depth {d}: {word}\ntrain {m.score(X_train_2, y_train):.3f}\n"
+                     f"test {m.score(X_test[:, two_features_idx], y_test):.3f}", fontsize=11.5)
+        ax.set_xticks([10, 100])
+        ax.minorticks_off()
+        ax.set_xlabel("connection_rate")
+    axes[0].set_ylabel("bytes_sent")
+    class_legend(fig, P, points=True, loc="upper center", bbox_to_anchor=(0.5, -0.03))
+    save(fig, "dt_overfit_compare", P)
 
 
-print("Wrote 9 decision-tree images")
+for P in each_look():
+    draw_gini(P)
+    draw_gain(P)
+    draw_scatter(P)
+    draw_tree(P)
+    draw_regions(P)
+    draw_importance(P)
+    draw_top3(P)
+    draw_sweep(P)
+    draw_overfit(P)
+
+print("Wrote 9 decision-tree images in both looks")

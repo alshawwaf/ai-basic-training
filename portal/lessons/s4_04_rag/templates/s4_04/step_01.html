@@ -1,76 +1,115 @@
 {% extends "lesson_base.html" %}
 {% block content %}
-<div class="card">
-    <h3>Why Documents Must Be Chunked</h3>
-    <p>Sentence embedding models have a maximum input length. The model in this lesson, <code>all-MiniLM-L6-v2</code>, reads 256 tokens and ignores the rest without a warning. In security text that is only about 115 to 185 words. A CVE advisory or incident report can be much longer. You must split documents into chunks before embedding.</p>
-    <p>But chunking is not just a technical constraint -- it determines retrieval quality:</p>
-    <table class="info-table">
-        <thead><tr><th>Problem</th><th>Chunks too large</th><th>Chunks too small</th></tr></thead>
-        <tbody>
-            <tr><td>Embedding quality</td><td>One vector stands for several topics, and text past the token limit is not in it at all</td><td>Loses cross-sentence context -- embeddings are narrow</td></tr>
-            <tr><td>Retrieval precision</td><td>Retrieved chunks contain irrelevant information</td><td>Answers split across multiple chunks</td></tr>
-            <tr><td>Attribution</td><td>Hard to pinpoint which part of a chunk is relevant</td><td>Many more chunks to search through</td></tr>
-        </tbody>
-    </table>
-    <p><strong>Rule of thumb for this model:</strong> about 100 words per chunk, with 20 words of overlap.</p>
-</div>
+<style>
+    .ck-bench { display: grid; grid-template-columns: minmax(270px, 340px) minmax(0, 1fr); gap: 18px; align-items: start; }
+    .ck-side { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; min-width: 0; }
+    .ck-side .lk-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .ck-side .lk-ctl[hidden] { display: none; }
+    .ck-bench .lk-fig { justify-items: stretch; }
+    .ck-strip svg { display: block; width: 100%; height: auto; }
+    .ck-strip text { font: 600 13px/1 var(--font-ui); fill: var(--text-dim); }
+    .ck-strip .sen { fill: color-mix(in srgb, var(--text) 16%, transparent); }
+    .ck-strip .sen.cut { fill: var(--bad); }
+    .ck-strip .piece { stroke-width: 1.5; stroke: var(--c); fill: color-mix(in srgb, var(--c) 24%, transparent); }
+    .ck-strip .piece + text { fill: var(--text); text-anchor: middle; }
+    .ck-text { margin: 0; font-size: 15px; line-height: 2; color: var(--text); overflow-wrap: anywhere; }
+    .ck-text span { padding: 3px 0; }
+    .ck-text .a { background: color-mix(in srgb, var(--c1) 20%, transparent); }
+    .ck-text .b { background: color-mix(in srgb, var(--c2) 20%, transparent); }
+    .ck-text .two { background: color-mix(in srgb, var(--c4) 38%, transparent); }
+    .ck-text .cut { text-decoration: underline wavy var(--bad) 1.5px; text-underline-offset: 5px; }
+    .ck-text .out { color: var(--text-dim); text-decoration: line-through; }
+    @media (max-width: 1050px) { .ck-bench { grid-template-columns: minmax(0, 1fr); } }
+</style>
 
-<div class="card">
-    <h3>Three Chunking Strategies</h3>
-    <table class="info-table">
-        <thead><tr><th>Strategy</th><th>How it works</th><th>Best for</th></tr></thead>
-        <tbody>
-            <tr><td><strong>Fixed-size</strong></td><td>Split every N words, no overlap</td><td>Simple, fast; risk of cutting mid-sentence</td></tr>
-            <tr><td><strong>Fixed-size with overlap</strong></td><td>Split every N words, overlap by M words</td><td>General purpose; boundary content preserved</td></tr>
-            <tr><td><strong>Sentence-based</strong></td><td>Split on sentence boundaries; group sentences into chunks</td><td>High quality; respects natural structure</td></tr>
-        </tbody>
-    </table>
-</div>
-
-<div class="card">
-    <h3>Fixed-Size Chunking with Overlap</h3>
-    <pre><code class="language-python">def chunk_text(text, chunk_size=100, overlap=20):
-    """Split text into overlapping word-level chunks."""
-    words = text.split()
-    chunks = []
-    start = 0
-    while start < len(words):
-        end = start + chunk_size
-        chunk = " ".join(words[start:end])
-        chunks.append(chunk)
-        start += chunk_size - overlap    # step forward by (chunk_size - overlap)
-    return chunks
-
-# Example: 1000-word document
-doc = open("cve_advisory.txt", encoding="utf-8").read()
-chunks = chunk_text(doc, chunk_size=100, overlap=20)
-print(f"Document: {len(doc.split())} words")
-print(f"Chunks:   {len(chunks)}")
-print(f"Chunk 1:  {len(chunks[0].split())} words")</code></pre>
-    <p>With an overlap of 20 words, a passage of up to 21 words is always whole in at least one chunk. Without overlap, a sentence on a boundary is cut in two, and neither chunk holds the whole fact.</p>
-</div>
-
-<div class="card">
-    <h3>Chunk Size vs Retrieval Quality</h3>
-    <p>Choosing the right chunk size is an empirical decision: collect real questions, note the right document for each, and measure. This is lab 2 with four questions and three chunk sizes. MRR is 1.0 when the right document always comes first:</p>
-    <table class="info-table">
-        <thead><tr><th>Chunk size, overlap</th><th>Chunks</th><th>Rank of the right document, per question</th><th>MRR</th></tr></thead>
-        <tbody>
-            <tr><td>60, 15 words</td><td>12</td><td>1, 1, 1, not in the top 5</td><td>0.75</td></tr>
-            <tr><td>30, 10 words</td><td>21</td><td>1, 1, 1, 1</td><td>1.00</td></tr>
-            <tr><td>20, 5 words</td><td>27</td><td>1, 1, 2, 1</td><td>0.88</td></tr>
-        </tbody>
-    </table>
-    <p>Smaller is not always better, and four questions are too few to decide. Commands, paths and tables use the most tokens per word, so make chunks full of them shorter.</p>
+<div class="card lk">
+    <h3>Cut this runbook without breaking a fact</h3>
+    <p>A search returns whole chunks, so a sentence that is cut in two comes back in halves. <b>Your task:</b> keep all 7 sentences whole and store as few words as you can.</p>
+    <div class="ck-bench">
+        <div class="ck-side">
+            <div class="lk-controls">
+                <div class="lk-seg" id="how" role="group" aria-label="Where to cut"><button type="button" data-h="w" aria-pressed="true">Count words</button><button type="button" data-h="s" aria-pressed="false">Count sentences</button></div>
+                <label class="lk-ctl" data-for="w"><span>Words per chunk</span><output id="sizeOut"></output><input id="size" type="range" min="20" max="125" step="5" value="60"></label>
+                <label class="lk-ctl" data-for="w"><span>Overlap in words</span><output id="overOut"></output><input id="over" type="range" min="0" max="40" step="5" value="0"></label>
+                <label class="lk-ctl" data-for="s" hidden><span>Sentences per chunk</span><output id="senOut"></output><input id="sen" type="range" min="1" max="4" step="1" value="2"></label>
+            </div>
+            <div class="lk-stats">
+                <div class="lk-stat"><span class="lk-label">Chunks</span><b id="nC"></b></div>
+                <div class="lk-stat"><span class="lk-label">Whole</span><b id="nW"></b><span>sentences</span></div>
+                <div class="lk-stat"><span class="lk-label">Stored</span><b id="nS"></b><span>words, of 124</span></div>
+                <div class="lk-stat"><span class="lk-label">Lost</span><b id="nL"></b><span>words</span></div>
+            </div>
+            <div class="lk-result" id="say" role="status"></div>
+        </div>
+        <figure class="lk-fig">
+            <div class="ck-strip" id="strip"></div>
+            <div class="lk-legend"><span style="--c:var(--c4)">In more than one chunk</span><span style="--c:var(--bad)">Sentence that is cut</span></div>
+            <p class="ck-text" id="text"></p>
+            <figcaption><b>The colour changes where a chunk begins.</b> This is the text of the lab, and a last piece under 10 words is dropped there too.</figcaption>
+        </figure>
+    </div>
 </div>
 {% endblock %}
 
 {% block security %}
-<div class="security-callout">
-    <strong>Cybersecurity tie-in:</strong> Chunking quality directly affects retrieval accuracy. If a CVE advisory's
-    vulnerability description ends up in one chunk and its mitigation steps in another, a query like
-    "how to fix CVE-2024-1234" might retrieve the vulnerability chunk but miss the mitigation. Overlap is
-    your first defence against this failure mode. For critical security documents, test your chunking strategy
-    by verifying that key question-answer pairs retrieve the correct chunks.
-</div>
+<div class="lk-note lk-sec"><i></i><b>Security angle</b><p>If the flaw and the fix land in different chunks, the search for a CVE number finds only the flaw. Put the title of the advisory into every chunk.</p></div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+    const $ = id => document.getElementById(id);
+    const WORDS = ('Mimikatz is a credential dumping tool that extracts plaintext passwords and NTLM hashes from Windows LSASS memory. It was created by Benjamin Delpy and is used by both red teams and threat actors. Common techniques include sekurlsa::logonpasswords for plaintext creds, lsadump::dcsync for domain replication, and kerberos::golden for Golden Ticket attacks. '
+        + 'Detection relies on monitoring LSASS memory access by non-system processes using Sysmon Event ID 10. Unexpected access to lsass.exe from tools like procdump, taskmgr, or unsigned binaries should trigger high-severity alerts. '
+        + 'Mitigations include enabling Windows Credential Guard, disabling WDigest authentication, placing high-value accounts in the Protected Users group, and enabling LSA Protection. For Active Directory environments, enable audit policies for directory service access, and baseline normal replication (Event ID 4662) to detect unauthorized dcsync.').split(' ');
+    const N = WORDS.length, SENT = [];                       // sentences as [first word, word after the last]
+    WORDS.reduce((from, w, i) => /[.!?]$/.test(w) ? (SENT.push([from, i + 1]), i + 1) : from, 0);
+    let how = 'w', pieces = [], whole = [];
+
+    function cut() {
+        if (how === 's') { const n = +$('sen').value, out = []; for (let i = 0; i < SENT.length; i += n) out.push([SENT[i][0], SENT[Math.min(i + n, SENT.length) - 1][1]]); return out; }
+        const size = +$('size').value, step = size - +$('over').value, out = [];
+        for (let i = 0; i < N; i += step) if (Math.min(i + size, N) - i >= 10) out.push([i, Math.min(i + size, N)]);
+        return out;
+    }
+    function strip() {
+        const W = Math.round($('strip').clientWidth); if (!W) return;
+        const ends = [], lane = pieces.map(p => { let l = ends.findIndex(e => e <= p[0]); if (l < 0) l = ends.length; ends[l] = p[1]; return l; });
+        const x = v => v / N * (W - 2) + 1, h = 26, H = 62 + ends.length * (h + 5), s = [`<text x="1" y="12">Sentences</text>`, `<text x="1" y="50">Chunks</text>`];
+        SENT.forEach((t, i) => s.push(`<rect class="sen${whole[i] ? '' : ' cut'}" x="${x(t[0]) + 1}" y="20" width="${x(t[1]) - x(t[0]) - 2}" height="9" rx="2"/>`));
+        pieces.forEach((p, i) => { const y = 58 + lane[i] * (h + 5), w = x(p[1]) - x(p[0]) - 2; s.push(`<rect class="piece" style="--c:var(--c${i % 2 + 1})" x="${x(p[0]) + 1}" y="${y}" width="${w}" height="${h}" rx="6"/><text x="${x(p[0]) + 1 + w / 2}" y="${y + 17.5}">${i + 1}</text>`); });
+        $('strip').innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="The 7 sentences and below them the ${pieces.length} chunks, by position in the text">${s.join('')}</svg>`;
+    }
+    function draw() {
+        document.querySelectorAll('.ck-side .lk-ctl').forEach(l => { l.hidden = l.dataset.for !== how; });
+        if (+$('over').value > +$('size').value - 10) { $('over').value = $('size').value - 10; LK.fill($('over')); }
+        $('sizeOut').textContent = $('size').value; $('overOut').textContent = $('over').value; $('senOut').textContent = $('sen').value;
+        pieces = cut();
+        whole = SENT.map(t => pieces.some(p => p[0] <= t[0] && p[1] >= t[1]));
+        const ok = whole.filter(Boolean).length, stored = pieces.reduce((a, p) => a + p[1] - p[0], 0), lost = WORDS.filter((w, i) => !pieces.some(p => i >= p[0] && i < p[1])).length;
+        $('nC').textContent = pieces.length; $('nW').innerHTML = ok + '<small>of 7</small>'; $('nS').textContent = stored; $('nL').textContent = lost;
+        $('nW').parentNode.className = 'lk-stat ' + (ok === 7 ? 'is-good' : 'is-bad'); $('nL').parentNode.className = 'lk-stat' + (lost ? ' is-bad' : '');
+        const sizes = pieces.map(p => p[1] - p[0]), more = Math.round((stored / N - 1) * 100);
+        const say = ok < 7 ? ['is-bad', (7 - ok) + (ok === 6 ? ' sentence is' : ' sentences are') + ' cut', !whole[3] ? 'The detection sentence starts in one chunk, and Event ID 10 stands in another.' : 'Add overlap, or cut between sentences.']
+            : how === 's' ? ['is-good', 'All whole, nothing stored twice', 'The price: uneven chunks, here ' + Math.min(...sizes) + ' to ' + Math.max(...sizes) + ' words.']
+            : more > 0 ? ['is-warn', 'All whole, for ' + more + ' % more words', 'Can you get there with fewer? Try the other way of cutting.']
+            : ['is-good', 'All whole', 'One chunk holds everything. In a long document that is no longer possible.'];
+        $('say').className = 'lk-result ' + say[0]; $('say').innerHTML = `<div><b>${say[1]}</b><p>${say[2]}</p></div>`;
+        const inCut = i => SENT.some((t, k) => !whole[k] && i >= t[0] && i < t[1]);
+        const cls = WORDS.map((w, i) => { const f = pieces.map((p, k) => i >= p[0] && i < p[1] ? k : -1).filter(k => k >= 0); return (!f.length ? 'out' : f.length > 1 ? 'two' : f[0] % 2 ? 'b' : 'a') + (inCut(i) && f.length ? ' cut' : ''); });
+        let html = '', open = null;
+        WORDS.forEach((w, i) => { if (cls[i] !== open) { html += (open === null ? '' : '</span> ') + `<span class="${cls[i]}">`; open = cls[i]; } else html += ' '; html += w; });
+        $('text').innerHTML = html + '</span>';
+        strip();
+    }
+    $('how').addEventListener('click', e => {
+        const b = e.target.closest('button'); if (!b) return;
+        $('how').querySelectorAll('button').forEach(o => o.setAttribute('aria-pressed', o === b));
+        how = b.dataset.h; draw();
+    });
+    ['size', 'over', 'sen'].forEach(id => $(id).addEventListener('input', draw));
+    new ResizeObserver(strip).observe($('strip'));
+    draw();
+})();
+</script>
 {% endblock %}

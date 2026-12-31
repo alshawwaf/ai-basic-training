@@ -1,225 +1,135 @@
 {% extends "lesson_base.html" %}
 {% block content %}
-<div class="card">
-    <h3>Pixels are just numbers</h3>
-    <p>Every image in this dataset is an 8x8 grid of numbers. Each number (0-16) represents how dark that pixel is. That's all a "digit image" is — 64 numbers.</p>
-    <p>Your task: <strong>draw a digit on the left grid and try to match the real one on the right.</strong> Click and drag to paint. Use the slider to control how dark your brush is.</p>
-</div>
-
-<div class="card">
-    <div class="controls">
-        <label>Target digit:
-            <select id="sel-digit" onchange="loadTargetDigit()">
-                {% for d in range(10) %}<option value="{{ d }}" {{ 'selected' if d == 7 }}>{{ d }}</option>{% endfor %}
-            </select>
-        </label>
-        <div class="slider-group" style="max-width:300px;">
-            <label>Brush darkness (0 = white, 16 = black)</label>
-            <input type="range" id="brush-val" min="0" max="16" step="1" value="12" oninput="updateBrushLabel()">
-        </div>
-        <div class="slider-value" id="brush-label">12</div>
-        <button class="btn" id="btn-mode" onclick="toggleEraser()" style="min-width:90px;">Eraser</button>
-        <button class="btn" onclick="undoStroke()">Undo</button>
-        <button class="btn" onclick="clearGrid()">Clear</button>
-    </div>
-
-    <div style="display:flex; align-items:center; justify-content:center; gap:12px; margin:20px 0; flex-wrap:nowrap;">
-        <div class="grid-container">
-            <div class="label">Your drawing</div>
-            <div class="digit-grid large paint-grid" id="paint-grid"></div>
-            <div style="font-size:12px; color:var(--text-dim); margin-top:6px;">Click & drag to draw</div>
-        </div>
-        <div style="font-size:24px; color:var(--text-dim); padding:0 4px; white-space:nowrap;">&#8592; match &#8594;</div>
-        <div class="grid-container">
-            <div class="label" id="target-label">Real digit 7 (from dataset)</div>
-            <div class="digit-grid large" id="real-grid"></div>
-            <div style="font-size:12px; color:var(--text-dim); margin-top:6px;">This is what the model trains on</div>
+{% include "s1_01/_digits_css.html" %}
+<style>
+#paint-grid { touch-action: none; user-select: none; -webkit-user-select: none; }
+#paint-grid > * { cursor: crosshair; }
+#paint-grid > *:hover { box-shadow: inset 0 0 0 2px var(--text); }
+</style>
+<div class="card lk">
+    <h3>Draw a digit in numbers</h3>
+    <p>Copy the real digit onto the empty grid. Every stroke writes a number from 0 (empty) to 16 (full ink). A trained model reads your drawing as you go.</p>
+    <div class="lk-controls">
+        <div class="lk-seg" id="sel-digit" role="group" aria-label="Digit to copy">{% for d in range(10) %}<button type="button" data-v="{{ d }}" aria-pressed="{{ 'true' if d == 7 else 'false' }}">{{ d }}</button>{% endfor %}</div>
+        <label class="lk-ctl"><span>Ink on the brush</span><output id="brush-label">14</output><input type="range" id="brush-val" min="0" max="16" step="1" value="14"></label>
+        <div class="dg-btns">
+            <button class="btn" type="button" id="undo">Undo</button>
+            <button class="btn" type="button" id="clear">Clear</button>
         </div>
     </div>
-
-    <!-- Live similarity meter -->
-    <div class="sim-meter" id="sim-meter"></div>
-
-    <div style="text-align:center; font-size:12px; color:var(--text-dim);">Similarity = how much of the ink sits in the same place in both grids</div>
-
-    <!-- Toggle diff overlay -->
-    <div style="text-align:center; margin-top:8px;">
-        <button class="btn btn-sm" id="btn-diff" onclick="toggleDiff()">Show difference</button>
-    </div>
-    <div class="grids-row hidden" id="diff-area">
-        <div class="grid-container">
-            <div class="label">Difference heatmap</div>
-            <div class="digit-grid large" id="diff-grid"></div>
+    <div class="dg-bench">
+        <div class="dg-row">
+            <figure class="dg-fig"><div class="dg" id="paint-grid" style="--w:256px" role="img" aria-label="Your drawing, 8 by 8 squares"></div><figcaption>Your drawing<small>Press and drag, brush 0 erases</small></figcaption></figure>
+            <figure class="dg-fig"><div class="dg" id="real-grid" style="--w:256px" role="img" aria-label="A real digit from the dataset"></div><figcaption id="target-label">A real 7<small>From the dataset</small></figcaption></figure>
         </div>
+        <div class="dg-side">
+            <div class="lk-result" id="reading" role="status" style="--room:132px" data-empty="Start to paint. The model answers after the first strokes."></div>
+            <div class="dg-btns"><button class="btn" type="button" id="copy">Copy the real digit</button></div>
+        </div>
+    </div>
+    <div class="dg-side">
+        <p><b>What the model receives:</b> the same 64 numbers in one row, from pixel_0 to pixel_63.</p>
+        <div class="dg-strip" id="flat-display" role="img" aria-label="Your drawing as one row of 64 numbers"></div>
     </div>
 </div>
 
-<div class="card">
-    <h3>What the model actually sees</h3>
-    <p>To a model, your drawing isn't a picture — it's a flat row of 64 numbers. Every change you make above updates this array in real time:</p>
-    <div class="info-box blue" id="flat-display" style="font-family:'JetBrains Mono',monospace; font-size:13px; word-break:break-all;"></div>
+<div class="card lk">
+    <h3>Push the digit one square aside</h3>
+    <p>Take the real digit from above and move all its ink by one square. You still read it. Watch how many of the 64 numbers change.</p>
+    <div class="lk-controls">
+        <div class="lk-seg" id="shift" role="group" aria-label="Move the digit">
+            <button type="button" data-v="0,0" aria-pressed="true">In place</button><button type="button" data-v="0,1" aria-pressed="false">Right</button><button type="button" data-v="0,-1" aria-pressed="false">Left</button><button type="button" data-v="-1,0" aria-pressed="false">Up</button><button type="button" data-v="1,0" aria-pressed="false">Down</button>
+        </div>
+    </div>
+    <div class="dg-bench">
+        <figure class="dg-fig"><div class="dg" id="moved-grid" style="--w:208px" role="img" aria-label="The real digit after the move"></div><figcaption>Outlined: the number changed</figcaption></figure>
+        <div class="lk-result" id="moved" role="status" data-empty="Choose a direction."></div>
+    </div>
 </div>
 {% endblock %}
 
 {% block security %}
-<div class="security-callout">
-    <strong>Cybersecurity tie-in:</strong> In malware analysis, features aren't pixels — they're things like
-    file entropy, import counts, and section sizes. But the principle is identical: every feature is just
-    a number, and every sample is just a row of numbers.
-</div>
+<div class="lk-note lk-sec"><i></i><b>Security angle</b><p>A malware model gets no file, only measurements in a fixed order: size, entropy, number of imported functions. If one tool measures them in another order, every number is still correct and the row is still wrong.</p></div>
 {% endblock %}
 
 {% block scripts %}
+{% include "s1_01/_digits_js.html" %}
 <script>
-    let realDigit = {{ real_digit | tojson }};
-    let myDigit = Array.from({length: 8}, () => Array(8).fill(0));
-    let painting = false;
-    let erasing = false;
-    let showingDiff = false;
-    let undoHistory = [];
+    const model = {{ model | tojson }};
+    const blank = () => Array.from({ length: 8 }, () => Array(8).fill(0));
+    let realDigit = {{ real_digit | tojson }}, target = 7;
+    let myDigit = blank(), painting = false, last = '';
+    const undoSteps = [];   // not "history": that name belongs to the browser, and the tabs of the page need it
 
-    function getBrush() {
-        return erasing ? 0 : parseInt(document.getElementById('brush-val').value);
-    }
-
-    function updateBrushLabel() {
-        document.getElementById('brush-label').textContent =
-            document.getElementById('brush-val').value;
-    }
-
-    function toggleEraser() {
-        erasing = !erasing;
-        const btn = document.getElementById('btn-mode');
-        btn.textContent = erasing ? 'Brush' : 'Eraser';
-        btn.style.borderColor = erasing ? 'var(--red)' : '';
-    }
-
-    function saveUndo() {
-        undoHistory.push(myDigit.map(r => [...r]));
-        if (undoHistory.length > 30) undoHistory.shift();
-    }
-
-    function undoStroke() {
-        if (undoHistory.length === 0) return;
-        myDigit = undoHistory.pop();
-        refreshGrid();
-    }
-
-    function paintCell(i, j) {
-        myDigit[i][j] = getBrush();
-        refreshGrid();
-    }
-
-    function refreshGrid() {
-        renderGrid('paint-grid', myDigit, {showVals: true});
-        attachPaintEvents();
-        updateFlat();
-        updateSimilarity();
-        if (showingDiff) updateDiffGrid();
-    }
-
-    function updateFlat() {
-        const flat = myDigit.flat();
-        const nonzero = flat.filter(v => v > 0).length;
-        document.getElementById('flat-display').innerHTML =
-            `[${flat.join(', ')}]` +
-            `<br><br><span style="color:var(--text-dim)">${nonzero} of 64 pixels are non-zero</span>`;
-    }
-
-    // Share of the ink that both grids have in the same place: 0 = none, 1 = identical.
-    // A plain pixel difference does not work here. Most pixels of a digit are blank,
-    // so even an empty grid would score about 70%.
+    // Share of the ink that both grids hold in the same place. A plain pixel difference would not do:
+    // most pixels of a digit are empty, so even an empty grid would score about 70%.
     function inkOverlap(a, b) {
-        let shared = 0, total = 0;
-        for (let i = 0; i < 8; i++) {
-            for (let j = 0; j < 8; j++) {
-                shared += Math.min(a[i][j], b[i][j]);
-                total  += Math.max(a[i][j], b[i][j]);
-            }
+        const x = a.flat(), y = b.flat();
+        const shared = x.reduce((s, v, k) => s + Math.min(v, y[k]), 0), all = x.reduce((s, v, k) => s + Math.max(v, y[k]), 0);
+        return all ? shared / all : 0;
+    }
+
+    function refresh() {
+        const flat = myDigit.flat(), used = flat.filter(v => v > 0).length;
+        drawDigit('paint-grid', myDigit, { vals: true });
+        drawDigit('flat-display', flat, { vals: true });
+        if (used < 5) {
+            $('reading').className = 'lk-result';
+            $('reading').textContent = '';
+            return;
         }
-        return total > 0 ? shared / total : 0;
+        const a = askModel(model, flat), hit = a.digit === target;
+        setResult('reading', hit ? 'good' : 'warn', a.digit, hit ? `The model reads ${aDigit(a.digit)}` : `The model reads ${aDigit(a.digit)}, not ${aDigit(target)}`,
+            `It is ${percent(a.sure)} sure. ${used} of 64 numbers are above zero. ${Math.round(inkOverlap(myDigit, realDigit) * 100)}% of the ink sits where the real ${target} has it.`);
     }
 
-    function updateSimilarity() {
-        const el = document.getElementById('sim-meter');
-        const empty = myDigit.flat().every(v => v === 0);
-        const pct = Math.round(inkOverlap(myDigit, realDigit) * 100);
-        const color = empty ? 'var(--text-dim)' : pct >= 60 ? 'var(--green)' : pct >= 35 ? 'var(--orange)' : 'var(--red)';
-        el.innerHTML = `
-            <span style="font-size:13px; color:var(--text-dim); min-width:70px;">Similarity</span>
-            <div class="meter-track">
-                <div class="meter-fill" style="width:${empty ? 0 : pct}%; background:${color};"></div>
-            </div>
-            <span class="meter-label" style="color:${color}; white-space:nowrap;">${empty ? 'Draw something first' : pct + '%'}</span>
-        `;
+    function remember() { undoSteps.push(myDigit.map(r => [...r])); if (undoSteps.length > 30) undoSteps.shift(); }
+    function paint(e) {
+        const el = document.elementFromPoint(e.clientX, e.clientY), k = [...$('paint-grid').children].indexOf(el), key = k + ':' + $('brush-val').value;
+        if (k < 0 || key === last) return;
+        last = key;
+        myDigit[Math.floor(k / 8)][k % 8] = +$('brush-val').value;
+        refresh();
     }
+    $('paint-grid').addEventListener('pointerdown', e => {
+        if (e.button) return;
+        e.preventDefault();
+        remember(); painting = true; last = ''; paint(e);
+    });
+    document.addEventListener('pointermove', e => { if (painting) paint(e); });
+    ['pointerup', 'pointercancel'].forEach(t => document.addEventListener(t, () => { painting = false; }));
+    $('brush-val').addEventListener('input', () => { $('brush-label').textContent = $('brush-val').value; });
+    $('undo').addEventListener('click', () => { if (undoSteps.length) { myDigit = undoSteps.pop(); refresh(); } });
+    $('clear').addEventListener('click', () => { remember(); myDigit = blank(); refresh(); });
+    $('copy').addEventListener('click', () => { remember(); myDigit = realDigit.map(r => [...r]); refresh(); });
 
-    function toggleDiff() {
-        showingDiff = !showingDiff;
-        document.getElementById('diff-area').classList.toggle('hidden');
-        document.getElementById('btn-diff').textContent = showingDiff ? 'Hide difference' : 'Show difference';
-        if (showingDiff) updateDiffGrid();
+    /* ── The digit moved by one square ── */
+    let move = [0, 0];
+    function drawMoved() {
+        const [di, dj] = move, moved = blank();
+        realDigit.forEach((row, i) => row.forEach((v, j) => { if (moved[i + di] && j + dj >= 0 && j + dj < 8) moved[i + di][j + dj] = v; }));
+        const before = realDigit.flat(), after = moved.flat(), n = after.filter((v, k) => v !== before[k]).length;
+        drawDigit('moved-grid', moved, { vals: true, cls: (v, k) => v !== before[k] ? 'is-pick' : '' });
+        const was = askModel(model, before).digit, now = askModel(model, after).digit;
+        if (!n) setResult('moved', '', '0', 'No number has changed', `The model reads ${aDigit(was)}. In place, models like this one name 96 of 100 unseen digits correctly.`);
+        else setResult('moved', now === target ? 'warn' : 'bad', n, `of 64 numbers changed, and the model now reads ${aDigit(now)}`,
+            `Before the move it read ${aDigit(was)}. ${now === target ? 'This digit survives, most do not.' : 'To you nothing happened.'} In our tests only ${ {'0,1': 43, '0,-1': 44, '-1,0': 35, '1,0': 40}[move.join()] } of 100 unseen digits were still named correctly after this move.`);
     }
+    onChoice('shift', v => { move = v.split(',').map(Number); drawMoved(); });
 
-    function updateDiffGrid() {
-        const diff = diffGrid(myDigit, realDigit);
-        renderGrid('diff-grid', diff, {colorFn: hotColor, textFn: hotText});
-    }
-
-    function attachPaintEvents() {
-        const cells = document.querySelectorAll('#paint-grid .cell');
-        cells.forEach((cell, idx) => {
-            const i = Math.floor(idx / 8), j = idx % 8;
-
-            cell.onmousedown = (e) => {
-                e.preventDefault();
-                if (e.button === 2) { myDigit[i][j] = 0; refreshGrid(); return; }
-                saveUndo();
-                painting = true;
-                paintCell(i, j);
-            };
-            cell.onmouseenter = () => { if (painting) paintCell(i, j); };
-            cell.ontouchstart = (e) => {
-                e.preventDefault();
-                saveUndo();
-                painting = true;
-                paintCell(i, j);
-            };
-            cell.ontouchmove = (e) => {
-                e.preventDefault();
-                const touch = e.touches[0];
-                const el = document.elementFromPoint(touch.clientX, touch.clientY);
-                if (el && el.classList.contains('cell')) {
-                    const parent = el.parentElement;
-                    const allCells = [...parent.children];
-                    const ti = allCells.indexOf(el);
-                    if (ti >= 0) paintCell(Math.floor(ti / 8), ti % 8);
-                }
-            };
-        });
-    }
-
-    document.addEventListener('mouseup', () => { painting = false; });
-    document.addEventListener('touchend', () => { painting = false; });
-    document.getElementById('paint-grid').addEventListener('contextmenu', e => e.preventDefault());
-
-    function clearGrid() {
-        saveUndo();
-        myDigit = Array.from({length: 8}, () => Array(8).fill(0));
-        refreshGrid();
-    }
-
-    async function loadTargetDigit() {
-        const d = document.getElementById('sel-digit').value;
+    async function loadTargetDigit(d) {
         const data = await fetchJSON(`${urlPrefix}/api/random-digit/${d}`);
         realDigit = data.image;
-        document.getElementById('target-label').textContent = `Real digit ${d} (from dataset)`;
-        renderGrid('real-grid', realDigit, {showVals: true});
-        updateSimilarity();
-        if (showingDiff) updateDiffGrid();
+        target = +d;
+        $('target-label').firstChild.textContent = `A real ${d}`;
+        drawDigit('real-grid', realDigit, { vals: true });
+        refresh();
+        drawMoved();
     }
+    onChoice('sel-digit', loadTargetDigit);
 
-    renderGrid('real-grid', realDigit, {showVals: true});
-    refreshGrid();
+    drawDigit('real-grid', realDigit, { vals: true });
+    refresh();
+    drawMoved();
 </script>
 {% endblock %}

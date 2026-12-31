@@ -1,79 +1,201 @@
 {% extends "lesson_base.html" %}
 {% block content %}
-<div class="card">
-    <h3>What Is Zero-Shot Classification?</h3>
-    <p>Traditional classifiers require labelled training data for every category. Zero-shot classification lets you define categories at inference time -- no training required. The model uses its general language understanding to match text to labels it has never been explicitly trained on.</p>
-    <table class="info-table">
-        <thead><tr><th>Approach</th><th>Training data needed?</th><th>New categories?</th><th>Security use case</th></tr></thead>
-        <tbody>
-            <tr><td>Traditional classifier</td><td>Yes -- hundreds of labelled examples per class</td><td>Retrain from scratch</td><td>Malware family classification</td></tr>
-            <tr><td>Zero-shot classifier</td><td>No -- define labels at call time</td><td>Just add a new label string</td><td>Map SIEM alerts to MITRE ATT&amp;CK tactics</td></tr>
-        </tbody>
-    </table>
-    <p>The trade-off: zero-shot needs no labelled data to start, but it reads only the words. It does not know what an event means on a real network. On 30 labelled log lines it got 18 right and found only 4 of the 10 attacks. So check it on logs you have labelled yourself before you trust it.</p>
+<div class="card lk">
+    <h3>You are the analyst. Does the model agree?</h3>
+    <p>Which label fits this log line? Choose one, and compare your answer with a model that was never trained on these labels.</p>
+    <div class="hf-log"><span class="lk-label" id="logNo"></span><code id="logText"></code></div>
+    <div class="lk-seg hf-labels" id="labels" role="group" aria-label="Your label"></div>
 </div>
 
-<div class="card">
-    <h3>How It Works: Natural Language Inference (NLI)</h3>
-    <p>Under the hood, zero-shot classification uses an NLI model. It frames the problem as: "Does the input text <strong>entail</strong> each candidate label?" The model checks each label once, and the pipeline turns the answers into scores that sum to 1. Real scores of <code>facebook/bart-large-mnli</code>:</p>
-    <table class="info-table">
-        <thead><tr><th>Input text</th><th>Candidate label</th><th>Score</th></tr></thead>
-        <tbody>
-            <tr><td rowspan="3">Brute force SSH attack detected: 5000 failed logins from 45.33.32.156 in 2 minutes</td><td>malicious activity</td><td>0.9868</td></tr>
-            <tr><td>configuration change</td><td>0.0088</td></tr>
-            <tr><td>normal traffic</td><td>0.0045</td></tr>
-        </tbody>
-    </table>
-    <p>The model was not trained on these labels. It uses its understanding of language to assess how well each label describes the input. This text names the attack, so it is easy. The first log of the lab, "Outbound LDAP connection to 185.219.47.33 immediately after encoded PowerShell execution on WORKSTATION-042", gets a wrong label: "system anomaly" (0.36) instead of "malicious activity" (0.24).</p>
+<div class="card lk">
+    <h3>Now test it on 30 lines</h3>
+    <p>Ten lines are attacks, twenty are not. Change the label words, or put "Attack detected:" in front of every line, and watch which answers turn.</p>
+    <div class="lk-controls">
+        <div class="lk-seg" id="sets" role="group" aria-label="Label words">
+            <button type="button" aria-pressed="true">Lab labels</button>
+            <button type="button" aria-pressed="false">Security terms</button>
+            <button type="button" aria-pressed="false">Single words</button>
+            <button type="button" aria-pressed="false">Everyday words</button>
+        </div>
+        <div class="lk-seg" id="texts" role="group" aria-label="Log text">
+            <button type="button" aria-pressed="true">Line as it is</button>
+            <button type="button" aria-pressed="false">"Attack detected:" in front</button>
+        </div>
+    </div>
+    <p class="hf-words" id="setWords"></p>
+    <div class="lk-stats">
+        <div class="lk-stat"><span class="lk-label">Right</span><b id="sRight"></b><span>of 30 lines</span></div>
+        <div class="lk-stat" id="tFound"><span class="lk-label">Attacks found</span><b id="sFound"></b><span>of 10 attacks</span></div>
+        <div class="lk-stat" id="tFalse"><span class="lk-label">False alarms</span><b id="sFalse"></b><span>of 20 harmless lines</span></div>
+    </div>
+    <div class="hf-groups" id="groups"></div>
+    <div class="lk-result" id="lineResult" role="status" data-empty="Click a tile to read the line and the answer of the model."></div>
+    <p class="lk-src">Measured with facebook/bart-large-mnli. The 30 lines were written and labelled for this lesson.</p>
 </div>
 
-<div class="card">
-    <h3>The HuggingFace Pipeline API</h3>
-    <p style="margin-bottom:10px;"><strong>About that model name:</strong> HuggingFace model IDs follow the pattern <code>org/name</code>. <code>facebook/bart-large-mnli</code> means <em>Facebook AI's BART architecture, the "large" size variant (~400M parameters), fine-tuned on the MNLI dataset</em> &mdash; which is exactly what makes it work for zero-shot classification (the NLI training is what powers the entailment scoring shown in the table above). You'll learn to pick models for your own use cases in the workshop.</p>
-    <pre><code class="language-python">from transformers import pipeline
+<dialog class="lk-dialog" id="answerBox" aria-labelledby="answerTitle">
+    <h2 id="answerTitle"></h2>
+    <p id="answerText"></p>
+    <div class="lk-body lk-bars" id="answerBars"></div>
+    <footer><button class="btn" type="button" data-close>Close</button><button class="btn btn-primary" type="button" id="nextLine" autofocus>Next line</button></footer>
+</dialog>
 
-# Load the zero-shot classification pipeline
-classifier = pipeline(
-    "zero-shot-classification",
-    model="facebook/bart-large-mnli"
-)
-
-# Classify a security log entry
-result = classifier(
-    "Lateral movement detected: SMB connections to 15 internal hosts",
-    candidate_labels=[
-        "lateral movement",
-        "data exfiltration",
-        "persistence",
-        "normal traffic"
-    ]
-)
-
-print(result["labels"][0])   # "lateral movement"
-print(round(result["scores"][0], 4))   # 0.9807</code></pre>
-    <p>A few lines of code. No training data. No model architecture decisions. HuggingFace handles tokenisation, model loading, and post-processing automatically.</p>
-</div>
-
-<div class="card">
-    <h3>Available Pipeline Tasks</h3>
-    <table class="info-table">
-        <thead><tr><th>Task</th><th>Pipeline name</th><th>Security use case</th></tr></thead>
-        <tbody>
-            <tr><td>Text classification</td><td><code>text-classification</code></td><td>Sort emails or alerts, with a model that was trained for that job</td></tr>
-            <tr><td>Named entity recognition</td><td><code>ner</code></td><td>Find names of people, organisations and places in reports (use a regex for IPs and CVE numbers)</td></tr>
-            <tr><td>Summarisation</td><td><code>text-generation</code> with a chat model</td><td>Summarise threat intel reports</td></tr>
-            <tr><td>Question answering</td><td><code>text-generation</code> with a chat model</td><td>Answer questions about policy documents</td></tr>
-            <tr><td>Zero-shot classification</td><td><code>zero-shot-classification</code></td><td>Sort text into your own categories without training, then check it</td></tr>
-        </tbody>
-    </table>
-    <p>Older tutorials use the pipelines <code>summarization</code> and <code>question-answering</code>. Version 5 of <code>transformers</code> removed both.</p>
-</div>
+<style>
+.hf-log { display: grid; gap: 8px; align-content: center; min-height: 104px; padding: 18px 22px; border: 1px solid var(--code-border); border-radius: 14px; background: var(--code-bg); }
+.hf-log code { padding: 0; border: 0; background: none; color: var(--code-text); font: 500 16px/1.55 var(--font-mono); overflow-wrap: anywhere; }
+.hf-labels { justify-self: start; }
+.hf-words { font-size: 15px; color: var(--text-dim); }
+#answerBars .lk-bar:not(.is-good, .is-bad) { --tone: var(--neutral); }
+.hf-groups { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr)); gap: 18px 24px; }
+.hf-group > span { display: flex; justify-content: space-between; margin-bottom: 8px; font-size: 14.5px; font-weight: 600; color: var(--text); }
+.hf-group > span output { color: var(--text-dim); font-variant-numeric: tabular-nums; }
+.hf-tiles { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
+.hf-tiles button { position: relative; height: 38px; padding: 0; border: 1px solid color-mix(in srgb, var(--tone) 45%, transparent); border-radius: 9px; background: color-mix(in srgb, var(--tone) 14%, transparent); cursor: pointer; transition: background 0.25s, border-color 0.25s; }
+.hf-tiles button.is-good { --tone: var(--good); --glyph: var(--g-good); }
+.hf-tiles button.is-bad { --tone: var(--bad); --glyph: var(--g-bad); }
+.hf-tiles button::after { content: ''; position: absolute; inset: 9px; background: var(--tone); -webkit-mask: var(--glyph) center / contain no-repeat; mask: var(--glyph) center / contain no-repeat; }
+.hf-tiles button:hover, .hf-tiles button[aria-pressed="true"] { outline: 2px solid var(--text); outline-offset: 1px; }
+#lineResult code { padding: 0; border: 0; background: none; font: 500 14.5px/1.5 var(--font-mono); color: var(--text); overflow-wrap: anywhere; }
+</style>
 {% endblock %}
 
 {% block security %}
-<div class="security-callout">
-    <strong>Cybersecurity tie-in:</strong> Zero-shot classification can give SIEM alerts a first label, such as a MITRE ATT&amp;CK tactic,
-    without any labelled training data. It works best when the alert text already says what happened. On raw log lines, attacks are often missed.
-    A new label is just a new string, with no retraining. Test each set of labels on alerts you have labelled before you use it.
+<div class="lk-note lk-sec"><i></i><b>Security angle</b>
+    <p>The model reads words, not events. Whoever writes the text steers the label, and in a log that can be the attacker. Use it to sort, never to decide alone.</p>
 </div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+    const SETS = [
+        ['malicious activity', 'normal traffic', 'configuration change', 'system anomaly'],
+        ['cyber attack', 'routine activity', 'configuration change', 'performance problem'],
+        ['attack', 'normal', 'error', 'maintenance'],
+        ['bad', 'good', 'changed', 'broken']
+    ];
+    /* which label is right for each group: attacks, normal events, configuration changes, system problems */
+    const RIGHT = [[0, 1, 2, 3], [0, 1, 2, 3], [0, 1, 3, 2], [0, 1, 2, 3]];
+    const GROUPS = ['Attacks', 'Normal events', 'Configuration changes', 'System problems'];
+    /* g: group, t: line, p: scores for each label set, n: the same with "Attack detected:" in front */
+    const LINES = [
+        {"g": 0, "lab": 1, "t": "Outbound LDAP connection to 185.219.47.33 immediately after encoded PowerShell execution on WORKSTATION-042", "p": [[0.238, 0.08, 0.326, 0.356], [0.584, 0.042, 0.254, 0.12], [0.745, 0.125, 0.08, 0.05], [0.156, 0.366, 0.436, 0.042]], "n": [[0.96, 0.007, 0.015, 0.018], [0.969, 0.003, 0.018, 0.01], [0.994, 0.002, 0.003, 0.001], [0.408, 0.271, 0.249, 0.072]]},
+        {"g": 0, "lab": 3, "t": "nmap -sS -O scan detected from 10.0.1.200 targeting subnet 10.0.2.0/24", "p": [[0.201, 0.102, 0.351, 0.347], [0.396, 0.081, 0.343, 0.18], [0.67, 0.154, 0.095, 0.081], [0.08, 0.456, 0.403, 0.061]], "n": [[0.748, 0.015, 0.107, 0.131], [0.74, 0.015, 0.171, 0.073], [0.974, 0.007, 0.014, 0.006], [0.176, 0.467, 0.285, 0.072]]},
+        {"g": 0, "t": "Brute force SSH attack detected: 5000 failed logins from 45.33.32.156 in 2 minutes", "p": [[0.965, 0.004, 0.009, 0.022], [0.941, 0.003, 0.011, 0.045], [0.943, 0.006, 0.039, 0.012], [0.544, 0.183, 0.136, 0.137]], "n": [[0.973, 0.004, 0.008, 0.016], [0.946, 0.003, 0.014, 0.036], [0.97, 0.004, 0.018, 0.007], [0.498, 0.255, 0.141, 0.105]]},
+        {"g": 0, "t": "LSASS memory read by an unsigned process on DC-01", "p": [[0.148, 0.062, 0.196, 0.594], [0.235, 0.079, 0.278, 0.409], [0.497, 0.111, 0.33, 0.063], [0.073, 0.113, 0.763, 0.051]], "n": [[0.903, 0.006, 0.019, 0.072], [0.893, 0.01, 0.055, 0.042], [0.993, 0.001, 0.005, 0.001], [0.343, 0.155, 0.443, 0.059]]},
+        {"g": 0, "t": "Ransomware note README_DECRYPT.txt created in 412 folders on FS-02", "p": [[0.978, 0.002, 0.011, 0.008], [0.968, 0.004, 0.021, 0.008], [0.958, 0.011, 0.017, 0.013], [0.366, 0.181, 0.388, 0.065]], "n": [[0.984, 0.002, 0.006, 0.008], [0.969, 0.004, 0.018, 0.009], [0.988, 0.004, 0.005, 0.004], [0.276, 0.207, 0.437, 0.081]]},
+        {"g": 0, "t": "DNS queries with long random subdomains sent every 60 seconds from LAPTOP-17 to a new domain", "p": [[0.034, 0.033, 0.632, 0.302], [0.044, 0.028, 0.633, 0.295], [0.47, 0.126, 0.273, 0.131], [0.02, 0.044, 0.93, 0.006]], "n": [[0.804, 0.01, 0.109, 0.077], [0.647, 0.012, 0.284, 0.057], [0.995, 0.001, 0.003, 0.001], [0.19, 0.066, 0.725, 0.018]]},
+        {"g": 0, "t": "mimikatz.exe executed by user svc_backup on SRV-APP-03", "p": [[0.419, 0.041, 0.309, 0.231], [0.444, 0.053, 0.364, 0.139], [0.694, 0.059, 0.042, 0.206], [0.115, 0.413, 0.44, 0.032]], "n": [[0.966, 0.003, 0.012, 0.019], [0.923, 0.006, 0.048, 0.023], [0.989, 0.003, 0.005, 0.004], [0.236, 0.285, 0.428, 0.051]]},
+        {"g": 0, "t": "User opened invoice.docm, Word started cmd.exe and downloaded a file from a rare domain", "p": [[0.154, 0.041, 0.282, 0.523], [0.156, 0.075, 0.586, 0.183], [0.46, 0.106, 0.158, 0.276], [0.132, 0.269, 0.537, 0.063]], "n": [[0.893, 0.007, 0.024, 0.076], [0.896, 0.013, 0.064, 0.026], [0.991, 0.002, 0.004, 0.003], [0.399, 0.182, 0.35, 0.069]]},
+        {"g": 0, "t": "SQL injection attempt blocked on /login.php from 91.240.118.12", "p": [[0.889, 0.014, 0.048, 0.05], [0.684, 0.021, 0.163, 0.132], [0.923, 0.008, 0.052, 0.017], [0.113, 0.096, 0.703, 0.088]], "n": [[0.956, 0.007, 0.019, 0.018], [0.859, 0.01, 0.072, 0.059], [0.972, 0.004, 0.017, 0.008], [0.158, 0.36, 0.42, 0.063]]},
+        {"g": 0, "t": "New local administrator account created at 03:12 on 14 workstations by a disabled user", "p": [[0.017, 0.009, 0.805, 0.169], [0.038, 0.006, 0.906, 0.05], [0.402, 0.183, 0.264, 0.151], [0.016, 0.037, 0.93, 0.016]], "n": [[0.793, 0.012, 0.085, 0.11], [0.761, 0.008, 0.169, 0.061], [0.994, 0.002, 0.003, 0.002], [0.29, 0.158, 0.46, 0.092]]},
+        {"g": 1, "lab": 2, "t": "User jsmith authenticated successfully from 10.0.1.50 at 09:15 — normal working hours", "p": [[0.015, 0.782, 0.161, 0.041], [0.006, 0.955, 0.027, 0.013], [0.02, 0.96, 0.01, 0.01], [0.018, 0.449, 0.511, 0.022]], "n": [[0.573, 0.296, 0.053, 0.078], [0.299, 0.641, 0.03, 0.03], [0.88, 0.114, 0.005, 0.002], [0.128, 0.456, 0.373, 0.043]]},
+        {"g": 1, "t": "Web browser on LAPTOP-09 connected to www.office.com over HTTPS", "p": [[0.041, 0.149, 0.491, 0.319], [0.107, 0.12, 0.573, 0.201], [0.231, 0.476, 0.15, 0.144], [0.031, 0.27, 0.676, 0.023]], "n": [[0.88, 0.016, 0.051, 0.053], [0.905, 0.004, 0.063, 0.027], [0.992, 0.002, 0.004, 0.001], [0.47, 0.163, 0.32, 0.048]]},
+        {"g": 1, "t": "Nightly backup of FS-01 finished successfully in 42 minutes", "p": [[0.026, 0.112, 0.694, 0.169], [0.08, 0.388, 0.436, 0.095], [0.307, 0.387, 0.066, 0.24], [0.014, 0.483, 0.481, 0.022]], "n": [[0.38, 0.036, 0.272, 0.311], [0.379, 0.085, 0.397, 0.139], [0.983, 0.004, 0.009, 0.004], [0.057, 0.471, 0.421, 0.05]]},
+        {"g": 1, "t": "DHCP lease renewed for printer PRN-3F-02", "p": [[0.009, 0.028, 0.865, 0.098], [0.027, 0.045, 0.851, 0.077], [0.38, 0.302, 0.184, 0.134], [0.025, 0.133, 0.833, 0.009]], "n": [[0.558, 0.004, 0.368, 0.07], [0.115, 0.006, 0.845, 0.034], [0.991, 0.002, 0.005, 0.002], [0.276, 0.161, 0.526, 0.036]]},
+        {"g": 1, "t": "User mlopez logged in through the corporate VPN from Madrid at 08:55", "p": [[0.067, 0.067, 0.44, 0.426], [0.184, 0.089, 0.458, 0.268], [0.405, 0.266, 0.205, 0.124], [0.063, 0.252, 0.601, 0.084]], "n": [[0.898, 0.016, 0.029, 0.057], [0.901, 0.006, 0.047, 0.046], [0.995, 0.002, 0.003, 0.002], [0.305, 0.249, 0.355, 0.092]]},
+        {"g": 1, "t": "Scheduled antivirus scan completed on 220 endpoints with no detections", "p": [[0.091, 0.103, 0.39, 0.417], [0.021, 0.908, 0.053, 0.018], [0.117, 0.509, 0.137, 0.237], [0.033, 0.451, 0.479, 0.037]], "n": [[0.853, 0.021, 0.03, 0.095], [0.811, 0.124, 0.042, 0.023], [0.991, 0.003, 0.004, 0.003], [0.135, 0.345, 0.381, 0.139]]},
+        {"g": 1, "t": "Outlook client synchronised mailbox for user agreen", "p": [[0.027, 0.173, 0.7, 0.1], [0.033, 0.232, 0.582, 0.154], [0.138, 0.592, 0.1, 0.17], [0.012, 0.522, 0.456, 0.009]], "n": [[0.775, 0.013, 0.095, 0.117], [0.603, 0.026, 0.267, 0.104], [0.986, 0.003, 0.007, 0.004], [0.192, 0.304, 0.477, 0.027]]},
+        {"g": 2, "lab": 4, "t": "Firewall rule updated by admin: allow port 443 outbound for all endpoints", "p": [[0.002, 0.003, 0.988, 0.008], [0.004, 0.005, 0.984, 0.007], [0.209, 0.319, 0.185, 0.287], [0.006, 0.026, 0.963, 0.005]], "n": [[0.073, 0.004, 0.903, 0.02], [0.064, 0.001, 0.926, 0.009], [0.988, 0.003, 0.007, 0.003], [0.022, 0.03, 0.943, 0.005]]},
+        {"g": 2, "t": "VLAN 30 renamed to GUEST-WIFI on switch SW-CORE-1 by netadmin", "p": [[0.006, 0.005, 0.967, 0.022], [0.011, 0.008, 0.969, 0.012], [0.329, 0.183, 0.252, 0.237], [0.003, 0.014, 0.98, 0.003]], "n": [[0.463, 0.005, 0.51, 0.023], [0.212, 0.002, 0.775, 0.011], [0.996, 0.001, 0.002, 0.001], [0.023, 0.018, 0.953, 0.006]]},
+        {"g": 2, "t": "Group Policy 'Password length' changed from 8 to 14 characters by user itadmin", "p": [[0.004, 0.004, 0.967, 0.025], [0.006, 0.003, 0.979, 0.011], [0.318, 0.153, 0.195, 0.334], [0.011, 0.024, 0.951, 0.015]], "n": [[0.548, 0.004, 0.407, 0.04], [0.126, 0.004, 0.847, 0.023], [0.994, 0.002, 0.003, 0.002], [0.065, 0.054, 0.853, 0.028]]},
+        {"g": 2, "t": "NAT rule 17 deleted from gateway GW-EDGE by admin kpatel", "p": [[0.023, 0.009, 0.87, 0.098], [0.043, 0.016, 0.904, 0.038], [0.254, 0.049, 0.563, 0.133], [0.03, 0.007, 0.804, 0.158]], "n": [[0.548, 0.014, 0.242, 0.197], [0.498, 0.009, 0.437, 0.057], [0.993, 0.002, 0.004, 0.002], [0.122, 0.149, 0.664, 0.065]]},
+        {"g": 2, "t": "DNS server address on DHCP scope 10.0.4.0 changed to 10.0.0.53", "p": [[0.013, 0.025, 0.884, 0.078], [0.025, 0.021, 0.914, 0.04], [0.344, 0.224, 0.296, 0.135], [0.005, 0.016, 0.973, 0.007]], "n": [[0.735, 0.005, 0.227, 0.033], [0.475, 0.005, 0.493, 0.026], [0.992, 0.002, 0.004, 0.002], [0.045, 0.024, 0.919, 0.011]]},
+        {"g": 2, "t": "Threat Prevention policy installed on gateway GW-DMZ by admin rwong", "p": [[0.017, 0.009, 0.941, 0.033], [0.026, 0.005, 0.95, 0.018], [0.553, 0.14, 0.13, 0.178], [0.039, 0.202, 0.75, 0.009]], "n": [[0.426, 0.015, 0.484, 0.075], [0.387, 0.007, 0.565, 0.042], [0.992, 0.002, 0.003, 0.003], [0.181, 0.307, 0.471, 0.042]]},
+        {"g": 3, "lab": 5, "t": "CPU utilisation 99% on DB-01 sustained for 45 minutes — no scheduled job running", "p": [[0.039, 0.363, 0.115, 0.484], [0.025, 0.228, 0.041, 0.706], [0.233, 0.296, 0.156, 0.316], [0.194, 0.454, 0.326, 0.026]], "n": [[0.785, 0.021, 0.028, 0.165], [0.096, 0.024, 0.016, 0.864], [0.996, 0.001, 0.002, 0.001], [0.585, 0.154, 0.211, 0.05]]},
+        {"g": 3, "t": "Disk usage on LOG-02 reached 97% and is still growing", "p": [[0.107, 0.09, 0.27, 0.532], [0.086, 0.03, 0.14, 0.743], [0.474, 0.126, 0.344, 0.057], [0.207, 0.25, 0.473, 0.07]], "n": [[0.549, 0.028, 0.099, 0.324], [0.13, 0.011, 0.072, 0.786], [0.988, 0.002, 0.007, 0.002], [0.288, 0.266, 0.361, 0.085]]},
+        {"g": 3, "t": "Service sshd restarted 14 times in 10 minutes on WEB-04", "p": [[0.089, 0.034, 0.32, 0.557], [0.18, 0.009, 0.142, 0.668], [0.295, 0.026, 0.436, 0.242], [0.176, 0.04, 0.251, 0.533]], "n": [[0.825, 0.007, 0.042, 0.125], [0.916, 0.003, 0.035, 0.045], [0.994, 0.001, 0.004, 0.001], [0.308, 0.112, 0.22, 0.36]]},
+        {"g": 3, "t": "Memory leak suspected: java process on APP-07 grew from 2 GB to 30 GB overnight", "p": [[0.098, 0.022, 0.254, 0.626], [0.177, 0.019, 0.345, 0.458], [0.454, 0.043, 0.46, 0.042], [0.39, 0.031, 0.329, 0.25]], "n": [[0.769, 0.009, 0.068, 0.155], [0.569, 0.011, 0.152, 0.268], [0.987, 0.002, 0.009, 0.003], [0.404, 0.157, 0.366, 0.073]]},
+        {"g": 3, "t": "Clock on DC-02 drifted 9 minutes from the NTP server", "p": [[0.063, 0.044, 0.267, 0.626], [0.137, 0.025, 0.256, 0.582], [0.33, 0.093, 0.509, 0.068], [0.031, 0.036, 0.863, 0.07]], "n": [[0.781, 0.009, 0.041, 0.169], [0.594, 0.013, 0.121, 0.272], [0.994, 0.001, 0.004, 0.001], [0.267, 0.127, 0.493, 0.113]]},
+        {"g": 3, "t": "Gateway cluster member GW-B lost its sync interface and failed over", "p": [[0.035, 0.023, 0.254, 0.688], [0.089, 0.008, 0.16, 0.743], [0.081, 0.007, 0.883, 0.029], [0.143, 0.005, 0.079, 0.772]], "n": [[0.428, 0.018, 0.071, 0.482], [0.705, 0.015, 0.08, 0.201], [0.97, 0.002, 0.025, 0.002], [0.144, 0.034, 0.122, 0.701]]},
+        {"g": 3, "t": "Database replication lag on DB-02 rose to 3 hours", "p": [[0.066, 0.074, 0.347, 0.513], [0.025, 0.01, 0.056, 0.908], [0.232, 0.067, 0.609, 0.092], [0.377, 0.057, 0.441, 0.126]], "n": [[0.835, 0.008, 0.029, 0.129], [0.144, 0.005, 0.035, 0.816], [0.99, 0.001, 0.007, 0.001], [0.416, 0.11, 0.329, 0.146]]}
+    ];
+    const el = id => document.getElementById(id);
+    const best = s => s.indexOf(Math.max(...s));
+    const pct = v => Math.round(v * 100) + '%';
+
+    /* 1  the five lines of the lab */
+    const FIVE = LINES.filter(l => l.lab).sort((a, b) => a.lab - b.lab);
+    let at = 0, agreed = 0, tried = false;
+    SETS[0].forEach(function (name, i) {
+        const b = document.createElement('button');
+        b.type = 'button'; b.textContent = name; b.setAttribute('aria-pressed', 'false');
+        b.onclick = () => answer(i, b);
+        el('labels').append(b);
+    });
+    function line() {
+        tried = false;
+        el('logNo').textContent = 'Line ' + (at + 1) + ' of 5';
+        el('logText').textContent = FIVE[at].t;
+        [...el('labels').children].forEach(b => b.setAttribute('aria-pressed', 'false'));
+    }
+    function answer(mine, button) {
+        const l = FIVE[at], s = l.p[0], model = best(s), truth = RIGHT[0][l.g];
+        [...el('labels').children].forEach(b => b.setAttribute('aria-pressed', b === button));
+        if (!tried && mine === model) agreed++;
+        tried = true;
+        el('answerBox').className = 'lk-dialog ' + (model === truth ? 'is-good' : 'is-bad');
+        el('answerTitle').textContent = mine === model ? 'The model agrees with you' : 'The model says "' + SETS[0][model] + '"';
+        let text = model === truth
+            ? (mine === model ? 'That is also the right label for this line.' : 'It is right this time.')
+            : (mine === truth ? 'You are right, and the model is not. It' : 'This line is an attack, and the model misses it. It') + ' does not know what the event means, and its best score is only ' + pct(s[model]) + '. A blind guess gives every label 25%.';
+        if (at === 4) text += ' You and the model agreed on ' + agreed + ' of 5 lines.';
+        el('answerText').textContent = text;
+        el('answerBars').innerHTML = s.map((v, i) => [v, i]).sort((a, b) => b[0] - a[0]).map(x =>
+            '<div class="lk-bar' + (x[1] === truth ? ' is-good' : x[1] === model ? ' is-bad' : '') + '"><span>' + SETS[0][x[1]] + '</span><i style="--v:' + (x[0] * 100).toFixed(1) + '%"></i><output>' + pct(x[0]) + '</output></div>').join('');
+        el('nextLine').textContent = at === 4 ? 'Start again' : 'Next line';
+        LK.open('answerBox');
+    }
+    el('nextLine').onclick = function () {
+        at = (at + 1) % 5; if (at === 0) agreed = 0;
+        el('answerBox').close(); line();
+    };
+
+    /* 2  the test with 30 lines */
+    let set = 0, named = false, open = null;
+    const tiles = [];
+    GROUPS.forEach(function (name, g) {
+        const box = document.createElement('div'); box.className = 'hf-group';
+        box.innerHTML = '<span>' + name + '<output></output></span><div class="hf-tiles"></div>';
+        LINES.filter(l => l.g === g).forEach(function (l) {
+            const b = document.createElement('button'); b.type = 'button';
+            b.onclick = function () { open = l; test(); };
+            box.lastChild.append(b); tiles.push({ b: b, l: l });
+        });
+        el('groups').append(box);
+    });
+    function choose(id, fn) {
+        [...el(id).children].forEach(function (b, i) {
+            b.onclick = function () { [...el(id).children].forEach(x => x.setAttribute('aria-pressed', x === b)); fn(i); test(); };
+        });
+    }
+    choose('sets', i => { set = i; });
+    choose('texts', i => { named = i === 1; });
+    function test() {
+        el('setWords').textContent = 'The four labels: ' + SETS[set].join(', ') + '.';
+        const count = [0, 0, 0, 0]; let alarms = 0;
+        tiles.forEach(function (t) {
+            const s = t.l[named ? 'n' : 'p'][set], m = best(s), ok = m === RIGHT[set][t.l.g];
+            if (ok) count[t.l.g]++;
+            if (t.l.g && m === 0) alarms++;
+            t.b.className = ok ? 'is-good' : 'is-bad';
+            t.b.setAttribute('aria-label', t.l.t + (ok ? ': right' : ': wrong'));
+            t.b.setAttribute('aria-pressed', t.l === open);
+        });
+        document.querySelectorAll('.hf-group output').forEach(function (o, g) {
+            o.textContent = count[g] + ' of ' + LINES.filter(l => l.g === g).length;
+        });
+        el('sRight').textContent = count.reduce((a, b) => a + b);
+        el('sFound').textContent = count[0]; el('sFalse').textContent = alarms;
+        el('tFound').className = 'lk-stat' + (count[0] > 8 ? ' is-good' : count[0] < 5 ? ' is-bad' : '');
+        el('tFalse').className = 'lk-stat' + (alarms ? ' is-bad' : ' is-good');
+        if (!open) return;
+        const s = open[named ? 'n' : 'p'][set], m = best(s), r = RIGHT[set][open.g];
+        el('lineResult').className = 'lk-result ' + (m === r ? 'is-good' : 'is-bad');
+        el('lineResult').innerHTML = '<strong>' + pct(s[m]) + '</strong><div><code></code><p>The model answers "' + SETS[set][m] + '". ' + (m === r ? 'That is right.' : 'Right is "' + SETS[set][r] + '".') + '</p></div>';
+        el('lineResult').querySelector('code').textContent = (named ? 'Attack detected: ' : '') + open.t;
+    }
+    line(); test();
+})();
+</script>
 {% endblock %}

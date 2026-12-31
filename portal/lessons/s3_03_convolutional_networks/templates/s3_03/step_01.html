@@ -1,76 +1,141 @@
 {% extends "lesson_base.html" %}
 {% block content %}
-<div class="card">
-    <h3>How a convolutional filter works</h3>
-    <p>A <code>Conv2D(32, (3,3))</code> layer creates 32 filters, each 3x3 pixels. Each filter slides across the image one position at a time, computing a dot product (element-wise multiply + sum) at each position plus a bias term.</p>
+<style>
+    .px { display: block; width: 100%; aspect-ratio: 1; border: 1px solid var(--border-strong); border-radius: 12px; background: var(--panel); image-rendering: pixelated; }
+    #img { cursor: crosshair; touch-action: pan-y; }
+    .fl-row { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 22px; align-items: start; width: min(100%, 1000px); }
+    .fl-row > div { display: grid; gap: 10px; min-width: 0; }
+    .fl-row p { margin: 0; font-size: 13.5px; line-height: 1.45; color: var(--text-dim); }
+    .fl-row .half { width: 50%; margin: 25% auto; }
+    .fl-sum { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; aspect-ratio: 1; }
+    .fl-sum span { display: grid; place-content: center; text-align: center; border-radius: 8px; border: 1px solid var(--border); background: color-mix(in srgb, var(--tone, var(--text)) calc(var(--v, 0) * 0.35%), transparent); font-size: 14px; line-height: 1.3; font-variant-numeric: tabular-nums; color: var(--text); }
+    .fl-sum small { display: block; font-size: 13px; color: var(--text-dim); }
+    .fl-sum .pos { --tone: var(--c2); } .fl-sum .neg { --tone: var(--c3); }
+    @media (max-width: 1050px) { .fl-row { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+</style>
 
-    <p>The same filter weights are applied at every position -- this is <strong>weight sharing</strong>. A "horizontal edge detector" learned once detects horizontal edges everywhere in the image.</p>
-
-    <table class="info-table">
-        <thead><tr><th>Component</th><th>Description</th><th>Example</th></tr></thead>
-        <tbody>
-            <tr><td>Filter (kernel)</td><td>Small learnable weight matrix</td><td>3x3 = 9 weights per filter</td></tr>
-            <tr><td>Stride</td><td>How many pixels to move between positions</td><td>stride=1 (default): slide 1 pixel at a time</td></tr>
-            <tr><td>Padding</td><td>Whether to pad edges with zeros</td><td><code>'valid'</code> (no padding) or <code>'same'</code> (preserve size)</td></tr>
-            <tr><td>Feature map</td><td>Output of one filter applied across the entire image</td><td>26x26 map from 3x3 filter on 28x28 input</td></tr>
-        </tbody>
-    </table>
+<div class="card lk">
+    <h3>Slide a filter over a digit</h3>
+    <p>A filter is a 3 × 3 grid of weights. At each position it gives one number: how well the pixels below match it. Play the scan, or point at the image.</p>
+    <div class="lk-controls">
+        <div class="lk-seg" id="pickD" role="group" aria-label="Digit"></div>
+        <div class="lk-seg" id="pickF" role="group" aria-label="Filter"></div>
+        <label class="lk-ctl"><span>Position</span><output id="posOut"></output><input id="pos" type="range" min="0" max="675" step="1" value="330"></label>
+        <button class="btn btn-primary" type="button" id="play">Play the scan</button>
+    </div>
+    <figure class="lk-fig">
+        <div class="fl-row">
+            <div><span class="lk-label">Image, 28 × 28</span><canvas class="px" id="img" role="img" aria-label="The digit with the 3 by 3 window"></canvas><p>The frame shows the nine pixels under the filter.</p></div>
+            <div><span class="lk-label">Pixel × weight</span><div class="fl-sum" id="sum"></div><p id="sumSay"></p></div>
+            <div><span class="lk-label">Feature map, 26 × 26</span><canvas class="px" id="map" role="img" aria-label="Feature map of the chosen filter"></canvas><p>One result for each position. Negative sums become 0.</p></div>
+            <div><span class="lk-label">After pooling, 13 × 13</span><canvas class="px half" id="pool" role="img" aria-label="Feature map after max pooling"></canvas><p>The largest of every 2 × 2 results. The shape survives.</p></div>
+        </div>
+        <figcaption id="cap"></figcaption>
+    </figure>
 </div>
 
-<div class="card">
-    <h3>Shape arithmetic</h3>
-    <p>For <code>Conv2D</code> with <code>padding='valid'</code> (default) and stride=1:</p>
-    <pre><code class="language-python">output_size = input_size - kernel_size + 1</code></pre>
-
-    <table class="info-table">
-        <thead><tr><th>Input size</th><th>Kernel size</th><th>Output per filter</th></tr></thead>
-        <tbody>
-            <tr><td>28 x 28</td><td>3 x 3</td><td>26 x 26</td></tr>
-            <tr><td>28 x 28</td><td>5 x 5</td><td>24 x 24</td></tr>
-            <tr><td>26 x 26</td><td>3 x 3</td><td>24 x 24</td></tr>
-            <tr><td>13 x 13</td><td>3 x 3</td><td>11 x 11</td></tr>
-        </tbody>
-    </table>
-</div>
-
-<div class="card">
-    <h3>MaxPooling2D -- downsampling</h3>
-    <p><code>MaxPooling2D((2,2))</code> takes every 2x2 block and keeps only the <strong>maximum value</strong>. This halves each spatial dimension (rounded down), reducing computation and making the network more robust to small shifts in position.</p>
-
-    <pre><code class="language-python"># MaxPooling2D(2,2) on a 4x4 input:
-# [1, 3, 2, 1]      [4, 3]
-# [4, 2, 0, 3]  =>  [4, 5]
-# [1, 0, 5, 1]
-# [3, 4, 2, 0]
-# Each 2x2 block -> its maximum value</code></pre>
-
-    <table class="info-table">
-        <thead><tr><th>Input size</th><th>Pool size</th><th>Output size</th></tr></thead>
-        <tbody>
-            <tr><td>26 x 26</td><td>2 x 2</td><td>13 x 13</td></tr>
-            <tr><td>11 x 11</td><td>2 x 2</td><td>5 x 5</td></tr>
-            <tr><td>24 x 24</td><td>2 x 2</td><td>12 x 12</td></tr>
-        </tbody>
-    </table>
-</div>
-
-<div class="card">
-    <h3>Parameter comparison: Conv vs Dense</h3>
-    <p>Weight sharing makes Conv layers dramatically more efficient:</p>
-
-    <table class="info-table">
-        <thead><tr><th>Layer</th><th>Calculation</th><th>Parameters</th></tr></thead>
-        <tbody>
-            <tr><td>Conv2D(32, (3,3)) on 28x28x1</td><td>(3 x 3 x 1) x 32 + 32 biases</td><td><strong>320</strong></td></tr>
-            <tr><td>Conv2D(64, (3,3)) on 13x13x32</td><td>(3 x 3 x 32) x 64 + 64 biases</td><td><strong>18,496</strong></td></tr>
-            <tr><td>Dense(128) on flattened 784</td><td>784 x 128 + 128 biases</td><td><strong>100,480</strong></td></tr>
-        </tbody>
-    </table>
+<div class="card lk">
+    <h3>Predict the size and the parameters</h3>
+    <p>Choose the layer before you build it. The Dense layer for comparison has one neuron for each filter.</p>
+    <div class="lk-controls">
+        <div class="lk-seg" id="pickK" role="group" aria-label="Filter size">
+            <button type="button" data-k="3" aria-pressed="true">3 × 3</button><button type="button" data-k="5" aria-pressed="false">5 × 5</button><button type="button" data-k="7" aria-pressed="false">7 × 7</button>
+        </div>
+        <label class="lk-ctl"><span>Number of filters</span><output id="nOut">32</output><input id="nf" type="range" min="4" max="64" step="4" value="32"></label>
+    </div>
+    <div class="lk-stats" aria-live="polite">
+        <div class="lk-stat"><span class="lk-label">After the filters</span><b id="sConv"></b><span id="sConvSay"></span></div>
+        <div class="lk-stat"><span class="lk-label">After pooling</span><b id="sPool"></b><span>half the size, rounded down</span></div>
+        <div class="lk-stat is-good"><span class="lk-label">Conv2D parameters</span><b id="sW"></b><span id="sWSay"></span></div>
+        <div class="lk-stat"><span class="lk-label">Dense parameters</span><b id="sD"></b><span id="sDSay"></span></div>
+    </div>
 </div>
 {% endblock %}
 
 {% block security %}
-<div class="security-callout">
-    <strong>Cybersecurity tie-in:</strong> Conv filters learn to detect local patterns regardless of position -- exactly what you need for network traffic analysis. A malicious payload signature (specific byte sequence) could appear at any offset in a packet. A 1D Conv filter trained on raw packet bytes will detect it <strong>wherever it occurs</strong>, just as an image Conv filter detects edges at any position.
-</div>
+<div class="lk-note lk-sec"><i></i><b>Security angle</b><p>Content inspection tries a signature at every offset of a packet. A filter works the same way, with one difference: nobody writes the signature, the network learns it.</p></div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+    // Four MNIST test digits, two hex signs per pixel (0 to 255). L1 and L2 are filters 14 and 9 of the trained lab CNN.
+    const DIGITS = [
+        { y: 4, px: "000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000046f8552010000000364a8d61300000000000000000000000000000055fdfdfd0b0000047ffdfdfd24000000000000000000000000000038e7fdfdee0a000025fdfdfdfd6f0000000000000000000000000000b6fdfdfd9000000025fdfdfdfd850000000000000000000000000040e9fdfdfd3a00000025fdfdfdfd240000000000000000000000000bc2fdfdfdfd18000455cafdfdfdfd2400000000000000000000000025fdfdfdfdfd6555d1fdfdfdfdfdb8070000000000000000000000008dfdfdfdfdfdfdfdfefdfdfdfdfd41000000000000000000000000006afdfdfdfdfdfdfdfefdfdfdfdbb050000000000000000000000000025fdfdfdfdfdfdfdfefdfdfdfdb4000000000000000000000000000023f8f295dcf2f2f2f4fefefffeaf0000000000000000000000000000003400000000000006bffdfdfd3c000000000000000000000000000000000000000000000091fdfdfd4d0000000000000000000000000000000000000000000009dafdfdfdb4000000000000000000000000000000000000000000002afdfdfdfd9700000000000000000000000000000000000000000000e2fdfdfdfd3c00000000000000000000000000000000000000000063fefdfdfdfd3c0000000000000000000000000000000000000000007afefdfdfde6250000000000000000000000000000000000000000000cfefdfdfd530000000000000000000000000000000000000000000000fefda00b040000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000" },
+        { y: 6, px: "00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000010ced900000000000000000000000000000000000000000000000011cdfdd8000000000000000000000000000000000000000000000011cdfdfb8b000000000000000000000000000000000000000000000088fdfd95000000000000000000000000000000000000000000000014d0fdee270000000000000000000000000000000000000000000000d1fdfd95000000000000000000000000000000000000000000000000fefdf124000000000000000000000000000000000000000000000000fffdeb00000000000000263232323232050000000000000000000000fefdeb000000000044b4ecfdfdfdfdfdbb7e1e000000000000000000fefdeb000000000dc6fdfdccbf9480b0f7fdde7e0000000000000000fefd8c0000000090fdfda80e000000006cd7fdfd0000000000000000fefdd000000000aefdfd3d00000000000070fdfd0000000000000000fefdeb00000000aefdfd3d00000000000070fdd60000000000000000fefdf124000000aefdfda400000000000070fd57000000000000000067fdfde8550000197de5f4b540000000009dfd70000000000000000004cffdfdd00000000072e5fdf45700002af3fd5100000000000000000019fdfdfa96240000003494b5f5b86ae4fd5f010000000000000000000158cffdfdf2d37070707076acfdfdcf1a010000000000000000000000005087d2fdfdfdfdfdfdfdd587570700000000000000000000000000000000041b8181818181811900000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000" },
+        { y: 7, px: "0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000054b99f973c2400000000000000000000000000000000000000000000defefefefef1c6c6c6c6c6c6c6c6aa3400000000000000000000000043724872a3e3fee1fefefefae5fefe8c000000000000000000000000000000000011420e4343433b15ecfe6a00000000000000000000000000000000000000000000000053fdd112000000000000000000000000000000000000000000000016e9ff5300000000000000000000000000000000000000000000000081feee2c00000000000000000000000000000000000000000000003bf9fe3e00000000000000000000000000000000000000000000000085febb05000000000000000000000000000000000000000000000009cdf83a0000000000000000000000000000000000000000000000007efeb60000000000000000000000000000000000000000000000004bfbf039000000000000000000000000000000000000000000000013ddfea6000000000000000000000000000000000000000000000003cbfedb23000000000000000000000000000000000000000000000026fefe4d00000000000000000000000000000000000000000000001fe0fe7301000000000000000000000000000000000000000000000085fefe3400000000000000000000000000000000000000000000003df2fefe34000000000000000000000000000000000000000000000079fefedb28000000000000000000000000000000000000000000000079fecf12000000000000000000000000000000000000000000000000000000000000000000000000000000000000" },
+        { y: 1, px: "0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000004dfe6b03000000000000000000000000000000000000000000000013e3fefe09000000000000000000000000000000000000000000000051fefea5010000000000000000000000000000000000000000000007cbfefe49000000000000000000000000000000000000000000000035fefefa00000000000000000000000000000000000000000000000086fefeb4000000000000000000000000000000000000000000000000c4fef83000000000000000000000000000000000000000000000003afefeed0000000000000000000000000000000000000000000000006ffefe84000000000000000000000000000000000000000000000000a3feee1c00000000000000000000000000000000000000000000003cfcfedf0000000000000000000000000000000000000000000000004ffefe9a000000000000000000000000000000000000000000000000a3feee3500000000000000000000000000000000000000000000001cfcfed200000000000000000000000000000000000000000000000056fefe8300000000000000000000000000000000000000000000000069feea14000000000000000000000000000000000000000000000000affecc05000000000000000000000000000000000000000000000005d3fec4000000000000000000000000000000000000000000000000039efea0000000000000000000000000000000000000000000000000001a9d6b0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000" }
+    ];
+    const FILTERS = [
+        { n: 'Right edges', w: [1, 0, -1, 1, 0, -1, 1, 0, -1], b: 0, t: '<b>A filter made by hand.</b> It answers where a stroke ends on its right side.' },
+        { n: 'Lower edges', w: [1, 1, 1, 0, 0, 0, -1, -1, -1], b: 0, t: '<b>A filter made by hand.</b> It answers where a stroke ends on its lower side.' },
+        { n: 'Learned 1', w: [0.0845,0.0922,0.1029,-0.0253,0.0907,0.0041,-0.1703,-0.1536,-0.1433], b: 0.0211, t: '<b>Learned by the CNN of the lab.</b> Nobody told it about edges, yet this filter looks for lower edges.' },
+        { n: 'Learned 2', w: [0.097,0.0607,-0.122,0.1207,0.0494,-0.1732,0.0604,-0.0314,-0.052], b: 0.0117, t: '<b>Learned by the CNN of the lab.</b> This one came out close to the filter for right edges.' }
+    ];
+    const $ = id => document.getElementById(id), N = 28, M = 26;
+    DIGITS.forEach(d => { d.v = []; for (let i = 0; i < d.px.length; i += 2) d.v.push(parseInt(d.px.substr(i, 2), 16) / 255); });
+    let D = DIGITS[0], F = FILTERS[0], map = [], pool = [], timer = 0;
+    const f2 = v => (Math.abs(v) < 0.005 ? 0 : v).toFixed(2).replace('-', '\u2212');
+
+    function compute() {
+        map = [];
+        for (let y = 0; y < M; y++) for (let x = 0; x < M; x++) { let s = F.b; for (let k = 0; k < 9; k++) s += F.w[k] * D.v[(y + Math.floor(k / 3)) * N + x + k % 3]; map.push(Math.max(0, s)); }
+        pool = [];
+        for (let y = 0; y < 13; y++) for (let x = 0; x < 13; x++) { const i = 2 * y * M + 2 * x; pool.push(Math.max(map[i], map[i + 1], map[i + M], map[i + M + 1])); }
+    }
+    function paint(cv, vals, n, token, mark) {
+        const px = Math.max(2, Math.round((cv.clientWidth || 200) * (window.devicePixelRatio || 1) / n));
+        cv.width = cv.height = px * n;
+        const g = cv.getContext('2d'), top = Math.max(...vals) || 1;
+        g.fillStyle = LK.c(token);
+        vals.forEach((v, i) => { const a = v / top; if (a < 0.02) return; g.globalAlpha = a; g.fillRect(i % n * px, Math.floor(i / n) * px, px, px); });
+        g.globalAlpha = 1; g.strokeStyle = LK.c('--c4'); g.lineWidth = Math.max(2, px * 0.45);
+        g.strokeRect(mark[0] * px, mark[1] * px, mark[2] * px, mark[2] * px);
+    }
+    function draw() {
+        const p = +$('pos').value, x = p % M, y = Math.floor(p / M);
+        paint($('img'), D.v, N, '--text', [x, y, 3]);
+        paint($('map'), map, M, '--stage-accent', [x, y, 1]);
+        paint($('pool'), pool, 13, '--stage-accent', [Math.floor(x / 2), Math.floor(y / 2), 1]);
+        let s = F.b; const top = Math.max(...F.w.map(Math.abs)); let h = '';
+        for (let k = 0; k < 9; k++) { const v = D.v[(y + Math.floor(k / 3)) * N + x + k % 3], w = F.w[k]; s += v * w; h += '<span class="' + (w < 0 ? 'neg' : 'pos') + '" style="--v:' + Math.round(Math.abs(w) / top * 100) + '">' + f2(v) + '<small>\u00d7 ' + (Number.isInteger(w) ? String(w).replace('-', '\u2212') : f2(w)) + '</small></span>'; }
+        $('sum').innerHTML = h;
+        $('sumSay').textContent = (F.b ? 'Sum with bias ' : 'Sum ') + f2(s) + (s <= 0.005 ? ': no match, the map gets 0.' : ': the map gets ' + f2(s) + '.');
+        $('posOut').textContent = 'row ' + (y + 1) + ', column ' + (x + 1);
+    }
+    function all() { compute(); $('cap').innerHTML = F.t; draw(); }
+    function choose(box, list, label, set) {
+        list.forEach((o, i) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = label(o); b.setAttribute('aria-pressed', i === 0); b.onclick = () => { set(o); [...box.children].forEach(c => c.setAttribute('aria-pressed', c === b)); all(); }; box.append(b); });
+    }
+    choose($('pickD'), DIGITS, d => d.y, d => D = d);
+    choose($('pickF'), FILTERS, f => f.n, f => F = f);
+    function stop() { clearInterval(timer); timer = 0; $('play').textContent = 'Play the scan'; }
+    function go(p) { $('pos').value = p; LK.fill($('pos')); draw(); }
+    $('pos').addEventListener('input', () => { stop(); draw(); });
+    $('play').onclick = () => {
+        if (timer) return stop();
+        let p = +$('pos').value >= 675 ? 0 : +$('pos').value;
+        $('play').textContent = 'Pause';
+        timer = setInterval(() => { p = Math.min(675, p + 1); go(p); if (p === 675) stop(); }, 45);
+    };
+    $('img').addEventListener('pointermove', e => {
+        const r = $('img').getBoundingClientRect(), at = v => Math.max(0, Math.min(M - 1, Math.floor(v * N) - 1));
+        stop(); go(at((e.clientY - r.top) / r.height) * M + at((e.clientX - r.left) / r.width));
+    });
+
+    let K = 3; const num = n => n.toLocaleString('en-US');
+    function sizes() {
+        const n = +$('nf').value, o = N - K + 1, w = (K * K + 1) * n, d = 785 * n;
+        $('nOut').textContent = n;
+        $('sConv').innerHTML = o + ' \u00d7 ' + o; $('sConvSay').textContent = '28 \u2212 ' + K + ' + 1, and ' + n + ' maps';
+        $('sPool').innerHTML = Math.floor(o / 2) + ' \u00d7 ' + Math.floor(o / 2);
+        $('sW').textContent = num(w); $('sWSay').textContent = n + ' \u00d7 (' + K * K + ' weights + 1 bias)';
+        $('sD').textContent = num(d); $('sDSay').textContent = (d / w).toFixed(1) + ' times as many';
+    }
+    $('nf').addEventListener('input', sizes);
+    $('pickK').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; K = +b.dataset.k; [...$('pickK').children].forEach(c => c.setAttribute('aria-pressed', c === b)); sizes(); });
+    LK.onTheme(draw); new ResizeObserver(draw).observe($('img'));
+    all(); sizes();
+})();
+</script>
 {% endblock %}

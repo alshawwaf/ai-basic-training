@@ -1,191 +1,107 @@
-# Lab — Exercise 2: Build the Network
+# Build a Network
 
-> Follow each step in order. Write the code into your script file as you go. By the final step you will have a complete, runnable Python script.
+You create the data set for the rest of this lesson and build the network that will learn it. The lab of the next step, The Forward Pass, continues this file. Plan about 15 minutes.
 
----
+## Create the data set
 
-## Step 1: Create your script file
-
-Create a new file called `02_build_the_network.py` in this folder.
-
----
-
-## Step 2: Add the imports and dataset setup
-
-The dataset is an imbalanced binary classification problem: 90% benign and 10% attack. `flip_y=0.05` then gives 5% of the rows a random label, the way real security labels contain mistakes, so about 12% of the rows end up labelled as attacks. Add these imports to the top of your file:
+Create a file called `02_build_the_network.py`. Start with the imports:
 
 ```python
 import os
-os.environ['TF_ENABLE_ONEDNN_OPTS'] = '0'   # set before importing tensorflow: fewer differences between PCs
+os.environ['TF_ENABLE_ONEDNN_OPTS'] = '0'        # must stand before the import below
 
 import numpy as np
+import tensorflow as tf
+from tensorflow import keras
 from sklearn.datasets import make_classification
 from sklearn.model_selection import train_test_split
 from sklearn.preprocessing import StandardScaler
-import tensorflow as tf
-from tensorflow import keras
 
 keras.utils.set_random_seed(42)                  # Python, NumPy and TensorFlow seeds
 tf.config.experimental.enable_op_determinism()   # same run, same numbers
-
-X, y = make_classification(n_samples=2000, n_features=10, n_informative=6,
-                            weights=[0.9, 0.1], flip_y=0.05, random_state=42)
-X_train, X_test, y_train, y_test = train_test_split(
-    X, y, test_size=0.2, random_state=42, stratify=y)
-scaler = StandardScaler()
-X_train = scaler.fit_transform(X_train)
-X_test = scaler.transform(X_test)
-print(f"Dataset: {X_train.shape[0]} train / {X_test.shape[0]} test samples")
-print(f"Class distribution (train): {np.bincount(y_train)}")
 ```
 
-Run your file. You should see:
+The data is synthetic: 2,000 rows with ten features, 10% of them attacks. `flip_y=0.05` gives 5% of the rows a random label, because real labels contain mistakes too. About 12% end up marked as attacks.
+
+```python
+X, y = make_classification(
+    n_samples=2000, n_features=10, n_informative=6,
+    weights=[0.9, 0.1], flip_y=0.05, random_state=42
+)
+X_train, X_test, y_train, y_test = train_test_split(
+    X, y, test_size=0.2, random_state=42, stratify=y
+)
+scaler = StandardScaler()
+X_train_s = scaler.fit_transform(X_train)
+X_test_s = scaler.transform(X_test)
+
+print(f"Training samples: {len(X_train)} | Test samples: {len(X_test)}")
+print(f"Input features: {X_train_s.shape[1]}")
+```
 
 ```text
-Dataset: 1600 train / 400 test samples
-Class distribution (train): [1409  191]
+Training samples: 1600 | Test samples: 400
+Input features: 10
 ```
 
----
+The scaler learns its mean and spread from the training rows only. `fit_transform` on the test rows would leak information from the final exam. The scaled tables get names of their own, ending in `_s`. From here on you feed the network only these.
 
-## Step 3: Build the binary classifier (Task 1)
+`stratify=y` keeps the share of attacks equal in both parts. Without it, the 400 test rows could hold clearly more or fewer attacks by chance.
 
-The input has 10 features. Hidden layers use relu; the single output unit uses sigmoid to produce a probability. Add this to your file:
+## Task 1: build the binary classifier
+
+Two hidden layers with ReLU, one output neuron with sigmoid. The input size comes from the data (`X_train_s.shape[1]`), so the code still fits if you add a feature later:
 
 ```python
 print("\n" + "=" * 60)
-print("TASK 1 — Build the binary classifier")
+print("TASK 1 — Build the Binary Classifier")
 print("=" * 60)
 
 keras.utils.set_random_seed(42)
 model = keras.Sequential([
-    keras.layers.Dense(64, activation='relu', input_shape=(10,)),
+    keras.layers.Dense(64, activation='relu', input_shape=(X_train_s.shape[1],)),
     keras.layers.Dense(32, activation='relu'),
-    keras.layers.Dense(1,  activation='sigmoid')
-])
+    keras.layers.Dense(1, activation='sigmoid')
+], name='binary_classifier')
 model.summary()
 ```
 
-```text
-Model: "sequential"
-┌─────────────────────────────────┬────────────────────────┬───────────────┐
-│ Layer (type)                    │ Output Shape           │       Param # │
-├─────────────────────────────────┼────────────────────────┼───────────────┤
-│ dense (Dense)                   │ (None, 64)             │           704 │
-├─────────────────────────────────┼────────────────────────┼───────────────┤
-│ dense_1 (Dense)                 │ (None, 32)             │         2,080 │
-├─────────────────────────────────┼────────────────────────┼───────────────┤
-│ dense_2 (Dense)                 │ (None, 1)              │            33 │
-└─────────────────────────────────┴────────────────────────┴───────────────┘
- Total params: 2,817 (11.00 KB)
- Trainable params: 2,817 (11.00 KB)
- Non-trainable params: 0 (0.00 B)
-```
+The summary lists 704, 2,080 and 33 parameters, and a total of 2,817.
 
----
+## Task 2: break down the parameter count
 
-## Step 4: Verify the parameter count manually (Task 2)
-
-Add this to your file:
+Check these figures with the formula `inputs × neurons + neurons`. The inputs of a layer are the neurons of the layer before it.
 
 ```python
 print("\n" + "=" * 60)
-print("TASK 2 — Parameter count breakdown")
+print("TASK 2 — Parameter Count Breakdown")
 print("=" * 60)
 
 l1 = (10 * 64) + 64
 l2 = (64 * 32) + 32
 l3 = (32 * 1) + 1
-print(f"Dense(64): (10×64)+64 = {l1}")
-print(f"Dense(32): (64×32)+32 = {l2}")
-print(f"Dense(1): (32×1) +1 = {l3}")
-print(f"Total: {l1+l2+l3}")
-print(f"model.count_params(): {model.count_params()}")
+print(f"Dense(64): (10 x 64) + 64 = {l1}")
+print(f"Dense(32): (64 x 32) + 32 = {l2}")
+print(f"Dense(1):  (32 x 1)  + 1  = {l3}")
+
+total_manual = l1 + l2 + l3
+total_keras = model.count_params()
+print(f"Total (manual): {total_manual}")
+print(f"Total (Keras):  {total_keras}")
+print(f"Match: {total_manual == total_keras}")
 ```
 
 ```text
-Dense(64): (10×64)+64 = 704
-Dense(32): (64×32)+32 = 2080
-Dense(1): (32×1) +1 = 33
-Total: 2817
-model.count_params(): 2817
+Dense(64): (10 x 64) + 64 = 704
+Dense(32): (64 x 32) + 32 = 2080
+Dense(1):  (32 x 1)  + 1  = 33
+Total (manual): 2817
+Total (Keras):  2817
+Match: True
 ```
 
----
+## Check your work
 
-## Step 5: Compile the model (Task 3)
+Your file now covers the data set and Tasks 1 and 2 of `solution_build_the_network.py` in the Compare tab. Tasks 3 and 4 follow in the next step.
 
-Compiling sets the optimizer, loss function, and metrics. The model is now ready to train. Add this to your file:
-
-```python
-print("\n" + "=" * 60)
-print("TASK 3 — Compile the model")
-print("=" * 60)
-
-model.compile(
-    optimizer='adam',
-    loss='binary_crossentropy',
-    metrics=['accuracy']
-)
-print("Model compiled successfully.")
-print(f"Optimizer: {model.optimizer.__class__.__name__}")
-print(f"Loss:      {model.loss}")
-```
-
-```text
-Model compiled successfully.
-Optimizer: Adam
-Loss:      binary_crossentropy
-```
-
----
-
-## Step 6: Build a 3-class classifier (Task 4: Bonus)
-
-For multi-class output, switch to `Dense(N, softmax)` and `sparse_categorical_crossentropy`. Add this to your file:
-
-```python
-print("\n" + "=" * 60)
-print("TASK 4 (BONUS) — 3-class classifier")
-print("=" * 60)
-
-X3, y3 = make_classification(n_samples=2000, n_features=10, n_classes=3,
-                              n_informative=6, n_clusters_per_class=1,
-                              random_state=42)
-keras.utils.set_random_seed(42)
-model3 = keras.Sequential([
-    keras.layers.Dense(64, activation='relu', input_shape=(10,)),
-    keras.layers.Dense(32, activation='relu'),
-    keras.layers.Dense(3,  activation='softmax')
-])
-model3.compile(optimizer='adam',
-               loss='sparse_categorical_crossentropy',
-               metrics=['accuracy'])
-model3.summary()
-print(f"Output layer for 3-class: {model3.layers[-1].units} units (softmax)")
-
-print("\n--- Exercise 2 complete. Move to 03_compile_and_train.py ---")
-```
-
-```text
-Output layer for 3-class: 3 units (softmax)
-```
-
----
-
-## Your completed script
-
-At this point your file contains all the working code. Compare it against [solution_build_the_network.py](solution_build_the_network.py) if anything looks different.
-
-The solution uses the same data, models and seed and prints the same numbers. A few message lines are worded differently.
-
-The sample outputs in this lab come from a real run of the lab code with TensorFlow 2.22 on a CPU. The seeds make your own runs repeat exactly, but another TensorFlow version or processor can change the last digits.
-
----
-
-## Where next
-
-- **Read the lecture:** [Exercise 2: Build the Network](lecture.md)
-- **Solution script:** [solution_build_the_network.py](solution_build_the_network.py)
-- **Next exercise:** [Compile and Train](../3_compile_and_train/lecture.md)
-- **Lesson index:** [Lesson 3.1: Your First Neural Network in Keras](../README.md)
+**Try it:** the total is dominated by the middle layer. Swap 64 and 32 and predict whether the count goes up or down. (It falls to 2,529.)

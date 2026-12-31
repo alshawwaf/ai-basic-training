@@ -1,95 +1,102 @@
 {% extends "lesson_base.html" %}
 {% block content %}
-<div class="card">
-    <h3>When to go deep</h3>
-    <p>Neural networks are powerful — but power without need is just complexity. Here's when depth helps and when simplicity wins.</p>
-
-    <div class="pipeline-flow">
-        <div class="pipe-stage">
-            <div class="pipe-icon">&#128202;</div>
-            <div class="pipe-title">Tabular Data</div>
-            <div class="pipe-detail">CSV logs, features<br><strong>Use: LogReg, RF, XGBoost</strong></div>
-        </div>
-        <div class="pipe-arrow">vs</div>
-        <div class="pipe-stage highlight">
-            <div class="pipe-icon">&#129302;</div>
-            <div class="pipe-title">Unstructured Data</div>
-            <div class="pipe-detail">Images, text, raw bytes<br><strong>Use: Neural Networks</strong></div>
-        </div>
-    </div>
-
-    <div style="display:grid; grid-template-columns:1fr 1fr; gap:16px; margin-top:20px;">
-        <div class="card" style="margin:0;">
-            <h3 style="color:var(--green);">Use neural networks when:</h3>
-            <ul style="font-size:13px; color:var(--text); line-height:1.8;">
-                <li>Data is <strong>unstructured</strong> (images, text, audio, raw packets)</li>
-                <li>You have <strong>100,000+ labelled samples</strong></li>
-                <li>Simple models have <strong>plateaued</strong> and you need more capacity</li>
-                <li>You're doing <strong>transfer learning</strong> from pre-trained models</li>
-            </ul>
-        </div>
-        <div class="card" style="margin:0;">
-            <h3 style="color:var(--cyan);">Use simple models when:</h3>
-            <ul style="font-size:13px; color:var(--text); line-height:1.8;">
-                <li>Data is <strong>tabular</strong> (structured features in rows/columns)</li>
-                <li>You have <strong>fewer than 10,000 samples</strong></li>
-                <li>You need <strong>explainability</strong> (SOC analysts need to understand why)</li>
-                <li>You need <strong>fast inference</strong> and easy deployment</li>
-            </ul>
-        </div>
-    </div>
-
-    <div class="card" style="margin-top:16px;">
-        <h3>What you learned</h3>
-        <table class="log-table" style="font-size:13px;">
-            <thead><tr><th>Step</th><th>Concept</th><th>Key takeaway</th></tr></thead>
-            <tbody>
-                <tr><td>0</td><td>Single neuron</td><td>weighted sum + bias + activation</td></tr>
-                <tr><td>1</td><td>Activations</td><td>ReLU for hidden, sigmoid/softmax for output</td></tr>
-                <tr><td>2</td><td>Architecture</td><td>params = (inputs &times; neurons) + neurons per layer</td></tr>
-                <tr><td>3</td><td>Forward pass</td><td>Data flows input → hidden → output in milliseconds</td></tr>
-                <tr><td>4</td><td>Training loop</td><td>Epochs of forward → loss → backward → update</td></tr>
-                <tr><td>5</td><td>Overfitting</td><td>Stop when val accuracy peaks, not when train accuracy is perfect</td></tr>
-                <tr><td>6</td><td>Baseline comparison</td><td>Simple models often match neural nets on tabular data</td></tr>
-            </tbody>
-        </table>
-    </div>
-
-    <div style="display:grid; grid-template-columns:1fr 1fr; gap:16px; margin-top:16px;">
-        <div class="card" style="margin:0;">
-            <h3>This lesson's model</h3>
-            <div class="metrics-row">
-                <div class="metric-card {{ 'ok' if best_nn.auc > 0.75 else 'warn' }}">
-                    <div class="name">NN AUC</div>
-                    <div class="val">{{ (best_nn.auc * 100) | round(0) }}%</div>
-                </div>
-                <div class="metric-card {{ 'ok' if baseline.auc > 0.75 else 'warn' }}">
-                    <div class="name">LogReg AUC</div>
-                    <div class="val">{{ (baseline.auc * 100) | round(0) }}%</div>
-                </div>
-            </div>
-        </div>
-        <div class="card" style="margin:0;">
-            <h3>Dataset</h3>
-            <div class="metrics-row">
-                <div class="metric-card ok">
-                    <div class="name">Samples</div>
-                    <div class="val">2,000</div>
-                </div>
-                <div class="metric-card warn">
-                    <div class="name">Attack rate</div>
-                    <div class="val">{{ attack_rate }}%</div>
-                </div>
-            </div>
-        </div>
+<style>
+    .dp-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+    .dp-row { display: grid; gap: 8px; width: 100%; min-height: 240px; align-content: center; }
+    .dp-row div { display: flex; justify-content: space-between; gap: 12px; padding: 8px 16px; border: 1px solid var(--border); border-radius: 11px; background: var(--bg-card); font-size: 15px; color: var(--text-dim); }
+    .dp-row b { font-variant-numeric: tabular-nums; color: var(--text); }
+    .dp-row .hide { border-style: dashed; background: none; }
+    .dp-row .hide b { visibility: hidden; }
+    .dp-row .on { border-color: var(--stage-accent); background: color-mix(in srgb, var(--stage-accent) 11%, transparent); }
+    .lk-fig > .dp-svg { width: min(100%, 336px); height: auto; aspect-ratio: 28 / 20; }
+    .dp-svg rect { fill: var(--text); transition: fill-opacity 0.25s; }
+    .dp-svg .dp-off { fill: none; stroke: var(--border); stroke-width: 0.05; }
+    .dp-svg .dp-frame { fill: none; stroke: var(--stage-accent); stroke-width: 0.18; }
+    .dp-case { display: grid; gap: 6px; padding: 20px 22px; border: 1px solid var(--border); border-radius: 16px; background: var(--panel); min-height: 116px; align-content: start; }
+    .dp-case b { font-family: var(--font-display); font-size: 20px; line-height: 1.25; letter-spacing: -0.02em; color: var(--text); }
+    .dp-case p { margin: 0; font-size: 15.5px; color: var(--text-dim); }
+    .dp-score { display: flex; flex-wrap: wrap; gap: 8px; margin-left: auto; }
+    @media (max-width: 900px) { .dp-two { grid-template-columns: minmax(0, 1fr); } .dp-row { min-height: 0; } .dp-score { margin-left: 0; } }
+</style>
+<div class="card lk">
+    <h3>What does one value tell you?</h3>
+    <p>One box holds an alert from a log table, the other a small picture. Look at one value of each, then widen the view.</p>
+    <div class="lk-controls"><div class="lk-seg" role="group" aria-label="How much you see" id="dpSeg"><button type="button" value="0" aria-pressed="true">One value</button><button type="button" value="1" aria-pressed="false">A few</button><button type="button" value="2" aria-pressed="false">Everything</button></div></div>
+    <div class="dp-two">
+        <figure class="lk-fig"><div class="dp-row" id="dpRow"></div><figcaption id="dpC1"></figcaption></figure>
+        <figure class="lk-fig"><svg class="dp-svg" id="dpSvg" viewBox="0 0 28 20" role="img" aria-label="A coarse picture of 560 grey values"></svg><figcaption id="dpC2"></figcaption></figure>
     </div>
 </div>
+
+<div class="card lk">
+    <h3>What would you try first?</h3>
+    <div class="dp-case" aria-live="polite"><span class="lk-label" id="dpNo"></span><b id="dpQ"></b><p id="dpD"></p></div>
+    <div class="lk-controls">
+        <button class="btn" type="button" value="s" data-pick>A simple model</button>
+        <button class="btn" type="button" value="n" data-pick>A neural network</button>
+        <div class="dp-score" id="dpScore"></div>
+    </div>
+</div>
+
+<dialog class="lk-dialog" id="dpDlg" aria-labelledby="dpDlgT">
+    <h2 id="dpDlgT"></h2>
+    <p id="dpDlgP"></p>
+    <div class="lk-body"><div class="lk-note is-info"><b>The evidence</b><p id="dpDlgE"></p></div></div>
+    <footer><button class="btn btn-primary" type="button" id="dpNext" autofocus>Next case</button></footer>
+</dialog>
 {% endblock %}
 
 {% block security %}
-<div class="security-callout">
-    <strong>Cybersecurity tie-in:</strong> Most SOC ML tasks (alert triage, malware classification, user behaviour analytics)
-    work on <strong>tabular data</strong> with limited labels. Start with Random Forest or XGBoost.
-    Reserve neural networks for <strong>raw packet analysis, NLP on threat reports, or image-based malware detection</strong>.
-</div>
+<div class="lk-note lk-sec"><i></i><b>Security angle: ask what it was compared with</b><p>"We use deep learning" describes the tool, not the detection. A vendor who has tested a simple model on the same data can tell you what the network adds.</p></div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+    const $ = id => document.getElementById(id);
+    /* 1  One value in a table against one value in a picture. The picture is a login form, drawn as 28 x 20 grey values. */
+    const ROW = [['Failed logins, last hour', '143'], ['Known host', 'no'], ['Target', 'VPN portal'], ['Bytes sent out', '2.1 MB'], ['Hour', '03:12']];
+    const img = []; for (let y = 0; y < 20; y++) for (let x = 0; x < 28; x++) {
+        let v = 14; const form = x >= 6 && x <= 21 && y >= 1 && y <= 18; if (form) v = 4;
+        if (form && (x === 6 || x === 21 || y === 1 || y === 18)) v = 45;
+        const d = Math.hypot(x - 13.5, y - 4.5); if (d < 2.3) v = d < 1 ? 20 : 88;
+        [[8, 11], [12, 11]].forEach(([t]) => { if (y >= t && y <= t + 2 && x >= 8 && x <= 19) v = y === t || y === t + 2 || x === 8 || x === 19 ? 55 : 8; });
+        if (y === 9 && x >= 10 && x <= 14 || y === 13 && x >= 10 && x <= 15 && x % 2 === 0) v = 70;
+        if (y >= 16 && y <= 16 && x >= 9 && x <= 18) v = 92;
+        img.push(v);
+    }
+    const PIX = [19, 12], patch = [12, 8, 8, 5];
+    const CAP = [['<b>One value already says something.</b> An engineer designed this column.', '<b>One grey value says nothing.</b> Dark or light, it could be any picture.'],
+        ['<b>Three columns nearly settle it.</b> A simple model can weigh them.', '<b>A patch shows edges.</b> A first network layer finds patterns of this size.'],
+        ['<b>The rest adds little.</b> Whoever chose the columns did the work.', '<b>Only the whole shows a login form.</b> Later layers combine edges into shapes like this.']];
+    function look(n) {
+        $('dpRow').innerHTML = ROW.map((r, i) => '<div class="' + (n === 2 || i < (n ? 3 : 1) ? 'on' : 'hide') + '"><span>' + r[0] + '</span><b>' + r[1] + '</b></div>').join('');
+        const seen = (x, y) => n === 2 || (n === 1 ? x >= patch[0] && x < patch[0] + patch[2] && y >= patch[1] && y < patch[1] + patch[3] : x === PIX[0] && y === PIX[1]);
+        let h = ''; img.forEach((v, i) => { const x = i % 28, y = Math.floor(i / 28); h += seen(x, y) ? '<rect x="' + (x + 0.04) + '" y="' + (y + 0.04) + '" width="0.92" height="0.92" rx="0.12" fill-opacity="' + v / 100 + '"/>' : '<rect class="dp-off" x="' + (x + 0.08) + '" y="' + (y + 0.08) + '" width="0.84" height="0.84" rx="0.12"/>'; });
+        if (n < 2) h += '<rect class="dp-frame" x="' + (n ? patch[0] : PIX[0]) + '" y="' + (n ? patch[1] : PIX[1]) + '" width="' + (n ? patch[2] : 1) + '" height="' + (n ? patch[3] : 1) + '" rx="0.2"/>';
+        $('dpSvg').innerHTML = h; $('dpC1').innerHTML = CAP[n][0]; $('dpC2').innerHTML = CAP[n][1];
+    }
+    $('dpSeg').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; $('dpSeg').querySelectorAll('button').forEach(q => q.setAttribute('aria-pressed', q === b)); look(Number(b.value)); });
+    look(0);
+
+    /* 2  Five cases */
+    const CASES = [
+        ['s', 'Score connections from the firewall log', '1,600 labelled rows with ten measurements each: the data of this lesson.', 'An engineer already chose ten useful columns, so there is little left for a network to discover.', 'A random forest without any tuning reaches an AUC of 0.909 on this data, the network 0.910. Logistic regression alone stops at 0.831, so "simple" still means trying more than one model.'],
+        ['n', 'Spot phishing by the wording of a mail', 'The input is the text itself, in five languages.', 'No column holds "sounds urgent". A pretrained language model already knows the languages.', 'You adapt a finished network with your own labelled mails. That is transfer learning, and it needs far fewer examples than training from zero.'],
+        ['s', 'Find malware among Windows files', 'Your team already has a tool that computes thousands of features from every file.', 'With good features in hand, trees are a strong first try.', 'In the EMBER benchmark of 2018, boosted trees on such features found 93.0% at 0.1% false alarms. A network that read the raw bytes found 92.2% and took ten days to train instead of three hours.'],
+        ['n', 'Recognise copied brands on login pages', 'The input is a screenshot of the page.', 'One pixel means nothing, and nobody can list good features for "looks like our bank".', 'This is the home ground of convolutional networks, the topic of a later lesson in this stage. A pretrained one shortens the work.'],
+        ['s', 'Predict which incidents will escalate', '300 closed incidents, twelve columns, and the auditor wants a reason for every decision.', 'Few rows, clear columns and a duty to explain: three reasons for a simple model.', 'The network of the lab has 2,817 parameters, more than nine for each incident. A logistic regression has 13 in all, and you can read each of them.']];
+    let i = 0, res = [];
+    function ask() { const c = CASES[i]; $('dpNo').textContent = 'Case ' + (i + 1) + ' of ' + CASES.length; $('dpQ').textContent = c[1]; $('dpD').textContent = c[2]; $('dpScore').innerHTML = res.map((r, k) => '<span class="lk-chip ' + (r ? 'is-good' : 'is-bad') + '">Case ' + (k + 1) + (r ? ' right' : ' missed') + '</span>').join(''); }
+    document.querySelectorAll('[data-pick]').forEach(b => b.addEventListener('click', () => {
+        const c = CASES[i], ok = b.value === c[0], end = i === CASES.length - 1; res[i] = ok;
+        $('dpDlg').className = 'lk-dialog ' + (ok ? 'is-good' : 'is-bad');
+        $('dpDlgT').textContent = (ok ? 'Right: ' : 'Better: ') + (c[0] === 's' ? 'start simple' : 'use a network'); $('dpDlgP').textContent = c[3] + (end ? ' You had ' + res.filter(Boolean).length + ' of 5 cases right.' : ''); $('dpDlgE').textContent = c[4];
+        $('dpNext').textContent = end ? 'Play again' : 'Next case'; LK.open('dpDlg');
+    }));
+    $('dpDlg').addEventListener('close', () => { if (res[i] === undefined) return; if (i === CASES.length - 1) { i = 0; res = []; } else i++; ask(); });
+    $('dpNext').addEventListener('click', () => $('dpDlg').close());
+    ask();
+})();
+</script>
 {% endblock %}

@@ -1,124 +1,171 @@
 {% extends "lesson_base.html" %}
+{% from "s6_02/_help.html" import js %}
 {% block content %}
-<link rel="stylesheet" href="/static/lecture_assets/stage6.css">
 <style>
-.s602-trip { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; margin-top: 14px; }
-.s602-trip button { display: grid; gap: 4px; justify-items: start; padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--radius-sm, 10px); background: var(--card-subtle); color: var(--text-dim); font: inherit; font-size: 13px; line-height: 1.3; text-align: left; cursor: pointer; transition: background 0.2s, border-color 0.2s; }
-.s602-trip button:hover { background: var(--card-hover); }
-.s602-trip button:focus-visible { outline: 2px solid var(--stage-accent); outline-offset: 2px; }
-.s602-trip b { font-size: 12.5px; color: var(--text-faint); font-variant-numeric: tabular-nums; }
-.s602-trip button.done { border-color: color-mix(in srgb, var(--stage-accent) 45%, transparent); color: var(--text); }
-.s602-trip button.active { border-color: var(--stage-accent); background: color-mix(in srgb, var(--stage-accent) 14%, transparent); color: var(--text); }
-.s602-trip button.active b { color: var(--stage-accent); }
-.s602-text { width: 100%; min-height: 84px; padding: 10px 12px; border: 1px solid var(--border-strong); border-radius: var(--radius-sm, 10px); background: var(--input-bg); color: var(--text); font: inherit; font-size: 14px; resize: vertical; box-sizing: border-box; }
-@media (max-width: 700px) { .s602-trip { gap: 6px; } .s602-trip button { justify-items: center; padding: 10px 2px; text-align: center; } .s602-trip button span { font-size: 10.5px; overflow-wrap: anywhere; } }
+.f4-map { position: relative; display: grid; grid-template-columns: 150px repeat(10, minmax(0, 1fr)); grid-template-rows: repeat(3, 92px); gap: 8px 0; width: 100%; }
+.f4-lane { grid-column: 1 / -1; display: grid; align-content: center; padding: 0 18px; border: 1px solid var(--border); border-radius: 14px; background: var(--bg-card); font-size: 13px; line-height: 1.35; color: var(--text-dim); }
+.f4-lane b { display: block; font-family: var(--font-display); font-size: 16px; color: var(--text); }
+.f4-lane.is-gpu { background: color-mix(in srgb, var(--c1) 11%, var(--bg-card)); border-color: color-mix(in srgb, var(--c1) 38%, transparent); }
+.f4-path { grid-column: 2 / -1; grid-row: 1 / -1; width: 100%; height: 100%; pointer-events: none; }
+.f4-path path { fill: none; stroke: var(--border-strong); stroke-width: 2; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.f4-path .f4-loop { stroke: var(--c1); stroke-dasharray: 5 5; }
+.f4-st { position: relative; z-index: 1; display: grid; justify-items: center; align-content: center; gap: 6px; padding: 0; border: 0; background: none; color: var(--text-dim); font: 600 14px/1.2 var(--font-ui); cursor: pointer; }
+.f4-st b { display: grid; place-items: center; width: 40px; height: 40px; border: 1.5px solid var(--border-strong); border-radius: 12px; background: var(--bg-elevated); font: 700 17px/1 var(--font-display); color: var(--text); transition: background 0.15s, border-color 0.15s, color 0.15s, transform 0.2s var(--ease); }
+.f4-st span { padding: 0 4px; border-radius: 4px; background: var(--bg-card); }
+.f4-st.is-gpu span { background: color-mix(in srgb, var(--c1) 11%, var(--bg-card)); }
+.f4-st:hover b { border-color: var(--stage-accent); }
+.f4-st.is-past b { border-color: color-mix(in srgb, var(--stage-accent) 65%, transparent); }
+.f4-st[aria-pressed="true"] { color: var(--text); }
+.f4-st[aria-pressed="true"] b { border-color: var(--stage-accent); background: var(--stage-accent); color: var(--bg-card); transform: rotate(-4deg) scale(1.08); }
+.f4-c1 { grid-column: 2; } .f4-c2 { grid-column: 3; } .f4-c3 { grid-column: 4; } .f4-c4 { grid-column: 5; } .f4-c5 { grid-column: 6; } .f4-c6 { grid-column: 7; } .f4-c7 { grid-column: 8; } .f4-c8 { grid-column: 9; } .f4-c9 { grid-column: 10; } .f4-c10 { grid-column: 11; }
+.f4-l1 { grid-row: 1; } .f4-l2 { grid-row: 2; } .f4-l3 { grid-row: 3; }
+.f4-talk { display: grid; gap: 10px; width: 100%; font-size: 15.5px; color: var(--text); }
+.f4-talk > div { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-height: 34px; }
+.f4-talk .lk-label { width: 76px; }
+#f4Ans { display: flex; flex-wrap: wrap; gap: 6px; }
+#f4Out { scroll-margin-top: 14px; }
+.f4-talk i { padding: 4px 9px; border: 1px solid color-mix(in srgb, var(--c1) 45%, transparent); border-radius: 7px; background: color-mix(in srgb, var(--c1) 14%, transparent); font-style: normal; }
+.f4-path.is-tall { display: none; }
+/* narrow: the names stand upright below the numbers */
+@media (max-width: 1100px) {
+    .f4-map { grid-template-columns: 96px repeat(10, minmax(0, 1fr)); grid-template-rows: repeat(3, 132px); }
+    .f4-lane { padding: 0 10px; }
+    .f4-path { display: none; } .f4-path.is-tall { display: block; }
+    .f4-st { align-content: start; padding-top: 16px; font-size: 13px; }
+    .f4-st span { padding: 4px 0; writing-mode: vertical-rl; }
+}
+@media (max-width: 700px) {
+    .f4-map { grid-template-columns: 4px repeat(10, minmax(0, 1fr)) 4px; }
+    .f4-lane.f4-l1 { justify-items: end; }
+    .f4-lane span { display: none; } .f4-lane b { font-size: 14px; }
+    .f4-path { grid-column: 2 / 12; }
+    .f4-st { padding-top: 20px; } .f4-st b { width: 24px; height: 32px; border-radius: 8px; font-size: 14px; }
+    .f4-talk > div { align-content: start; min-height: 116px; }
+}
+/* room for the longest result, so nothing below it moves */
+#f4Out, #f4Gate { --room: 114px; }
+@media (max-width: 700px) { .lk-result { align-content: center; } #f4Out { --room: 222px; } #f4Gate { --room: 222px; } }
 </style>
 
-<div class="card">
+<div class="card lk">
     <h3>Follow one question</h3>
-    <p>You ask: <em>"What can I cook with chicken and rice?"</em> Ten steps later the answer is on your screen and on your bill. Walk through them with Next, or click a step.</p>
-    <div class="s602-trip" id="s602-trip" role="group" aria-label="The ten steps">
-        {% for s in ["Client","Network","Gateway","Tokenizer","Scheduler","Prefill","Decode","Sampler","Stream","Meter"] %}
-        <button type="button" data-i="{{ loop.index0 }}"><b>{{ loop.index }}</b><span>{{ s }}</span></button>
-        {% endfor %}
+    <p>An analyst asks: "Is this PowerShell command malicious?" Send the question and watch who works on it. Then choose a station to read what happens there.</p>
+    <div class="lk-controls">
+        <button type="button" class="btn btn-primary" id="f4Send">Send the question</button>
+        <button type="button" class="btn" id="f4Back">Back</button>
+        <button type="button" class="btn" id="f4Fwd">One station on</button>
     </div>
-    <div class="s6k-out" id="s602-out" aria-live="polite"></div>
-    <div class="s6k-row s6k-gap">
-        <button type="button" class="btn btn-sm" id="s602-back">Back</button>
-        <button type="button" class="btn btn-primary btn-sm" id="s602-next">Next</button>
-    </div>
-    <p class="s6k-src">Steps and roles: documentation of Anthropic, Microsoft, Hugging Face and NVIDIA, as of November 2026. Speed of decode: Artificial Analysis, November 2026. Only the network and decode have published timings, so only they carry a number here.</p>
+    <div class="lk-result" id="f4Out" role="status"></div>
+    <figure class="lk-fig">
+        <div class="f4-map" id="f4Map" role="group" aria-label="The ten stations of a request">
+            <div class="f4-lane f4-l1"><b>Outside</b><span>you, the fibre</span></div>
+            <div class="f4-lane f4-l2"><b>CPU</b><span>ordinary servers</span></div>
+            <div class="f4-lane f4-l3 is-gpu"><b>GPU</b><span>the expensive part</span></div>
+            <svg class="f4-path" viewBox="0 0 100 292" preserveAspectRatio="none" aria-hidden="true">
+                <path d="M5 34H15L25 134H45L55 234H75L85 134H95"/><path class="f4-loop" d="M85 170V286H65V276"/>
+            </svg>
+            <svg class="f4-path is-tall" viewBox="0 0 100 412" preserveAspectRatio="none" aria-hidden="true">
+                <path d="M5 36H15L25 176H45L55 316H75L85 176H95"/><path class="f4-loop" d="M85 258V407H65V400"/>
+            </svg>
+            {% for name, lane in [("Client", 1), ("Network", 1), ("Gateway", 2), ("Tokenizer", 2), ("Scheduler", 2), ("Prefill", 3), ("Decode", 3), ("Sampler", 3), ("Stream", 2), ("Meter", 2)] %}
+            <button type="button" class="f4-st f4-c{{ loop.index }} f4-l{{ lane }}{{ ' is-gpu' if lane == 3 }}" data-v="{{ loop.index0 }}" aria-pressed="false" aria-label="{{ loop.index }}, {{ name }}"><b>{{ loop.index }}</b><span>{{ name }}</span></button>
+            {% endfor %}
+        </div>
+        <div class="f4-talk"><div><span class="lk-label">Answer</span><span id="f4Ans"></span></div></div>
+        <figcaption>The dashed line is the loop: stations 7 to 9 repeat for every token. The sampler can also run on a CPU. The pace of the animation is not to scale.</figcaption>
+    </figure>
 </div>
 
-<div class="card">
-    <h3>The network leg costs milliseconds</h3>
-    <p>In glass, light travels about 200,000 kilometres per second. That is about 5 microseconds for each kilometre, one way. But fibre never runs in a straight line. Researchers measured real routes at about 2.1 times the straight distance, and say about 1.3 times is possible.</p>
-    <label class="s6k-field s6k-gap"><span>Straight distance to the factory: <output id="s602-km-o"></output></span>
-        <input class="s6k-range" id="s602-km" type="range" min="50" max="10000" step="50" value="1000"></label>
-    <div class="s6k-out" id="s602-km-out" aria-live="polite"></div>
-    <p class="s6k-src">Fibre route study, arXiv 1811.10737, 2018. First token without reasoning after about 1 to 2.3 seconds: Artificial Analysis, November 2026. Travel time only: the delay of the equipment on the way is not included.</p>
-</div>
-
-<div class="card">
-    <h3>The front door is a token meter</h3>
-    <p>The <strong>API gateway</strong> is the front door of the factory. It checks whose key this is and what the key may call. It screens the prompt with a content-safety check before a GPU sees it. It sends the request to a server that already holds the start of your prompt. And it counts, not in connections or in megabytes, but in <strong>tokens per minute</strong>. Over the limit, the answer is HTTP error 429.</p>
-    <div class="s6k-grid s6k-gap">
-        <label class="s6k-field"><span>Requests per minute: <output id="s602-r-o"></output></span><input class="s6k-range" id="s602-r" type="range" min="1" max="120" value="30"></label>
-        <label class="s6k-field"><span>New tokens in each: <output id="s602-nt-o"></output></span><input class="s6k-range" id="s602-nt" type="range" min="500" max="20000" step="500" value="3000"></label>
-        <label class="s6k-field"><span>Tokens each one reads from the cache: <output id="s602-ct-o"></output></span><input class="s6k-range" id="s602-ct" type="range" min="0" max="200000" step="5000" value="50000"></label>
+<div class="card lk">
+    <h3>Two limits at the front door</h3>
+    <p>The gateway checks the key, screens the prompt and counts. The content-safety check is the subject of the lesson "AI Guardrails". Here you test the counting: which limit stops which client?</p>
+    <div class="lk-controls">
+        <div class="lk-seg" id="f4Who" role="group" aria-label="Example clients"><button type="button" data-v="20,500" aria-pressed="false">An analyst</button><button type="button" data-v="50,20000" aria-pressed="true">A runaway agent</button><button type="button" data-v="3,20" aria-pressed="false">A thief who tests a key</button></div>
+        <label class="lk-ctl"><span>Requests per minute</span><output id="f4RO"></output><input type="range" id="f4R" min="1" max="120" step="1" value="50"></label>
+        <label class="lk-ctl"><span>Tokens in each request</span><output id="f4TO"></output><input type="range" id="f4T" min="20" max="40000" step="20" value="20000"></label>
     </div>
-    <div class="s6k-bars s6k-gap">
-        <div class="s6k-bar"><span>Counted</span><span class="s6k-track"><i class="s6k-fill" id="s602-gb"></i></span><span class="s6k-val" id="s602-gv"></span></div>
+    <div class="lk-result" id="f4Gate" role="status"></div>
+    <div class="lk-bars">
+        <div class="lk-bar" id="f4BarR"><span>Requests, limit 60</span><i></i><output></output></div>
+        <div class="lk-bar" id="f4BarT"><span>Tokens, limit 100,000</span><i></i><output></output></div>
     </div>
-    <div class="s6k-out" id="s602-g-out" aria-live="polite"></div>
-    <p class="s6k-src">The limit of 100,000 input tokens per minute is an example, not a vendor's figure, and a real gateway refills the limit continuously. That cache reads do not count against the input limit is how Anthropic documents its own limits (November 2026). Other front doors can count differently. Gateway functions: Microsoft Learn, June 2026. Routing by the start of the prompt: OpenAI documentation, November 2026.</p>
-</div>
-
-<div class="card">
-    <h3>Text becomes numbers</h3>
-    <p>A model does not read letters. A <strong>tokenizer</strong> cuts the text into pieces from a fixed list, and each piece becomes a number. The bill, the limits and the size of the context are all counted in these pieces. Type a text and estimate its tokens.</p>
-    <textarea class="s602-text s6k-gap" id="s602-tx" aria-label="Text to count">What can I cook with chicken and rice?</textarea>
-    <div class="s6k-grid s6k-tight s6k-gap" aria-live="polite">
-        <div class="metric-card"><div class="name">Characters</div><div class="val" id="s602-ch"></div></div>
-        <div class="metric-card"><div class="name">Estimated tokens</div><div class="val" id="s602-tk"></div></div>
-        <div class="metric-card"><div class="name">With 30% more</div><div class="val" id="s602-tk3"></div></div>
-    </div>
-    <p class="s6k-gap">The estimate is characters &divide; 4, the rule of thumb for English. Each tokenizer counts in its own way: Anthropic says that its tokenizer since Claude 4.7 makes about 30% more tokens from the same text. Other languages can need many times more. So a price per token is not a price per word.</p>
-    <p class="s6k-src">Rule of thumb: OpenAI Help Center, November 2026. The 30%: Anthropic's pricing page, November 2026. Your text stays in this page.</p>
+    <p class="lk-src">Both limits are examples for one minute, not a vendor's figures. A real gateway refills its limit all the time, and vendors count cached tokens in different ways.</p>
 </div>
 {% endblock %}
 
 {% block security %}
-<div class="security-callout">
-    <strong>Security view:</strong> The gateway sees the key, the prompt and the token count, so it is the place for access control, screening and quotas. A stolen key shows up here first, as tokens nobody planned. A classic rate limit on requests can miss it: one request can carry ten tokens or two hundred thousand.
-</div>
+<div class="lk-note lk-sec"><i></i><b>Security angle</b><p>The gateway is the one place that sees the key, the prompt and the token count together. A stolen key shows up here first. Alert on tokens nobody planned, and on many tiny requests that only test if a key works.</p></div>
 {% endblock %}
 
 {% block scripts %}
 <script>
-(function(){
-    var $ = function(id){ return document.getElementById('s602-' + id); };
-    var n = function(x){ return Math.round(x).toLocaleString('en-US'); };
-    var S = [
-        ['The client builds the request', 'Your app, on your device', 'It packs the system prompt (the standing instructions), the whole conversation so far and your new message. It must send everything, because the model keeps no memory between two requests.', ''],
-        ['The network carries it', 'Fibre and routers', 'The request travels as light in glass.', 'About 5 microseconds for each kilometre of fibre, one way.'],
-        ['The gateway checks it', 'The API gateway, on CPUs', 'Who are you? Are you within your token limit? Is the prompt safe? Which server already knows the start of this prompt?', ''],
-        ['The tokenizer turns text into numbers', 'A CPU', 'Your sentence becomes a row of numbers. From here on, nobody handles words.', ''],
-        ['The scheduler finds a seat', 'The serving software, on a CPU', 'Programs such as vLLM, SGLang or TensorRT-LLM put your request into the batch that is already running.', ''],
-        ['Prefill reads the prompt', 'The GPUs and their memory', 'The model reads all tokens of the prompt in one pass, in parallel.', ''],
-        ['Decode writes the answer', 'The GPUs and their memory', 'The model writes one token per pass, one after another.', 'Frontier models stream about 60 to 117 tokens per second, so about 9 to 17 milliseconds for each token.'],
-        ['The sampler picks the token', 'A GPU or a CPU', 'The model gives a score for each possible next token. The sampler picks one, usually by weighted chance. That is why the same question can get two different answers.', ''],
-        ['The answer streams back', 'A CPU and a network card', 'Each token becomes text again and goes to your screen at once. You do not wait for the end of the answer.', ''],
-        ['The gateway meters it', 'The API gateway, on CPUs', 'It counts what you used: input, cache, output and thinking tokens. This is the line on the bill.', '']
-    ], cur = 0, nodes = document.querySelectorAll('#s602-trip button');
-    function go(i){
-        cur = Math.max(0, Math.min(9, i)); var s = S[cur];
-        nodes.forEach(function(b, k){ b.classList.toggle('active', k === cur); b.classList.toggle('done', k < cur); b.setAttribute('aria-pressed', k === cur); });
-        $('out').innerHTML = '<h4>' + (cur + 1) + '. ' + s[0] + '</h4><p><strong>Who:</strong> ' + s[1] + '</p><p>' + s[2] + '</p><p><strong>Time:</strong> ' + (s[3] || 'no published figure') + '</p>';
-        $('back').disabled = cur === 0; $('next').disabled = cur === 9;
+{{ js() }}
+(function () {
+    const { $, n, say, pick, press, calm } = S602;
+    const map = $('f4Map'), st = [...map.querySelectorAll('.f4-st')];
+    const S = [
+        ['The client packs the request', 'Your app sends the instructions, the whole conversation and the new message. The model keeps no memory between two requests.'],
+        ['The network carries it', 'To a building 1,000 kilometres away and back, light needs about 10 to 21 milliseconds. The first word takes about 1 to 2.3 seconds, so travel is the cheap part.'],
+        ['The gateway checks it', 'Whose key is this? Is it within its limit? Is the prompt safe? Which server already holds the start of this prompt?'],
+        ['The tokenizer turns text into numbers', 'In English, one token is about four characters. Every vendor cuts in its own way, so a price per token is not a price per word.'],
+        ['The scheduler finds a seat', 'The serving software puts the request into the batch that is already running.'],
+        ['Prefill reads the prompt', 'The GPUs read all tokens of the prompt in one pass.'],
+        ['Decode writes the answer', 'One token per pass. Frontier models stream about 60 to 117 tokens per second.'],
+        ['The sampler picks the token', 'The model scores every possible next token. The sampler picks one, usually by weighted chance, so the same question can get two different answers.'],
+        ['The answer streams back', 'Each token becomes text again and goes to the screen at once. Then the loop starts again at station 7.'],
+        ['The meter counts', 'Input, cache, output and thinking tokens. This is the line on the bill.']
+    ];
+    const WORDS = ['Yes', '.', 'It', 'downloads', 'a', 'script', 'and', 'runs', 'it', '.'];
+    let cur = 0, run = 0;
+    function words(k) { $('f4Ans').innerHTML = k ? WORDS.slice(0, k).map(w => '<i>' + w + '</i>').join(' ') : 'nothing yet'; }
+    function go(i) {
+        cur = Math.max(0, Math.min(9, i));
+        press(map, cur);
+        st.forEach((b, k) => b.classList.toggle('is-past', k < cur));
+        say($('f4Out'), '', cur + 1, S[cur][0], S[cur][1]);
+        $('f4Back').disabled = cur === 0; $('f4Fwd').disabled = cur === 9;
     }
-    nodes.forEach(function(b){ b.addEventListener('click', function(){ go(+b.dataset.i); }); });
-    $('back').addEventListener('click', function(){ go(cur - 1); }); $('next').addEventListener('click', function(){ go(cur + 1); }); go(0);
+    function stop() { clearTimeout(run); run = 0; }
+    function hand(i) { stop(); go(i); words(cur >= 9 ? WORDS.length : cur >= 8 ? 1 : 0); }
+    pick(map, v => hand(+v));
+    $('f4Back').addEventListener('click', () => hand(cur - 1)); $('f4Fwd').addEventListener('click', () => hand(cur + 1));
+    $('f4Send').addEventListener('click', () => {
+        stop();
+        if (calm) return hand(9);
+        $('f4Out').scrollIntoView({ behavior: 'smooth', block: 'start' });
+        /* the order of the stations: six once, then 7, 8, 9 for every token, then the meter */
+        const plan = [0, 1, 2, 3, 4, 5]; WORDS.forEach(() => plan.push(6, 7, 8)); plan.push(9);
+        let k = 0, made = 0; words(0);
+        (function next() {
+            const i = plan[k], loop = i > 5 && i < 9;
+            if (i === 8) made++;
+            press(map, i); st.forEach((b, j) => b.classList.toggle('is-past', j < i)); words(made); cur = i;
+            if (loop) say($('f4Out'), '', made, made === 1 ? 'token on the screen' : 'tokens on the screen', 'Decode, sampler and stream take turns. Every token needs its own pass through the GPUs.');
+            else go(i);
+            if (++k < plan.length) run = setTimeout(next, loop ? 170 : 620); else say($('f4Out'), 'good', WORDS.length, 'tokens of output, and the meter has counted them', '1 pass read the whole question. ' + WORDS.length + ' tokens needed ' + WORDS.length + ' turns of the loop.');
+        })();
+    });
+    go(0); words(0);
 
-    function km(){
-        var k = +$('km').value, a = k * 2 * 0.005, f = function(x){ return x < 10 ? x.toFixed(1) : n(x); };
-        $('km-o').textContent = n(k) + ' km';
-        $('km-out').innerHTML = '<h4>There and back: about ' + f(a) + ' to ' + f(a * 2.1) + ' milliseconds</h4><p>Straight line: ' + n(k) + ' km \u00d7 2 \u00d7 5 microseconds = ' + f(a) + ' ms. Real route at 2.1 times: ' + f(a * 2.1) + ' ms.</p><p>The first token of an answer without reasoning takes about 1,000 to 2,300 ms. ' + (a * 2.1 < 100 ? 'Almost none of the wait is travel.' : 'Even from this far away, the larger part of the wait is spent in the factory.') + '</p>';
+    function bar(el, share, text) {
+        el.classList.toggle('is-bad', share > 1); el.classList.toggle('is-good', share <= 1);
+        el.querySelector('i').style.setProperty('--v', Math.max(0.6, Math.min(100, share * 100)) + '%');
+        el.querySelector('output').textContent = text;
     }
-    $('km').addEventListener('input', km); km();
-
-    function gate(){
-        var r = +$('r').value, t = +$('nt').value, c = +$('ct').value, L = 100000, used = r * t, pass = Math.min(r, Math.floor(L / t)), over = used > L;
-        $('r-o').textContent = r; $('nt-o').textContent = n(t); $('ct-o').textContent = n(c);
-        $('gb').style.setProperty('--w', Math.min(100, used / L * 100) + '%'); $('gb').style.setProperty('--tone', over ? 'var(--red)' : 'var(--green)');
-        $('gv').textContent = Math.round(used / L * 100) + '%';
-        $('g-out').style.setProperty('--tone', over ? 'var(--red)' : 'var(--green)');
-        $('g-out').innerHTML = '<h4>' + (over ? pass + ' requests pass, ' + (r - pass) + ' get HTTP 429' : 'All ' + r + ' requests pass') + '</h4><p>Counted: ' + r + ' \u00d7 ' + n(t) + ' new tokens = ' + n(used) + ' of 100,000 per minute.</p><p>Read from the cache and not counted here: ' + r + ' \u00d7 ' + n(c) + ' = ' + n(r * c) + ' tokens.' + (r * c + used > L && !over ? ' If they did count, the limit would be broken.' : '') + '</p>';
+    function gate() {
+        const r = +$('f4R').value, t = +$('f4T').value, sum = r * t, a = r / 60, b = sum / 100000, o = $('f4Gate');
+        $('f4RO').textContent = r; $('f4TO').textContent = n(t);
+        press($('f4Who'), r + ',' + t);
+        bar($('f4BarR'), a, a > 1 ? 'blocked' : 'passes'); bar($('f4BarT'), b, b > 1 ? 'blocked' : 'passes');
+        const text = r + ' × ' + n(t) + ' = ' + n(sum) + ' tokens in one minute. ';
+        if (b > 1 && a <= 1) say(o, 'bad', 'HTTP 429', 'Only the token limit stops this client', text + 'The limit on requests sees nothing unusual.');
+        else if (a > 1 && b <= 1) say(o, 'warn', 'HTTP 429', 'Only the request limit stops this client', text + 'That is little work for the GPUs.');
+        else if (a > 1) say(o, 'bad', 'HTTP 429', 'Both limits stop this client', text);
+        else if (sum <= 1000) say(o, 'warn', 'HTTP 200', 'Both limits let this pass, and that can be a problem', text + 'Too small for any limit. A thief who tests stolen keys looks like this, so alert on such probes.');
+        else say(o, 'good', 'HTTP 200', 'Both limits let this client work', text);
     }
-    ['r', 'nt', 'ct'].forEach(function(x){ $(x).addEventListener('input', gate); }); gate();
-
-    function text(){ var c = $('tx').value.length, t = Math.ceil(c / 4); $('ch').textContent = n(c); $('tk').textContent = n(t); $('tk3').textContent = n(Math.ceil(t * 1.3)); }
-    $('tx').addEventListener('input', text); text();
+    pick($('f4Who'), v => { const [r, t] = v.split(','); $('f4R').value = r; $('f4T').value = t; LK.fill($('f4R')); LK.fill($('f4T')); gate(); });
+    $('f4R').addEventListener('input', gate); $('f4T').addEventListener('input', gate); gate();
 })();
 </script>
 {% endblock %}

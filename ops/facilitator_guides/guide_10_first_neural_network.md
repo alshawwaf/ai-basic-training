@@ -1,15 +1,17 @@
 # Facilitator Guide — Session 3.1: First Neural Network in Keras
 
 > **Stage:** 3  |  **Week:** 8  |  **Lecture deck:** `Lecture-10-First-Neural-Network.pptx`  |  **Total time:** 60 min
+>
+> **Steps of the lesson (8):** What is a Neuron? · Activation Functions · Build a Network · The Forward Pass · The Training Loop · Overfitting · Neural Net vs Baseline · When to Go Deep
 
 ---
 
 ## Pre-Session Checklist
 
-- [ ] Reviewed the lecture slides and all 4 exercise guides
+- [ ] Reviewed the lecture slides and the 7 labs of the lesson
 - [ ] Confirmed Keras/TensorFlow installs work on participant machines — run a quick `import tensorflow as tf; print(tf.__version__)` test
 - [ ] Prepared a whiteboard diagram of a 3-layer network (input → hidden → output) with neuron counts labelled
-- [ ] Run through the compile-and-train exercise — confirmed the loss curve plots correctly and training completes in under 30 seconds
+- [ ] Run through the lab The Training Loop — confirmed the loss curve plots correctly and training completes in under 30 seconds
 
 ---
 
@@ -20,9 +22,9 @@
 | 0:00 – 0:05 | Recap | Quick: "In Stage 2 we used sklearn for everything. Today we add a new tool — Keras. Why do we need a second framework?" Let participants speculate before revealing the answer: neural networks need gradient-based training that sklearn doesn't provide. |
 | 0:05 – 0:15 | Network architecture | Draw a 3-layer network on the whiteboard: input layer (number of features), hidden layer (e.g., 64 neurons), output layer (1 neuron for binary, N for multi-class). Label weights on the arrows. Explain: "Every arrow is a number the model learns." |
 | 0:15 – 0:25 | Define → Compile → Train | Walk through the three-step Keras workflow. Define = choose layers and sizes. Compile = pick optimiser, loss function, and metrics. Train = feed data with `model.fit()`. Relate each step to something they already know from sklearn: define ≈ choosing the model class, compile ≈ setting hyperparameters, train ≈ `.fit()`. |
-| 0:25 – 0:35 | Loss curves | Show a live training run and project the loss curve. Explain: "The curve tells you whether the model is still learning. Flat = done. Going up = something is wrong." Briefly compare training loss vs validation loss — full treatment comes in Session 3.2. |
-| 0:35 – 0:50 | Hands-on exercises | Participants work through Exercises 1-4: from numpy to keras, build the network, compile and train, evaluate and improve. Circulate and help — environment issues are most common in this session. |
-| 0:50 – 0:55 | sklearn vs Keras comparison | Facilitate a group discussion: "When would you still use sklearn? When do you reach for Keras?" Build a quick comparison on the whiteboard — sklearn for tabular/classical ML, Keras when you need deep learning, custom architectures, or GPU acceleration. |
+| 0:25 – 0:35 | Loss curves | Show a live training run and project the loss curve. Explain: "The curve tells you whether the model is still learning. Flat = done. Going up = something is wrong." Briefly compare training loss vs validation loss: the step Overfitting shows the gap, and Session 3.2 brings the tools against it. |
+| 0:35 – 0:50 | Hands-on exercises | Participants work through the labs What is a Neuron?, Build a Network, The Training Loop, and Neural Net vs Baseline. The labs Activation Functions, The Forward Pass and Overfitting are homework. Circulate and help — environment issues are most common in this session. |
+| 0:50 – 0:55 | sklearn vs Keras (the step When to Go Deep) | Facilitate a group discussion: "When would you still use sklearn? When do you reach for Keras?" Build a quick comparison on the whiteboard — sklearn for tabular/classical ML, Keras when you need deep learning, custom architectures, or GPU acceleration. |
 | 0:55 – 1:00 | Wrap-up | Summarise: "You've built your first neural network. It's not magic — it's layers of simple maths. Next session we tackle the biggest risk: overfitting, and the tools to fight it." |
 
 ---
@@ -49,7 +51,7 @@
 A: sklearn has a basic `MLPClassifier`, but it lacks GPU support, fine-grained layer control, and the ecosystem for deep learning (custom layers, callbacks, pre-trained models). Keras gives you the flexibility to build architectures that sklearn simply cannot express — and for the deep learning sessions ahead, that flexibility is essential.
 
 **Q: How do I know how many neurons or layers to use?**
-A: There is no formula. Start simple — one hidden layer with a number of neurons between the input size and the output size. Train, evaluate, then adjust. Exercise 4 walks through this iterative process. In practice, architecture search (covered in Session 3.4) can help automate the decision.
+A: There is no formula. Start simple — one hidden layer with a number of neurons between the input size and the output size. Train, evaluate, then adjust. The lab Neural Net vs Baseline compares two network sizes with a simpler model. In practice, architecture search (covered in Session 3.4) can help automate the decision.
 
 **Q: What is an "epoch" and how many should I use?**
 A: One epoch means the model has seen every training sample once. More epochs give the model more chances to learn, but too many lead to overfitting. Watch the loss curve: when validation loss stops decreasing, you've trained long enough. Early stopping (covered in Session 3.2) automates this decision.
@@ -59,9 +61,9 @@ A: One epoch means the model has seen every training sample once. More epochs gi
 ## Facilitator Notes
 
 - This is the first session using Keras/TensorFlow. Budget extra time for environment issues — GPU drivers, version mismatches, and import errors are common. Having a pre-configured fallback environment (e.g., Google Colab link) ready can save the session.
-- Exercise 1 (from numpy to keras) bridges the gap from manual computation to the Keras API. Do not skip it — participants who see the numpy version first understand that Keras is automating steps they already know, not performing magic.
-- The loss curve in Exercise 3 is the visual anchor for this session. Project it on screen and annotate it live: "Here the model is learning fast. Here it slows down. Here it has converged." This builds the intuition needed for every subsequent neural network session.
-- Some participants may ask about activation functions. Keep it brief: "ReLU for hidden layers, sigmoid for binary output, softmax for multi-class. We'll explore why in later sessions — for now, treat these as defaults."
+- The lab What is a Neuron? bridges the gap from manual computation to the Keras API. Do not skip it — participants who see the numpy version first understand that Keras is automating steps they already know, not performing magic.
+- The loss curve in the lab The Training Loop is the visual anchor for this session. Project it on screen and annotate it live: "Here the model is learning fast. Here it slows down. Here it has converged." This builds the intuition needed for every subsequent neural network session.
+- Some participants may ask about activation functions. Keep it brief: "ReLU for hidden layers, sigmoid for binary output, softmax for multi-class. The step Activation Functions shows why — for now, treat these as defaults."
 
 ---
 

@@ -1,132 +1,88 @@
 {% extends "lesson_base.html" %}
 {% block content %}
-<div class="card">
-    <h3>The forward pass</h3>
-    <p>Data enters the input layer and flows through each hidden layer until it reaches the output.
-       Each layer multiplies by weights, adds bias, and applies activation.</p>
-
-    <div class="controls">
-        <button class="btn" onclick="randomWeights()">New random weights</button>
-        <button class="btn btn-play" onclick="animateForward()">&#9654; Animate forward pass</button>
-    </div>
-
-    <div class="forward-pass-viz" id="fp-viz">
-        <div class="fp-layer" id="fp-input">
-            <div class="fp-title">Input (3 features)</div>
-            <div class="fp-nodes" id="fp-in-nodes"></div>
+<style>
+    .fw-lab { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr); gap: 18px; align-items: start; }
+    .fw-side { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
+    .fw-side .lk-controls { gap: 14px; }
+    .fw-side .lk-ctl { flex: 1 1 160px; max-width: none; }
+    .fw-pick { display: grid; gap: 8px; width: 100%; }
+    .lk-fig > .fw-svg { width: 100%; height: 326px; }
+    .fw-svg text { font: 500 13.5px var(--font-ui); fill: var(--text-dim); }
+    .fw-svg .big { font: 700 19px var(--font-display); fill: var(--text); }
+    .fw-svg .out { font-size: 24px; }
+    .fw-box { fill: var(--bg-card); stroke: var(--border-strong); stroke-width: 1.5; }
+    .fw-box.on { stroke: var(--stage-accent); stroke-width: 2.5; }
+    .fw-w { fill: none; stroke: var(--border-strong); stroke-width: 2; }
+    .fw-w.lit { stroke: color-mix(in srgb, var(--stage-accent) 60%, transparent); }
+    .fw-w.run { stroke: var(--stage-accent); stroke-width: 4; stroke-linecap: round; stroke-dasharray: 2 14; animation: fw-go 0.5s linear infinite; }
+    @keyframes fw-go { to { stroke-dashoffset: -16; } }
+    .fw-svg .wait { opacity: 0.35; }
+    .fw-past { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; min-height: 28px; font-size: 14px; color: var(--text-dim); }
+    @media (max-width: 1100px) { .fw-lab { grid-template-columns: minmax(0, 1fr); } }
+</style>
+<div class="card lk">
+    <h3>Follow one connection through the network</h3>
+    <p>Pick a connection and send it through. The values move from left to right, once, and nothing in the network changes. At the end, your threshold turns the number into a decision.</p>
+    <div class="fw-lab">
+        <div class="fw-side">
+            <div class="lk-controls">
+                <div class="fw-pick"><span class="lk-label">Connection</span><div class="lk-seg" role="group" aria-label="Connection" id="fwCon"><button type="button" value="0" aria-pressed="true">Failed logins</button><button type="button" value="1" aria-pressed="false">Quiet host</button><button type="button" value="2" aria-pressed="false">Large upload</button></div></div>
+                <div class="fw-pick"><span class="lk-label">Weights</span><div class="lk-seg" role="group" aria-label="Weights" id="fwWei"><button type="button" value="set" aria-pressed="true">From the lecture</button><button type="button" value="new" aria-pressed="false">New random weights</button></div></div>
+                <label class="lk-ctl"><span>Alert above</span><output id="fwTo">0.50</output><input type="range" id="fwT" min="0.05" max="0.95" step="0.05" value="0.5"></label>
+                <button class="btn btn-primary" type="button" id="fwGo">Send it through</button>
+            </div>
+            <div class="lk-result" id="fwSay" role="status" style="--room:150px"></div>
+            <div class="fw-past" id="fwPast"></div>
         </div>
-        <div class="fp-arrows" id="fp-arr1">&#10230;</div>
-        <div class="fp-layer" id="fp-hidden">
-            <div class="fp-title">Hidden (4 neurons, ReLU)</div>
-            <div class="fp-nodes" id="fp-h-nodes"></div>
-        </div>
-        <div class="fp-arrows" id="fp-arr2">&#10230;</div>
-        <div class="fp-layer" id="fp-output">
-            <div class="fp-title">Output (sigmoid)</div>
-            <div class="fp-nodes" id="fp-out-nodes"></div>
-        </div>
-    </div>
-
-    <div class="info-box blue" id="fp-explain" style="margin-top:16px;">
-        Click <strong>Animate</strong> to watch values flow through the network.
-    </div>
-
-    <div class="card" style="margin-top:16px;">
-        <h3>Before vs after training</h3>
-        <div class="info-box" style="background:rgba(244,63,94,0.08);border-left:4px solid var(--red);">
-            <strong>Before training:</strong> Weights are random → output is random → predictions are meaningless.
-        </div>
-        <div class="info-box green" style="margin-top:8px;">
-            <strong>After training:</strong> Weights are tuned → output matches labels → predictions are useful.
+        <div class="fw-side">
+            <figure class="lk-fig">
+                <svg class="fw-svg" id="fwSvg" role="img" aria-label="Three inputs, two hidden neurons and one output with their current values"></svg>
+                <figcaption>Two hidden neurons with ReLU and one output with sigmoid. The network of the lab does the same with 97 neurons.</figcaption>
+            </figure>
         </div>
     </div>
 </div>
 {% endblock %}
 
 {% block security %}
-<div class="security-callout">
-    <strong>Cybersecurity tie-in:</strong> The forward pass is what happens during <strong>inference</strong> —
-    when the model classifies a new connection as attack or benign. It runs in milliseconds,
-    making neural networks fast enough for real-time intrusion detection.
-</div>
+<div class="lk-note lk-sec"><i></i><b>Security angle: this is the part on the gateway</b><p>In operation only this one trip runs, for every connection. The model does not learn from what it sees there. New attacks reach it only when somebody delivers new weights.</p></div>
 {% endblock %}
 
 {% block scripts %}
 <script>
-    let W1, b1, W2, b2;
-    const inputVals = [2.1, -0.5, 1.3];
-
-    function randMatrix(rows, cols) {
-        return Array.from({length: rows}, () =>
-            Array.from({length: cols}, () => Math.round((Math.random() * 2 - 1) * 100) / 100));
+(function () {
+    const $ = id => document.getElementById(id), svg = $('fwSvg'), NAMES = ['Failed logins', 'Bytes sent out', 'Known host'];
+    const CON = [[2, 0.5, 1], [-0.5, 0, 1], [0, 3, 0]], FIX = [[1.2, 0.8, -1.5, -0.5], [-0.6, 1, 0.4, 0.1], [1.5, -0.7, -0.3]];
+    let con = 0, W = FIX, random = false, stage = 3, timers = [], past = [];
+    const f = (v, d) => (v < 0 ? '\u2212' : '') + Math.abs(v).toFixed(d), sig = z => 1 / (1 + Math.exp(-z));
+    function calc() { const x = CON[con], z = [0, 1].map(j => Math.round((x[0] * W[j][0] + x[1] * W[j][1] + x[2] * W[j][2] + W[j][3]) * 1000) / 1000), h = z.map(v => Math.max(0, v)), s = h[0] * W[2][0] + h[1] * W[2][1] + W[2][2]; return { x, z, h, s, p: sig(s) }; }
+    function draw() {
+        const r = calc(), w = svg.clientWidth, T = Number($('fwT').value); $('fwTo').textContent = T.toFixed(2); if (!w) return;
+        const sm = w < 520, bw = sm ? 100 : 140, hx = w * (sm ? 0.6 : 0.54), hr = sm ? 30 : 40, ox = w - (sm ? 32 : 58), or = sm ? 31 : 44, yi = [62, 170, 278], yh = [108, 236], yo = 172; let s = '';
+        yi.forEach((y, i) => yh.forEach((q, j) => { s += '<path class="fw-w ' + (stage === 1 ? 'run' : stage > 1 ? 'lit' : '') + '" d="M' + bw + ' ' + y + 'L' + (hx - hr) + ' ' + q + '"/>'; }));
+        yh.forEach((y, j) => { s += '<path class="fw-w ' + (stage === 2 && r.h[j] > 0 ? 'run' : stage > 2 && r.h[j] > 0 ? 'lit' : '') + '" d="M' + (hx + hr) + ' ' + y + 'L' + (ox - or) + ' ' + yo + '"/>'; });
+        const pad = sm ? 9 : 14;
+        yi.forEach((y, i) => { s += '<rect class="fw-box' + (stage === 0 ? ' on' : '') + '" x="1" y="' + (y - 29) + '" width="' + bw + '" height="58" rx="13"/><text x="' + pad + '" y="' + (y - 7) + '">' + (sm && i === 1 ? 'Bytes out' : NAMES[i]) + '</text><text class="big" x="' + pad + '" y="' + (y + 17) + '">' + f(r.x[i], 1) + '</text>'; });
+        yh.forEach((y, j) => { const show = stage >= 1, off = stage > 0 && r.h[j] === 0; s += '<g class="' + (show ? '' : 'wait') + '"><circle class="fw-box' + (stage === 1 ? ' on' : '') + '" cx="' + hx + '" cy="' + y + '" r="' + hr + '"/><text class="big" x="' + hx + '" y="' + (y + 7) + '" text-anchor="middle">' + (show ? r.h[j].toFixed(2) : '?') + '</text><text x="' + hx + '" y="' + (j ? y + hr + 20 : y - hr - 10) + '" text-anchor="middle">Hidden ' + (j + 1) + (off && !sm ? ', silent' : '') + '</text></g>'; });
+        s += '<g class="' + (stage >= 2 ? '' : 'wait') + '"><circle class="fw-box' + (stage >= 2 ? ' on' : '') + '" cx="' + ox + '" cy="' + yo + '" r="' + or + '"/><text class="big' + (sm ? '' : ' out') + '" x="' + ox + '" y="' + (yo + 8) + '" text-anchor="middle">' + (stage >= 2 ? r.p.toFixed(2) : '?') + '</text><text x="' + (sm ? w - 1 : ox) + '" y="' + (yo - or - 12) + '" text-anchor="' + (sm ? 'end' : 'middle') + '">Output</text></g>';
+        svg.innerHTML = s;
+        const el = $('fwSay'); el.className = 'lk-result'; const hit = r.p > T;
+        const sum = j => { const a = r.x.map((v, i) => f(v, 1) + ' \u00d7 ' + (W[j][i] < 0 ? '(' + f(W[j][i], 1) + ')' : f(W[j][i], 1))); return a.join(' + ') + (W[j][3] < 0 ? ' \u2212 ' : ' + ') + Math.abs(W[j][3]).toFixed(1) + ' = ' + f(r.z[j], 2); };
+        if (stage === 0) el.innerHTML = '<div><b>1. The three measurements enter</b><p>They are scaled, so 0 means average.</p></div>';
+        else if (stage === 1) el.innerHTML = '<div><b>2. Each hidden neuron adds up its own sum</b><p>Hidden 1: ' + sum(0) + '. Hidden 2: ' + sum(1) + '. ReLU turns negative sums into 0.</p></div>';
+        else if (stage === 2) el.innerHTML = '<div><b>3. The output neuron reads the two results</b><p>Its sum is ' + f(r.s, 2) + ', and sigmoid makes ' + r.p.toFixed(2) + ' of it.</p></div>';
+        else { el.className = 'lk-result ' + (random ? 'is-warn' : hit ? 'is-bad' : 'is-good'); el.innerHTML = '<strong>' + r.p.toFixed(2) + '</strong><div><b>' + (random ? 'A neat number without meaning' : hit ? 'Alert: above your threshold' : 'No alert: not above your threshold') + '</b><p>' + (random ? 'Nobody has trained these weights. Draw a few more for the same connection and compare.' : 'The network reports ' + r.p.toFixed(2) + '. The line at ' + T.toFixed(2) + ' is yours, and moving it needs no new training.') + '</p></div>'; }
+        $('fwPast').innerHTML = random ? '<span>Drawn so far:</span>' + past.map(p => '<span class="lk-chip">' + p.toFixed(2) + '</span>').join('') : '';
     }
-    function randVec(n) { return Array.from({length: n}, () => Math.round((Math.random() * 0.4 - 0.2) * 100) / 100); }
-
-    function relu(x) { return Math.max(0, x); }
-    function sigmoid(x) { return 1 / (1 + Math.exp(-x)); }
-
-    function matmul(inputs, weights, biases, activation) {
-        const out = [];
-        for (let j = 0; j < weights[0].length; j++) {
-            let sum = biases[j];
-            for (let i = 0; i < inputs.length; i++) sum += inputs[i] * weights[i][j];
-            out.push(activation(sum));
-        }
-        return out;
-    }
-
-    function randomWeights() {
-        W1 = randMatrix(3, 4);
-        b1 = randVec(4);
-        W2 = randMatrix(4, 1);
-        b2 = randVec(1);
-        renderNetwork();
-    }
-
-    function renderNetwork() {
-        // Input nodes
-        const inN = document.getElementById('fp-in-nodes');
-        inN.innerHTML = inputVals.map((v, i) =>
-            `<div class="fp-node"><span class="fp-val">${v.toFixed(1)}</span><span class="fp-label">x${i+1}</span></div>`
-        ).join('');
-
-        // Hidden nodes (compute)
-        const hidden = matmul(inputVals, W1, b1, relu);
-        const hN = document.getElementById('fp-h-nodes');
-        hN.innerHTML = hidden.map((v, i) =>
-            `<div class="fp-node"><span class="fp-val">${v.toFixed(2)}</span><span class="fp-label">h${i+1}</span></div>`
-        ).join('');
-
-        // Output
-        const output = matmul(hidden, W2, b2, sigmoid);
-        const oN = document.getElementById('fp-out-nodes');
-        const cls = output[0] >= 0.5 ? 'attack' : 'benign';
-        const color = output[0] >= 0.5 ? 'var(--red)' : 'var(--green)';
-        oN.innerHTML = `<div class="fp-node" style="border-color:${color};">
-            <span class="fp-val" style="color:${color};">${output[0].toFixed(3)}</span>
-            <span class="fp-label">${cls}</span></div>`;
-    }
-
-    function animateForward() {
-        const layers = document.querySelectorAll('.fp-layer');
-        const arrows = document.querySelectorAll('.fp-arrows');
-
-        // Reset
-        layers.forEach(l => l.style.opacity = '0.2');
-        arrows.forEach(a => { a.style.opacity = '0.2'; a.style.color = 'var(--text-dim)'; });
-
-        // Animate in sequence
-        setTimeout(() => { layers[0].style.opacity = '1'; }, 0);
-        setTimeout(() => { arrows[0].style.opacity = '1'; arrows[0].style.color = 'var(--cyan)'; }, 400);
-        setTimeout(() => { layers[1].style.opacity = '1'; }, 800);
-        setTimeout(() => { arrows[1].style.opacity = '1'; arrows[1].style.color = 'var(--cyan)'; }, 1200);
-        setTimeout(() => { layers[2].style.opacity = '1'; }, 1600);
-        setTimeout(() => {
-            document.getElementById('fp-explain').innerHTML =
-                'Forward pass complete. The output is P(attack) — how confident the model is that this is an attack.';
-        }, 2000);
-    }
-
-    randomWeights();
+    const stop = () => { timers.forEach(clearTimeout); timers = []; };
+    function play() { stop(); if (matchMedia('(prefers-reduced-motion: reduce)').matches) { stage = 3; draw(); return; } stage = 0; draw(); [[1, 1100], [2, 4200], [3, 6700]].forEach(a => timers.push(setTimeout(() => { stage = a[0]; draw(); }, a[1]))); }
+    const press = (seg, b) => seg.querySelectorAll('button').forEach(q => q.setAttribute('aria-pressed', q === b));
+    $('fwCon').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; con = Number(b.value); press($('fwCon'), b); stop(); stage = 3; past = random ? [calc().p] : []; draw(); });
+    $('fwWei').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; random = b.value === 'new'; press($('fwWei'), b); stop(); stage = 3;
+        if (random) { const g = m => Math.round((Math.random() * 2 - 1) * m * 10) / 10; W = [[g(2), g(2), g(2), g(0.5)], [g(2), g(2), g(2), g(0.5)], [g(2), g(2), g(0.5)]]; past.push(calc().p); past = past.slice(-5); } else { W = FIX; past = []; } draw(); });
+    $('fwT').addEventListener('input', () => { stop(); stage = 3; draw(); });
+    $('fwGo').addEventListener('click', play);
+    draw(); new ResizeObserver(draw).observe(svg);
+})();
 </script>
 {% endblock %}

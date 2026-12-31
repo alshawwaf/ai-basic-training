@@ -1,0 +1,25 @@
+{# Small helpers that all step pages of this lesson share. #}
+{% macro js() %}
+const S602 = {
+    $: id => document.getElementById(id),
+    n: x => Math.round(x).toLocaleString('en-US'),
+    calm: matchMedia('(prefers-reduced-motion: reduce)').matches,
+    /* marks the chosen button of a group */
+    press(group, value) {
+        group.querySelectorAll('button[data-v]').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === String(value)));
+    },
+    /* a group of buttons as a choice of one */
+    pick(group, fn) {
+        group.addEventListener('click', e => {
+            const b = e.target.closest('button[data-v]');
+            if (b) { S602.press(group, b.dataset.v); fn(b.dataset.v); }
+        });
+    },
+    /* fills a result panel: tone ('good', 'bad', 'warn' or ''), figure, title, text */
+    say(el, tone, figure, title, text) {
+        el.classList.remove('is-good', 'is-bad', 'is-warn');
+        if (tone) el.classList.add('is-' + tone);
+        el.innerHTML = (figure === '' ? '' : '<strong>' + figure + '</strong>') + '<div><b>' + title + '</b><p>' + text + '</p></div>';
+    }
+};
+{% endmacro %}

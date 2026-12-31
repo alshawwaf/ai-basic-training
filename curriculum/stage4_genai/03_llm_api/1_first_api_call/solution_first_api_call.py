@@ -1,4 +1,4 @@
-# Exercise 1 — Your First LLM API Call
+# Your First API Call
 #
 # Demonstrates the chat API structure: system prompt, messages, max_tokens.
 # Works with Claude, OpenAI, Gemini, or Ollama -- whichever you have configured.
@@ -105,4 +105,4 @@ print("Too low and the response is cut off, usually mid-sentence. The model does
 print("the limit, so ask for a short answer in the prompt and leave some room above it.")
 print("You pay for the tokens the model writes, not for the limit.")
 
-print("\n--- Exercise 1 complete. Move to ../2_system_prompts/solution_system_prompts.py ---")
+print("\nDone: you sent your first prompts and saw what a token limit does.")

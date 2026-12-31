@@ -1,67 +1,150 @@
 {% extends "lesson_base.html" %}
 {% block content %}
-<div class="card">
-    <h3>What Dense "sees" in an image</h3>
-    <p>A 28x28 greyscale image has 784 pixels. A Dense layer receives these as a flat vector: <code>[0.0, 0.0, 0.12, 0.85, 0.95, ...]</code>. It has no concept that pixel 3 is adjacent to pixel 4 -- it only knows statistical correlations between positions.</p>
+<style>
+    .px { display: block; width: 100%; aspect-ratio: 1; border: 1px solid var(--border-strong); border-radius: 12px; background: var(--panel); image-rendering: pixelated; }
+    .dn-bench { display: grid; grid-template-columns: minmax(220px, 300px) minmax(0, 1fr); gap: 24px; align-items: start; }
+    .dn-bench > div { min-width: 0; }
+    .dn-side { display: grid; gap: 14px; }
+    .dn-bench > .lk-result { height: 100%; }
+    @media (max-width: 700px) { #mixSay { min-height: 190px; } }
+    @media (max-width: 860px) { .dn-bench { grid-template-columns: minmax(0, 1fr); } .dn-bench .px { max-width: 240px; margin: 0 auto; } }
+</style>
 
-    <table class="info-table">
-        <thead><tr><th>Property</th><th>Dense layer</th><th>Conv2D layer</th></tr></thead>
-        <tbody>
-            <tr><td>Input format</td><td>Flat 1D vector (784,)</td><td>2D grid (28, 28, 1)</td></tr>
-            <tr><td>Spatial awareness</td><td>None -- every pixel equally distant</td><td>Full -- uses local 3x3 neighbourhoods</td></tr>
-            <tr><td>Shifted patterns</td><td>Must be learned again for every position</td><td>Same filter finds them everywhere; the whole CNN tolerates small shifts</td></tr>
-            <tr><td>Parameters for 128 outputs</td><td>784 x 128 + 128 = 100,480</td><td>Depends on filters, but far fewer</td></tr>
-        </tbody>
-    </table>
+<div class="card lk">
+    <h3>Move the digit, change nothing else</h3>
+    <p>Two trained networks read the same digit. The <button type="button" class="lk-term" data-term="Dense network" data-def="Every neuron has its own weight for every pixel. The image reaches it as one long list of 784 numbers.">Dense network</button> has one weight for each pixel; the CNN looks with small filters. Push the digit to the right.</p>
+    <div class="lk-controls">
+        <div class="lk-seg" id="pick" role="group" aria-label="Digit"></div>
+        <label class="lk-ctl"><span>Shift to the right, in pixels</span><output id="shOut">0</output><input id="sh" type="range" min="0" max="6" step="1" value="0"></label>
+    </div>
+    <div class="dn-bench">
+        <canvas class="px" id="digit" role="img" aria-label="The chosen digit at its present position"></canvas>
+        <div class="dn-side">
+            <div class="lk-stats" aria-live="polite">
+                <div class="lk-stat" id="dTile"><span class="lk-label">Dense reads</span><b id="dVal"></b><span id="dSay"></span></div>
+                <div class="lk-stat" id="cTile"><span class="lk-label">CNN reads</span><b id="cVal"></b><span id="cSay"></span></div>
+            </div>
+            <figure class="lk-fig">
+                <div class="lk-legend"><span style="--c:var(--c1)">CNN</span><span style="--c:var(--c2)">Dense network</span></div>
+                <div class="lk-plot" style="--h:180px"><canvas id="curve" role="img" aria-label="Share of 10,000 test digits read correctly, by shift"></canvas></div>
+                <figcaption><b>Share read correctly, all 10,000 test digits.</b> At a shift of 3 the Dense network reads less than half.</figcaption>
+            </figure>
+        </div>
+    </div>
+    <p class="lk-src">Recorded answers of the two lab networks. Neither was trained again for the shifted digits.</p>
 </div>
 
-<div class="card">
-    <h3>The shuffled-pixels experiment</h3>
-    <p>The definitive proof that Dense ignores spatial structure: <strong>shuffle the pixels of every image with the same fixed permutation</strong>, then retrain. Dense accuracy barely changes because it never used spatial relationships in the first place.</p>
-
-    <pre><code class="language-python">import numpy as np
-from tensorflow import keras
-
-# Load MNIST
-(X_train, y_train), (X_test, y_test) = keras.datasets.mnist.load_data()
-X_train, y_train = X_train[:6000], y_train[:6000]   # as in the lab
-X_train = X_train.reshape(-1, 784).astype('float32') / 255.0
-X_test  = X_test.reshape(-1, 784).astype('float32') / 255.0
-
-# Create a fixed random permutation
-perm = np.random.permutation(784)
-
-# Shuffle every image the same way
-X_train_shuffled = X_train[:, perm]
-X_test_shuffled  = X_test[:, perm]
-
-# Dense model gets about 91% on normal AND shuffled images
-# A CNN falls from about 97% to about 88% on shuffled images</code></pre>
+<div class="card lk">
+    <h3>Now scramble every image</h3>
+    <p>All images get the same random order of pixels. Then both networks are trained again from the start. Which one gets worse?</p>
+    <div class="lk-controls">
+        <div class="lk-seg" id="guess" role="group" aria-label="Your guess">
+            <button type="button" data-g="dense" aria-pressed="false">The Dense network</button>
+            <button type="button" data-g="cnn" aria-pressed="false">The CNN</button>
+            <button type="button" data-g="both" aria-pressed="false">Both</button>
+        </div>
+        <button class="btn btn-primary" type="button" id="mix" disabled>Shuffle and train again</button>
+        <button class="btn" type="button" id="back" hidden>Put the pixels back</button>
+    </div>
+    <div class="dn-bench">
+        <canvas class="px" id="mixed" role="img" aria-label="The chosen digit, in order or shuffled"></canvas>
+        <div class="lk-result" id="mixSay" role="status" data-empty="Choose an answer above, then shuffle."></div>
+    </div>
 </div>
 
-<div class="card">
-    <h3>The parameter cost of spatial blindness</h3>
-    <p>Because Dense treats every pixel independently, it needs separate weights for every pixel-to-neuron connection:</p>
-
-    <table class="info-table">
-        <thead><tr><th>Layer type</th><th>Input</th><th>Output units</th><th>Parameters</th></tr></thead>
-        <tbody>
-            <tr><td>Dense</td><td>784 pixels (flattened)</td><td>128</td><td>784 x 128 + 128 = <strong>100,480</strong></td></tr>
-            <tr><td>Conv2D (32 filters, 3x3)</td><td>28x28x1</td><td>32 feature maps</td><td>3 x 3 x 1 x 32 + 32 = <strong>320</strong></td></tr>
-        </tbody>
-    </table>
-
-    <p style="margin-top:12px;">The Conv2D layer needs <strong>314x fewer parameters</strong> because it reuses the same 3x3 filter at every position (weight sharing).</p>
-</div>
-
-<div class="card">
-    <h3>When does Dense still work?</h3>
-    <p>Dense layers still get about 91% in the lab (6,000 training images, 3 epochs) and about 96% with all 60,000 images, because the dataset is simple: centred, normalised digits with little variation. The statistical correlations alone are sufficient. But on harder image tasks (CIFAR-10, medical imaging, malware visualisation), Dense performance degrades sharply while CNNs maintain accuracy.</p>
-</div>
+<dialog class="lk-dialog" id="verdict" aria-labelledby="vT">
+    <h2 id="vT"></h2>
+    <p>Test accuracy before and after the shuffle, from real training runs with the settings of the lab.</p>
+    <div class="lk-body lk-bars">
+        <div class="lk-bar"><span>Dense, in order</span><i style="--v:90.7%"></i><output>0.907</output></div>
+        <div class="lk-bar"><span>Dense, shuffled</span><i style="--v:91%"></i><output>0.910</output></div>
+        <div class="lk-bar"><span>CNN, in order</span><i style="--v:96.9%"></i><output>0.969</output></div>
+        <div class="lk-bar is-bad"><span>CNN, shuffled</span><i style="--v:87.7%"></i><output>0.877</output></div>
+    </div>
+    <footer><button class="btn btn-primary" type="button" data-close autofocus>Close</button></footer>
+</dialog>
 {% endblock %}
 
 {% block security %}
-<div class="security-callout">
-    <strong>Cybersecurity tie-in:</strong> Malware binaries converted to images have meaningful spatial structure -- code sections, data sections, and headers appear in consistent positions. A Dense layer would treat bytes from the PE header the same as bytes from a random data section. A <strong>CNN detects local patterns</strong> (repeating code structures, packed sections) regardless of where they appear in the binary.
-</div>
+<div class="lk-note lk-sec"><i></i><b>Security angle</b><p>A rule for "these bytes at this offset" breaks when an attacker inserts one byte before them. The Dense network has the same weakness: it knows positions, not patterns.</p></div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+    // Four MNIST test digits (one hex sign per pixel) and what the lab networks answered at shifts 0 to 6:
+    // [digit read, confidence in %] for the Dense network (d) and for the CNN (c).
+    const DIGITS = [
+        { y: 4, d: [[4,95],[4,84],[9,43],[8,65],[8,68],[5,72],[5,73]], c: [[4,99],[4,99],[4,99],[4,97],[4,89],[4,87],[4,79]],
+          px: "0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000785000006ad10000000000000005fff10007fff2000000000000003effe1002ffff700000000000000bfff80002ffff800000000000004efff30002ffff20000000000001bffff1005cffff20000000000002fffff65cfffffb00000000000008fffffffffffff400000000000006ffffffffffffb000000000000002ffffffffffffb000000000000002fe9deeeeffffa00000000000000030000000bfff4000000000000000000000009fff500000000000000000000001dfffb00000000000000000000002ffff90000000000000000000000dffff40000000000000000000006fffff40000000000000000000007ffffe20000000000000000000001ffff500000000000000000000000ff91000000000000000000000000000000000000000000000000000000000000000000" },
+        { y: 6, d: [[6,79],[6,50],[2,58],[2,63],[2,66],[2,65],[2,68]], c: [[6,99],[6,99],[6,99],[6,99],[6,98],[6,97],[6,96]],
+          px: "0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001cd0000000000000000000000001cfd000000000000000000000001cff8000000000000000000000008ff9000000000000000000000001cfe200000000000000000000000cff9000000000000000000000000ffe2000000000000000000000000ffe0000000233333000000000000ffe000004befffffb72000000000ffe00001cffcb98affd700000000ff800008ffa100006dff00000000ffc0000aff40000007ff00000000ffe0000aff40000007fd00000000ffe2000affa0000007f5000000006ffe50017deb400009f7000000000cffc00007dfe5002ef50000000001fff9200039beb6df6000000000005cffec77777affc2000000000000058cfffffffd85000000000000000000288888810000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000" },
+        { y: 7, d: [[7,99],[7,99],[7,96],[7,76],[0,50],[5,56],[5,65]], c: [[7,99],[7,99],[7,99],[7,99],[7,87],[0,39],[0,44]],
+          px: "00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000005b99420000000000000000000000dffffecccccccca30000000000004747adfdffffdff80000000000000000014144431ef60000000000000000000000005fc1000000000000000000000001ef50000000000000000000000008fe3000000000000000000000003ff40000000000000000000000008fb0000000000000000000000001cf30000000000000000000000007fb0000000000000000000000004fe3000000000000000000000001dfa000000000000000000000000cfd2000000000000000000000002ff5000000000000000000000002df70000000000000000000000008ff3000000000000000000000004eff3000000000000000000000007ffd2000000000000000000000007fc1000000000000000000000000000000000000000000" },
+        { y: 1, d: [[1,97],[1,55],[7,51],[4,42],[4,37],[4,28],[0,42]], c: [[1,99],[1,99],[1,71],[4,86],[4,93],[4,92],[4,81]],
+          px: "0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000005f60000000000000000000000001dff1000000000000000000000005ffa000000000000000000000000cff4000000000000000000000003fff0000000000000000000000008ffb000000000000000000000000cff3000000000000000000000003ffe0000000000000000000000007ff8000000000000000000000000afe2000000000000000000000004ffd0000000000000000000000005ff9000000000000000000000000afe3000000000000000000000002ffc0000000000000000000000005ff80000000000000000000000006fe1000000000000000000000000afc0000000000000000000000000cfc00000000000000000000000009f9000000000000000000000000029600000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000" }
+    ];
+    const ACC = { dense: [0.9072,0.8559,0.6666,0.4647,0.2657,0.1426,0.0907], cnn: [0.9688,0.9567,0.9064,0.7285,0.5078,0.3123,0.1909] };
+    const $ = id => document.getElementById(id), N = 28;
+    DIGITS.forEach(d => d.v = [...d.px].map(h => parseInt(h, 16) / 15));
+    let now = DIGITS[0], shift = 0, mix = 0, frame = 0;
+
+    // one fixed random order of the 784 positions
+    let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    const order = [...Array(N * N).keys()];
+    for (let i = order.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [order[i], order[j]] = [order[j], order[i]]; }
+
+    function paint(cv, place) {
+        const px = Math.max(2, Math.round((cv.clientWidth || 240) * (window.devicePixelRatio || 1) / N));
+        cv.width = cv.height = px * N;
+        const g = cv.getContext('2d'); g.fillStyle = LK.c('--text');
+        now.v.forEach((v, i) => { if (v < 0.03) return; const p = place(i); if (p[0] >= N) return; g.globalAlpha = v; g.fillRect(p[0] * px, p[1] * px, px, px); });
+    }
+    const drawDigit = () => paint($('digit'), i => [i % N + shift, Math.floor(i / N)]);
+    const drawMixed = () => paint($('mixed'), i => { const t = order[i], x = i % N, y = Math.floor(i / N); return [x + (t % N - x) * mix, y + (Math.floor(t / N) - y) * mix]; });
+    const curve = LK.chart($('curve'), () => ({
+        type: 'line',
+        data: { labels: ACC.cnn.map((_, i) => i), datasets: [['cnn', '--c1'], ['dense', '--c2']].map(([k, c]) => ({
+            data: ACC[k], borderColor: LK.c(c), backgroundColor: LK.c(c), borderWidth: 3, clip: false, tension: 0.25,
+            pointStyle: 'circle', pointRadius: ACC[k].map((_, i) => i === shift ? 7 : 2.5) })) },
+        options: { animation: false, layout: { padding: { top: 8, right: 8 } }, interaction: { mode: 'index', intersect: false },
+            scales: { y: { min: 0, max: 1, ticks: { stepSize: 0.25, callback: v => Math.round(v * 100) + '%' } },
+                      x: { title: { display: true, text: 'Shift in pixels' }, grid: { display: false } } },
+            plugins: { tooltip: { callbacks: { label: c => ' ' + (c.datasetIndex ? 'Dense ' : 'CNN ') + (c.raw * 100).toFixed(1) + '%' } } } }
+    }));
+    function tile(t, a) {
+        const ok = a[0] === now.y;
+        $(t + 'Tile').className = 'lk-stat ' + (ok ? 'is-good' : 'is-bad');
+        $(t + 'Val').textContent = a[0];
+        $(t + 'Say').textContent = (ok ? 'right' : 'wrong') + ', ' + a[1] + '% sure';
+    }
+    function update() { shift = +$('sh').value; $('shOut').textContent = shift; tile('d', now.d[shift]); tile('c', now.c[shift]); drawDigit(); curve(); }
+
+    DIGITS.forEach((d, i) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = d.y; b.setAttribute('aria-label', 'Digit ' + d.y); b.setAttribute('aria-pressed', i === 0); b.onclick = () => { now = d; [...$('pick').children].forEach(x => x.setAttribute('aria-pressed', x === b)); update(); drawMixed(); }; $('pick').append(b); });
+    $('sh').addEventListener('input', update);
+
+    let guess = '';
+    $('guess').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; guess = b.dataset.g; [...$('guess').children].forEach(x => x.setAttribute('aria-pressed', x === b)); $('mix').disabled = false; });
+    function move(to, then) {
+        cancelAnimationFrame(frame);
+        const from = mix, t0 = performance.now(), len = matchMedia('(prefers-reduced-motion: reduce)').matches ? 1 : 1100;
+        (function step(t) { const p = Math.min(1, Math.max(0, (t - t0) / len)), e = p * p * (3 - 2 * p); mix = from + (to - from) * e; drawMixed(); if (p < 1) frame = requestAnimationFrame(step); else if (then) then(); })(t0);
+    }
+    $('mix').onclick = () => {
+        $('mix').disabled = true;
+        move(1, () => {
+            const right = guess === 'cnn';
+            $('vT').textContent = right ? 'Right: the CNN loses its advantage' : 'It is the CNN that gets worse';
+            $('verdict').className = 'lk-dialog ' + (right ? 'is-good' : '');
+            $('mixSay').innerHTML = '<div><b>The Dense network did not notice</b><p>To you the digit is gone. The Dense network never used the arrangement, so it lost nothing. The CNN lives from neighbours, and the shuffle took them away.</p></div>';
+            $('mix').hidden = true; $('back').hidden = false;
+            LK.open('verdict');
+        });
+    };
+    $('back').onclick = () => { move(0); $('back').hidden = true; $('mix').hidden = false; $('mix').disabled = false; $('mixSay').textContent = ''; };
+    LK.onTheme(() => { drawDigit(); drawMixed(); });
+    new ResizeObserver(() => { drawDigit(); drawMixed(); }).observe($('digit'));
+    update(); drawMixed();
+})();
+</script>
 {% endblock %}

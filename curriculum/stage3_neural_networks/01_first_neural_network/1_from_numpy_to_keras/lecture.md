@@ -1,21 +1,33 @@
-# From NumPy to Keras
+# What is a Neuron?
 
-> Read this guide fully before opening the lab.
+A firewall log line says: many failed logins, a little outbound traffic, a host you know. Is that an attack? A neuron answers with arithmetic. It multiplies each input by a weight, adds everything up and turns the sum into one number. A neural network is a large set of these small calculations, wired together.
 
----
+## How one neuron weighs the evidence
 
-## What You Will Learn
+Take three inputs that are already scaled, so that 0 means "average". The weights say how much each input counts and in which direction. The numbers below are chosen by hand for the example; in a real network, training finds them.
 
-- How a Keras `Dense` layer directly mirrors the NumPy matrix multiply you did in the foundations
-- How to build a `Sequential` model and call `model.summary()`
-- How to count parameters manually and verify against Keras
-- How to run a forward pass with `model.predict()`
+| Input | Value | Weight | Value × weight |
+|:--|--:|--:|--:|
+| Failed logins | 2.0 | 1.2 | 2.4 |
+| Bytes sent out | 0.5 | 0.8 | 0.4 |
+| Known host | 1.0 | -1.5 | -1.5 |
+| Bias | | | -0.5 |
+| **Sum** | | | **0.8** |
 
----
+Failed logins push the sum up, and the known host pulls it down. The bias is a fixed offset that belongs to the neuron. With a bias of -0.5, the evidence has to exceed 0.5 before the sum turns positive. Set "known host" to 0 and the sum jumps from 0.8 to 2.3.
 
-## Concept: Dense = Matrix Multiply + Bias + Activation
+The last part is the activation function, a fixed rule that shapes the sum. One common rule, called ReLU, passes a positive sum through and turns a negative one into 0. Here it gives 0.8. The picture shows the same path from left to right: inputs, weights, sum with bias, activation.
 
-In `stage3_neural_networks/foundations/4_layers_as_classes.py` you wrote:
+<div class="lecture-visual">
+  <img src="/static/lecture_assets/nn_dense_neuron.png" alt="One neuron. Four inputs x1 to x4 on the left are each joined to a sum by a line with its weight, w1 to w4. A bias b enters the sum from below. The sum z goes through a box labelled relu and leaves as the output. Below: output = relu(x1 w1 + x2 w2 + x3 w3 + x4 w4 + b).">
+  <div class="vis-caption">One neuron with four inputs. It owns four weights and one bias, and these five numbers are all it can learn. This is a drawing, not a measurement.</div>
+</div>
+
+You have met this before. A neuron that ends in a sigmoid instead of ReLU is the logistic regression from stage 1, with the same weights and the same bias.
+
+## From one neuron to a layer
+
+A layer is a group of neurons that all read the same inputs, each with its own weights and bias. In Keras, the library of this lesson, such a layer is called `Dense`. The foundation scripts of this stage build it by hand in NumPy:
 
 ```python
 class Layer_Dense:
@@ -27,128 +39,22 @@ class Layer_Dense:
         self.output = np.dot(inputs, self.weights) + self.biases
 ```
 
-Keras `Dense(8, activation='relu')` does exactly this — plus the activation function in one step. The API looks different but the maths is identical.
-
-<div class="lecture-visual">
-  <img src="/static/lecture_assets/nn_dense_neuron.png" alt="Diagram of a single Dense neuron with four input circles labelled x1 to x4 on the left, each connected by lines labelled w1 to w4 to a central cyan sigma node, an orange bias circle feeding the same node from below, an arrow leaving the sigma node to a violet 'relu' box, and a final arrow to an output label. Below the diagram a formula reads output = relu(x1·w1 + x2·w2 + x3·w3 + x4·w4 + b).">
-  <div class="vis-caption">Inside one Dense neuron: each input is multiplied by its own weight, the weighted values are summed with one bias, and the sum passes through an activation function. A <code>Dense(N)</code> layer is just N copies of this circuit, each with its own private weights and bias.</div>
-</div>
-
-| Stage         | What it does                                                     | Formula                                 |
-|:--------------|:-----------------------------------------------------------------|:----------------------------------------|
-| 1. Multiply   | each input is multiplied by its own weight                       | `x1·w1, x2·w2, x3·w3, x4·w4`            |
-| 2. Sum + bias | the weighted contributions are added together with one bias term | `z = x1·w1 + x2·w2 + x3·w3 + x4·w4 + b` |
-| 3. Activation | the sum passes through a non-linear function                     | `output = relu(z)`                      |
-
----
-
-## Concept: Sequential Model
-
-`keras.Sequential` chains layers: the output of layer N becomes the input of layer N+1.
+`np.dot` does all the multiplying and adding of the table above, for every neuron at once. Keras needs one line for the same work and includes the activation:
 
 ```python
-model = keras.Sequential([
-    keras.layers.Dense(8, activation='relu', input_shape=(4,)),
-    keras.layers.Dense(1, activation='sigmoid')
-])
+keras.layers.Dense(8, activation='relu')
 ```
 
-Data flow:
+## Why the weights start at random
 
-```text
-Input (shape: 4) → Dense(8, relu) → Dense(1, sigmoid) → Output (shape: 1)
-```
+Look at `np.random.randn` in the code. If every weight started at 0, all neurons of a layer would compute the same output. They would also receive the same correction in every training step, so they would stay copies of each other. Eight neurons would then do the work of one.
 
-<div class="lecture-visual">
-  <img src="/static/lecture_assets/nn_sequential_wiring.png" alt="Network wiring diagram. Left column: 4 grey input circles. Middle column: 8 cyan hidden neurons labelled Dense(8, relu). Right: a single red sigmoid output neuron labelled Dense(1, sigmoid). Every input is connected to every hidden neuron with thin grey lines, and every hidden neuron is connected to the output. Below: '(4 × 8) + 8 = 40 params' in cyan and '(8 × 1) + 1 = 9 params' in red, with 'Total: 49 trainable parameters' below.">
-  <div class="vis-caption">Every input is connected to every hidden neuron, and every hidden neuron is connected to the output. That "all-to-all" wiring with one private weight per edge is what makes a layer "Dense".</div>
-</div>
+Small random start values break this tie. Each neuron begins somewhere else and can specialise. The price is that an untrained network guesses: the weights carry no knowledge until training has corrected them many times.
 
-| Layer               | Neurons | Each neuron receives                  | Each neuron's output goes to   |
-|:--------------------|--------:|:--------------------------------------|:-------------------------------|
-| Input               |       4 | the raw feature value                 | every neuron in the next Dense |
-| `Dense(8, relu)`    |       8 | all 4 inputs (its own weights + bias) | every neuron in the next Dense |
-| `Dense(1, sigmoid)` |       1 | all 8 outputs from the previous layer | the model's final probability  |
+## Security angle: can you read the weights?
 
-You only need to specify `input_shape` on the first layer. Keras infers the rest.
+With one neuron you can. A weight of 1.2 on failed logins tells an analyst why the alert fired, and a negative weight on a known host explains why another one did not. That is why logistic regression is still popular in alert scoring.
 
-> **Want to go deeper?** [Keras Sequential Model (keras.io)](https://keras.io/guides/sequential_model/)
+In a network the output of one neuron feeds dozens of others, and no single weight tells the story any more. Expect the question "why did it block this?" from every customer who has to justify a decision to an auditor. The more layers a model has, the more work the answer takes.
 
----
-
-## Concept: Counting Parameters
-
-Every `Dense` layer has two sets of parameters:
-
-- **Weight matrix** W of shape `(n_inputs, n_units)`
-- **Bias vector** b of shape `(n_units,)`
-
-Total parameters in one Dense layer:
-
-```text
-params = (n_inputs × n_units) + n_units
-```
-
-Example for `Dense(8)` receiving 4 inputs:
-
-```text
-W: 4 × 8 = 32 entries
-b: 8 = 8 entries
-Total = 40 parameters
-```
-
-<div class="lecture-visual">
-  <img src="/static/lecture_assets/nn_param_count.png" alt="Parameter count breakdown. Left: a cyan grid of 4 rows by 8 columns labelled 'Weight matrix W: shape (4, 8)' with caption '4 × 8 = 32 weights'. Middle: a thin orange column of 8 cells labelled 'Bias b: shape (8,)' with caption '8 biases'. A plus sign between them and an equals sign on the right lead to a green box containing '40' with the label 'total params'.">
-  <div class="vis-caption">A <code>Dense(8)</code> layer over a 4-feature input holds 32 weights in its W matrix plus 8 biases — exactly 40 trainable parameters, which is what <code>model.summary()</code> prints in the "Param #" column.</div>
-</div>
-
-This is exactly what `model.summary()` reports in the "Param #" column for that layer.
-
----
-
-## Concept: model.predict() — The Forward Pass
-
-Once a model is built (even before training), you can run a forward pass:
-
-```python
-output = model.predict(input_array, verbose=0)
-```
-
-This applies each layer's matrix multiply and activation in sequence. Before training, the weights are random, so the output is meaningless — but the shape is always correct and shows the architecture is wired up properly.
-
----
-
-## What Each Task Asks You to Do
-
-### Task 1: Build the Model
-
-Build a 2-layer Sequential model and call `model.summary()`. Read the output: what are the layer names, output shapes, and parameter counts?
-
-### Task 2: Manual Parameter Count
-
-Calculate the parameter count for each layer by hand using `(inputs × units) + units`. Verify your answer matches `model.count_params()`.
-
-### Task 3: Run a Prediction
-
-Create 3 random input samples of 4 features each. Run `model.predict()`. Confirm the output shape is `(3, 1)` and all values are between 0 and 1 (because the last layer uses sigmoid).
-
-### Task 4 (BONUS) — Architecture Comparison
-
-Build three models with very different sizes and compare parameter counts. Notice how the count grows rapidly — a 256-unit first layer with input_shape=(10,) already creates 2,816 parameters in that layer alone.
-
----
-
-## Common Mistakes
-
-- **Forgetting `input_shape` on the first layer**: Keras needs to know the input dimensions to build the weight matrix. Without it, `model.summary()` shows "?" for output shapes.
-- **Confusing units with parameters**: Dense(8) has 8 *neurons* but the *parameter count* also depends on how many inputs it receives.
-- **Using `model.predict()` with wrong input shape**: input must be 2D — `(n_samples, n_features)`. A 1D array of shape `(4,)` needs to be reshaped to `(1, 4)`.
-
----
-
-## Where next
-
-- **Do the lab:** [Lab 1: From NumPy to Keras](handson.md)
-- **Solution script:** [solution_from_numpy_to_keras.py](solution_from_numpy_to_keras.py)
-- **Next exercise:** [Build the Network](../2_build_the_network/lecture.md)
-- **Lesson index:** [Lesson 3.1: Your First Neural Network in Keras](../README.md)
+> **Takeaway:** A neuron multiplies, adds and applies one fixed rule. The knowledge of a network sits in its weights, and training is the search for good ones.

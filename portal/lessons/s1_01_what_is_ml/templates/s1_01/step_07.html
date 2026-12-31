@@ -1,180 +1,127 @@
 {% extends "lesson_base.html" %}
 {% block content %}
-<div class="card">
-    <h3>All 10 prototypes at a glance</h3>
-    <p>Each image is the average of all samples for that digit — its "prototype", the typical shape.
-       Click any two to compare them below.</p>
-
-    <div class="proto-grid" id="proto-overview"></div>
+{% include "s1_01/_digits_css.html" %}
+<style>
+.px { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 22px 40px; align-items: center; }
+.px-cols { display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 8px; height: 190px; }
+.px-cols > div { display: grid; grid-template-rows: 20px minmax(0, 1fr) 20px; gap: 5px; justify-items: center; font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--text-dim); }
+.px-cols i { display: flex; align-items: flex-end; width: min(100%, 44px); min-height: 0; border-radius: 6px; background: color-mix(in srgb, var(--text) 6%, transparent); overflow: hidden; }
+.px-cols i::before { content: ''; width: 100%; height: calc(var(--v) * 1%); background: var(--stage-accent); transition: height 0.35s var(--ease); }
+#rest-bar::before { background: var(--c2); }
+.px-cols b { font: 700 15px/20px var(--font-display); color: var(--text); }
+@media (max-width: 1000px) { .px { grid-template-columns: minmax(0, 1fr); } .px-cols { gap: 4px; } }
+</style>
+<div class="card lk">
+    <h3>Ask one pixel at a time</h3>
+    <p>The grid shows how closely each pixel follows the digit, from 0 to 1. Choose any square and see how much ink it holds for each digit. Does a high value make a good clue?</p>
+    <div class="lk-controls">
+        <div class="lk-seg" id="pixel-pick" role="group" aria-label="Pixels to try">
+            <button type="button" data-v="52">pixel_52, the strongest</button><button type="button" data-v="43">pixel_43, near the end</button><button type="button" data-v="0">pixel_0, always empty</button>
+        </div>
+    </div>
+    <div class="px">
+        <figure class="dg-fig"><div class="dg" id="grid-corr" style="--w:264px" role="group" aria-label="Correlation of each pixel with the digit"></div><figcaption>Correlation with the digit<small>Without the sign, in hundredths</small></figcaption></figure>
+        <div class="dg-side">
+            <p id="px-title"><b></b></p>
+            <div class="px-cols" id="px-cols" role="img" aria-label="Average ink of this pixel for each digit"></div>
+            <div class="lk-result" id="px-result" role="status" style="--room:114px"></div>
+        </div>
+    </div>
 </div>
 
-<div class="card">
-    <h3>Compare prototypes</h3>
-
-    <div class="controls">
-        <label>Digit A:
-            <select id="sel-a" onchange="update()">
-                {% for d in range(10) %}<option value="{{ d }}" {{ 'selected' if d == 3 }}>{{ d }}</option>{% endfor %}
-            </select>
-        </label>
-        <label>Digit B:
-            <select id="sel-b" onchange="update()">
-                {% for d in range(10) %}<option value="{{ d }}" {{ 'selected' if d == 9 }}>{{ d }}</option>{% endfor %}
-            </select>
-        </label>
-        <button class="btn" onclick="randomPair()">Random pair</button>
+<div class="card lk">
+    <h3>Keep only the pixels with a high value</h3>
+    <p>Raise the limit. One model trains on the pixels you keep, a second one on those you reject.</p>
+    <div class="lk-controls">
+        <label class="lk-ctl"><span>Keep a correlation of at least</span><output id="thresh-val">0.15</output><input type="range" id="threshold" min="0" max="0.35" step="0.05" value="0.15"></label>
+        <button class="btn" type="button" onclick="showOnDigit()">Another digit</button>
+        <button class="btn btn-primary" type="button" id="btn-cycle" onclick="toggleCycle()">Play all ten digits</button>
     </div>
-
-    <div class="grids-row">
-        <div class="grid-container">
-            <div class="label" id="label-a">Average 3</div>
-            <div class="digit-grid medium" id="grid-a"></div>
-        </div>
-        <div class="grid-container">
-            <div class="label" id="label-b">Average 9</div>
-            <div class="digit-grid medium" id="grid-b"></div>
-        </div>
-        <div class="grid-container">
-            <div class="label">Difference</div>
-            <div class="digit-grid medium" id="grid-diff"></div>
-        </div>
-    </div>
-
-    <div class="sim-meter" id="sim-meter"></div>
-
-    <!-- Blend slider -->
-    <div style="margin-top: 16px;">
-        <div class="slider-group" style="max-width:400px; margin:0 auto;">
-            <label style="text-align:center;">Blend: morph between the two prototypes</label>
-            <input type="range" id="blend-slider" min="0" max="100" step="1" value="0" oninput="updateBlend()">
-        </div>
-        <div class="grids-row">
-            <div class="grid-container">
-                <div class="label" id="blend-label">100% A</div>
-                <div class="digit-grid medium" id="grid-blend"></div>
+    <div class="px">
+        <figure class="dg-fig"><div class="dg" id="grid-digit" style="--w:208px" role="img" aria-label="A digit with only the kept pixels"></div><figcaption id="digit-label">What is left</figcaption></figure>
+        <div class="dg-side">
+            <div class="lk-bars">
+                <div class="lk-bar"><span id="kept-name"></span><i id="kept-bar"></i><output id="kept-acc"></output></div>
+                <div class="lk-bar"><span id="rest-name"></span><i id="rest-bar"></i><output id="rest-acc"></output></div>
             </div>
+            <div class="lk-result" id="mask-info" role="status"></div>
+            <p class="lk-src">Correct answers on unseen images, recorded beforehand: the average of 20 rounds of training for each position.</p>
         </div>
     </div>
-</div>
-
-<div class="card">
-    <h3>All pair rankings</h3>
-    <p>The most similar pairs tend to be the ones a model confuses.</p>
-    <button class="btn" onclick="document.getElementById('rank-table').classList.toggle('hidden')">
-        Show/hide rankings
-    </button>
-
-    <table class="data-table hidden" id="rank-table" style="margin-top:12px;">
-        <thead><tr><th>#</th><th>Pair</th><th>Similarity</th></tr></thead>
-        <tbody>
-        {% for p in pairs %}
-            <tr onclick="selectFromRank({{ p.a }}, {{ p.b }})" style="cursor:pointer;">
-                <td>{{ loop.index }}</td>
-                <td>{{ p.a }} vs {{ p.b }}</td>
-                <td style="color: {{ 'var(--red)' if p.sim > 0.85 else 'var(--text)' }}">
-                    {{ (p.sim * 100) | round(0) | int }}%
-                    {% if loop.index == 1 %} — most similar{% endif %}
-                </td>
-            </tr>
-        {% endfor %}
-        </tbody>
-    </table>
 </div>
 {% endblock %}
 
 {% block security %}
-<div class="security-callout">
-    <strong>Cybersecurity tie-in:</strong> "Normal HTTPS traffic" and "C2 beaconing" can look
-    very similar in feature space — like 3 vs 9 in digits. The more the classes overlap,
-    the more false alarms or missed attacks a model produces.
-</div>
+<div class="lk-note lk-sec"><i></i><b>Security angle</b><p>With hundreds of log fields, a ranking like this shows where to look first. Do not delete the rest. Two weak fields, such as the hour and the size of an upload, can say together what neither says alone.</p></div>
 {% endblock %}
 
 {% block scripts %}
+{% include "s1_01/_digits_js.html" %}
 <script>
+    const correlations = {{ correlations | tojson }}.flat();
     const averages = {{ averages | tojson }};
-    let selectedProtos = [];
+    const order = correlations.map((v, k) => k).sort((x, y) => correlations[y] - correlations[x]);
 
-    // Render all 10 prototypes overview
-    const overview = document.getElementById('proto-overview');
-    for (let d = 0; d < 10; d++) {
-        const item = document.createElement('div');
-        item.className = 'proto-item';
-        item.innerHTML = `<div class="proto-label">Digit ${d}</div><div class="digit-grid small" id="proto-${d}"></div>`;
-        item.onclick = () => pickProto(d);
-        overview.appendChild(item);
-        renderGrid(`proto-${d}`, averages[d]);
+    /* ── One pixel ── */
+    const notes = {
+        52: 'More ink for 1, 2 and 4, less for 6, 7 and 9: roughly a fall, which is what correlation looks for. Yet alone this pixel names only 17 of 100 digits correctly.',
+        43: 'Nearly full for a 4, nearly empty for a 9: a very good clue for that pair. Correlation looks for a steady rise from 0 to 9, and here the bars go up and down.',
+        0: 'No ink in any image, so there is nothing to compare. This one is safe to drop.',
+    };
+    function pickPixel(k) {
+        const ink = Array.from({ length: 10 }, (_, d) => averages[d].flat()[k]), hi = ink.indexOf(Math.max(...ink)), lo = ink.indexOf(Math.min(...ink));
+        drawDigit('grid-corr', correlations.map(v => Math.round(v * 100)), { max: 40, vals: true, pick: pickPixel, cls: (_, n) => n === k ? 'is-pick' : '' });
+        $('px-title').firstChild.textContent = `Average ink in pixel_${k} for each digit (0 to 16)`;
+        $('px-cols').innerHTML = ink.map((v, d) => `<div><span>${v.toFixed(1)}</span><i style="--v:${(v / 16 * 100).toFixed(0)}"></i><b>${d}</b></div>`).join('');
+        setResult('px-result', '', correlations[k].toFixed(2), `pixel_${k}: place ${order.indexOf(k) + 1} of 64`,
+            notes[k] || (ink[hi] - ink[lo] < 1 ? 'Nearly the same for every digit, so it says little.' : `Most ink for ${aDigit(hi)} (${ink[hi].toFixed(1)}), least for ${aDigit(lo)} (${ink[lo].toFixed(1)}). Compare the bars: which digits could it tell apart?`));
+        pressOne($('pixel-pick'), k);
     }
+    onChoice('pixel-pick', v => pickPixel(+v));
 
-    function pickProto(d) {
-        selectedProtos.push(d);
-        if (selectedProtos.length === 2) {
-            document.getElementById('sel-a').value = selectedProtos[0];
-            document.getElementById('sel-b').value = selectedProtos[1];
-            update();
-            selectedProtos = [];
+    /* ── A limit for all pixels ── */
+    // Logistic regression, 20 stratified splits of 80 to 20: [on the kept pixels, on the rejected ones]
+    const recorded = { '0.00': [96, null], '0.05': [94, 78], '0.10': [93, 86], '0.15': [85, 93], '0.20': [69, 95], '0.25': [37, 96], '0.30': [17, 96], '0.35': [17, 96] };
+    let digit = null, cycleTimer = null;
+    function bar(name, count, value) {
+        $(name + '-bar').style.setProperty('--v', (value || 0) + '%');
+        $(name + '-acc').textContent = value === null ? '-' : value + '%';
+        $(name + '-name').textContent = `${name === 'kept' ? 'Kept' : 'Rejected'}: ${count}`;
+    }
+    function updateMask() {
+        const t = +$('threshold').value, key = t.toFixed(2), n = correlations.filter(v => v >= t).length, [kept, rest] = recorded[key];
+        $('thresh-val').textContent = key;
+        bar('kept', n, kept);
+        bar('rest', 64 - n, rest);
+        if (digit) {
+            drawDigit('grid-digit', digit.image, { cls: (_, k) => correlations[k] < t ? 'is-out' : '' });
+            $('digit-label').textContent = `What is left of ${aDigit(digit.label)}`;
         }
-        // Highlight selection
-        document.querySelectorAll('.proto-item').forEach((el, i) => {
-            el.style.borderColor = selectedProtos.includes(i) ? 'var(--accent)' : '';
-        });
+        if (rest === null) setResult('mask-info', '', '', 'All 64 pixels are in use', 'Raise the limit to reject the ones with a low value.');
+        else if (kept >= rest) setResult('mask-info', '', '', `The ${n} kept pixels do better`, `The rejected ones still name ${rest} of 100 digits correctly. They are not noise.`);
+        else setResult('mask-info', 'warn', '', 'The rejected pixels win', `${64 - n} weak clues that differ from each other beat ${n === 1 ? 'the single strongest one' : `the ${n} strongest`}.`);
     }
-
-    function selectFromRank(a, b) {
-        document.getElementById('sel-a').value = a;
-        document.getElementById('sel-b').value = b;
-        update();
+    async function showOnDigit() {
+        const data = await fetchJSON(urlPrefix + '/api/random-digit');
+        digit = data;
+        updateMask();
     }
-
-    function update() {
-        const a = +document.getElementById('sel-a').value;
-        const b = +document.getElementById('sel-b').value;
-        const imgA = averages[a], imgB = averages[b];
-        const diff = diffGrid(imgA, imgB);
-        const sim = similarity(imgA, imgB);
-
-        document.getElementById('label-a').textContent = `Average ${a}`;
-        document.getElementById('label-b').textContent = `Average ${b}`;
-        renderGrid('grid-a', imgA);
-        renderGrid('grid-b', imgB);
-        renderGrid('grid-diff', diff, {colorFn: hotColor, textFn: hotText});
-        updateSimMeter('sim-meter', sim);
-
-        // Reset blend slider
-        document.getElementById('blend-slider').value = 0;
-        updateBlend();
+    async function showDigitClass(d) {
+        const data = await fetchJSON(`${urlPrefix}/api/random-digit/${d}`);
+        digit = data;
+        updateMask();
     }
-
-    function updateBlend() {
-        const t = parseInt(document.getElementById('blend-slider').value) / 100;
-        const a = +document.getElementById('sel-a').value;
-        const b = +document.getElementById('sel-b').value;
-        const imgA = averages[a], imgB = averages[b];
-
-        const blended = [];
-        for (let i = 0; i < 8; i++) {
-            blended.push([]);
-            for (let j = 0; j < 8; j++) {
-                blended[i].push(imgA[i][j] * (1 - t) + imgB[i][j] * t);
-            }
-        }
-
-        document.getElementById('blend-label').textContent =
-            t === 0 ? `100% digit ${a}` :
-            t === 1 ? `100% digit ${b}` :
-            `${Math.round((1-t)*100)}% digit ${a} / ${Math.round(t*100)}% digit ${b}`;
-        renderGrid('grid-blend', blended);
+    function stopCycle() { clearInterval(cycleTimer); cycleTimer = null; $('btn-cycle').textContent = 'Play all ten digits'; }
+    function toggleCycle() {
+        if (cycleTimer) { stopCycle(); return; }
+        let d = 0;
+        $('btn-cycle').textContent = 'Stop';
+        showDigitClass(0);
+        cycleTimer = setInterval(() => { d++; if (d > 9) stopCycle(); else showDigitClass(d); }, 900);
     }
-
-    function randomPair() {
-        let a = Math.floor(Math.random() * 10);
-        let b = Math.floor(Math.random() * 10);
-        while (b === a) b = Math.floor(Math.random() * 10);
-        document.getElementById('sel-a').value = a;
-        document.getElementById('sel-b').value = b;
-        update();
-    }
-
-    update();
+    $('threshold').addEventListener('input', updateMask);
+    pickPixel(52);
+    updateMask();
+    showOnDigit();
 </script>
 {% endblock %}

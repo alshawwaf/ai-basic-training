@@ -46,14 +46,23 @@ for i in range(10):
         pair_similarities.append({"a": i, "b": j, "sim": round(1 - diff, 3)})
 pair_similarities.sort(key=lambda x: x["sim"], reverse=True)
 
-top_pixels = []
-for rank, px in enumerate(np.argsort(corr_flat)[::-1][:10]):
-    row, col = divmod(int(px), 8)
-    top_pixels.append({
-        "rank": rank + 1, "pixel": int(px),
-        "row": row, "col": col,
-        "corr": round(float(corr_flat[px]), 3),
-    })
+# ── One rule on one pixel (step 0): how many 3s and 9s hold 0, 1, ... 16 there ──
+
+RULE_PIXEL = 36  # row 4, column 4
+rule_demo = {
+    "pixel": RULE_PIXEL,
+    "three": np.bincount(X_all[y_all == 3][:, RULE_PIXEL].astype(int), minlength=17).tolist(),
+    "nine": np.bincount(X_all[y_all == 9][:, RULE_PIXEL].astype(int), minlength=17).tolist(),
+    "avg3": averages[3],
+    "avg9": averages[9],
+}
+
+# ── A small trained model that answers in the browser (steps 1 and 8) ────────
+# Trained on 1,437 images; it names 345 of the other 360 correctly.
+
+_X_tr, _X_te, _y_tr, _y_te = train_test_split(X_all, y_all, test_size=0.2, random_state=42, stratify=y_all)
+_digit_model = LogisticRegression(max_iter=3000).fit(_X_tr, _y_tr)
+digit_model = {"w": _digit_model.coef_.round(3).tolist(), "b": _digit_model.intercept_.round(3).tolist()}
 
 # ── Accuracy trap cache ─────────────────────────────────────────────────────
 
@@ -109,121 +118,127 @@ for pct in range(0, 100, 5):
 # ── Step metadata ───────────────────────────────────────────────────────────
 
 STEPS = [
-    {"id": 0, "title": "What is Machine Learning?", "sub": "Data, features, and labels — the ML vocabulary", "icon": "first-look"},  # mag glass over a 3x3 sample
-    {"id": 1, "title": "Pixels Are Numbers",  "sub": "Draw a digit, see what the model sees", "icon": "draw-digit"},     # pixel-art "1" inside a grid
-    {"id": 2, "title": "Spot the Difference", "sub": "Models see differences, not images", "icon": "spot-difference"},   # two grids with ≠ between
-    {"id": 3, "title": "Dataset Shape",       "sub": "1,797 samples x 64 features",        "icon": "dataset-shape"},     # rows×cols table outline
-    {"id": 4, "title": "Useless Pixels",      "sub": "Zero-variance features",             "icon": "useless-pixels"},    # lit center, X-marked edges
-    {"id": 5, "title": "Class Balance",       "sub": "Not all classes are equal",          "icon": "class-balance"},     # uneven bar chart
-    {"id": 6, "title": "Accuracy Trap",       "sub": "When 99% accuracy is a lie",         "icon": "accuracy-trap"},     # warning triangle with "99%"
-    {"id": 7, "title": "Average Digits",      "sub": "Prototype confusion",                "icon": "average-digits"},    # two overlapping circles
-    {"id": 8, "title": "Pixel Importance",    "sub": "Which features matter?",             "icon": "pixel-importance"},  # bullseye + crosshair
-    {"id": 9, "title": "Model's Eye View",    "sub": "Just numbers in a row",              "icon": "model-eye-view"},    # rows of monospace numbers
+    {"id": 0, "title": "What is Machine Learning?", "sub": "Rules that a program finds in examples", "icon": "first-look"},  # mag glass over a 3x3 sample
+    {"id": 1, "title": "Pixels Are Numbers",  "sub": "Draw a digit and see what the model receives", "icon": "draw-digit"},  # pixel-art "1" inside a grid
+    {"id": 2, "title": "Spot the Difference", "sub": "Which digits will a model mix up?",  "icon": "spot-difference"},   # two grids with ≠ between
+    {"id": 3, "title": "Dataset Shape",       "sub": "1,797 rows, 64 features, one label", "icon": "dataset-shape"},     # rows×cols table outline
+    {"id": 4, "title": "Useless Pixels",      "sub": "What a column says when it never changes", "icon": "useless-pixels"},    # lit center, X-marked edges
+    {"id": 5, "title": "Class Balance",       "sub": "Few examples of the thing you look for", "icon": "class-balance"},     # uneven bar chart
+    {"id": 6, "title": "Accuracy Trap",       "sub": "99% correct, and nothing found",     "icon": "accuracy-trap"},     # warning triangle with "99%"
+    {"id": 7, "title": "Pixel Importance",    "sub": "Where to look first, and what a ranking misses", "icon": "pixel-importance"},  # bullseye + crosshair
+    {"id": 8, "title": "Model's Eye View",    "sub": "You against the model, numbers only", "icon": "model-eye-view"},    # rows of monospace numbers
 ]
 
 # ── Quiz ────────────────────────────────────────────────────────────────────
-# Five multiple-choice questions covering the lesson's key takeaways. Rendered
+# Six multiple-choice questions, one for each main idea of the lesson. Rendered
 # by portal/templates/quiz.html via the /quiz route below.
 
 QUIZ = [
     {
-        "q": "What does a machine learning model actually 'see' when it looks at an 8&times;8 digit image?",
+        "q": "You let a program find the best limit for telling a 3 from a 9. What did it need besides the images?",
         "options": [
-            "A picture file (like a PNG)",
-            "A flat array of 64 numbers, one per pixel",
-            "The original handwriting strokes",
-            "A 28&times;28 grayscale grid",
+            "A person who describes the shape of each digit",
+            "The right answer for every image it learned from",
+            "A rule to start from",
+            "A faster computer than yours",
         ],
         "answer": 1,
-        "explanation": "The model never sees an image &mdash; it sees a <strong>flat array of 64 numbers</strong> (the pixel intensities). The 8&times;8 grid is just for humans. This is why <em>feature engineering</em> matters: presenting data so the patterns are easy for the algorithm to find.",
+        "explanation": "It tried each limit and compared the results with the <strong>labels</strong>, the known answers. That is the whole exchange in this kind of machine learning: you provide examples with answers, the program finds the rule. If the labels are wrong, the rule will be wrong too.",
     },
     {
-        "q": "Your malware detector reports <strong>99% accuracy</strong> on a dataset where 1% of files are malicious. Why is this almost certainly worthless?",
+        "q": "What does the model receive when it reads one of the 8 by 8 digit images?",
         "options": [
-            "Because 99% is mathematically impossible",
-            "A model that always predicts 'benign' would also score 99% &mdash; and catch zero malware",
-            "Because accuracy can never be that high in security",
-            "Because the model overfits at exactly 99%",
+            "A small picture file, such as a PNG",
+            "The strokes in the order they were written",
+            "A grid that it scans for lines and curves",
+            "One row of 64 numbers, always in the same order",
         ],
-        "answer": 1,
-        "explanation": "This is the <strong>accuracy trap</strong>. With 1% positives, predicting 'benign' for everything yields 99% accuracy and 0% recall. Always check <em>recall</em> when classes are imbalanced &mdash; what fraction of real threats did you actually catch?",
+        "answer": 3,
+        "explanation": "The image becomes <strong>one flat row of 64 numbers</strong>. The model does not know which pixels are neighbours, but it relies on each place keeping its meaning. Move the digit by one square and most numbers land in the wrong column: correct answers fell from 96% to 43%.",
     },
     {
-        "q": "In the digits dataset, the pixels on the <strong>left edge</strong> are almost always zero. What does this tell you about them as features?",
+        "q": "In a log table, the field <code>new_country</code> is true for 1 login in 1,000, so its standard deviation is close to 0. What do you do with it?",
         "options": [
-            "They are the most important features",
-            "They have near-zero variance and carry almost no signal &mdash; they could be dropped",
-            "They prevent overfitting",
-            "They are required for image reconstruction",
+            "Ask what it says on the rare day it is true, and test the model with and without it",
+            "Drop it, because it hardly ever changes",
+            "Drop it, because yes/no fields cannot be used",
+            "Multiply it by 1,000 so that it varies more",
         ],
-        "answer": 1,
-        "explanation": "A feature with <strong>zero variance</strong> never changes between samples, so it cannot help the model tell classes apart. Three pixels here never change at all, and the rest of the left edge almost never does. Dropping them is a basic form of <em>feature selection</em>: fewer features, faster training, the same accuracy.",
+        "answer": 0,
+        "explanation": "A column that <strong>never</strong> changes can go at no cost, like the three empty pixels. A column that <strong>rarely</strong> changes may hold the best clue of all. Standard deviation tells you how much a field moves, not whether it moves for a good reason.",
     },
     {
-        "q": "When you average all the '1' digits and all the '8' digits and compare the two prototypes pixel by pixel, the difference is one of the smallest of all pairs. What does this predict about the model?",
+        "q": "Your malware detector reports <strong>99% accuracy</strong> on data in which 1% of the files are malicious. What does that tell you?",
         "options": [
-            "The model will perfectly distinguish 1s from 8s",
-            "1s and 8s are likely to be confused more often than most other pairs",
-            "The model will refuse to predict either class",
-            "Accuracy will be exactly 50% for those two classes",
+            "It finds 99% of the malware",
+            "One alarm in 100 is false",
+            "Nothing yet: a detector that always says 'benign' scores 99% as well",
+            "The model has seen too much malware in training",
         ],
-        "answer": 1,
-        "explanation": "When prototypes <strong>overlap</strong>, few pixels separate the two classes. Over 20 train/test splits a logistic regression confused 1 and 8 more often than any other pair: 39 of 267 mistakes. It is a tendency, not a rule: 5 and 9 came second, although their prototypes are less alike.",
+        "answer": 2,
+        "explanation": "This is the <strong>accuracy trap</strong>. With 1% malware, 'benign' for everything is 99% correct and finds nothing. Ask for <em>recall</em> (how much of the malware was caught) and <em>precision</em> (how many alarms were real).",
     },
     {
-        "q": "You want a first idea of which features matter for predicting the digit class. Which technique gives you a hint fastest?",
+        "q": "The average 1 and the average 8 differ in only a few pixels. What do you expect from a model?",
         "options": [
-            "Train a giant neural network and hope",
-            "Compute the correlation between each pixel and the target label",
-            "Manually inspect every single sample",
-            "Drop all the features and see what happens",
+            "It refuses to answer for these two digits",
+            "It tends to mix up 1 and 8 more often than most other pairs",
+            "It gets exactly half of the 1s and 8s wrong",
+            "It confuses them less, because it looks more closely",
         ],
         "answer": 1,
-        "explanation": "<strong>Feature&ndash;target correlation</strong> is a quick, model-free way to rank features. A high value means the pixel rises or falls with the label. A low value is <em>not</em> proof of noise, because correlation only finds straight-line links: <code>pixel_43</code> has a correlation of 0.01, yet it is bright for a 4 and dark for a 9. Use it as a first filter for log fields too, not as a verdict.",
+        "explanation": "Few differing pixels mean few clues. In 20 rounds of training this pair led the list with 39 of 267 mistakes. It is a tendency, not a law: 5 and 9 came second, although their averages are less alike.",
+    },
+    {
+        "q": "<code>pixel_43</code> has a correlation of 0.01 with the digit. Why can it still be useful?",
+        "options": [
+            "A correlation near 0 is the best possible value",
+            "It is the brightest pixel in every image",
+            "It cannot, a value near 0 proves that it is noise",
+            "It is nearly full for a 4 and nearly empty for a 9, and correlation only sees steady rises or falls",
+        ],
+        "answer": 3,
+        "explanation": "Correlation looks for a <strong>straight line</strong> from 0 to 9. The ink in this pixel goes up and down, so the value is near 0, yet it separates a 4 from a 9 very well. Use correlation to decide where to look first, and a test with and without the field to decide what stays.",
     },
 ]
 
 
 CHALLENGES = {
     0: {
-        "q": "In the Explore tab, hit 'New digit' 10 times. Do you ever get one that's hard to recognize even as a human?",
-        "a": "Some 8x8 images are genuinely ambiguous — even you can't tell if it's a 1 or a 7. If a human struggles, a model will too. This is called <strong>irreducible error</strong> — the noise floor no algorithm can beat.",
+        "q": "In Explore, the program found the best limit for telling a 3 from a 9. Which part of that game was the algorithm, and which part was the model? What would you have to do to separate a 4 from a 7 instead?",
+        "a": "The <strong>algorithm</strong> is the method: try all 17 limits, compare each result with the known answers, keep the best. The <strong>model</strong> is what stays behind, here a single number. For 4 and 7 you change neither the idea nor the program. You give it other examples with their labels, and it finds another number.",
     },
     1: {
-        "q": "In the Explore tab, edit the grid to draw a 3. Then change just ONE pixel. Does it still look like a 3?",
-        "a": "A single pixel change barely matters — the model looks at the whole pattern. This is why ML is robust to small noise but vulnerable to <strong>adversarial examples</strong> that change many pixels in a coordinated way.",
+        "q": "In Explore, copy the real digit and change one pixel. Then push the digit one square to the right. Which of the two changes hurts the model more, and why?",
+        "a": "One changed pixel hardly matters, because the model adds up 64 small contributions. The move changes most of the 64 numbers at once: every value now stands in a column that means something else. In our tests one random pixel changed fewer than 2 answers in 100. The move cut correct answers from 96% to 43%.",
     },
     2: {
-        "q": "In the Explore tab, find the digit pair with the highest similarity. Now find the pair with the lowest. Why?",
-        "a": "The highest pair is <strong>3 and 9</strong> (90%): they share the top curve and the right side. The lowest is <strong>3 and 4</strong> (75%): a 3 leaves the left side empty, where a 4 has its first stroke. Pairs with a high similarity tend to be the ones a model mixes up in its <strong>confusion matrix</strong>.",
+        "q": "In Explore, find the pair with the highest similarity and the pair with the lowest. What do the pictures of the averages show you about the reason?",
+        "a": "The highest is <strong>3 and 9</strong> with 90%: both have the curve at the top and the stroke down the right side. The lowest is <strong>3 and 4</strong> with 75%: the 4 puts its first stroke on the left, where a 3 stays empty. The closer two averages are, the fewer pixels are left to tell them apart.",
     },
     3: {
-        "q": "In the Explore tab, try entering index 1797. What happens? Why?",
-        "a": "You get <code>Index must be 0–1796</code>. There are 1,797 samples, and Python counts from 0, so the last one has index 1796. Counting from 0 is behind many small mistakes in data code.",
+        "q": "In Explore, type 1797 as the row number and press Enter. What happens, and why, although the dataset has 1,797 images?",
+        "a": "You get an error. Counting starts at 0, so the first image is row 0 and the last one is row 1796. The same habit applies to the columns: 64 features are <code>pixel_0</code> to <code>pixel_63</code>. Mistakes by one are common when people cut a table into parts.",
     },
     4: {
-        "q": "In the Explore tab, drag the variance slider to max. How many pixels survive? Could a model still work with just those?",
-        "a": "At 6.0 only <strong>11 of 64 pixels</strong> remain. A logistic regression on those 11 still gets about 86% right, against about 96% on all 64. At 3.0 it keeps 44 pixels and loses less than one point. This is <strong>feature selection</strong>: you can drop the quietest features for free, and after that you pay with accuracy.",
+        "q": "In Explore, move the limit from 0 to 3, then to 6. How many pixels are left each time, and what does it cost? Where would you stop?",
+        "a": "At 3.0 there are 44 pixels left and the model loses almost nothing. At 6.0 only 11 are left, and correct answers fall from 96% to 85%. A sensible stop is just before the curve bends, around 3. This is <strong>feature selection</strong>: the quietest columns go for free, after that you pay.",
     },
     5: {
-        "q": "In the Explore tab, remove 95% of digit 5. What accuracy would a detector for digit 5 get if it always answered 'not a 5'?",
-        "a": "With 9 samples of digit 5 and 1,615 of everything else, a detector that <strong>never says 5</strong> gets 99.4% accuracy and finds none of them. This sets up the accuracy trap in the next step.",
+        "q": "In Explore, choose the digit 5 and remove 95% of it. How many 5s are left for the test, and what could you honestly say about a detector tested with them?",
+        "a": "Nine 5s are left, about three of them for the test. The detector can find none, one, two or all three, so its result can only be 0%, 33%, 67% or 100%. One lucky hit moves it by a third. The honest answer is: we do not know yet, we need more examples. Meanwhile a detector that never says 5 is right for 99.4% of all images.",
     },
     6: {
-        "q": "In the Explore tab, keep digit 8 selected. At what removal % does recall drop below 50% while accuracy stays above 90%?",
-        "a": "At <strong>85% removal</strong> recall is 38% while accuracy is 98%. At 95% recall is 0% and accuracy is 99%. Accuracy even rises, because the majority class dominates. <strong>Recall collapses</strong> because the model stops finding the rare class. Other digits are easier to recognise: digit 0 keeps its recall even at 95%, so always measure. A malware detector with 99% accuracy but 10% recall misses 9 out of 10 threats.",
+        "q": "In Explore, stay with the digit 8. At which share removed does recall first fall below 50%, and what does accuracy do at that point? Then try the digit 0.",
+        "a": "At <strong>85%</strong> removed, recall is 38% (3 of 8 found) while accuracy has risen to 98%. At 95% it finds none and scores 99.4%. The rarer the 8, the less it costs the model to ignore it. The digit 0 keeps its recall even at 95%, because its shape is so different. So the size of the damage has to be measured each time.",
     },
     7: {
-        "q": "In the Explore tab, click 'Rank all pairs.' Which pair is most similar? Go back to Step 3 (Spot the Difference) — do the results agree?",
-        "a": "<strong>3 and 9</strong> are first with 90%, just ahead of 1 and 8 with 89%. Both steps compare the same average images, so they agree. When prototypes overlap, few pixels separate the two classes, and the <strong>decision boundary</strong> between them is error-prone.",
+        "q": "In Explore, set the limit to 0.20 and play all ten digits. Can you still read them? And why does the model on the rejected pixels do so well?",
+        "a": "Only 8 pixels are left, too few for you, and the model on them gets 69% right. The 56 rejected pixels reach 95%. Each of them is a weak clue, but they are clues about different things, and together they cover the whole digit. A ranking of single features cannot show that. Only a test with and without them can.",
     },
     8: {
-        "q": "In the Explore tab, set the correlation threshold to 0.20 and click 'Show on digit' several times. Can you still recognize the digits?",
-        "a": "Hardly ever. Only 8 pixels are left, and a logistic regression on those 8 gets about 69% right, against about 96% on all 64. The 47 pixels <em>below</em> 0.15 alone still give about 93%. So correlation is a <strong>quick hint</strong> for feature selection. A low value does not prove that a column is noise.",
-    },
-    9: {
-        "q": "In the Explore tab, try to get 5/5 in the guessing game. If you can't, what would make it easier?",
-        "a": "Raw numbers are nearly impossible for humans but trivial for algorithms. The 8x8 grid helps you, but the model never sees it. This is why <strong>feature engineering</strong> matters: presenting data in a form that makes patterns easier to find.",
+        "q": "In Explore, roll random numbers a few times. The model always names a digit, often with great confidence. What does that confidence measure, and what would you add around the model in a real product?",
+        "a": "It compares the ten digits <em>with each other</em>: which one fits best. It says nothing about whether the input is a digit at all. So a product needs a check in front: are all values in the possible range, does the row look like the training data? For a detection model that means catching broken log lines before they are scored.",
     },
 }
 
@@ -233,42 +248,35 @@ CHALLENGES = {
 _base = "curriculum/stage1_classic_ml/01_what_is_ml"
 _ex = f"{_base}/2_coding_exercises"
 
-# NOTE on the mapping below:
-# The five hands-on labs (1_loading_data … 5_what_model_sees) are reused
-# across the ten explore steps. Each MATERIALS entry uses a label that
-# tells the truth about the lab the learner is about to open, so the
-# drawer header always matches the content. Lectures whose underlying
-# .md file covers more than one explore-step topic are titled to reflect
-# both topics (e.g. Step 5 + Step 6 share the same Class Balance & the
-# Accuracy Trap lab).
+# Every step has its own lecture and lab. There are five solution scripts:
+# solution_what_model_sees.py is built over three steps (Pixels Are Numbers,
+# Pixel Importance, Model's Eye View) and solution_class_balance.py over two
+# (Class Balance, Accuracy Trap).
 MATERIALS = {
-    0: [("lecture", "What is Machine Learning?", f"{_base}/README.md")],
-    1: [("lecture", "What the Model Actually Sees", f"{_ex}/5_what_model_sees/lecture.md"),
-        ("lab", "Lab — What the Model Actually Sees", f"{_ex}/5_what_model_sees/handson.md"),
+    0: [("lecture", "What is Machine Learning?", f"{_ex}/0_what_is_ml/lecture.md")],
+    1: [("lecture", "Pixels Are Numbers", f"{_ex}/5_what_model_sees/lecture.md"),
+        ("lab", "Lab: Pixels Are Numbers", f"{_ex}/5_what_model_sees/handson.md"),
         ("solution", "Solution", f"{_ex}/5_what_model_sees/solution_what_model_sees.py")],
-    2: [("lecture", "Visualising Your Data", f"{_ex}/4_visualise/lecture.md"),
-        ("lab", "Lab — Visualising Your Data", f"{_ex}/4_visualise/handson.md"),
+    2: [("lecture", "Spot the Difference", f"{_ex}/4_visualise/lecture.md"),
+        ("lab", "Lab: Spot the Difference", f"{_ex}/4_visualise/handson.md"),
         ("solution", "Solution", f"{_ex}/4_visualise/solution_visualise.py")],
-    3: [("lecture", "Loading a Dataset", f"{_ex}/1_loading_data/lecture.md"),
-        ("lab", "Lab — Loading a Dataset", f"{_ex}/1_loading_data/handson.md"),
+    3: [("lecture", "Dataset Shape", f"{_ex}/1_loading_data/lecture.md"),
+        ("lab", "Lab: Dataset Shape", f"{_ex}/1_loading_data/handson.md"),
         ("solution", "Solution", f"{_ex}/1_loading_data/solution_loading_data.py")],
-    4: [("lecture", "Shape, Statistics, and Missing Values", f"{_ex}/2_statistics/lecture.md"),
-        ("lab", "Lab — Shape, Statistics, and Missing Values", f"{_ex}/2_statistics/handson.md"),
+    4: [("lecture", "Useless Pixels", f"{_ex}/2_statistics/lecture.md"),
+        ("lab", "Lab: Useless Pixels", f"{_ex}/2_statistics/handson.md"),
         ("solution", "Solution", f"{_ex}/2_statistics/solution_statistics.py")],
-    5: [("lecture", "Class Balance & the Accuracy Trap", f"{_ex}/3_class_balance/lecture.md"),
-        ("lab", "Lab — Class Balance & the Accuracy Trap", f"{_ex}/3_class_balance/handson.md"),
+    5: [("lecture", "Class Balance", f"{_ex}/3_class_balance/lecture.md"),
+        ("lab", "Lab: Class Balance", f"{_ex}/3_class_balance/handson.md"),
         ("solution", "Solution", f"{_ex}/3_class_balance/solution_class_balance.py")],
-    6: [("lecture", "Class Balance & the Accuracy Trap", f"{_ex}/3_class_balance/lecture.md"),
-        ("lab", "Lab — Class Balance & the Accuracy Trap", f"{_ex}/3_class_balance/handson.md"),
+    6: [("lecture", "Accuracy Trap", f"{_ex}/6_accuracy_trap/lecture.md"),
+        ("lab", "Lab: Accuracy Trap", f"{_ex}/6_accuracy_trap/handson.md"),
         ("solution", "Solution", f"{_ex}/3_class_balance/solution_class_balance.py")],
-    7: [("lecture", "Visualising Your Data", f"{_ex}/4_visualise/lecture.md"),
-        ("lab", "Lab — Visualising Your Data", f"{_ex}/4_visualise/handson.md"),
-        ("solution", "Solution", f"{_ex}/4_visualise/solution_visualise.py")],
-    8: [("lecture", "What the Model Actually Sees", f"{_ex}/5_what_model_sees/lecture.md"),
-        ("lab", "Lab — What the Model Actually Sees", f"{_ex}/5_what_model_sees/handson.md"),
+    7: [("lecture", "Pixel Importance", f"{_ex}/7_pixel_importance/lecture.md"),
+        ("lab", "Lab: Pixel Importance", f"{_ex}/7_pixel_importance/handson.md"),
         ("solution", "Solution", f"{_ex}/5_what_model_sees/solution_what_model_sees.py")],
-    9: [("lecture", "What the Model Actually Sees", f"{_ex}/5_what_model_sees/lecture.md"),
-        ("lab", "Lab — What the Model Actually Sees", f"{_ex}/5_what_model_sees/handson.md"),
+    8: [("lecture", "Model's Eye View", f"{_ex}/8_model_eye_view/lecture.md"),
+        ("lab", "Lab: Model's Eye View", f"{_ex}/8_model_eye_view/handson.md"),
         ("solution", "Solution", f"{_ex}/5_what_model_sees/solution_what_model_sees.py")],
 }
 
@@ -326,10 +334,12 @@ def step(n):
         ctx["image"] = digits.images[idx].tolist()
         ctx["label"] = int(digits.target[idx])
         ctx["flat"] = digits.data[idx].astype(int).tolist()
+        ctx["rule"] = rule_demo
 
     elif n == 1:
         sample_7 = digits.images[digits.target == 7][0].astype(int).tolist()
         ctx["real_digit"] = sample_7
+        ctx["model"] = digit_model
 
     elif n == 2:
         ctx["averages"] = averages
@@ -346,14 +356,11 @@ def step(n):
         ctx["class_counts"] = class_counts
 
     elif n == 7:
+        ctx["correlations"] = correlations
         ctx["averages"] = averages
-        ctx["pairs"] = pair_similarities
 
     elif n == 8:
-        ctx["correlations"] = correlations
-        ctx["top_pixels"] = top_pixels
-
-    elif n == 9:
+        ctx["model"] = digit_model
         idx = np.random.randint(len(digits.images))
         ctx["flat"] = digits.data[idx].astype(int).tolist()
         ctx["image"] = digits.images[idx].tolist()

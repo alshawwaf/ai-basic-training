@@ -1,32 +1,180 @@
 {% extends "lesson_base.html" %}
 {% block content %}
-<div class="card">
-    <h3>Identify the Concern, Lead with the Product</h3>
-    <table class="info-table">
-        <thead><tr><th>Customer Concern</th><th>CP Product</th><th>Your Opening</th></tr></thead>
-        <tbody>
-            <tr><td>"Employees using AI with no visibility"</td><td><strong>Workforce AI Security</strong></td><td>"Let me show you what you see when visibility is on: which AI tools, with which accounts, and what data."</td></tr>
-            <tr><td>"Building AI apps, need to secure them"</td><td><strong>AI Guardrails</strong></td><td>"OWASP lists prompt injection first among the risks for LLM applications. The attack comes in through the input. Let me show you."</td></tr>
-            <tr><td>"Deploying AI agents for SOC automation"</td><td><strong>AI Agent Security</strong></td><td>"Every tool an agent accesses is a potential blast radius. Let me show you how we find your agents, rate their risk and limit the tools they may call."</td></tr>
-        </tbody>
-    </table>
+<style>
+.lk .btn:disabled { opacity: 0.38; cursor: default; box-shadow: none; }
+.lk > .lk-seg { justify-self: start; }
+.fc-ask { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 24px; justify-content: space-between; min-height: 66px; }
+.fc-ask blockquote { flex: 1 1 380px; margin: 0; padding: 0; border: 0; background: none; font: 650 25px/1.28 var(--font-display); letter-spacing: -0.02em; color: var(--text); text-wrap: balance; }
+.fc-ask .lk-label { display: block; margin-bottom: 6px; }
+.fc-map { display: grid; grid-template-columns: 3fr 1fr; gap: 14px 26px; }
+.fc-group { display: grid; gap: 9px; align-content: start; min-width: 0; }
+.fc-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+.fc-group:last-child { position: relative; }
+.fc-group:last-child .fc-row { grid-template-columns: minmax(0, 1fr); }
+.fc-group:last-child::before { content: ''; position: absolute; left: -13px; top: 0; bottom: 0; border-left: 1.5px dashed var(--border-strong); }
+.fc-place { display: grid; gap: 4px; align-content: start; width: 100%; padding: 11px 16px 13px; border: 1px solid var(--border-strong); border-radius: 16px; background: var(--panel); color: var(--text-dim); font: 500 14px/1.4 var(--font-ui); text-align: left; cursor: pointer; transition: border-color 0.2s, background 0.2s, transform 0.2s var(--ease); }
+.fc-place:hover:not(:disabled) { border-color: var(--stage-accent); background: var(--card-hover); transform: translateY(-2px); }
+.fc-place:focus-visible { outline: 2px solid var(--stage-accent); outline-offset: 2px; }
+.fc-place:disabled { cursor: default; }
+.fc-place svg { display: block; width: 100%; height: 78px; margin-bottom: 4px; color: var(--text-faint); transition: color 0.2s; }
+.fc-place svg .hot { color: var(--stage-accent); }
+.fc-place b { font: 650 16.5px/1.25 var(--font-display); letter-spacing: -0.015em; color: var(--text); }
+.fc-place.is-right { border-color: var(--good); background: color-mix(in srgb, var(--good) 12%, transparent); }
+.fc-place.is-wrong { border-color: var(--bad); background: color-mix(in srgb, var(--bad) 10%, transparent); }
+.fc-place.is-right svg { color: var(--text-dim); }
+.pt-bar { display: flex; gap: 6px; }
+.pt-bar button { position: relative; flex: var(--w) 1 0; min-width: 0; overflow: hidden; padding: 12px 14px 14px; border: 1px solid var(--border-strong); border-radius: 12px; background: var(--panel); color: var(--text-dim); font: 500 13px/1.35 var(--font-ui); text-align: left; cursor: pointer; }
+.pt-bar button b { display: block; font: 650 15.5px/1.25 var(--font-display); color: var(--text); }
+.pt-bar button::after { content: ''; position: absolute; left: 0; bottom: 0; height: 4px; width: var(--v, 0%); background: var(--stage-accent); }
+.pt-bar button[aria-pressed="true"] { border-color: var(--stage-accent); background: color-mix(in srgb, var(--stage-accent) 12%, transparent); }
+.pt-bar button:focus-visible { outline: 2px solid var(--stage-accent); outline-offset: 2px; }
+.pt-top { display: flex; align-items: center; gap: 18px; }
+.pt-top output { font: 700 34px/1 var(--font-display); letter-spacing: -0.03em; font-variant-numeric: tabular-nums; color: var(--text); }
+@media (max-width: 900px) {
+    .fc-map { grid-template-columns: minmax(0, 1fr); gap: 20px; }
+    .fc-group:last-child::before { display: none; }
+}
+@media (max-width: 700px) {
+    .fc-row, .fc-group:last-child .fc-row { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+    .fc-place { grid-template-columns: 104px minmax(0, 1fr); gap: 0 14px; padding: 10px 14px; align-items: center; }
+    .fc-place svg { grid-row: 1 / span 2; height: 58px; margin: 0; }
+    .fc-place b { align-self: end; } .fc-place span { align-self: start; }
+    .fc-ask blockquote { flex-basis: 100%; font-size: 21px; }
+    .pt-bar { flex-direction: column; }
+    .pt-bar button { flex: none; }
+}
+</style>
+
+<div class="card lk">
+    <h3>Where does the worry come from?</h3>
+    <p>Eight customers, one sentence each. Click the place it comes from: it tells you the product to lead with.</p>
+    <div class="fc-ask">
+        <blockquote id="fcQ" aria-live="polite"></blockquote>
+        <button class="btn btn-primary" type="button" id="fcNext" disabled>Next customer</button>
+    </div>
+    <div class="fc-map" id="fcMap">
+        <div class="fc-group">
+            <span class="lk-label">Three AI Security products</span>
+            <div class="fc-row">
+                <button type="button" class="fc-place" data-p="0">
+                    <svg viewBox="0 0 170 92" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="22" cy="34" r="9"/><path d="M6 66c1-13 7-18 16-18s15 5 16 18"/><circle cx="48" cy="38" r="7"/><path d="M44 53c9-1 15 4 16 13"/><path d="M98 10v72" stroke-dasharray="4 6"/><g class="hot" stroke="currentColor"><path d="M70 46h42"/><path d="M106 40l7 6-7 6"/></g><path d="M122 26h34a6 6 0 0 1 6 6v20a6 6 0 0 1-6 6h-20l-10 9v-9h-4a6 6 0 0 1-6-6V32a6 6 0 0 1 6-6z"/><path d="M127 38h24M127 47h15"/></svg>
+                    <b>Employees</b><span>use AI tools of others</span></button>
+                <button type="button" class="fc-place" data-p="1">
+                    <svg viewBox="0 0 170 92" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="16" width="62" height="60" rx="6"/><path d="M8 29h62"/><rect x="17" y="55" width="44" height="12" rx="4"/><path d="M17 38h30M17 46h20"/><g class="hot" stroke="currentColor"><path d="M78 40h34M106 34l7 6-7 6"/><path d="M112 58H78M84 52l-7 6 7 6"/></g><rect x="124" y="28" width="36" height="36" rx="6"/><rect x="135" y="39" width="14" height="14" rx="2"/><path d="M133 28v-7M142 28v-7M151 28v-7M133 71v-7M142 71v-7M151 71v-7"/></svg>
+                    <b>Their AI app</b><span>answers whoever types</span></button>
+                <button type="button" class="fc-place" data-p="2">
+                    <svg viewBox="0 0 170 92" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="14" y="30" width="44" height="34" rx="9"/><path d="M36 30V18"/><circle cx="36" cy="15" r="3"/><path d="M27 44v5M45 44v5"/><g class="hot" stroke="currentColor"><path d="M62 42C84 38 88 20 112 18"/><path d="M62 47h50"/><path d="M62 52c22 4 26 22 50 24"/></g><rect x="118" y="8" width="42" height="20" rx="5"/><rect x="118" y="37" width="42" height="20" rx="5"/><rect x="118" y="66" width="42" height="20" rx="5"/><path d="M126 18h16M126 47h22M126 76h12"/></svg>
+                    <b>Their agents</b><span>call tools on their own</span></button>
+            </div>
+        </div>
+        <div class="fc-group">
+            <span class="lk-label">An infrastructure product</span>
+            <div class="fc-row">
+                <button type="button" class="fc-place" data-p="3">
+                    <svg viewBox="0 0 170 92" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="10" y="12" width="52" height="68" rx="6"/><rect x="108" y="12" width="52" height="68" rx="6"/><path d="M20 24h32M20 34h32M20 44h32M118 24h32M118 34h32M118 44h32"/><g class="hot" stroke="currentColor"><rect x="46" y="56" width="22" height="14" rx="3"/><rect x="102" y="56" width="22" height="14" rx="3"/><path d="M74 63h22M91 58l6 5-6 5"/></g></svg>
+                    <b>Their GPU servers</b><span>run models for many</span></button>
+            </div>
+        </div>
+    </div>
+    <div class="lk-result" id="fcOut" role="status" style="--room:116px" data-empty="Click a place to see the product and your opening sentence."></div>
 </div>
 
-<div class="card">
-    <h3>The Unified Pitch (2 Minutes)</h3>
-    <ol>
-        <li><strong>The Landscape (20s)</strong> &mdash; "AI adoption is accelerating in three areas: employees using AI tools, orgs building AI apps, and agents automating operations."</li>
-        <li><strong>The Risk (30s)</strong> &mdash; "Employees paste sensitive data into AI tools. LLM apps are vulnerable to prompt injection. Agents call APIs without human approval for every action."</li>
-        <li><strong>The Solution (30s)</strong> &mdash; "Check Point AI Security covers all three. Workforce gives visibility and governance. Guardrails protect apps. Agent Security finds your agents, rates their risk and uses the same guardrails while they run."</li>
-        <li><strong>The Differentiator (20s)</strong> &mdash; "Our guardrails work with any model, in our cloud or in your data centre. And we can explain how this detection works, so test us side by side with anyone."</li>
-        <li><strong>The Proof (20s)</strong> &mdash; "Let me show you. I have a working demo."</li>
-    </ol>
+<div class="card lk">
+    <h3>Rehearse the two-minute pitch</h3>
+    <p>For the customer who asks about everything. Start the clock and speak aloud, or click a part to read its line.</p>
+    <div class="pt-top"><button class="btn btn-primary" type="button" id="ptGo">Start the clock</button><output id="ptClock">0:00</output></div>
+    <div class="pt-bar" id="ptBar" role="group" aria-label="The five parts of the pitch"></div>
+    <div class="lk-result" id="ptOut" role="status" style="--room:136px"></div>
 </div>
 {% endblock %}
 
 {% block security %}
-<div class="security-callout">
-    <strong>Key insight:</strong> Lead with the customer's concern, not the product name.
-    Identify which of the three AI security challenges they face, then map to the right product.
-</div>
+<div class="lk-note lk-sec"><i></i><b>Security angle</b><p>Not sure which place it is? Ask for evidence: "Where would you see it in a log today?" The silence shows you where to start.</p></div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+    const $ = id => document.getElementById(id);
+    const PLACE = [
+        { name: 'Workforce AI Security', say: '"Let me show you which AI tools are in use, with which accounts, and what data goes in."' },
+        { name: 'AI Guardrails', say: '"Prompt injection comes in through the input. Give me five minutes and I will show you one."' },
+        { name: 'AI Agent Security', say: '"Every tool an agent may call adds to the damage it can do. We find your agents and rate their risk."' },
+        { name: 'AI Factory Firewall', say: '"Which control sees traffic from one server to the next? Ours runs on the network card."' }
+    ];
+    // p: the place, w: why this sentence belongs there
+    const SAID = [
+        { q: 'Half my staff use ChatGPT. I have no idea what they paste.', p: 0, w: 'People, and a tool of another company.' },
+        { q: 'Our support chatbot goes live in March. Security has not signed.', p: 1, w: 'Strangers will type into an app the customer built.' },
+        { q: 'We rent out GPU servers. One tenant must never reach the next.', p: 3, w: 'The worry is traffic between servers, not a prompt.' },
+        { q: 'The new assistant closes tickets and changes firewall rules by itself.', p: 2, w: 'It acts. The risk is what it may change.' },
+        { q: 'Developers want Cursor and Copilot. Legal says no.', p: 0, w: 'Coding assistants are AI tools that employees use, with company code going in.' },
+        { q: 'If one GPU server opens SSH to another, our edge firewall sees nothing.', p: 3, w: 'Server-to-server traffic never comes near the edge.' },
+        { q: 'Which MCP servers do our agents use? Nobody can tell me.', p: 2, w: 'The customer needs a list of agents, their tools and their rights.' },
+        { q: 'We run our own model on our own GPUs. Can someone trick it with a prompt?', p: 1, w: 'The servers are theirs, but the worry is the text. The firewall on the card does not judge prompts.' }
+    ];
+    let n = 0, right = 0, answered = false;
+    const places = [...document.querySelectorAll('.fc-place')];
+    function show() {
+        answered = false;
+        $('fcQ').innerHTML = `<span class="lk-label">Customer ${n + 1} of ${SAID.length}</span>"${SAID[n].q}"`;
+        places.forEach(b => { b.disabled = false; b.classList.remove('is-right', 'is-wrong'); });
+        $('fcOut').textContent = ''; $('fcOut').className = 'lk-result'; $('fcNext').disabled = true;
+        $('fcNext').textContent = n === SAID.length - 1 ? 'Start again' : 'Next customer';
+    }
+    places.forEach(b => b.addEventListener('click', () => {
+        if (answered) return;
+        answered = true;
+        const s = SAID[n], ok = +b.dataset.p === s.p, p = PLACE[s.p];
+        if (ok) right++;
+        places.forEach(x => { x.disabled = true; x.classList.toggle('is-right', +x.dataset.p === s.p); });
+        if (!ok) b.classList.add('is-wrong');
+        const last = n === SAID.length - 1;
+        $('fcOut').className = 'lk-result ' + (ok ? 'is-good' : 'is-bad');
+        $('fcOut').innerHTML = `<div><b>${ok ? 'Right' : 'Not this one'}: lead with ${p.name}${last ? `. You placed ${right} of ${SAID.length} right` : ''}</b><p>${s.w}</p><p>You open with: ${p.say}</p></div>`;
+        $('fcNext').disabled = false;
+    }));
+    $('fcNext').addEventListener('click', () => { n = (n + 1) % SAID.length; if (!n) right = 0; show(); });
+    show();
+
+    const PITCH = [
+        { t: 20, h: 'Landscape', s: 'AI reaches you in several places. Your people use AI tools, your teams build AI apps, and agents start to work on their own. Some companies also run the models on their own GPU servers.' },
+        { t: 30, h: 'Risk', s: 'Employees paste sensitive data into chatbots. An app can be tricked by a sentence, because prompt injection is plain language. And an agent calls your systems without a human approving each step.' },
+        { t: 30, h: 'Solution', s: 'We have one product for each. Workforce AI Security shows and governs what employees use. AI Guardrails checks what goes into your app and what comes out. AI Agent Security finds your agents and rates their risk. If you run GPU servers, the AI Factory Firewall puts a Check Point gateway on their network card.' },
+        { t: 20, h: 'Difference', s: 'Our guardrails work with any model, in our cloud or in your own data centre. And we can explain how this kind of detection works, so test us side by side with anyone.' },
+        { t: 20, h: 'Proof', s: 'Let me show you. Which of these worries you most? I have a working demo for it.' }
+    ];
+    const total = 120, bar = $('ptBar'), clock = s => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
+    let from = 0, at = -1, raf = 0, start = 0;
+    PITCH.forEach((p, i) => {
+        p.from = from; from += p.t;
+        const b = document.createElement('button');
+        b.type = 'button'; b.style.setProperty('--w', p.t); b.innerHTML = `<b>${p.h}</b>${p.t} s`;
+        b.addEventListener('click', () => { stop(); part(i); }); bar.append(b);
+    });
+    function part(i) {
+        if (i === at) return;
+        at = i; const p = PITCH[i];
+        [...bar.children].forEach((b, k) => b.setAttribute('aria-pressed', k === i));
+        $('ptOut').className = 'lk-result'; $('ptOut').innerHTML = `<div><b>${p.h}, ${clock(p.from)} to ${clock(p.from + p.t)}</b><p>"${p.s}"</p></div>`;
+    }
+    function fill(s) { $('ptClock').textContent = clock(s); PITCH.forEach((p, i) => bar.children[i].style.setProperty('--v', Math.max(0, Math.min(100, (s - p.from) / p.t * 100)) + '%')); }
+    function stop() { cancelAnimationFrame(raf); raf = 0; fill(0); $('ptGo').textContent = 'Start the clock'; }
+    function tick() {
+        const s = (performance.now() - start) / 1000;
+        if (s >= total) {
+            stop(); fill(total); at = -1;
+            $('ptOut').className = 'lk-result is-good';
+            $('ptOut').innerHTML = '<div><b>Two minutes are over</b><p>Did you reach the demo? If not, shorten the landscape. The customer already lives in it.</p></div>';
+            return;
+        }
+        fill(s); part(PITCH.findIndex(p => s < p.from + p.t)); raf = requestAnimationFrame(tick);
+    }
+    $('ptGo').addEventListener('click', () => {
+        if (raf) return stop();
+        start = performance.now(); at = -1; $('ptGo').textContent = 'Stop'; tick();
+    });
+    part(0);
+})();
+</script>
 {% endblock %}

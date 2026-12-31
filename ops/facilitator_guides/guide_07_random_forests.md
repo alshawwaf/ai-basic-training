@@ -1,13 +1,15 @@
 # Facilitator Guide — Session 2.2: Random Forests
 
 > **Stage:** 2  |  **Week:** 5  |  **Lecture deck:** `Lecture-7-Random-Forests.pptx`  |  **Total time:** 60 min
+>
+> **Steps of the lesson (4):** From Tree to Forest · Train a Random Forest · Feature Importance · Tune the Forest
 
 ---
 
 ## Pre-Session Checklist
 
-- [ ] Reviewed the lecture slides and all 4 exercise guides
-- [ ] Run through the single tree vs forest comparison exercise — confirmed the accuracy gap is visible
+- [ ] Reviewed the lecture slides and the 4 labs of the lesson
+- [ ] Run through the lab From Tree to Forest — confirmed the accuracy gap is visible
 - [ ] Prepared the "crowd wisdom" analogy: 100 people guessing jelly beans in a jar (average beats any individual)
 - [ ] Reviewed OOB error and can explain why it works as a free validation set
 
@@ -19,11 +21,11 @@
 |------|---------|----------|
 | 0:00 – 0:05 | Recap | "Last session we engineered features from raw logs. Today we build a model powerful enough to use them. In Session 1.4, a single decision tree overfitted. What if we used many trees instead?" |
 | 0:05 – 0:15 | Ensemble voting | Explain the core idea: train many trees on different random subsets of data, then let them vote. Use the jelly-bean analogy — individual guesses are noisy, but the average is surprisingly accurate. Draw the ensemble voting diagram on the whiteboard. |
-| 0:15 – 0:25 | Tree vs forest comparison | Demo Exercise 1 live. Train a single tree and a 100-tree forest on the same data. Show side-by-side accuracy: the forest should win convincingly on test data. Ask: "Why does averaging reduce errors?" Answer: individual trees make different mistakes, so they cancel out. |
+| 0:15 – 0:25 | Tree vs forest comparison | Demo the lab From Tree to Forest live. Train a single tree and a 100-tree forest on the same data. Show side-by-side accuracy: the forest should win convincingly on test data. Ask: "Why does averaging reduce errors?" Answer: individual trees make different mistakes, so they cancel out. |
 | 0:25 – 0:35 | OOB error and feature importance | Explain OOB: each tree is trained on a bootstrap sample (~63% of data), so the remaining ~37% is a free validation set. OOB error approximates test error without needing a separate holdout. Then show feature importance — the forest ranks which features matter most across all trees. |
-| 0:35 – 0:50 | Hands-on exercises | Participants work through Exercises 2-4: train random forest, feature importance, tune the forest (n_estimators, max_depth, max_features). Circulate and help — tuning is where participants need the most guidance. |
+| 0:35 – 0:50 | Hands-on exercises | Participants work through the labs Train a Random Forest, Feature Importance, and Tune the Forest (n_estimators, max_features). Circulate and help — tuning is where participants need the most guidance. |
 | 0:50 – 0:55 | Learning curve discussion | Reconvene. Ask: "As you added more trees, did accuracy keep improving? When did it plateau?" Discuss diminishing returns — in the lab, going from 1 to 10 trees gains 8.4 points, 10 to 50 gains 2.5, and 100 to 500 only 0.1. The elbow is at 50 trees. |
-| 0:55 – 1:00 | Wrap-up | Preview Session 2.3 (clustering and anomaly detection). Key bridge: "Random forests need labels — malicious or benign. What if you don't have labels? What if the attack is something you've never seen before?" |
+| 0:55 – 1:00 | Wrap-up | Preview Session 2.3 (k-means clustering). Key bridge: "Random forests need labels — malicious or benign. What if you don't have labels? What if the attack is something you've never seen before?" |
 
 ---
 
@@ -58,9 +60,9 @@ A: Perfectly. Random forests handle numeric, binary, and encoded categorical fea
 
 ## Facilitator Notes
 
-- The single-tree vs forest comparison (Exercise 1) is the hook. Make sure the accuracy gap is visible on screen. In the lab data the unlimited tree scores 0.729 on the test set and the 100-tree forest 0.844. About 15% of the labels are wrong, so no model can be expected to score much above 0.85.
-- Feature importance (Exercise 3) generates excellent security discussion. Project the importance bar chart and ask: "If you were a threat hunter, where would you focus based on this?" This connects ML output to SOC workflows.
-- Tuning (Exercise 4) can feel overwhelming — there are many hyperparameters. Focus on three: `n_estimators` (number of trees), `max_depth` (tree depth), and `max_features` (features per split). Advise participants to tune one at a time while holding others fixed.
+- The single-tree vs forest comparison (the step From Tree to Forest) is the hook. Make sure the accuracy gap is visible on screen. In the lab data the unlimited tree scores 0.729 on the test set and the 100-tree forest 0.844. About 15% of the labels are wrong, so no model can be expected to score much above 0.85.
+- The step Feature Importance generates excellent security discussion. Project the importance bar chart and ask: "If you were a threat hunter, where would you focus based on this?" This connects ML output to SOC workflows.
+- Tuning (the step Tune the Forest) can feel overwhelming — there are many hyperparameters. Focus on three: `n_estimators` (number of trees), `max_depth` (tree depth), and `max_features` (features per split). Advise participants to tune one at a time while holding others fixed.
 - Some participants will ask about XGBoost or LightGBM. Acknowledge these exist and are powerful, but redirect: "Random forests teach the core ensemble concepts. Once you understand why averaging trees works, gradient boosting is a natural next step."
 
 ---

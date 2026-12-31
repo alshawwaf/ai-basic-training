@@ -1,22 +1,14 @@
-# Lab -- Exercise 4: Architecture Search
+# Architecture Search
 
-> **How to use this page:** Read the [lecture](lecture.md) first. Then follow each step in order and write the code into your script file as you go. By the final step you have a complete, runnable Python script.
+You train nine networks of different width and depth in one loop, sort the results and decide which one you would use. The loop takes a few minutes, up to seven on a slow PC. Plan about 20 minutes in total.
 
----
+## Set up the script
 
-## Step 1: Create your script file
-
-Create a new file called `04_architecture_search.py` in this folder.
-
----
-
-## Step 2: Add the imports
-
-Add these imports to the top of your file:
+Create a file called `04_architecture_search.py`. The data set is the one from the last two steps.
 
 ```python
 import os
-os.environ['TF_ENABLE_ONEDNN_OPTS'] = '0'   # set before importing tensorflow: fewer differences between PCs
+os.environ['TF_ENABLE_ONEDNN_OPTS'] = '0'        # must stand before the import below
 
 import numpy as np
 import pandas as pd
@@ -30,58 +22,55 @@ keras.utils.set_random_seed(42)                  # Python, NumPy and TensorFlow 
 tf.config.experimental.enable_op_determinism()   # same run, same numbers
 ```
 
----
-
-## Step 3: Set up the dataset and the model builder
-
-`build_model` takes the width and the depth as arguments, so the loop can create any architecture in the grid:
-
 ```python
 X, y = make_classification(n_samples=2000, n_features=20, n_informative=10,
-                            n_redundant=5, n_clusters_per_class=4,
-                            random_state=42)
-X_train, X_val, y_train, y_val = train_test_split(X, y, test_size=0.2, random_state=42)
+                           n_redundant=5, n_clusters_per_class=4,
+                           random_state=42)
+X_train, X_val, y_train, y_val = train_test_split(
+    X, y, test_size=0.2, random_state=42)
 scaler = StandardScaler()
 X_train = scaler.fit_transform(X_train)
-X_val   = scaler.transform(X_val)
-
+X_val = scaler.transform(X_val)
 EPOCHS = 30
+```
 
+This time the builder takes the width and the depth as arguments. The `Input` layer tells Keras the shape at once, so `count_params()` works before any training.
+
+```python
 def build_model(units, depth):
-    """Build a model with `depth` hidden layers each containing `units` neurons."""
+    """`depth` hidden layers with `units` neurons each."""
     keras.utils.set_random_seed(42)
     m = keras.Sequential()
     m.add(keras.layers.Input(shape=(20,)))
     for _ in range(depth):
         m.add(keras.layers.Dense(units, activation='relu'))
     m.add(keras.layers.Dense(1, activation='sigmoid'))
-    m.compile(
-        optimizer=keras.optimizers.Adam(learning_rate=0.001),
-        loss='binary_crossentropy',
-        metrics=['accuracy'],
-    )
+    m.compile(optimizer=keras.optimizers.Adam(learning_rate=0.001),
+              loss='binary_crossentropy', metrics=['accuracy'])
     return m
 ```
 
----
-
-## Step 4: Define the search space
-
-Three widths and three depths give 9 combinations:
+## Task 1: define the search space
 
 ```python
+print("\n" + "=" * 60)
+print("TASK 1 — Define the search space")
+print("=" * 60)
 units_options = [32, 64, 128]
 depth_options = [1, 2, 3]
+print(f"Units options: {units_options}")
+print(f"Depth options: {depth_options}")
 print(f"Total combinations: {len(units_options) * len(depth_options)}")
 ```
 
----
+## Task 2: run the grid search
 
-## Step 5: Run the grid search
-
-Loop over both lists. For each combination, build a fresh model, train it, and record the validation accuracy and the parameter count.
+Each round builds a new network, trains it and stores one row. Keep `verbose=0`, or nine progress logs will hide the result.
 
 ```python
+print("\n" + "=" * 60)
+print("TASK 2 — Run the grid search")
+print("=" * 60)
 results = []
 for depth in depth_options:
     for units in units_options:
@@ -90,41 +79,23 @@ for depth in depth_options:
                   validation_data=(X_val, y_val), verbose=0)
         _, val_acc = model.evaluate(X_val, y_val, verbose=0)
         n_params = model.count_params()
-        results.append({
-            'units': units,
-            'depth': depth,
-            'val_acc': round(val_acc, 4),
-            'params': n_params
-        })
+        results.append({'units': units, 'depth': depth,
+                        'val_acc': round(val_acc, 4), 'params': n_params})
         print(f"  units={units:>3}, depth={depth} | "
               f"val_acc={val_acc:.4f} | params={n_params:,}")
 ```
 
-```text
-Total combinations: 9
-  units= 32, depth=1 | val_acc=0.8475 | params=705
-  units= 64, depth=1 | val_acc=0.8600 | params=1,409
-  units=128, depth=1 | val_acc=0.8750 | params=2,817
-  units= 32, depth=2 | val_acc=0.8725 | params=1,761
-  units= 64, depth=2 | val_acc=0.8825 | params=5,569
-  units=128, depth=2 | val_acc=0.8875 | params=19,329
-  units= 32, depth=3 | val_acc=0.8500 | params=2,817
-  units= 64, depth=3 | val_acc=0.8775 | params=9,729
-  units=128, depth=3 | val_acc=0.8900 | params=35,841
-```
+If every row shows the same accuracy, `build_model` ignores its arguments.
 
----
-
-## Step 6: Print the results table
-
-Convert `results` to a DataFrame and sort it by accuracy:
+## Task 3: sort the results
 
 ```python
+print("\n" + "=" * 60)
+print("TASK 3 — Print results table")
+print("=" * 60)
 df = pd.DataFrame(results).sort_values('val_acc', ascending=False)
 print(df.to_string(index=False))
 ```
-
-Run your file. You should see:
 
 ```text
  units  depth  val_acc  params
@@ -139,38 +110,31 @@ Run your file. You should see:
     32      1   0.8475     705
 ```
 
----
-
-## Step 7: Identify the winner (bonus)
-
-After sorting, the best architecture is the first row:
+## Task 4 (bonus): name the winner
 
 ```python
+print("\n" + "=" * 60)
+print("TASK 4 (BONUS) — Identify the winner")
+print("=" * 60)
 best = df.iloc[0]
-print(f"Best architecture: units={int(best['units'])}, depth={int(best['depth'])}, "
-      f"val_accuracy={best['val_acc']:.4f}")
-
-print("\n--- Exercise 4 complete. Workshop finished! Open solution_architecture_search.py to compare. ---")
+print(f"Best architecture: units={int(best['units'])}, "
+      f"depth={int(best['depth'])}, val_accuracy={best['val_acc']:.4f}")
+print(f"Parameter count:   {int(best['params']):,}")
 ```
 
 ```text
 Best architecture: units=128, depth=3, val_accuracy=0.8900
+Parameter count:   35,841
 ```
 
-Read the whole table, not just the first row. The smallest network is last, and widening it from 32 to 128 units helps at every depth, so more capacity helps at first. After that the gains are tiny: 64 units with 2 layers is 0.0075 behind the winner, which is 3 of the 400 validation rows, with 5,569 parameters instead of 35,841. On six more datasets from this generator (`random_state` 0 to 5), 32 units with 1 layer came last on four of them, and the winner kept changing. In practice you would pick the smaller network.
+Now look at the third row. 64 units with two layers are 0.0075 behind, which is 3 of the 400 validation rows, and need 5,569 parameters. For a detector that has to answer quickly, that is the better choice.
 
-Read the 0.8900 with care too. These 400 rows chose the winner, so its score on them is a little too good. For a fair number, keep a third set of rows out of the search and score only the winner on it, once.
+Be careful with the 0.8900 itself. These 400 rows chose the winner, so its score on them is a little too good. In a real project, keep a third set of rows out of the search and score only your final choice on it.
 
----
+**Try it:** change `random_state` in `make_classification` to 0 and run the search again. Does the same network win?
 
-## Your completed script
+## Check your work
 
-At this point your file contains all the working code. If anything looks different, compare it with [solution_architecture_search.py](solution_architecture_search.py).
+Your file is complete. Compare it with `solution_architecture_search.py` in the Compare tab: it has the same tasks and the same settings, and it prints the same numbers.
 
-The solution uses the same data, models and seed and prints the same numbers. A few message lines are worded differently.
-
-The sample outputs in this lab come from a real run of the lab code with TensorFlow 2.22 on a CPU. The seeds make your own runs repeat exactly, but another TensorFlow version or processor can change the last digits.
-
-**Next step**
-
-- Back to the [lesson index](../README.md)
+The outputs shown here come from a real run with TensorFlow 2.22 on a processor without a graphics card. Another version or processor can change the last digits.

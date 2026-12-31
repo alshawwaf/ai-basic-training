@@ -1,131 +1,110 @@
 {% extends "lesson_base.html" %}
 {% block content %}
-<div class="card">
-    <h3>The shadow AI problem</h3>
-    <p>Employees are using AI tools across your organisation — many without IT's knowledge. Click <strong>"Run Discovery"</strong> to see a simulated result (invented numbers).</p>
-
-    <div style="text-align:center; margin:20px 0;">
-        <button class="btn" id="scan-btn" onclick="runScan()">&#128269; Run Discovery</button>
-        <div id="scan-progress" style="display:none; margin-top:12px;">
-            <div style="max-width:400px; margin:0 auto; height:8px; background:var(--grid-bg); border-radius:4px; overflow:hidden;">
-                <div id="scan-bar" style="width:0%; height:100%; background:var(--cyan); border-radius:4px; transition:width 0.3s;"></div>
-            </div>
-            <div id="scan-status" style="font-size:12px; color:var(--text-dim); margin-top:6px;"></div>
-        </div>
+{% include "s5_01/_ws.html" %}
+<style>
+    .sh-field { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; width: 100%; min-height: 262px; }
+    .sh-field.is-found { grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); }
+    .sh-lane { display: flex; flex-direction: column; gap: 10px; padding: 14px 16px; border: 1px solid var(--border); border-radius: 14px; background: var(--bg-card); }
+    .sh-apps { display: flex; flex-wrap: wrap; flex: 1; justify-content: space-evenly; align-items: flex-end; gap: 12px 8px; }
+    .sh-field:not(.is-found) .sh-apps { align-items: center; }
+    .sh-app { display: grid; justify-items: center; gap: 3px; min-width: 88px; padding: 8px 6px; border: 1px solid transparent; border-radius: 12px; background: none; color: var(--text-dim); font: 500 13.5px/1.35 var(--font-ui); cursor: pointer; }
+    .sh-app:hover { background: var(--panel); }
+    .sh-app[aria-pressed="true"] { border-color: var(--border-strong); background: var(--panel); }
+    .sh-app b { color: var(--text); font-size: 14.5px; font-weight: 600; }
+    .sh-app i { display: grid; place-items: center; width: var(--w); height: var(--w); margin-bottom: 5px; border: 2px solid var(--c); border-radius: 50%; background: color-mix(in srgb, var(--c) 20%, transparent); font: 700 17px/1 var(--font-display); font-style: normal; color: var(--text-dim); animation: sh-in 0.35s var(--ease); }
+    .sh-app.is-un i { border-style: dashed; }
+    @keyframes sh-in { from { transform: scale(0.4); opacity: 0; } }
+    @media (prefers-reduced-motion: reduce) { .sh-app i { animation: none; } }
+    @media (max-width: 900px) { .sh-field.is-found { grid-template-columns: minmax(0, 1fr); } }
+    @media (max-width: 700px) { #out { --room: 174px; } }
+</style>
+<div class="card lk">
+    <h3>From addresses to people</h3>
+    <p>This is what a firewall log knows about AI in an invented company: eight addresses. Run the discovery and see what the browser extension and the desktop client add. Then click a tool.</p>
+    <div class="lk-controls">
+        <button class="btn btn-primary" type="button" id="run">Run discovery</button>
+        <button class="btn" type="button" id="back" disabled>Back to the firewall view</button>
     </div>
+    <figure class="lk-fig">
+        <div class="sh-field" id="field"></div>
+        <figcaption id="cap"></figcaption>
+    </figure>
+    <div class="lk-result" id="out" role="status"></div>
+</div>
 
-    <div id="scan-results" style="display:none;">
-        <div style="display:grid; grid-template-columns:repeat(3, 1fr); gap:12px; margin-bottom:20px;" id="summary-cards"></div>
-
-        <table class="log-table" style="font-size:13px;">
-            <thead><tr>
-                <th>Application</th><th>Vendor</th><th>Category</th><th>Status</th><th>Risk</th><th>Users</th><th>Sessions</th>
-            </tr></thead>
-            <tbody id="app-table"></tbody>
-        </table>
-
-        <div class="info-box" style="margin-top:16px; background:rgba(244,63,94,0.08); border-left:4px solid var(--red);">
-            <strong>&#9888; Key finding:</strong>
-            <span id="finding-text"></span>
-        </div>
-    </div>
-
-    <div class="card" style="margin-top:16px;">
-        <h3>Department breakdown</h3>
-        <p style="font-size:13px; color:var(--text-dim);">Who is using AI the most?</p>
-        <div id="dept-bars" style="margin-top:12px;"></div>
-    </div>
+<div class="card lk">
+    <h3>Which department do you visit first?</h3>
+    <p>The 752 accounts belong to 353 people. Compare the two ways to count them.</p>
+    <div class="lk-controls"><div class="lk-seg" id="count" role="group" aria-label="Way of counting">
+        <button type="button" data-v="n" aria-pressed="true">People who use AI</button><button type="button" data-v="s" aria-pressed="false">Share of the department</button></div></div>
+    <div class="ws-bench"><div class="lk-bars" id="bars"></div><div class="lk-result" id="dept" role="status"></div></div>
 </div>
 {% endblock %}
 
 {% block security %}
-<div class="security-callout">
-    <strong>Cybersecurity tie-in:</strong> Shadow AI is the new shadow IT. Just as unapproved SaaS apps
-    created blind spots 10 years ago, unapproved AI tools create <strong>data exfiltration paths</strong>
-    that firewall logs and classic DLP often do not show. Discovery is the first step to governance.
-</div>
+<div class="lk-note lk-sec"><i></i><b>Security angle</b><p>An unmanaged account is a way out for data that a firewall log and classic DLP often do not show. Rank the tools by account and by use per person, not by the size of the name.</p></div>
 {% endblock %}
 
 {% block scripts %}
 <script>
-    const apps = {{ ai_apps | tojson }};
-    const depts = {{ departments | tojson }};
-    let scanComplete = false;
+(function () {
+    const $ = id => document.getElementById(id), apps = {{ ai_apps | tojson }}, depts = {{ departments | tojson }};
+    const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const SOURCES = ['Browser extension', 'Desktop client'];
+    let found = 0, chosen = null, timers = [];
 
-    function runScan() {
-        if (scanComplete) return;
-        document.getElementById('scan-btn').disabled = true;
-        document.getElementById('scan-progress').style.display = 'block';
-
-        const bar = document.getElementById('scan-bar');
-        const status = document.getElementById('scan-status');
-        let found = 0;
-        const phases = [
-            {pct: 15, msg: 'Reading browser extension events...'},
-            {pct: 30, msg: 'Reading desktop client events...'},
-            {pct: 50, msg: 'Scanning endpoints for AI tools and agents...'},
-            {pct: 70, msg: 'Asking the connected SaaS platforms...'},
-            {pct: 85, msg: 'Classifying applications...'},
-            {pct: 100, msg: 'Scan complete.'},
-        ];
-
-        phases.forEach((phase, i) => {
-            setTimeout(() => {
-                bar.style.width = phase.pct + '%';
-                status.textContent = phase.msg;
-                if (phase.pct === 100) {
-                    setTimeout(showResults, 400);
-                }
-            }, (i + 1) * 600);
-        });
+    const circle = a => `<button type="button" class="sh-app${a.managed ? '' : ' is-un'}" data-n="${a.name}" aria-pressed="${chosen === a.name}" style="--w:${Math.round(Math.sqrt(a.users) * 8)}px;--c:var(${a.managed ? '--good' : '--bad'})"><i></i><b>${a.name}</b><span>${a.users} accounts</span></button>`;
+    function draw() {
+        const f = $('field');
+        f.classList.toggle('is-found', found > 0);
+        if (!found) {
+            f.innerHTML = '<div class="sh-lane"><span class="lk-label">Firewall log: addresses</span><div class="sh-apps">' + apps.map(a =>
+                `<button type="button" class="sh-app" data-n="${a.name}" aria-pressed="${chosen === a.name}" style="--w:58px;--c:var(--neutral)"><i>?</i><b>${a.domain}</b><span>account unknown</span></button>`).join('') + '</div></div>';
+            $('cap').innerHTML = '<b>Eight addresses, all alike.</b> The log cannot tell the company account from a private one.';
+            return;
+        }
+        const seen = apps.filter(a => SOURCES.indexOf(a.source) < found);
+        f.innerHTML = [['Managed: company licence', true], ['Unmanaged: private or external', false]].map(([t, m]) =>
+            `<div class="sh-lane"><span class="lk-label">${t}</span><div class="sh-apps">${seen.filter(a => a.managed === m).map(circle).join('')}</div></div>`).join('');
+        $('cap').innerHTML = '<b>The larger the circle, the more accounts.</b> A dashed circle is a tool without a company licence.';
     }
-
-    function showResults() {
-        scanComplete = true;
-        document.getElementById('scan-results').style.display = 'block';
-
-        const managed = apps.filter(a => a.managed).length;
-        const unmanaged = apps.filter(a => !a.managed).length;
-        const totalUsers = apps.reduce((s, a) => s + a.users, 0);
-
-        document.getElementById('summary-cards').innerHTML = [
-            {label: 'AI Apps Found', value: apps.length, color: 'var(--cyan)'},
-            {label: 'Unmanaged (Shadow)', value: unmanaged, color: 'var(--red)'},
-            {label: 'Total Users', value: totalUsers, color: 'var(--green)'},
-        ].map(c => `<div class="metric-card" style="text-align:center;">
-            <div style="font-size:28px; font-weight:700; color:${c.color};">${c.value}</div>
-            <div style="font-size:12px; color:var(--text-dim);">${c.label}</div>
-        </div>`).join('');
-
-        document.getElementById('app-table').innerHTML = apps.map(a => {
-            const statusColor = a.managed ? 'var(--green)' : 'var(--red)';
-            const statusText = a.managed ? 'Managed' : 'Unmanaged';
-            const riskColor = a.risk === 'High' ? 'var(--red)' : a.risk === 'Medium' ? 'var(--orange)' : 'var(--green)';
-            return `<tr>
-                <td><strong>${a.name}</strong></td><td>${a.vendor}</td><td>${a.cat}</td>
-                <td style="color:${statusColor}; font-weight:600;">${statusText}</td>
-                <td style="color:${riskColor}; font-weight:600;">${a.risk}</td>
-                <td>${a.users}</td><td>${a.sessions.toLocaleString()}</td>
-            </tr>`;
-        }).join('');
-
-        document.getElementById('finding-text').innerHTML =
-            `<strong>${unmanaged} of ${apps.length}</strong> AI applications are unmanaged: personal or external tools, without a licence from the organisation.
-            These tools are actively being used by <strong>${apps.filter(a=>!a.managed).reduce((s,a)=>s+a.users,0)} employees</strong>.
-            Before discovery, nobody had a list of them.`;
+    function finish() {
+        const un = apps.filter(a => !a.managed), acc = l => l.reduce((s, a) => s + a.users, 0);
+        WS.say($('out'), 'bad', `${un.length} of ${apps.length} tools are unmanaged`, `They hold ${acc(un)} of the ${acc(apps)} accounts. Click Cursor and then ChatGPT, and compare the sessions per account.`, un.length);
+        $('back').disabled = false;
     }
+    function stage(n) {
+        found = n; draw();
+        if (n >= SOURCES.length) return finish();
+        WS.say($('out'), '', `${SOURCES[n - 1]}: 6 web tools`, 'It sees the tool, the account and the action. Next: tools that run outside the browser.');
+        timers.push(setTimeout(() => stage(n + 1), calm ? 0 : 1300));
+    }
+    $('run').addEventListener('click', () => { $('run').disabled = true; chosen = null; stage(1); });
+    $('back').addEventListener('click', () => {
+        timers.forEach(clearTimeout); timers = []; found = 0; chosen = null; draw(); start();
+        $('run').disabled = false; $('back').disabled = true;
+    });
+    $('field').addEventListener('click', e => {
+        const b = e.target.closest('.sh-app'); if (!b) return;
+        const a = apps.find(x => x.name === b.dataset.n); chosen = a.name;
+        document.querySelectorAll('.sh-app').forEach(x => x.setAttribute('aria-pressed', x === b));
+        if (!found) return WS.say($('out'), '', a.domain, 'Somebody opened this address. Who, with which account, and what went in? The log has no answer.');
+        if ($('back').disabled) return;
+        const per = Math.round(a.sessions / a.users);
+        WS.say($('out'), a.managed ? 'good' : 'bad', `${a.name}: ${a.managed ? 'managed' : 'unmanaged'}, risk of the application ${a.risk.toLowerCase()}`,
+            `${a.cat} by ${a.vendor}, found by the ${a.source.toLowerCase()}. ${a.sessions.toLocaleString('en-GB')} sessions, that is ${per} for each account. ${a.note}`, per);
+    });
+    const start = () => WS.say($('out'), '', 'Nobody is on the list yet', 'The firewall can block these addresses. It cannot say who needs them, or which data went in.');
+    draw(); start();
 
-    // Department bars
-    document.getElementById('dept-bars').innerHTML = depts.map(d => {
-        return `<div style="display:flex; align-items:center; gap:8px; padding:6px 0; border-bottom:1px solid var(--border);">
-            <span style="min-width:100px; font-weight:600; font-size:13px;">${d.name}</span>
-            <div style="flex:1; height:22px; background:var(--grid-bg); border-radius:4px; overflow:hidden;">
-                <div style="width:${d.pct}%; height:100%; background:var(--cyan); border-radius:4px; display:flex; align-items:center; justify-content:flex-end; padding-right:6px;">
-                    <span style="font-size:11px; color:#fff; font-weight:600;">${d.pct}%</span>
-                </div>
-            </div>
-            <span style="min-width:60px; font-size:12px; color:var(--text-dim);">${d.users} users</span>
-        </div>`;
-    }).join('');
+    function bars(v) {
+        const val = d => v === 'n' ? d.users : Math.round(d.users / d.staff * 100);
+        const list = [...depts].sort((a, b) => val(b) - val(a)), top = val(list[0]);
+        $('bars').innerHTML = list.map(d => `<div class="lk-bar"><span>${d.name}</span><i style="--v:${v === 'n' ? val(d) / top * 100 : val(d)}%"></i><output>${val(d)}${v === 'n' ? '' : ' %'}</output></div>`).join('');
+        if (v === 'n') WS.say($('dept'), '', 'Engineering has the most users', 'It is also the largest department here. The number alone says little about the need.', '120');
+        else WS.say($('dept'), 'warn', 'Nine out of ten executives use AI', 'Only 18 people, but they handle figures and deals that are not public. Start there and in Legal.', '90 %');
+    }
+    WS.seg($('count'), bars); bars('n');
+})();
 </script>
 {% endblock %}

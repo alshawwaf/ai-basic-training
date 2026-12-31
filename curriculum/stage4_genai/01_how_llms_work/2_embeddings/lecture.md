@@ -1,133 +1,51 @@
-# Embeddings: Tokens as Vectors
+# Embeddings
 
-> **How to use this page:** Read this page first, then open the [lab](handson.md). The finished script is [solution_embeddings.py](solution_embeddings.py).
+In the toy vocabulary "suspicious" has ID 5, "malicious" has ID 6 and "benign" has ID 7. The numbers suggest that "malicious" lies exactly between the other two, which is nonsense. An **embedding** repairs this: it replaces the ID with a list of numbers that places words with related meanings close together.
 
----
+## Every token has its own row of numbers
 
-## What you will learn
+The first layer of an LLM is a large table with one row for each token in the vocabulary. The model takes the ID, goes to that row and reads the numbers. This list of numbers is the embedding of the token. A list like this is also called a **vector**.
 
-- How token IDs are converted to dense vectors (embeddings)
-- Why similar words have similar vectors in a trained model
-- How cosine similarity measures semantic distance
-- How embeddings represent meaning geometrically
+The table in the lab has 20 rows with 4 numbers each. These are four of the rows:
 
----
+| ID | Word | Threat | Network | Action | Detection |
+|--:|:--|--:|--:|--:|--:|
+| 2 | network | 0.20 | 0.90 | 0.10 | 0.30 |
+| 5 | suspicious | 0.85 | 0.30 | -0.40 | 0.70 |
+| 6 | malicious | 0.90 | 0.25 | -0.50 | 0.65 |
+| 7 | benign | -0.70 | 0.10 | 0.60 | -0.30 |
 
-## Concept: The embedding matrix
-
-An LLM's first layer is an embedding matrix of shape `(vocab_size, embedding_dim)`. Each row is the embedding vector for one token:
-
-```text
-vocab_size    = 20
-embedding_dim = 4     (real models use 768, 1024, 4096 and so on)
-
-Embedding matrix (20 × 4):
-  token 0 (<UNK>):       [ 0.00,  0.00,  0.00,  0.00]
-  token 1 (the):         [-0.06, -0.01, -0.01,  0.07]
-  token 2 (network):     [ 0.20,  0.90,  0.10,  0.30]
-  token 5 (suspicious):  [ 0.85,  0.30, -0.40,  0.70]   ← close to "malicious"
-  token 6 (malicious):   [ 0.90,  0.25, -0.50,  0.65]   ← close to "suspicious"
-```
-
-These are the values you use in the lab. They are written by hand. A real model learns its matrix during training.
-
-Words that appear in similar contexts get similar vectors after training. This is the **distributional hypothesis** — meaning is defined by context.
-
-**Token ID → Embedding Lookup** (Embedding Matrix: 20 x 4)
-
-| Token ID | Word         | Dim 0 | Dim 1 | Dim 2 | Dim 3 |
-|---------:|:-------------|------:|------:|------:|------:|
-|        1 | "the"        | -0.06 | -0.01 | -0.01 |  0.07 |
-|        2 | "network"    |  0.20 |  0.90 |  0.10 |  0.30 |
-|        5 | "suspicious" |  0.85 |  0.30 | -0.40 |  0.70 |
-|        6 | "malicious"  |  0.90 |  0.25 | -0.50 |  0.65 |
-
-> Notice: "suspicious" and "malicious" have very close vectors, while "network" points somewhere else. Similar meaning produces similar embeddings.
-
----
-
-## Concept: Cosine similarity
-
-To measure how similar two vectors are, use cosine similarity:
-
-```text
-cosine_similarity(A, B) = (A · B) / (|A| × |B|)
-
-Range: -1 (opposite) → 0 (unrelated) → +1 (identical direction)
-```
+"suspicious" and "malicious" have almost the same row. "network" is high in another column, and "benign" has the opposite signs. In code the lookup is one line, because it only fetches a row:
 
 ```python
-def cosine_sim(a, b):
-    # the tiny 1e-8 avoids a division by zero when a vector is all zeros
-    return np.dot(a, b) / (np.linalg.norm(a) * np.linalg.norm(b) + 1e-8)
+vector = embeddings[vocab["malicious"]]   # row 6 of the table
 ```
 
-**The clusters in the lab's toy matrix:**
+## Where the numbers come from
 
-| Cluster        | Words                                        | Cosine similarity                                          |
-|:---------------|:---------------------------------------------|:-----------------------------------------------------------|
-| Threat terms   | malicious, suspicious, attack                | 0.97 to 0.99 with each other                               |
-| Network terms  | network, connection, port, firewall, traffic | 0.83 to 1.00 with each other, 0.25 to 0.58 to threat terms |
-| Harmless terms | benign, normal                               | 0.98 with each other, -0.72 to -0.91 to threat terms       |
-| Function words | the, is                                      | 1.00 with each other, -0.21 to 0.21 to all other words     |
+The toy values are written by hand, so that each column has a name. A real model starts with random numbers and adjusts them during training, together with all its other weights. No column gets a name, and a single number has no clear meaning. Only the whole row counts.
 
-### What a real model gives
+Why do related words end up close together? Because they appear in similar sentences. "The malware was blocked" and "the ransomware was blocked" are both common. A model that treats the two words alike predicts better, so training pushes their rows towards each other.
 
-The toy values are extreme on purpose. The next two pictures use `all-MiniLM-L6-v2`, the embedding model of Lesson 4.2, which turns any word or sentence into 384 numbers:
+Real rows are also much longer. `all-MiniLM-L6-v2`, a small model from the next lesson, uses 384 numbers. Llama 3 with 8 billion parameters uses 4,096 numbers for each of its 128,256 tokens. Its table alone holds about 525 million numbers.
 
-<div class="lecture-visual">
-  <img src="/static/lecture_assets/gn_embedding_space.png" alt="A 2D scatter plot titled 'Real sentence-transformer embeddings, PCA to 2D' with 18 words coloured by category. Red threat words (malicious, suspicious, attack, breach, exploit) lie at the top right of the middle, cyan network words (firewall, router, packet, traffic, port) at the left, grey function words (the, a, of, and) at the right, and green food words (apple, pizza, bread, coffee) at the bottom.">
-  <div class="vis-caption">Eighteen words in a real embedding model, flattened to two dimensions with PCA. Nobody gave the model these four groups. It learned from text that "malicious" and "suspicious" belong together, that "firewall" and "router" belong together, and that food is something else.</div>
-</div>
+## What a real model has learned
 
-The picture keeps only 25% of the variance in the 384 numbers, so the scores say more than the distances you see. Some measured scores:
+Nobody can look at 384 dimensions. But they can be flattened to two, like a globe on a map. The picture shows eighteen words from `all-MiniLM-L6-v2`. Look for the groups: nobody told the model that they exist.
 
 <div class="lecture-visual">
-  <img src="/static/lecture_assets/gn_cosine_pairs.png" alt="A horizontal bar chart of nine cosine similarities from all-MiniLM-L6-v2. Related words in green: virus and malware 0.74, malware and ransomware 0.71, malware and malicious 0.70, detected and identified 0.56, malicious and suspicious 0.55. Opposites in orange: malicious and benign 0.40. Unrelated words in grey: malicious and the 0.32, detected and pizza 0.21, malware and pizza 0.18.">
-  <div class="vis-caption">Nine measured pairs from the same model. Related words score highest, but no pair comes close to 1.</div>
+  <img src="/static/lecture_assets/gn_embedding_space.png" alt="Eighteen words as points on a flat map, in four groups. Threat words such as malicious, breach and exploit lie together. Network words such as firewall, router and port lie together. Function words such as the and of form a third group, and food words such as pizza and bread a fourth.">
+  <div class="vis-caption">Real embeddings, flattened with PCA. The flat map keeps only 25% of the variance in the 384 numbers, so trust the groups more than the exact distances.</div>
 </div>
 
-Two things differ from the toy matrix:
+## One vector for a token, or for a whole text
 
-- **Related words usually score higher than unrelated ones, but rarely close to 1.** Twelve related pairs tested for this lesson scored 0.32 to 0.79, and twelve unrelated pairs 0.13 to 0.32. Compare scores with each other instead of expecting a fixed value such as 0.95.
-- **Opposites are not at -1.** "malicious" and "benign" appear in the same kind of sentences, so in a real model their vectors point partly the same way. All ten pairs of opposites tested scored between 0.40 and 0.71.
+Two kinds of embedding share the name. Inside an LLM there is one vector for each token, and this lesson follows those. An **embedding model** such as `all-MiniLM-L6-v2` goes one step further and returns a single vector for a word, a sentence or a paragraph.
 
----
+The second kind is the base for search by meaning: a sentence about stolen passwords and a sentence about credential theft get similar vectors. You will use it in the lesson HuggingFace Pre-trained Models.
 
-## Concept: Why this matters for security ML
+> **Security angle:** A vector looks like harmless numbers, but it is not anonymous. Researchers trained a model that turns embeddings back into text and recovered [92% of the short texts word for word](https://arxiv.org/abs/2310.06816), including names from clinical notes. If a customer stores embeddings of tickets or contracts, that store needs the same access rules, encryption and location as the original documents.
 
-In security NLP tasks (log classification, phishing detection, threat intel):
+<!-- keeps the two boxes apart -->
 
-- A model sees `"detected"` and `"identified"` as different tokens
-- But their embeddings are close → the model generalises across synonyms
-- Fine-tuning on domain-specific text (CVE descriptions, log formats) adjusts the embeddings for security vocabulary
-
----
-
-## What each task asks you to do
-
-### Task 1: Build a toy embedding matrix
-
-Create a NumPy array of shape `(20, 4)` with pre-defined values provided in the exercise. This represents a "pre-trained" embedding for our toy vocabulary.
-
-### Task 2: Look up embeddings
-
-Write `get_embedding(word)` that converts a word to its ID, then returns the row of the embedding matrix.
-
-### Task 3: Compute cosine similarity
-
-Implement `cosine_sim(a, b)` and use it to compare:
-
-- malicious vs suspicious (should be high)
-- malicious vs benign (negative in the toy matrix)
-- firewall vs traffic (should be high, both are network words)
-- the vs attack (should be much closer to 0)
-
-### Task 4: Find the most similar word (bonus)
-
-For a given query word, compute cosine similarity against all vocabulary words and print the top 5 most similar. Do it for "attack" and for "network" to see the two clusters.
-
-**Next step**
-
-- Do the [lab](handson.md)
-- Back to the [lesson index](../README.md)
+> **Takeaway:** An embedding is a row of numbers learned from context. Words that appear in similar sentences get similar rows, and this is how a model can treat "malware" and "ransomware" as related.

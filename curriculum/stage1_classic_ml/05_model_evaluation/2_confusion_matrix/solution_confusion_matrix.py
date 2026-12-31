@@ -1,6 +1,5 @@
 import sys
 import numpy as np
-import pandas as pd
 import matplotlib.pyplot as plt
 from sklearn.linear_model import LogisticRegression
 from sklearn.model_selection import train_test_split
@@ -16,7 +15,7 @@ except ImportError:
 if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(encoding="utf-8")
 
-# Same synthetic network traffic dataset as exercise 1 (95% benign, 5% attack)
+# Same synthetic network traffic dataset as in the lab The Baseline to Beat (95% benign, 5% attack)
 np.random.seed(42)
 n_total, n_attack, n_benign = 10_000, 500, 9_500
 benign_data = np.column_stack([
@@ -58,7 +57,7 @@ FP = np.sum((y_pred == 1) & (y_test == 0))  # false alarms
 FN = np.sum((y_pred == 0) & (y_test == 1))  # missed attacks
 print(f"True Negatives  (TN) = {TN:4d}  — benign correctly ignored")
 print(f"False Positives (FP) = {FP:4d}  — benign falsely flagged (alert fatigue)")
-print(f"False Negatives (FN) = {FN:4d}  — ATTACKS MISSED! (most dangerous)")
+print(f"False Negatives (FN) = {FN:4d}  — ATTACKS MISSED (most dangerous)")
 print(f"True Positives  (TP) = {TP:4d}  — attacks correctly caught")
 print(f"\nTotal: {TP+TN+FP+FN} (should be {len(y_test)})")
 
@@ -92,7 +91,6 @@ print(f"F1          = 2*P*R/(P+R)            = {f1:.3f}")
 print("\n" + "=" * 60)
 print("TASK 4 (BONUS) — Heatmap visualisation")
 print("=" * 60)
-print("\n--- Exercise 2 complete. Move to ../3_precision_recall_f1/solution_precision_recall_f1.py ---")
 # Heatmap gives a quick visual feel for where the model gets it right vs wrong
 if HAS_SEABORN:
     labels = [['TN', 'FP'], ['FN', 'TP']]

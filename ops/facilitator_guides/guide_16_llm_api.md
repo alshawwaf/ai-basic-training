@@ -1,14 +1,16 @@
 # Facilitator Guide — Session 4.3: Working with LLM APIs
 
 > **Stage:** 4  |  **Week:** 12  |  **Lecture deck:** `Lecture-16-LLM-API.pptx`  |  **Total time:** 60 min
+>
+> **Steps of the lesson (4):** Your First API Call · System Prompt Design · Structured JSON Output · Multi-Turn Conversation
 
 ---
 
 ## Pre-Session Checklist
 
-- [ ] Reviewed the lecture slides and all 4 exercise guides
+- [ ] Reviewed the lecture slides and the 4 labs of the lesson
 - [ ] Confirmed at least one API key is working: `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, or `GOOGLE_API_KEY` (or a local Ollama model named in `OLLAMA_MODEL`) — the exercises use `llm_client.py` which auto-detects whichever is set. The Run button of the training site never passes a key on, so participants start these scripts in their own terminal
-- [ ] Run through all 4 exercises end-to-end — confirmed API calls return valid responses, structured JSON output parses correctly, and multi-turn conversation maintains context
+- [ ] Run through all 4 labs end-to-end — confirmed API calls return valid responses, structured JSON output parses correctly, and multi-turn conversation maintains context
 - [ ] Prepared a whiteboard-ready diagram of the pattern: a system prompt, plus the messages array `[{role: user, content: ...}, {role: assistant, content: ...}, {role: user, content: ...}]`
 
 ---
@@ -22,7 +24,7 @@
 | 0:15 – 0:20 | System prompts | Explain that the system prompt is your main lever. It defines the model's persona, constraints, and output format. Show two examples side by side: the same log entry analysed with a generic system prompt vs a security-analyst system prompt. The strong prompt sets role, format and length; with the generic one the model chooses all of that itself. |
 | 0:20 – 0:25 | Structured JSON output | Explain the challenge: LLMs return free text by default. For integration into pipelines (SIEMs, ticketing systems, dashboards), you need structured data. Show how a well-crafted system prompt plus explicit JSON field instructions usually produce parseable output. It is a request, not a guarantee: `json.loads()` parses, then check that the fields are there and the values make sense. The vendors' structured outputs enforce a JSON schema. |
 | 0:25 – 0:30 | Multi-turn conversations | Explain how conversation history works: you send the entire message history with each API call. The model itself is stateless — context comes from the growing messages array. This enables progressive analysis: first message provides a log, second asks for IOCs, third asks for recommended actions. |
-| 0:30 – 0:50 | Hands-on exercises | Participants work through Exercises 1-4: first API call, system prompt design, structured JSON output, and multi-turn conversation. Circulate and help — watch for API key issues. If a participant has no API key, they can pair with a neighbour or use Ollama locally. |
+| 0:30 – 0:50 | Hands-on exercises | Participants work through the four labs: Your First API Call, System Prompt Design, Structured JSON Output, and Multi-Turn Conversation. Circulate and help — watch for API key issues. If a participant has no API key, they can pair with a neighbour or use Ollama locally. |
 | 0:50 – 0:55 | Provider comparison and data sensitivity | Briefly compare providers: Claude (Anthropic), GPT (OpenAI), Gemini (Google), Ollama (local). Key decision factors: capability, cost, data residency, and compliance. Ask: "If you're analysing customer incident data, which provider option matters most?" (Data residency and terms of service.) |
 | 0:55 – 1:00 | Wrap-up | Preview Session 4.4 (RAG). Key bridge: "LLMs are powerful but they only know what was in their training data. What if you need answers grounded in your own threat intel, your CVE database, your runbooks? That's RAG — and it brings everything together." |
 
@@ -60,9 +62,9 @@ A: LLM APIs are stateless — each request is independent. The model has no memo
 ## Facilitator Notes
 
 - API key setup is the most common friction point. Have participants verify their key works before the hands-on block. If anyone is stuck, pair them with a neighbour who has a working key. The `llm_client.py` helper auto-detects keys, which reduces setup complexity.
-- The system prompt exercise (Exercise 2) is the most eye-opening for participants. When they see the same log entry produce different analyses depending on the system prompt, the concept of prompt engineering clicks. Project two outputs side by side and discuss as a group.
-- The structured output exercise (Exercise 3) often generates discussion about reliability. When `json.loads()` fails on a response, use it as a teaching moment: "This is why production systems need validation, retry logic, and fallback handling. The model is probabilistic, not deterministic."
-- The multi-turn conversation exercise (Exercise 4) builds a progressive incident analysis. Walk through the first two turns as a group, then let participants continue independently. The growing context window is visible — participants see the messages array getting longer with each turn.
+- The step System Prompt Design is the most eye-opening for participants. When they see the same log entry produce different analyses depending on the system prompt, the concept of prompt engineering clicks. Project two outputs side by side and discuss as a group.
+- The step Structured JSON Output often generates discussion about reliability. When `json.loads()` fails on a response, use it as a teaching moment: "This is why production systems need validation, retry logic, and fallback handling. The model is probabilistic, not deterministic."
+- The lab Multi-Turn Conversation builds a progressive incident analysis. Walk through the first two turns as a group, then let participants continue independently. The growing context window is visible — participants see the messages array getting longer with each turn.
 
 ---
 

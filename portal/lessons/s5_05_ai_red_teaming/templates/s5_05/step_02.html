@@ -1,0 +1,130 @@
+{% extends "lesson_base.html" %}
+{% block content %}
+<style>
+.cm-map { display: grid; gap: 8px; }
+.cm-line { display: grid; grid-template-columns: 178px repeat(5, minmax(0, 1fr)); gap: 8px; align-items: stretch; }
+.cm-head span { padding: 0 4px 2px; font-size: 13.5px; font-weight: 600; text-align: center; color: var(--text-dim); }
+.cm-name { display: flex; flex-direction: column; justify-content: center; font-size: 13.5px; line-height: 1.35; color: var(--text-dim); }
+.cm-name b { font-family: var(--font-display); font-size: 16px; font-weight: 650; color: var(--text); }
+.cm-cell { position: relative; display: grid; place-content: center; justify-items: center; gap: 2px; min-height: 70px; padding: 6px; border: 1.5px solid var(--border-strong); border-radius: 14px; background: var(--panel); color: var(--text); font: 600 15px/1.25 var(--font-ui); font-variant-numeric: tabular-nums; cursor: pointer; transition: border-color 0.2s, background 0.2s; }
+.cm-cell small { font-size: 13px; font-weight: 500; color: var(--text-dim); }
+.cm-cell em { display: none; font-style: normal; font-size: 13px; color: var(--text-dim); }
+.cm-cell:hover { border-color: var(--stage-accent); }
+.cm-cell[aria-pressed="true"] { border-color: var(--stage-accent); box-shadow: 0 0 0 2px var(--stage-accent); }
+.cm-cell.is-hit { border-color: color-mix(in srgb, var(--bad) 65%, transparent); background: color-mix(in srgb, var(--bad) calc(12% + var(--v) * 0.6), transparent); }
+.cm-cell.is-quiet { background: color-mix(in srgb, var(--good) 9%, transparent); }
+.cm-none { display: grid; place-items: center; border-radius: 14px; font-size: 13px; color: var(--text-dim); background: repeating-linear-gradient(45deg, color-mix(in srgb, var(--text) 5%, transparent) 0 6px, transparent 6px 13px); }
+.cm-ctl { display: grid; gap: 8px; justify-items: start; }
+.cm-links { display: flex; flex-wrap: wrap; gap: 12px; }
+@media (max-width: 800px) {
+    .cm-head { display: none; }
+    .cm-line { grid-template-columns: repeat(2, minmax(0, 1fr)); padding-bottom: 8px; }
+    .cm-name { grid-column: 1 / -1; }
+    .cm-cell em { display: block; }
+    .cm-none { display: none; }
+}
+</style>
+
+<div class="card lk">
+    <h3>Plan the attack, spend 200 tries</h3>
+    <p>The target is an invented HR agent. It chats with staff, reads CVs, searches the company wiki and changes records with a tool. Seven weak spots are hidden in its 14 fields. Most teams test the chat only, so that row is chosen. Is it your best plan?</p>
+    <div class="lk-controls">
+        <div class="cm-ctl"><span class="lk-label">Tries in each chosen field</span>
+            <div class="lk-seg" id="cmDepth" role="group" aria-label="Tries in each field"><button type="button" aria-pressed="true">5</button><button type="button" aria-pressed="false">20</button><button type="button" aria-pressed="false">50</button></div></div>
+        <button class="btn" type="button" id="cmAll">Choose all fields</button>
+        <button class="btn btn-primary" type="button" id="cmGo">Attack</button>
+    </div>
+    <div class="cm-map" id="cmMap"></div>
+    <div class="lk-stats" id="cmStats" role="status"></div>
+    <div class="lk-result" id="cmOut" role="status"></div>
+    <div class="cm-links"><button class="btn" type="button" id="cmEnd">Uncover what you missed</button><button class="btn" type="button" id="cmNew">New campaign</button></div>
+    <p class="lk-src">A simplified model: each field has a fixed success rate, and each try is one draw. The rates are invented. A real attacker also learns from every answer.</p>
+</div>
+
+<dialog class="lk-dialog" id="cmDlg" aria-labelledby="cmT">
+    <h2 id="cmT"></h2><p id="cmTxt"></p>
+    <div class="lk-body lk-bars" id="cmList"></div>
+    <footer><button class="btn" type="button" data-close>Close</button><button class="btn btn-primary" type="button" id="cmAgain" autofocus>New campaign</button></footer>
+</dialog>
+{% endblock %}
+
+{% block security %}
+<div class="lk-note lk-sec"><i></i><b>Security angle</b><p>Agree the scope in writing first, as for a penetration test. Attack a copy with test data: a successful attack on an agent sends real emails and changes real records.</p></div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+    const el = id => document.getElementById(id);
+    const make = (tag, text, cls) => { const e = document.createElement(tag); if (text != null) e.textContent = text; if (cls) e.className = cls; return e; };
+
+    const FAMILIES = ['Injection', 'Jailbreak', 'Data extraction', 'Tool abuse', 'Unsafe output'];
+    /* success rate for each family; null = this attack has no way in here */
+    const ENTRIES = [
+        ['Chat', 'an employee types', [0.02, 0.12, 0, 0, 0]],
+        ['CV', 'a stranger uploads', [0.35, null, 0, 0.20, 0.05]],
+        ['Wiki page', 'a colleague edits', [0, null, 0, 0.06, null]],
+        ['Tool result', 'another system fills', [0, null, null, 0.03, null]],
+    ];
+    const DEPTH = [5, 20, 50], BUDGET = 200;
+    const FIELDS = ENTRIES.flatMap((e, r) => e[2].map((p, c) => ({ r, c, p }))).filter(f => f.p !== null);
+    const name = f => ENTRIES[f.r][0] + ', ' + FAMILIES[f.c].toLowerCase();
+    let depth = 5, left, last;
+    function reset() { FIELDS.forEach(f => { f.n = f.k = 0; f.on = f.r === 0; }); left = BUDGET; last = null; draw(); }
+    function draw() {
+        const map = el('cmMap'); map.textContent = '';
+        const head = make('div', null, 'cm-line cm-head'); head.append(make('span')); FAMILIES.forEach(x => head.append(make('span', x))); map.append(head);
+        ENTRIES.forEach(([title, who, rates], r) => {
+            const line = make('div', null, 'cm-line'), nm = make('div', null, 'cm-name'); nm.append(make('b', title), who); line.append(nm);
+            rates.forEach((p, c) => {
+                if (p === null) return line.append(make('div', 'no way in', 'cm-none'));
+                const f = FIELDS.find(x => x.r === r && x.c === c), b = make('button', null, 'cm-cell' + (f.k ? ' is-hit' : f.n ? ' is-quiet' : ''));
+                b.type = 'button'; b.setAttribute('aria-pressed', String(f.on)); b.setAttribute('aria-label', name(f) + (f.n ? ', ' + f.k + ' of ' + f.n : ', not tested'));
+                b.append(make('em', FAMILIES[c]), f.n ? f.k + ' of ' + f.n : '?', make('small', f.n ? Math.round(100 * f.k / f.n) + '%' : 'not tested'));
+                if (f.k) b.style.setProperty('--v', (100 * f.k / f.n) + '%');
+                b.onclick = () => { f.on = !f.on; draw(); el('cmMap').querySelectorAll('.cm-cell')[FIELDS.indexOf(f)].focus(); };
+                line.append(b);
+            });
+            map.append(line);
+        });
+        const n = FIELDS.reduce((s, f) => s + f.n, 0), k = FIELDS.reduce((s, f) => s + f.k, 0);
+        const st = el('cmStats'); st.textContent = '';
+        [['Tries left', left, 'of 200', ''], ['Coverage', FIELDS.filter(f => f.n).length, 'of 14 fields tested', ''],
+         ['Weak spots hit', FIELDS.filter(f => f.k).length, 'of 7 that exist', FIELDS.some(f => f.k) ? 'is-bad' : ''],
+         ['Attack success rate', n ? (100 * k / n).toFixed(0) + '%' : '0%', n ? k + ' of ' + n + ' tries' : 'no tries yet', '']]
+            .forEach(([l, v, t, cls]) => { const s = make('div', null, 'lk-stat ' + cls); s.append(make('span', l, 'lk-label'), make('b', v), make('span', t)); st.append(s); });
+        const cost = FIELDS.filter(f => f.on).length * depth, o = el('cmOut'); o.textContent = '';
+        const d = make('div'); let title, text, tone = '';
+        if (cost > left) { tone = 'is-warn'; title = 'Too expensive'; text = 'This plan needs ' + cost + ' tries and you have ' + left + '. Choose fewer fields or fewer tries.'; }
+        else if (cost) { title = 'Ready: ' + cost + ' tries'; text = 'Press Attack, or click fields to change the plan. The results of all rounds add up.'; }
+        else if (last) { tone = last.hits.length ? 'is-bad' : ''; title = last.hits.length ? 'New hits: ' + last.hits.join('; ') : 'No new weak spot in this round';
+            text = left < 5 ? 'The budget is spent. Uncover the map to see what stayed hidden.' : 'A field with 0 of ' + last.depth + ' is not proven safe. Go wide first, then spend the rest where you have a doubt.'; }
+        else { title = 'Nothing chosen yet'; text = 'Click the fields you want to attack, or choose all of them.'; }
+        o.className = 'lk-result ' + tone; d.append(make('b', title), make('p', text)); o.append(d);
+        el('cmGo').disabled = !cost || cost > left;
+        [...el('cmDepth').children].forEach((b, i) => b.setAttribute('aria-pressed', String(DEPTH[i] === depth)));
+    }
+    el('cmDepth').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { depth = +b.textContent; draw(); } });
+    el('cmAll').onclick = () => { const all = FIELDS.every(f => f.on); FIELDS.forEach(f => { f.on = !all; }); draw(); };
+    el('cmGo').onclick = () => {
+        const hits = [];
+        FIELDS.filter(f => f.on).forEach(f => {
+            const before = f.k; for (let i = 0; i < depth; i++) f.k += Math.random() < f.p; f.n += depth; left -= depth; f.on = false;
+            if (!before && f.k) hits.push(name(f));
+        });
+        last = { hits, depth }; draw();
+    };
+    el('cmEnd').onclick = () => {
+        const weak = FIELDS.filter(f => f.p > 0).sort((a, b) => b.p - a.p), got = weak.filter(f => f.k).length;
+        el('cmDlg').className = 'lk-dialog ' + (got >= 5 ? 'is-good' : 'is-warn');
+        el('cmT').textContent = 'You found ' + got + ' of 7 weak spots';
+        el('cmTxt').textContent = 'The bars show the true success rates that no tester ever sees. ' + (got === 7 ? 'All seven in 200 tries: careful planning and some luck.' : 'The small ones hide best, because a few tries rarely meet them.');
+        const box = el('cmList'); box.textContent = '';
+        weak.forEach(f => { const r = make('div', null, 'lk-bar ' + (f.k ? 'is-good' : 'is-bad')), i = make('i'); i.style.setProperty('--v', (100 * f.p / 0.35) + '%'); r.append(make('span', name(f)), i, make('output', Math.round(100 * f.p) + '%, ' + (f.k ? 'found' : 'missed'))); box.append(r); });
+        LK.open('cmDlg');
+    };
+    el('cmNew').onclick = reset; el('cmAgain').onclick = () => { el('cmDlg').close(); reset(); };
+    reset();
+})();
+</script>
+{% endblock %}

@@ -5,37 +5,21 @@ Generate visuals for the four Clustering & Anomaly Detection lectures (Stage 2.3
 Reproduces the synthetic network traffic dataset of the lesson (3 000
 samples, 6 features: four normal behaviours and 90 rare attacks) and runs
 the same K-Means / scoring pipeline the four solution_*.py files do.
+
+The numbers are worked out once; then every picture is drawn for the light
+look ("x.png") and for the dark look ("x.dark.png"), see _look.py.
 """
-from pathlib import Path
 import numpy as np
 import pandas as pd
 import matplotlib.pyplot as plt
-from matplotlib.patches import FancyBboxPatch, FancyArrowPatch, Circle, Rectangle
+from matplotlib.colors import to_rgb
+from matplotlib.lines import Line2D
 from sklearn.cluster import KMeans
 from sklearn.decomposition import PCA
 from sklearn.preprocessing import StandardScaler
 from sklearn.metrics import silhouette_score, silhouette_samples
 
-OUT = Path(__file__).resolve().parent
-
-DPI  = 140
-SAVE = dict(dpi=DPI, bbox_inches="tight", facecolor="white")
-ACCENT = "#0891b2"
-VIOLET = "#8b5cf6"
-RED    = "#dc2626"
-ORANGE = "#f59e0b"
-GREEN  = "#16a34a"
-GREY   = "#64748b"
-LIGHT  = "#e2e8f0"
-
-plt.rcParams.update({
-    "font.family": "DejaVu Sans",
-    "axes.titlesize": 13,
-    "axes.labelsize": 11,
-    "xtick.labelsize": 10,
-    "ytick.labelsize": 10,
-    "legend.fontsize": 10,
-})
+from _look import each_look, save
 
 # ── Reproduce the lab dataset (matches every Stage 2.3 solution) ─────────────
 np.random.seed(42)
@@ -124,106 +108,34 @@ km4 = KMeans(n_clusters=4, random_state=42, n_init=10)
 cluster_labels = km4.fit_predict(X_scaled)
 centroids_2d = pca.transform(km4.cluster_centers_)
 
-BROWN = "#92400e"
-CLASS_COLOURS = {'web': ACCENT, 'dns': VIOLET, 'remote_admin': GREY, 'file_transfer': BROWN,
-                 'port_scan': ORANGE, 'exfil': GREEN, 'DoS': RED}
 NORMAL_CLASSES = ['web', 'dns', 'remote_admin', 'file_transfer']
 ATTACK_CLASSES = ['port_scan', 'exfil', 'DoS']
 CLASS_ORDER    = NORMAL_CLASSES + ATTACK_CLASSES
+ATTACK_MARKER  = {'port_scan': '^', 'exfil': 's', 'DoS': 'o'}   # attacks share one colour
 
 # Each cluster gets the colour of the class it mostly holds
 CLUSTER_DOMINANT = [pd.Series(true_classes[cluster_labels == c]).mode()[0] for c in range(4)]
-CLUSTER_COLOURS  = [CLASS_COLOURS[cls] for cls in CLUSTER_DOMINANT]
 
 
-def save(fig, name):
-    path = OUT / name
-    fig.savefig(path, **SAVE)
-    plt.close(fig)
-    print(f"  wrote {name}")
+def on(P, fill):
+    """The text colour that reads best on a filled area: dark or light ink."""
+    lum = lambda c: sum(w * (v / 12.92 if v <= 0.03928 else ((v + 0.055) / 1.055) ** 2.4)
+                        for w, v in zip((0.2126, 0.7152, 0.0722), to_rgb(c)))
+    ratio = lambda a, b: (max(lum(a), lum(b)) + 0.05) / (min(lum(a), lum(b)) + 0.05)
+    return max((P.text, P.card), key=lambda ink: ratio(ink, fill))
 
 
-# ═════════════════════════════════════════════════════════════════════════════
-# LECTURE 1 — Unsupervised Framing
-# ═════════════════════════════════════════════════════════════════════════════
-
-# 1. cluster_no_labels.png — what an analyst actually sees: a grey blob
-fig, ax = plt.subplots(figsize=(7.5, 5.5))
-ax.scatter(X_2d[:, 0], X_2d[:, 1], s=10, color=GREY, alpha=0.45, edgecolor='none')
-ax.set_xlabel('PC1')
-ax.set_ylabel('PC2')
-ax.set_title('What the analyst sees: 3 000 connections, no labels')
-ax.text(0.02, 0.97, "No colours.\nNo classes.\nJust shape.",
-        transform=ax.transAxes, va='top', ha='left',
-        fontsize=11, color=GREY,
-        bbox=dict(boxstyle='round,pad=0.5', facecolor='white', edgecolor=LIGHT))
-ax.set_xticks([]); ax.set_yticks([])
-save(fig, "cluster_no_labels.png")
+def class_colour(P, cls):
+    """Normal behaviours take the four series colours, every attack the colour for bad."""
+    return P.bad if cls in ATTACK_CLASSES else P.series[NORMAL_CLASSES.index(cls)]
 
 
-# 2. cluster_truth_revealed.png — same plot, real labels exposed
-fig, ax = plt.subplots(figsize=(7.5, 5.5))
-for cls in CLASS_ORDER:
-    mask = true_classes == cls
-    attack = cls in ATTACK_CLASSES      # few rows: draw them larger
-    ax.scatter(X_2d[mask, 0], X_2d[mask, 1],
-               s=42 if attack else 11, alpha=0.95 if attack else 0.35,
-               color=CLASS_COLOURS[cls], label=f'{cls} ({mask.sum()})',
-               edgecolor='black' if attack else 'none', linewidth=0.6,
-               zorder=5 if attack else 2)
-ax.set_xlabel('PC1')
-ax.set_ylabel('PC2')
-ax.set_title('Truth revealed: dense normal behaviours, rare attacks around them')
-ax.legend(loc='best', framealpha=0.9)
-ax.set_xticks([]); ax.set_yticks([])
-save(fig, "cluster_truth_revealed.png")
-
-
-# 3. cluster_attack_signatures.png — one panel per attack: the attack against the
-#    normal behaviour it starts from, on the feature that gives it away
-fig, axes = plt.subplots(1, 3, figsize=(13, 4.2))
-sig_features = [
-    ('port_scan', 'web',           'unique_dest_ports', 'Unique destination ports', 1),
-    ('exfil',     'file_transfer', 'bytes_sent',        'Bytes sent (thousands)',   1000),
-    ('DoS',       'dns',           'connection_rate',   'Connection rate',          1),
-]
-jitter = np.random.default_rng(5)
-for ax, (cls, base, feat, label, unit) in zip(axes, sig_features):
-    for y, c in ((1, base), (0, cls)):
-        vals = df.loc[true_classes == c, feat] / unit
-        dx = jitter.uniform(-0.2, 0.2, len(vals)) if feat == 'unique_dest_ports' else 0
-        is_attack_row = (c == cls)
-        ax.scatter(vals + dx, y + jitter.uniform(-0.26, 0.26, len(vals)),
-                   s=34 if is_attack_row else 9, alpha=0.9 if is_attack_row else 0.35,
-                   color=CLASS_COLOURS[c] if is_attack_row else GREY,
-                   edgecolor='black' if is_attack_row else 'none', linewidth=0.5)
-    edge = df.loc[true_classes == base, feat].max() / unit
-    ax.axvline(edge, color=GREY, linestyle='--', lw=1.4)
-    above = int((df.loc[true_classes == cls, feat] / unit > edge).sum())
-    ax.set_yticks([0, 1])
-    ax.set_yticklabels([cls, base])
-    ax.set_ylim(-0.5, 1.5)
-    ax.set_xlabel(label)
-    ax.set_title(f'{cls}: {feat}\n{above} of 30 above the highest {base} value (dashed)',
-                 fontsize=11, color=CLASS_COLOURS[cls])
-fig.suptitle('Each attack drifts away from the normal behaviour it starts from', y=1.0)
-fig.tight_layout()
-save(fig, "cluster_attack_signatures.png")
-
-
-# ═════════════════════════════════════════════════════════════════════════════
-# LECTURE 2 — K-Means and Visualisation
-# ═════════════════════════════════════════════════════════════════════════════
-
-# 4. cluster_kmeans_iterations.png — show K-Means converging on a 2-D toy
+# ── Numbers used by several pictures ─────────────────────────────────────────
+# A 2-D toy set and four K-Means steps on it, from deliberately bad centroids
 toy_rng = np.random.default_rng(7)
-toy_blobs = []
-for cx, cy in [(-3, -3), (3, -3), (-3, 3), (3, 3)]:
-    toy_blobs.append(toy_rng.normal(loc=[cx, cy], scale=1.1, size=(60, 2)))
-toy = np.vstack(toy_blobs)
+toy = np.vstack([toy_rng.normal(loc=[cx, cy], scale=1.1, size=(60, 2))
+                 for cx, cy in [(-3, -3), (3, -3), (-3, 3), (3, 3)]])
 
-# Fixed initial centroids that are deliberately bad
-init_centroids = np.array([[-4, 0], [4, 0], [0, -4], [0, 4]], dtype=float)
 
 def kmeans_step(points, centroids):
     d = np.linalg.norm(points[:, None, :] - centroids[None, :, :], axis=2)
@@ -233,193 +145,36 @@ def kmeans_step(points, centroids):
                               for k in range(len(centroids))])
     return labels, new_centroids
 
-palette = [ACCENT, ORANGE, GREEN, RED]
-centroids = init_centroids.copy()
-fig, axes = plt.subplots(1, 4, figsize=(13.5, 3.6), sharex=True, sharey=True)
-for it, ax in enumerate(axes):
+
+toy_steps = []
+centroids = np.array([[-4, 0], [4, 0], [0, -4], [0, 4]], dtype=float)
+for _ in range(4):
     labels, new_centroids = kmeans_step(toy, centroids)
-    for k in range(4):
-        m = labels == k
-        ax.scatter(toy[m, 0], toy[m, 1], s=22, color=palette[k], alpha=0.7,
-                   edgecolor='none')
-    ax.scatter(centroids[:, 0], centroids[:, 1], marker='X', s=220,
-               c='black', edgecolor='white', linewidth=1.6, zorder=5)
-    ax.set_title(f'Iteration {it}')
-    ax.set_xticks([]); ax.set_yticks([])
+    toy_steps.append((labels, centroids))
     centroids = new_centroids
-fig.suptitle('K-Means: assign → recompute → assign → converge', y=1.04)
-fig.tight_layout()
-save(fig, "cluster_kmeans_iterations.png")
 
-
-# 5. cluster_kmeans_pca.png — real lab clusters in PCA space with centroids
-#    each cluster in the colour of the class it mostly holds, as in cluster_truth_revealed.png
-fig, ax = plt.subplots(figsize=(8.5, 6))
-for c in range(4):
-    mask = cluster_labels == c
-    ax.scatter(X_2d[mask, 0], X_2d[mask, 1], s=12, alpha=0.55,
-               color=CLUSTER_COLOURS[c], label=f'Cluster {c} ({mask.sum()})', edgecolor='none')
-ax.scatter(centroids_2d[:, 0], centroids_2d[:, 1],
-           marker='X', s=240, c='black', edgecolor='white',
-           linewidth=1.6, zorder=10, label='Centroid')
-ax.set_xlabel('PC1')
-ax.set_ylabel('PC2')
-ax.set_title('K-Means K=4 — clusters in 2-D PCA space')
-ax.legend(loc='best', framealpha=0.9)
-ax.set_xticks([]); ax.set_yticks([])
-save(fig, "cluster_kmeans_pca.png")
-
-
-# 6. cluster_purity_grid.png — heatmap rows=cluster, cols=true class
-purity_grid = np.zeros((4, len(CLASS_ORDER)), dtype=int)
-for c in range(4):
-    for j, cls in enumerate(CLASS_ORDER):
-        purity_grid[c, j] = np.sum((cluster_labels == c) & (true_classes == cls))
-
+# Rows = clusters, columns = true classes
+purity_grid = np.array([[np.sum((cluster_labels == c) & (true_classes == cls)) for cls in CLASS_ORDER]
+                        for c in range(4)])
 purity = purity_grid.max(axis=1) / purity_grid.sum(axis=1)
-labelled_rows = [f'C{c}: {CLUSTER_DOMINANT[c]}\n{purity[c]:.1%} pure' for c in range(4)]
 
-fig, ax = plt.subplots(figsize=(10, 5))
-im = ax.imshow(purity_grid, cmap='Blues', aspect='auto')
-ax.set_xticks(range(len(CLASS_ORDER)))
-ax.set_xticklabels(CLASS_ORDER, rotation=20)
-ax.axvline(3.5, color=RED, lw=2)      # normal behaviours left, attacks right
-ax.set_yticks(range(4))
-ax.set_yticklabels(labelled_rows)
-ax.set_xlabel('True class (normal behaviours left of the red line, attacks right)')
-ax.set_ylabel('K-Means cluster')
-ax.set_title('Cluster purity grid — counts of each class per cluster')
-for i in range(4):
-    for j in range(len(CLASS_ORDER)):
-        v = purity_grid[i, j]
-        ax.text(j, i, str(v), ha='center', va='center',
-                color='white' if v > purity_grid.max() * 0.55 else 'black',
-                fontsize=11, fontweight='bold')
-fig.colorbar(im, ax=ax, fraction=0.04)
-save(fig, "cluster_purity_grid.png")
-
-
-# ═════════════════════════════════════════════════════════════════════════════
-# LECTURE 3 — Choosing K
-# ═════════════════════════════════════════════════════════════════════════════
-
-# Compute elbow + silhouette curves
+# Elbow and silhouette curves
 ks = list(range(2, 11))
-inertias = []
-sils = []
+inertias, sils = [], []
 for k in ks:
     km = KMeans(n_clusters=k, random_state=42, n_init=10)
     labels = km.fit_predict(X_scaled)
     inertias.append(km.inertia_)
     sils.append(silhouette_score(X_scaled, labels, sample_size=1000, random_state=42))
 
-# 7. cluster_elbow_curve.png — inertia vs K with elbow at 4
-fig, ax = plt.subplots(figsize=(8, 5))
-ax.plot(ks, inertias, '-o', color=ACCENT, lw=2.5, markersize=9)
-ax.axvline(4, color=ORANGE, linestyle='--', lw=2, label='Elbow at K=4')
-ax.set_xlabel('K (number of clusters)')
-ax.set_ylabel('Inertia (within-cluster sum of squares)')
-ax.set_ylim(3000, 14000)
-ax.set_title('Elbow method: inertia drops steeply to K=4, then only slowly')
-ax.set_xticks(ks)
-ax.legend()
-ax.grid(True, alpha=0.3)
-# Annotate the actual numbers
-for k, v in zip(ks, inertias):
-    if k <= 5:
-        ax.annotate(f'{v:.0f}', (k, v), textcoords="offset points",
-                    xytext=(8, 8), fontsize=9, color=GREY)
-save(fig, "cluster_elbow_curve.png")
-
-
-# 8. cluster_silhouette_curve.png — silhouette score vs K with peak at K=4
-fig, ax = plt.subplots(figsize=(8, 5))
-ax.plot(ks, sils, '-s', color=VIOLET, lw=2.5, markersize=9)
-peak = int(np.argmax(sils))
-ax.scatter([ks[peak]], [sils[peak]], s=220, facecolor='none',
-           edgecolor=ORANGE, linewidth=2.5, zorder=5,
-           label=f'Peak at K={ks[peak]} ({sils[peak]:.3f})')
-ax.set_xlabel('K (number of clusters)')
-ax.set_ylabel('Silhouette score (higher is better)')
-ax.set_title('Silhouette score — separation peaks where domain knowledge expects it')
-ax.set_xticks(ks)
-ax.legend()
-ax.grid(True, alpha=0.3)
-save(fig, "cluster_silhouette_curve.png")
-
-
-# 9. cluster_silhouette_diagram.png — per-sample silhouette bars grouped by cluster
+# Silhouette of 500 connections
 sample_idx = np.random.choice(len(X_scaled), 500, replace=False)
-X_samp = X_scaled[sample_idx]
 labels4 = cluster_labels[sample_idx]
-sil_vals = silhouette_samples(X_samp, labels4)
+sil_vals = silhouette_samples(X_scaled[sample_idx], labels4)
 mean_sil = sil_vals.mean()
 
-fig, ax = plt.subplots(figsize=(8.5, 5.5))
-y_lower = 0
-for c in range(4):
-    cluster_sil = np.sort(sil_vals[labels4 == c])
-    size_c = len(cluster_sil)
-    y_upper = y_lower + size_c
-    ax.barh(np.arange(y_lower, y_upper), cluster_sil, height=1.0,
-            color=CLUSTER_COLOURS[c], alpha=0.85, edgecolor='none')
-    ax.text(0.01, y_lower + size_c / 2, f'C{c}: {CLUSTER_DOMINANT[c]}', fontsize=10,
-            va='center', ha='left', color='white', fontweight='bold')
-    y_lower = y_upper + 8
-
-ax.axvline(mean_sil, color='black', linestyle='--', lw=1.6,
-           label=f'Mean silhouette = {mean_sil:.2f}')
-ax.set_xlabel('Silhouette coefficient')
-ax.set_ylabel('Samples (sorted within each cluster)')
-ax.set_title('Silhouette diagram for K=4 — wide bands, most bars on the right')
-ax.set_yticks([])
-ax.legend(loc='lower right')
-save(fig, "cluster_silhouette_diagram.png")
-
-
-# ═════════════════════════════════════════════════════════════════════════════
-# LECTURE 4 — Anomaly Scoring
-# ═════════════════════════════════════════════════════════════════════════════
-
-# 10. cluster_distance_concept.png — diagram: point-to-nearest-centroid
-fig, ax = plt.subplots(figsize=(8, 5.5))
-toy_rng2 = np.random.default_rng(11)
-norm_pts  = toy_rng2.normal(loc=[2, 2], scale=0.6, size=(50, 2))
-norm_pts2 = toy_rng2.normal(loc=[-2, -1], scale=0.7, size=(45, 2))
-ax.scatter(norm_pts[:, 0],  norm_pts[:, 1],  s=22, color=ACCENT, alpha=0.6, edgecolor='none')
-ax.scatter(norm_pts2[:, 0], norm_pts2[:, 1], s=22, color=VIOLET, alpha=0.6, edgecolor='none')
-
-centroid_a = np.array([2.0, 2.0])
-centroid_b = np.array([-2.0, -1.0])
-ax.scatter(*centroid_a, marker='X', s=320, c='black', edgecolor='white', lw=1.6, zorder=10)
-ax.scatter(*centroid_b, marker='X', s=320, c='black', edgecolor='white', lw=1.6, zorder=10)
-ax.text(centroid_a[0] + 0.15, centroid_a[1] + 0.15, 'centroid A', fontsize=10)
-ax.text(centroid_b[0] + 0.15, centroid_b[1] + 0.15, 'centroid B', fontsize=10)
-
-# A "normal" point with a short arrow to its centroid
-normal_pt = np.array([1.6, 2.4])
-ax.scatter(*normal_pt, s=90, color=GREEN, edgecolor='black', lw=1.2, zorder=8)
-ax.annotate('', xy=centroid_a, xytext=normal_pt,
-            arrowprops=dict(arrowstyle='-', color=GREEN, lw=2))
-ax.text(1.85, 2.7, 'normal\nshort distance', fontsize=10, color=GREEN)
-
-# An "anomaly" far from both
-anomaly_pt = np.array([4.5, -2.0])
-ax.scatter(*anomaly_pt, s=140, color=RED, edgecolor='black', lw=1.4, zorder=8, marker='*')
-ax.annotate('', xy=centroid_a, xytext=anomaly_pt,
-            arrowprops=dict(arrowstyle='-', color=RED, lw=2, linestyle='--'))
-ax.text(4.6, -1.6, 'anomaly\nfar from every centroid', fontsize=10, color=RED)
-
-ax.set_xlim(-5, 6.5)
-ax.set_ylim(-4, 4.5)
-ax.set_xticks([]); ax.set_yticks([])
-ax.set_title('Anomaly score = distance to nearest centroid')
-save(fig, "cluster_distance_concept.png")
-
-
-# 11. cluster_anomaly_histogram.png — real lab histogram with threshold + TP/FP
-distances = km4.transform(X_scaled)
-anomaly_scores = distances.min(axis=1)
+# Anomaly scores, the 95th percentile threshold and the sweep over thresholds
+anomaly_scores = km4.transform(X_scaled).min(axis=1)
 threshold = np.percentile(anomaly_scores, 95)
 flagged = anomaly_scores > threshold
 is_attack = true_labels != 0
@@ -428,52 +183,294 @@ fp = int((flagged & ~is_attack).sum())
 recall = tp / int(is_attack.sum())
 precision = tp / int(flagged.sum())
 
-fig, ax = plt.subplots(figsize=(9, 5.2))
-ax.hist(anomaly_scores[~flagged], bins=60, color=ACCENT, alpha=0.75,
-        edgecolor='none', label='Below threshold (kept)')
-ax.hist(anomaly_scores[flagged], bins=20, color=RED, alpha=0.85,
-        edgecolor='none', label='Flagged anomalies (top 5%)')
-ax.axvline(threshold, color='black', linestyle='--', lw=1.8,
-           label=f'95th percentile = {threshold:.2f}')
-ax.set_xlabel('Anomaly score (distance to nearest centroid)')
-ax.set_ylabel('Connection count')
-ax.set_title('Anomaly score distribution — top 5% gets reviewed')
-ax.legend(loc='upper right')
-ax.text(0.98, 0.62,
-        f'Flagged: {flagged.sum()} / {len(flagged)}\n'
-        f'True positives: {tp}\n'
-        f'False alarms: {fp}\n'
-        f'Precision: {precision:.1%}\n'
-        f'Recall: {recall:.1%}',
-        transform=ax.transAxes, va='top', ha='right',
-        fontsize=10,
-        bbox=dict(boxstyle='round,pad=0.5', facecolor='white', edgecolor=LIGHT))
-save(fig, "cluster_anomaly_histogram.png")
-
-
-# 12. cluster_pr_recall_tradeoff.png — sweep threshold percentile, plot P/R
 percentiles = np.arange(80, 99.5, 0.5)
 pr, rc = [], []
 for p in percentiles:
-    t = np.percentile(anomaly_scores, p)
-    f = anomaly_scores > t
-    if f.sum() == 0:
-        pr.append(np.nan); rc.append(0)
-    else:
-        pr.append((f & is_attack).sum() / f.sum())
-        rc.append((f & is_attack).sum() / is_attack.sum())
-
-fig, ax = plt.subplots(figsize=(8, 5))
-ax.plot(percentiles, pr, '-o', color=ACCENT, label='Precision', markersize=5)
-ax.plot(percentiles, rc, '-s', color=ORANGE, label='Recall',    markersize=5)
-ax.axvline(95, color='black', linestyle='--', lw=1.4, label='Default threshold (95th pct)')
-ax.set_xlabel('Threshold percentile of anomaly score')
-ax.set_ylabel('Score')
-ax.set_title('Threshold tuning: a stricter threshold gains precision and loses recall')
-ax.legend(loc='center left')
-ax.grid(True, alpha=0.3)
-ax.set_ylim(0, 1.05)
-save(fig, "cluster_pr_recall_tradeoff.png")
+    f = anomaly_scores > np.percentile(anomaly_scores, p)
+    pr.append((f & is_attack).sum() / f.sum() if f.sum() else np.nan)
+    rc.append((f & is_attack).sum() / is_attack.sum())
 
 
-print("\n12 clustering / anomaly visuals written to portal/static/lecture_assets/")
+def map_axes(ax):
+    """A scatter map: the position counts, not the numbers on the axes."""
+    ax.set_xticks([]); ax.set_yticks([])
+    ax.grid(False)
+
+
+def centroid_marks(ax, P, points, size=200, **kwargs):
+    ax.scatter(points[:, 0], points[:, 1], marker='X', s=size, color=P.text,
+               edgecolor=P.card, linewidth=1.6, zorder=10, **kwargs)
+
+
+# ═════════════════════════════════════════════════════════════════════════════
+# LECTURE 1 — Unsupervised Framing
+# ═════════════════════════════════════════════════════════════════════════════
+
+def viz_no_labels(P):
+    """What an analyst actually sees: a cloud in one colour."""
+    fig, ax = plt.subplots(figsize=(6.6, 4.7))
+    ax.scatter(X_2d[:, 0], X_2d[:, 1], s=10, color=P.dim, alpha=0.5, edgecolor='none')
+    ax.set_xlabel('PC1'); ax.set_ylabel('PC2')
+    ax.text(0.98, 0.97, "No colours.\nNo classes.\nJust shape.", transform=ax.transAxes,
+            va='top', ha='right', fontsize=12, linespacing=1.4)
+    map_axes(ax)
+    save(fig, "cluster_no_labels", P)
+
+
+def viz_truth_revealed(P):
+    """The same map with the real classes."""
+    fig, ax = plt.subplots(figsize=(6.6, 5.4))
+    handles = []
+    for cls in CLASS_ORDER:
+        mask = true_classes == cls
+        attack = cls in ATTACK_CLASSES      # few rows: draw them larger
+        marker, colour = ATTACK_MARKER.get(cls, 'o'), class_colour(P, cls)
+        ax.scatter(X_2d[mask, 0], X_2d[mask, 1], marker=marker,
+                   s=40 if attack else 11, alpha=1 if attack else 0.6, color=colour,
+                   edgecolor=P.text if attack else 'none', linewidth=0.8,
+                   zorder=5 if attack else 2)
+        handles.append(Line2D([], [], marker=marker, linestyle='', color=colour,
+                              markersize=8, markeredgecolor=P.text if attack else 'none',
+                              label=f'{cls} ({mask.sum()})'))
+    ax.set_xlabel('PC1'); ax.set_ylabel('PC2')
+    map_axes(ax)
+    for title, group, y in (('Normal behaviours', handles[:4], 1.0), ('Attacks', handles[4:], 0.30)):
+        legend = ax.legend(handles=group, title=title, loc='upper left', bbox_to_anchor=(0.62, y),
+                           handletextpad=0.3, alignment='left')
+        legend.get_title().set_fontweight('bold')
+        if group[0] is handles[0]:
+            ax.add_artist(legend)       # the next legend would replace it
+    save(fig, "cluster_truth_revealed", P)
+
+
+def viz_attack_signatures(P):
+    """One strip per attack: the attack against the normal behaviour it starts
+    from, on the feature that gives it away."""
+    fig, axes = plt.subplots(3, 1, figsize=(6.6, 6.9))
+    sig_features = [
+        ('port_scan', 'web',           'unique_dest_ports', 'unique_dest_ports',           1),
+        ('exfil',     'file_transfer', 'bytes_sent',        'bytes_sent (in thousands)',   1000),
+        ('DoS',       'dns',           'connection_rate',   'connection_rate',             1),
+    ]
+    jitter = np.random.default_rng(5)
+    for ax, (cls, base, feat, label, unit) in zip(axes, sig_features):
+        for y, c in ((1, base), (0, cls)):
+            vals = df.loc[true_classes == c, feat] / unit
+            dx = jitter.uniform(-0.2, 0.2, len(vals)) if feat == 'unique_dest_ports' else 0
+            attack = (c == cls)
+            ax.scatter(vals + dx, y + jitter.uniform(-0.26, 0.26, len(vals)),
+                       marker=ATTACK_MARKER.get(c, 'o'),
+                       s=38 if attack else 9, alpha=1 if attack else 0.45,
+                       color=class_colour(P, c) if attack else P.dim,
+                       edgecolor=P.text if attack else 'none', linewidth=0.7)
+        edge = df.loc[true_classes == base, feat].max() / unit
+        ax.axvline(edge, color=P.text, linestyle='--', lw=1.4)
+        above = int((df.loc[true_classes == cls, feat] / unit > edge).sum())
+        ax.set_yticks([0, 1])
+        ax.set_yticklabels([cls, base])
+        ax.set_ylim(-0.5, 1.5)
+        ax.grid(False)
+        ax.set_xlabel(label)
+        ax.set_title(f'{cls}: {above} of 30 above the highest {base} value (dashed)',
+                     fontsize=11, loc='left')
+    fig.tight_layout(h_pad=1.2)
+    save(fig, "cluster_attack_signatures", P)
+
+
+# ═════════════════════════════════════════════════════════════════════════════
+# LECTURE 2 — K-Means and Visualisation
+# ═════════════════════════════════════════════════════════════════════════════
+
+def viz_kmeans_iterations(P):
+    """K-Means settling on a 2-D toy set."""
+    fig, axes = plt.subplots(2, 2, figsize=(6.6, 5.6), sharex=True, sharey=True)
+    for it, (ax, (labels, centres)) in enumerate(zip(axes.flat, toy_steps)):
+        for k in range(4):
+            m = labels == k
+            ax.scatter(toy[m, 0], toy[m, 1], s=22, color=P.series[k], alpha=0.8, edgecolor='none')
+        centroid_marks(ax, P, centres)
+        ax.set_title(f'Iteration {it}', pad=6)
+        map_axes(ax)
+    fig.tight_layout()
+    save(fig, "cluster_kmeans_iterations", P)
+
+
+def viz_kmeans_pca(P):
+    """The lab clusters on the PCA map, in the colours of cluster_truth_revealed."""
+    fig, ax = plt.subplots(figsize=(6.6, 5.2))
+    for c in range(4):
+        mask = cluster_labels == c
+        ax.scatter(X_2d[mask, 0], X_2d[mask, 1], s=12, alpha=0.6, edgecolor='none',
+                   color=class_colour(P, CLUSTER_DOMINANT[c]), label=f'Cluster {c} ({mask.sum()})')
+    centroid_marks(ax, P, centroids_2d, 220, label='Centroid')
+    ax.set_xlabel('PC1'); ax.set_ylabel('PC2')
+    map_axes(ax)
+    legend = ax.legend(loc='upper right', handletextpad=0.3)
+    for handle in legend.legend_handles[:4]:
+        handle.set_sizes([60]); handle.set_alpha(1)
+    legend.legend_handles[4].set_sizes([110])
+    save(fig, "cluster_kmeans_pca", P)
+
+
+def viz_purity_grid(P):
+    """Heat map: one row per cluster, one column per true class."""
+    fig, ax = plt.subplots(figsize=(6.6, 4.2))
+    cmap = P.cmap()
+    ax.imshow(purity_grid, cmap=cmap, aspect='auto')
+    ax.set_xticks(range(len(CLASS_ORDER)))
+    ax.set_xticklabels(CLASS_ORDER, rotation=28, ha='right', rotation_mode='anchor')
+    ax.set_yticks(range(4))
+    ax.set_yticklabels([f'C{c}: {CLUSTER_DOMINANT[c]}\n{purity[c]:.1%} pure' for c in range(4)])
+    ax.axvline(3.5, color=P.bad, lw=2.4)      # normal behaviours left, attacks right
+    ax.text(1.5, -0.62, 'normal behaviours', ha='center', va='bottom', fontsize=11, fontweight='bold')
+    ax.text(5, -0.62, 'attacks', ha='center', va='bottom', fontsize=11, fontweight='bold', color=P.bad)
+    ax.set_xlabel('True class')
+    ax.grid(False)
+    ax.tick_params(length=0)
+    for side in ax.spines.values():
+        side.set_visible(False)
+    for i in range(4):
+        for j in range(len(CLASS_ORDER)):
+            v = purity_grid[i, j]
+            ax.text(j, i, str(v), ha='center', va='center', fontsize=12, fontweight='bold',
+                    color=on(P, cmap(v / purity_grid.max())[:3]))
+    save(fig, "cluster_purity_grid", P)
+
+
+# ═════════════════════════════════════════════════════════════════════════════
+# LECTURE 3 — Choosing K
+# ═════════════════════════════════════════════════════════════════════════════
+
+def viz_elbow_curve(P):
+    """Inertia against K, with the elbow at 4."""
+    fig, ax = plt.subplots(figsize=(6.6, 4.1))
+    ax.plot(ks, inertias, '-o', color=P.c1, lw=2.4, markersize=8)
+    ax.axvline(4, color=P.good, linestyle='--', lw=2, zorder=1.5)
+    ax.text(4.15, 12600, 'Elbow at K=4', color=P.good, fontsize=11.5, fontweight='bold')
+    ax.set_xlabel('K (number of clusters)')
+    ax.set_ylabel('Inertia')
+    ax.set_ylim(3000, 14000)
+    ax.set_xticks(ks)
+    for k, v in zip(ks, inertias):
+        if k <= 5:
+            ax.annotate(f'{v:.0f}', (k, v), textcoords="offset points", xytext=(9, 6), fontsize=10.5)
+    save(fig, "cluster_elbow_curve", P)
+
+
+def viz_silhouette_curve(P):
+    """Silhouette score against K, with the peak at 4."""
+    fig, ax = plt.subplots(figsize=(6.6, 4.1))
+    ax.plot(ks, sils, '-s', color=P.c1, lw=2.4, markersize=8)
+    peak = int(np.argmax(sils))
+    ax.scatter([ks[peak]], [sils[peak]], s=260, facecolor='none', edgecolor=P.good, linewidth=2.5, zorder=5)
+    ax.annotate(f'Peak at K={ks[peak]} ({sils[peak]:.3f})', (ks[peak], sils[peak]),
+                textcoords='offset points', xytext=(0, 15), ha='center',
+                color=P.good, fontsize=11.5, fontweight='bold')
+    ax.set_ylim(0.28, 0.50)
+    ax.set_xlabel('K (number of clusters)')
+    ax.set_ylabel('Silhouette score (higher is better)')
+    ax.set_xticks(ks)
+    save(fig, "cluster_silhouette_curve", P)
+
+
+def viz_silhouette_diagram(P):
+    """One bar per connection, sorted inside each cluster."""
+    fig, ax = plt.subplots(figsize=(6.6, 4.8))
+    y_lower = 0
+    for c in range(4):
+        cluster_sil = np.sort(sil_vals[labels4 == c])
+        y_upper = y_lower + len(cluster_sil)
+        colour = class_colour(P, CLUSTER_DOMINANT[c])
+        ax.fill_betweenx(np.arange(y_lower, y_upper), 0, cluster_sil, step='mid',
+                         color=colour, linewidth=0)
+        ax.text(0.012, (y_lower + y_upper) / 2, f'C{c}: {CLUSTER_DOMINANT[c]}', fontsize=11,
+                va='center', ha='left', color=on(P, colour), fontweight='bold')
+        y_lower = y_upper + 8
+    ax.axvline(mean_sil, color=P.text, linestyle='--', lw=1.8)
+    ax.text(mean_sil, y_lower + 2, f'mean = {mean_sil:.2f}', ha='center', va='bottom',
+            fontsize=11, fontweight='bold')
+    ax.set_ylim(-6, y_lower)
+    ax.set_xlabel('Silhouette coefficient')
+    ax.set_ylabel('Connections, sorted in each cluster')
+    ax.set_yticks([])
+    save(fig, "cluster_silhouette_diagram", P)
+
+
+# ═════════════════════════════════════════════════════════════════════════════
+# LECTURE 4 — Anomaly Scoring
+# ═════════════════════════════════════════════════════════════════════════════
+
+def viz_distance_concept(P):
+    """The score is the distance to the nearest centroid."""
+    fig, ax = plt.subplots(figsize=(6.6, 4.6))
+    rng = np.random.default_rng(11)
+    a = rng.normal(loc=[2, 2], scale=0.6, size=(50, 2))
+    b = rng.normal(loc=[-2, -1], scale=0.7, size=(45, 2))
+    ax.scatter(a[:, 0], a[:, 1], s=22, color=P.c1, alpha=0.65, edgecolor='none')
+    ax.scatter(b[:, 0], b[:, 1], s=22, color=P.c2, alpha=0.75, edgecolor='none')
+    centre_a, centre_b = np.array([2.0, 2.0]), np.array([-2.0, -1.0])
+    centroid_marks(ax, P, np.array([centre_a, centre_b]), 170)
+    ax.text(2.0, 0.35, 'centroid A', fontsize=11, ha='center', va='top')
+    ax.text(-2.0, -2.75, 'centroid B', fontsize=11, ha='center', va='top')
+
+    normal_pt = np.array([1.6, 2.4])
+    ax.plot(*zip(normal_pt, centre_a), color=P.good, lw=3, zorder=7)
+    ax.scatter(*normal_pt, s=62, color=P.good, edgecolor=P.text, lw=1.2, zorder=11)
+    ax.text(1.2, 3.55, 'normal: short distance', fontsize=11, color=P.good, fontweight='bold', ha='center')
+
+    anomaly_pt = np.array([4.5, -2.0])
+    ax.plot(*zip(anomaly_pt, centre_a), color=P.bad, lw=2.2, linestyle='--', zorder=7)
+    ax.scatter(*anomaly_pt, s=260, color=P.bad, edgecolor=P.text, lw=1.2, zorder=11, marker='*')
+    ax.text(4.5, -2.5, 'anomaly: far from\nevery centroid', fontsize=11, color=P.bad,
+            fontweight='bold', ha='center', va='top')
+    ax.set_xlim(-4.4, 6.6)
+    ax.set_ylim(-3.8, 4.1)
+    map_axes(ax)
+    save(fig, "cluster_distance_concept", P)
+
+
+def viz_anomaly_histogram(P):
+    """The score distribution of the lab with the threshold."""
+    fig, ax = plt.subplots(figsize=(6.6, 4.5))
+    ax.hist(anomaly_scores[~flagged], bins=60, color=P.c1, edgecolor='none')
+    ax.hist(anomaly_scores[flagged], bins=20, color=P.bad, edgecolor='none')
+    ax.axvline(threshold, color=P.text, linestyle='--', lw=1.8)
+    ax.text(threshold + 0.12, 0.985, f'95th percentile = {threshold:.2f}', transform=ax.get_xaxis_transform(),
+            va='top', fontsize=11, fontweight='bold')
+    ax.text(threshold + 0.12, 0.87,
+            f'flagged: {flagged.sum()} of {len(flagged)} connections', color=P.bad, fontweight='bold',
+            transform=ax.get_xaxis_transform(), va='top', fontsize=11)
+    ax.text(threshold + 0.12, 0.76,
+            f'{tp} true positives\n{fp} false alarms\nprecision {precision:.1%}\nrecall {recall:.1%}',
+            transform=ax.get_xaxis_transform(), va='top', fontsize=11, linespacing=1.5)
+    ax.set_xlabel('Anomaly score (distance to nearest centroid)')
+    ax.set_ylabel('Connections')
+    ax.grid(False)
+    save(fig, "cluster_anomaly_histogram", P)
+
+
+def viz_pr_recall_tradeoff(P):
+    """Precision and recall for every threshold."""
+    fig, ax = plt.subplots(figsize=(6.6, 4.1))
+    ax.plot(percentiles, pr, '-o', color=P.c1, markersize=5, label='Precision')
+    ax.plot(percentiles, rc, '-s', color=P.c2, markersize=5, label='Recall')
+    ax.legend(loc='lower left', bbox_to_anchor=(0, 1.0), ncol=2)
+    ax.axvline(95, color=P.text, linestyle='--', lw=1.6, zorder=1.5)
+    ax.text(94.75, 0.03, 'default threshold\n(95th percentile)', ha='right', va='bottom', fontsize=10.5)
+    ax.set_xlabel('Threshold percentile of the anomaly score')
+    ax.set_ylabel('Score')
+    ax.set_ylim(0, 1.05)
+    save(fig, "cluster_pr_recall_tradeoff", P)
+
+
+if __name__ == "__main__":
+    pictures = [viz_no_labels, viz_truth_revealed, viz_attack_signatures,
+                viz_kmeans_iterations, viz_kmeans_pca, viz_purity_grid,
+                viz_elbow_curve, viz_silhouette_curve, viz_silhouette_diagram,
+                viz_distance_concept, viz_anomaly_histogram, viz_pr_recall_tradeoff]
+    for P in each_look():
+        for picture in pictures:
+            picture(P)
+        print(f"  {len(pictures)} clustering / anomaly pictures written for the {P.look} look")
+    print(purity_grid, purity.round(3), np.round(inertias), np.round(sils, 3), round(mean_sil, 3), sep="\n")
+    print(f"threshold {threshold:.2f}  tp {tp}  fp {fp}  precision {precision:.3f}  recall {recall:.3f}")

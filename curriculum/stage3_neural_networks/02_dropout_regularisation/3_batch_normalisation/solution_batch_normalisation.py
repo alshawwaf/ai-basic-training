@@ -1,4 +1,4 @@
-# Exercise 3 — Batch Normalisation
+# Batch Normalisation
 #
 # BatchNormalization normalises each layer's activations to mean~0, std~1
 # within each mini-batch. This stabilises training (smoother loss curves)
@@ -19,13 +19,13 @@ from sklearn.model_selection import train_test_split
 from sklearn.preprocessing import StandardScaler
 
 print("=" * 60)
-print("EXERCISE 3 — Batch Normalisation")
+print("Batch Normalisation")
 print("=" * 60)
 
 keras.utils.set_random_seed(42)                  # Python, NumPy and TensorFlow seeds
 tf.config.experimental.enable_op_determinism()   # same run, same numbers
 
-# ── Dataset setup (same as exercises 1-2) ────────────────────────────────────────
+# ── Dataset setup (same as in the lab Demonstrate Overfitting) ───────────────────
 X, y = make_classification(
     n_samples=2000, n_features=10, n_informative=6,
     weights=[0.9, 0.1], flip_y=0.05, random_state=42
@@ -131,7 +131,7 @@ for name, h in [('No BatchNorm', h_no_bn), ('With BatchNorm', h_bn)]:
 # Standard order: Dense → BatchNorm → Dropout → next Dense
 # BatchNorm before Dropout because Dropout raises the variance of its
 # outputs, and only during training.
-# Compare val_loss with BatchNorm alone, and with Dropout(0.3) alone (exercise 2).
+# Compare val_loss with BatchNorm alone, and with Dropout(0.3) alone (lab Add Dropout).
 print("\n" + "=" * 60)
 print("TASK 3 — Combine BatchNorm + Dropout")
 print("=" * 60)
@@ -199,4 +199,4 @@ for name, h in [('Full BN', h_bn), ('Asymmetric BN', h_asymm)]:
           f"final val_loss = {h.history['val_loss'][-1]:.4f}")
 print("(More epochs with a rising loss = noisier, less stable training)")
 
-print("\n--- Exercise 3 complete. Move to ../4_early_stopping/solution_early_stopping.py ---")
+print("\nDone: you added batch normalisation and compared how steadily the loss falls.")

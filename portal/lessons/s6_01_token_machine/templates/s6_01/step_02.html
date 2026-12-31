@@ -1,161 +1,153 @@
 {% extends "lesson_base.html" %}
 {% from "s6_01/_player.html" import tm_player, tm_scripts %}
+{% from "s6_01/_lab.html" import lab_style, lab_script %}
 {% block content %}
-<style>
-.s601-chart { position: relative; margin-top: 14px; }
-.s601-chart svg { display: block; width: 100%; height: 220px; cursor: crosshair; touch-action: none; }
-.s601-chart text { font-family: var(--font-ui); font-size: 11.5px; fill: var(--text-faint); }
-.s601-tip { position: absolute; top: 0; padding: 4px 9px; border: 1px solid var(--border-strong); border-radius: var(--radius-xs, 7px); background: var(--bg-card); color: var(--text); font-size: 12.5px; white-space: nowrap; pointer-events: none; transform: translateX(-50%); }
-.s601-tip[hidden] { display: none; }
-</style>
+{{ lab_style() }}
 {{ tm_player(
-    "Stages 3 and 4: feedback, then training",
-    "The error is more than a grade. It travels back up the same tubes the calculation came down, and on the way every knob learns in which direction to turn. Each knob then takes one small step. Stage 3 shows this for one quiz. Stage 4 repeats it for all six quizzes, 1,500 times.",
-    "Animation, stages 3 and 4 of 10. In stage 3 the error for the word mat climbs back up the tubes and marks every knob green to open or coral to close; after four nudges mat rises from 10 to 43 percent. In stage 4 the machine runs 1,500 rounds over all six quizzes and a line on the left shows the average error falling, levelling off and falling again."
+    "Scenes 3 and 4: feedback, then training",
+    "The error travels back up the tubes and tells every knob which way to turn. Scene 3 shows it for one quiz. Scene 4 repeats it for all six quizzes, 1,500 times.",
+    "Animation, scenes 3 and 4 of 10. In scene 3 the error for the word mat climbs back up the tubes and marks every knob to open or to close; after four nudges mat rises from 10 to 43 percent. In scene 4 the machine runs 1,500 rounds over all six quizzes and a line on the left shows the average error falling, levelling off and falling again."
 ) }}
 
-<div class="card">
-    <h3>Try it: nudge the knobs for one quiz</h3>
-    <p>The machine sees "the cat sat on the" and the right word is "mat". Each time you send the error back, all 108 knobs take one small step. Watch what happens to "mat", and what happens to "sat", the word the machine liked before.</p>
-    <div class="s6k-row">
+<div class="card lk">
+    <h3>Try it: serve one quiz only</h3>
+    <p>The right word is "mat". Every nudge turns all 108 knobs one small step towards it. Send four or five, and compare the two lines.</p>
+    <div class="lk-controls">
         <button type="button" class="btn btn-primary" id="s601Nudge">Send the error back</button>
         <button type="button" class="btn" id="s601NudgeReset">Start again</button>
-        <span class="s6k-note" id="s601NudgeNote" aria-live="polite"></span>
     </div>
-    <div class="s6k-gap" id="s601NudgeBars"></div>
-    <div class="s6k-out" id="s601NudgeOut" aria-live="polite"></div>
+    <div class="lk-cols s601-two" style="--min: 330px">
+        <div class="s601-part"><span class="lk-label">Scores after "the cat sat on the"</span><div id="s601NudgeBars"></div></div>
+        <div class="s601-part"><div class="lk-legend"><span style="--c: var(--c2)">Error of the "mat" quiz</span><span style="--c: var(--c3)">Average of all six</span></div><svg class="s601-svg" id="s601NudgeChart" role="img" aria-label="Two lines over the number of nudges. The error of the mat quiz falls. The average error of all six quizzes dips once and then rises."></svg></div>
+    </div>
+    <div class="lk-result" id="s601NudgeOut" role="status"></div>
 </div>
 
-<div class="card">
+<div class="card lk">
     <h3>Try it: train on all six quizzes</h3>
-    <p>One round runs the six quizzes, sends the six errors back as one, and gives every knob one nudge. Run the rounds and watch the average error. You can also drag the slider or select a point on the line.</p>
-    <div class="s6k-row">
-        <button type="button" class="btn btn-primary" data-add="1">1 round</button>
-        <button type="button" class="btn" data-add="10">10 rounds</button>
-        <button type="button" class="btn" data-add="100">100 rounds</button>
-        <button type="button" class="btn" data-add="1500">To round 1,500</button>
-        <button type="button" class="btn" data-add="-1500">Start again</button>
+    <p>One round runs all six quizzes and gives every knob one nudge. Start the training. It will stop once and ask you for a decision.</p>
+    <div class="lk-controls">
+        <button type="button" class="btn btn-primary" id="s601Train">Start training</button>
+        <button type="button" class="btn" id="s601TrainReset">Start again</button>
+        <label class="lk-ctl"><span>Round</span><output id="s601R"></output><input type="range" id="s601Seek" min="0" max="1500" step="1" value="0"></label>
     </div>
-    <div class="s6k-grid s6k-tight s6k-gap">
-        <div class="metric-card"><div class="name">Round</div><div class="val" id="s601R">0</div></div>
-        <div class="metric-card"><div class="name">Average error</div><div class="val" id="s601Err"></div></div>
-        <div class="metric-card"><div class="name">Quizzes right</div><div class="val" id="s601Right"></div></div>
+    <div class="lk-cols s601-two" style="--min: 330px">
+        <div class="s601-part"><span class="lk-label">Average error</span><svg class="s601-svg" id="s601Chart" role="img" aria-label="Line chart: the average error over 1,500 rounds. It starts at 1.91, falls to about 0.67 by round 300, stays flat for about a thousand rounds and falls to 0.51 by round 1,500."></svg></div>
+        <div class="s601-part"><span class="lk-label">Score of the right word in each quiz</span><div id="s601TrainBars"></div></div>
     </div>
-    <div class="s601-chart" id="s601Chart">
-        <svg role="img" aria-label="Line chart: the average error over 1,500 rounds of training. It starts at 1.91, falls to about 0.67 by round 300, stays flat for about a thousand rounds and falls to 0.51 by round 1,500."></svg>
-        <div class="s601-tip" id="s601Tip" hidden></div>
-    </div>
-    <input type="range" class="s6k-range" id="s601Seek" min="0" max="1500" step="1" value="0" aria-label="Round of training">
-    <div class="s6k-kicker s6k-gap">Score of the right word in each quiz</div>
-    <div class="s6k-gap" id="s601TrainBars"></div>
-    <div class="s6k-out" id="s601TrainOut" aria-live="polite"></div>
-    <p class="s6k-src">The line is the real training run of the small model, the one the film shows. Nothing here is drawn by hand.</p>
+    <div class="lk-result" id="s601TrainOut" role="status"></div>
 </div>
+
+<dialog class="lk-dialog" id="s601Verdict" aria-labelledby="s601VerdictT">
+    <h2 id="s601VerdictT"></h2>
+    <p id="s601VerdictP"></p>
+    <footer><button class="btn" type="button" data-close>Close</button><button class="btn btn-primary" type="button" id="s601Go">Train to round 1,500</button></footer>
+</dialog>
 {% endblock %}
 
 {% block security %}
-<div class="security-callout">
-    <strong>Why a security engineer should care:</strong> the knobs end up wherever the training text pushes them. Nobody writes the settings by hand. Whoever controls the training text shapes the model, which is why training data is something to protect.
-</div>
+<div class="lk-note lk-sec"><i></i><b>Security angle</b><p>Nobody writes the settings by hand. They end up where the training text pushes them, so whoever can place text in the training data can turn knobs. Protect that store like production data.</p></div>
 {% endblock %}
 
 {% block scripts %}
 {{ tm_scripts([2, 3]) }}
+{{ lab_script() }}
 <script>
 (function () {
-    var L = TMLab;
+    var S = S601, L = TMLab;
 
-    /* one quiz, nudged by hand: the same step the film takes in stage 3 */
-    var QUIZ = 5, th = L.random(), count = 0;
-    var nb = document.getElementById('s601NudgeBars'), no = document.getElementById('s601NudgeOut'), nn = document.getElementById('s601NudgeNote');
+    /* one quiz, nudged by hand: the same step the film takes in scene 3 */
+    var QUIZ = 5, MAX = 8, sets, mark;
+    var nudge = S.id('s601Nudge');
+    var lines = S.plot(S.id('s601NudgeChart'), 196, function (add, w, h) {
+        var l = 34, r = 16, b = h - 24;
+        function X(i) { return l + (w - l - r) * i / MAX; }
+        function Y(v) { return b - (b - 14) * v / 3; }
+        [0, 1, 2, 3].forEach(function (v) { add('line', { x1: l, x2: w - r, y1: Y(v), y2: Y(v), 'class': 'axis' }); add('text', { x: l - 10, y: Y(v) + 4, 'text-anchor': 'end' }, v); });
+        for (var i = 0; i <= MAX; i += 2) add('text', { x: X(i), y: h - 4, 'text-anchor': 'middle' }, i);
+        if (!sets) return;
+        [['var(--c2)', function (t) { return L.error(t, QUIZ); }], ['var(--c3)', function (t) { return L.meanError(t); }]].forEach(function (s) {
+            var pts = sets.map(function (t, i) { return [X(i), Y(s[1](t))]; }), e = pts[pts.length - 1];
+            add('polyline', { points: pts.join(' '), fill: 'none', stroke: s[0], 'stroke-width': 2.5, 'stroke-linejoin': 'round' });
+            pts.forEach(function (p) { add('circle', { cx: p[0], cy: p[1], r: p === e ? 6 : 3, fill: s[0], stroke: 'var(--bg-card)', 'stroke-width': p === e ? 2 : 0 }); });
+        });
+    });
     function nudgeView() {
-        var q = L.scores(th, QUIZ), t = L.target(QUIZ), p = L.top(q);
-        L.bars(nb, q, { right: t, pick: p });
-        nn.textContent = count + (count === 1 ? ' nudge' : ' nudges');
-        no.style.setProperty('--tone', p === t ? 'var(--green)' : 'var(--red)');
-        no.innerHTML = '<h4>"mat" has ' + L.pct(q[t]) + ', and the error is ' + L.error(th, QUIZ).toFixed(2) + '</h4>' +
-            (count === 0 ? '<p>Random knobs. The machine prefers "sat". The error says: "mat" up, the rest down.</p>'
-                : '<p>' + (p === t ? '"mat" is now the top word.' : 'The machine still prefers "' + L.WORDS[p] + '".') +
-                  ' Average error over all six quizzes: <strong>' + L.meanError(th).toFixed(2) + '</strong>. The nudges served this one quiz only. Training has to serve all six at once.</p>');
+        var th = sets[sets.length - 1], k = sets.length - 1, q = L.scores(th, QUIZ), t = L.target(QUIZ), p = L.top(q), all = L.meanError(th), best = 0, was = L.meanError(sets[0]);
+        [1, 2, 3, 4, 5, 6].forEach(function (n) { if (L.top(L.scores(th, n)) === L.target(n)) best++; });
+        S.words(S.id('s601NudgeBars'), q, t, p); lines(); nudge.disabled = k >= MAX;
+        S.say(S.id('s601NudgeOut'), k === 0 ? '' : all > was ? 'bad' : 'good', all.toFixed(2),
+            k === 0 ? 'Average error with random knobs' : all > was ? '"mat" gains, the machine as a whole gets worse' : '"mat" gains, and so far the average falls too',
+            '"mat" has ' + L.pct(q[t]) + ' after ' + k + (k === 1 ? ' nudge' : ' nudges') + '. Quizzes right: ' + best + ' of 6.' + (k > 2 ? ' The machine learns this one answer and forgets the others.' : ''));
     }
-    document.getElementById('s601Nudge').onclick = function () { th = TM.step(th, [QUIZ], L.LR).th; count++; nudgeView(); };
-    document.getElementById('s601NudgeReset').onclick = function () { th = L.random(); count = 0; nudgeView(); };
-    nudgeView();
+    nudge.onclick = function () { sets.push(TM.step(sets[sets.length - 1], [QUIZ], L.LR).th); nudgeView(); };
+    S.id('s601NudgeReset').onclick = function () { sets = [L.random()]; nudgeView(); };
+    sets = [L.random()]; nudgeView();
 
     /* all six quizzes, round after round */
-    var R = L.ROUNDS, round = 0, errs = [], rights = [], i, n;
+    var R = L.ROUNDS, ASK = 600, round = 0, errs = [], rights = [], i, n, raf = 0, asked = false, seek = S.id('s601Seek'), train = S.id('s601Train'), out = S.id('s601TrainOut');
     for (i = 0; i <= R; i++) {
         var set = L.at(i), ok = 0;
         for (n = 1; n <= 6; n++) if (L.top(L.scores(set, n)) === L.target(n)) ok++;
         errs.push(L.meanError(set)); rights.push(ok);
     }
-    var svg = document.querySelector('#s601Chart svg'), tip = document.getElementById('s601Tip'), seek = document.getElementById('s601Seek');
-    var NS = 'http://www.w3.org/2000/svg', box = { l: 40, r: 14, t: 12, b: 26, w: 0, h: 220 };
-    function el(name, attrs, text) { var e = document.createElementNS(NS, name); for (var k in attrs) e.setAttribute(k, attrs[k]); if (text != null) e.textContent = text; return e; }
-    function X(r) { return box.l + (box.w - box.l - box.r) * r / R; }
-    function Y(v) { return box.t + (box.h - box.t - box.b) * (1 - v / 2); }
-    function path(to) { var d = '', r; for (r = 0; r <= to; r += (r < 120 ? 1 : 4)) d += (d ? 'L' : 'M') + X(r).toFixed(1) + ' ' + Y(errs[r]).toFixed(1); d += 'L' + X(to).toFixed(1) + ' ' + Y(errs[to]).toFixed(1); return d; }
-    var hover = -1;
-    function chart() {
-        box.w = svg.clientWidth || 600;
-        svg.setAttribute('viewBox', '0 0 ' + box.w + ' ' + box.h);
-        svg.innerHTML = '';
-        [0, 0.5, 1, 1.5, 2].forEach(function (v) {
-            svg.appendChild(el('line', { x1: box.l, x2: box.w - box.r, y1: Y(v), y2: Y(v), stroke: 'var(--border)', 'stroke-width': 1 }));
-            svg.appendChild(el('text', { x: box.l - 8, y: Y(v) + 4, 'text-anchor': 'end' }, v.toFixed(1)));
-        });
-        [0, 500, 1000, 1500].forEach(function (r) {
-            svg.appendChild(el('text', { x: X(r), y: box.h - 6, 'text-anchor': r === 0 ? 'start' : r === R ? 'end' : 'middle' }, r === 0 ? 'round 0' : r.toLocaleString('en-US')));
-        });
-        svg.appendChild(el('path', { d: path(R), fill: 'none', stroke: 'var(--border-strong)', 'stroke-width': 2, 'stroke-linejoin': 'round' }));
-        if (round > 0) svg.appendChild(el('path', { d: path(round), fill: 'none', stroke: 'var(--stage-accent)', 'stroke-width': 2, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' }));
-        if (hover >= 0) svg.appendChild(el('line', { x1: X(hover), x2: X(hover), y1: box.t, y2: box.h - box.b, stroke: 'var(--text-faint)', 'stroke-width': 1 }));
-        svg.appendChild(el('circle', { cx: X(round), cy: Y(errs[round]), r: 5.5, fill: 'var(--stage-accent)', stroke: 'var(--bg-card)', 'stroke-width': 2 }));
-    }
-    function at(ev) { var b = svg.getBoundingClientRect(), u = (ev.clientX - b.left - box.l) / (b.width - box.l - box.r); return Math.round(Math.max(0, Math.min(1, u)) * R); }
-    svg.addEventListener('pointermove', function (ev) {
-        hover = at(ev); chart();
-        tip.hidden = false; tip.style.left = Math.max(70, Math.min(box.w - 70, X(hover))) + 'px';
-        tip.textContent = 'Round ' + hover.toLocaleString('en-US') + ': error ' + errs[hover].toFixed(2) + ', ' + rights[hover] + ' of 6 right';
+    var chart = S.plot(S.id('s601Chart'), 208, function (add, w, h) {
+        var l = 34, r = 14, b = h - 24;
+        function X(v) { return l + (w - l - r) * v / R; }
+        function Y(v) { return b - (b - 10) * v / 2; }
+        function path(to) { var d = '', k; for (k = 0; k <= to; k += 4) d += (d ? 'L' : 'M') + X(k).toFixed(1) + ' ' + Y(errs[k]).toFixed(1); return d + 'L' + X(to).toFixed(1) + ' ' + Y(errs[to]).toFixed(1); }
+        [0, 1, 2].forEach(function (v) { add('line', { x1: l, x2: w - r, y1: Y(v), y2: Y(v), 'class': 'axis' }); add('text', { x: l - 10, y: Y(v) + 4, 'text-anchor': 'end' }, v); });
+        [0, 500, 1000, 1500].forEach(function (v) { add('text', { x: X(v), y: h - 4, 'text-anchor': v === R ? 'end' : 'middle' }, S.num(v)); });
+        if (round) add('path', { d: path(round) + 'V' + b + 'H' + l + 'Z', fill: 'color-mix(in srgb, var(--c3) 12%, transparent)' });
+        if (round) add('path', { d: path(round), fill: 'none', stroke: 'var(--c3)', 'stroke-width': 2.5, 'stroke-linejoin': 'round' });
+        add('circle', { cx: X(round), cy: Y(errs[round]), r: 6.5, fill: 'var(--c3)', stroke: 'var(--bg-card)', 'stroke-width': 2.5 });
+        add('text', { x: Math.min(X(round) + 12, w - 44), y: Y(errs[round]) - 12, 'class': 'on' }, errs[round].toFixed(2));
     });
-    svg.addEventListener('pointerleave', function () { hover = -1; tip.hidden = true; chart(); });
-    svg.addEventListener('click', function (ev) { go(at(ev)); });
-
-    var bars = document.getElementById('s601TrainBars'), out = document.getElementById('s601TrainOut');
-    function trainBars(set) {
-        bars.innerHTML = ''; bars.classList.add('s6k-bars');
-        for (var n = 1; n <= 6; n++) {
-            var q = L.scores(set, n), t = L.target(n), good = L.top(q) === t;
-            var row = document.createElement('div'), name = document.createElement('span'), track = document.createElement('span'), fill = document.createElement('i'), val = document.createElement('span');
-            row.className = 's6k-bar'; name.textContent = 'Quiz ' + n + ': ' + L.WORDS[t] + (good ? ' (right)' : '');
-            track.className = 's6k-track'; fill.className = 's6k-fill';
-            fill.style.setProperty('--w', (q[t] * 100).toFixed(1) + '%'); fill.style.setProperty('--tone', good ? 'var(--green)' : 'var(--text-faint)');
-            val.className = 's6k-val'; val.textContent = L.pct(q[t]);
-            track.appendChild(fill); row.appendChild(name); row.appendChild(track); row.appendChild(val); bars.appendChild(row);
-        }
+    function wrong(r) { var set = L.at(r), n; for (n = 1; n <= 6; n++) if (L.top(L.scores(set, n)) !== L.target(n)) return n; return 0; }
+    function view(r) {
+        round = Math.max(0, Math.min(R, Math.round(r))); seek.value = round; LK.fill(seek); S.id('s601R').textContent = S.num(round); chart();
+        var set = L.at(round), rows = [];
+        for (var n = 1; n <= 6; n++) { var q = L.scores(set, n), t = L.target(n), good = L.top(q) === t; rows.push({ label: L.WORDS[t] + (good ? ' (right)' : ' (not on top)'), v: q[t] * 100, text: L.pct(q[t]), tone: good ? 'good' : 'dim' }); }
+        S.bars(S.id('s601TrainBars'), rows);
     }
-    function say() {
-        var e = errs[round], k = rights[round], h, p;
-        if (round === 0) { h = 'Round 0: random knobs'; p = 'The average error is ' + e.toFixed(2) + ' and one quiz is right by luck.'; }
-        else if (round < 60) { h = 'The first rounds: small steps'; p = 'Each round moves every knob a little. The error falls slowly, from 1.91 to ' + e.toFixed(2) + '.'; }
-        else if (round < 300) { h = 'The error falls fast'; p = 'A few tubes have grown strong and the scores of the right words climb together.'; }
-        else if (round < 1128) { h = 'A long flat stretch'; p = 'Five quizzes are right and the error hardly moves. Training is not stuck: the knobs still drift a little every round.'; }
-        else if (round < 1400) { h = 'The sixth quiz comes right'; p = 'Around round 1,130 the last quiz tips over. From about round 1,300 the error falls again.'; }
-        else { h = 'Trained'; p = 'Every quiz comes out right and the average error is ' + e.toFixed(2) + '. Real models do the same with billions of knobs and trillions of words.'; }
-        out.style.setProperty('--tone', k === 6 ? 'var(--green)' : 'var(--stage-accent)');
-        out.innerHTML = '<h4>' + h + '</h4><p>' + p + '</p>';
+    function tell() {
+        var k = rights[round];
+        var early = k === 6 && round < 300;   /* rounds 80 and 81: all six on top, then one slips back until round 1,128 */
+        S.say(out, k === 6 && !early ? 'good' : '', k + ' of 6', early ? 'All six are right for a moment' : round === 0 ? 'Random knobs: one quiz is right by luck' : round < 60 ? 'The first rounds bring small steps' : round < 300 ? 'The error falls fast' : round < 1128 ? 'A long flat stretch' : round < 1400 ? 'The sixth quiz comes right' : 'Trained: every quiz comes out right',
+            early ? 'It does not last: two rounds later one quiz slips back.' : round === 0 ? 'Average error 1.91.' : round < 300 ? 'The right words climb together, because every nudge serves all six quizzes.' : round < 1128 ? 'The error hardly moves, yet the knobs still drift a little in every round.' : 'It tips over around round 1,130, and soon after the error falls again. Average error: ' + errs[round].toFixed(2) + '.');
     }
-    function go(r) {
-        round = Math.max(0, Math.min(R, r)); seek.value = round;
-        document.getElementById('s601R').textContent = round.toLocaleString('en-US');
-        document.getElementById('s601Err').textContent = errs[round].toFixed(2);
-        document.getElementById('s601Right').textContent = rights[round] + ' of 6';
-        chart(); trainBars(L.at(round)); say();
+    function halt() { cancelAnimationFrame(raf); raf = 0; train.textContent = round >= R ? 'Train again' : round ? 'Go on training' : 'Start training'; }
+    function run(to, then) {
+        halt(); train.textContent = 'Pause';
+        var pace = matchMedia('(prefers-reduced-motion: reduce)').matches ? 1e6 : 0.2, pos = round, last = performance.now();
+        (function tick() {
+            var now = performance.now(), ms = Math.min(120, now - last + 1); last = now;   /* rounds follow the clock, slowly at first */
+            pos = Math.min(to, pos + ms * Math.min(pace, 0.03 + pos / 380)); view(pos); tell();
+            if (round >= to) { halt(); if (then) then(); } else raf = requestAnimationFrame(tick);
+        })();
     }
-    document.querySelectorAll('[data-add]').forEach(function (b) { b.onclick = function () { go(round + (+b.getAttribute('data-add'))); }; });
-    seek.oninput = function () { go(+seek.value); };
-    window.addEventListener('resize', chart);
-    go(0);
+    function ask() {
+        asked = true;
+        var d = S.say(out, 'warn', '5 of 6', 'The error has hardly moved for 300 rounds. Do you stop here?', 'Round 300: ' + errs[300].toFixed(2) + '. Round 600: ' + errs[600].toFixed(2) + '. More rounds cost time and power.'), row = S.el('div', 'btn-group');
+        [['Stop and ship it', false], ['Keep training', true]].forEach(function (o) { var b = S.el('button', 'btn', o[0]); b.type = 'button'; b.onclick = function () { verdict(o[1]); }; row.appendChild(b); });
+        row.classList.add('s601-choice'); d.appendChild(row);
+    }
+    function verdict(kept) {
+        var n = wrong(ASK), top = L.WORDS[L.top(L.scores(L.at(ASK), n))], dlg = S.id('s601Verdict');
+        dlg.className = 'lk-dialog ' + (kept ? 'is-good' : 'is-bad');
+        S.id('s601VerdictT').textContent = kept ? 'Good call: one quiz is still wrong' : 'You would ship a wrong answer';
+        S.id('s601VerdictP').textContent = 'After "' + S.seen(n) + '" the machine still says "' + top + '" and not "' + L.WORDS[L.target(n)] + '". The flat line hid that. The knobs keep drifting, and around round 1,130 the last quiz tips over. So look at the single answers too, not only at the average.';
+        LK.open('s601Verdict');
+    }
+    S.id('s601Go').onclick = function () { S.id('s601Verdict').close(); run(R); };
+    train.onclick = function () {
+        if (raf) { halt(); tell(); return; }
+        if (round >= R) { view(0); asked = false; }
+        if (!asked && round < ASK) run(ASK, ask); else run(R);
+    };
+    S.id('s601TrainReset').onclick = function () { view(0); halt(); asked = false; tell(); };
+    seek.oninput = function () { view(+seek.value); halt(); tell(); };
+    view(0); tell();
 })();
 </script>
 {% endblock %}

@@ -15,89 +15,100 @@ LESSON_ID = "s3_02"
 LESSON_TITLE = "Deeper Networks & Dropout"
 
 STEPS = [
-    {"id": 0, "title": "Demonstrate Overfitting",  "sub": "Build a deliberately oversized network",         "icon": "overfit-curve"},
-    {"id": 1, "title": "Add Dropout",              "sub": "Randomly silence neurons to regularise",         "icon": "dropout-x"},
-    {"id": 2, "title": "Batch Normalisation",       "sub": "Stabilise training with normalised activations", "icon": "batchnorm"},
-    {"id": 3, "title": "Early Stopping",            "sub": "Stop training at the right moment",              "icon": "early-stop"},
+    {"id": 0, "title": "Demonstrate Overfitting",  "sub": "Watch an oversized network learn by heart",    "icon": "overfit-curve"},
+    {"id": 1, "title": "Add Dropout",              "sub": "Silence random neurons during training",       "icon": "dropout-x"},
+    {"id": 2, "title": "Batch Normalisation",      "sub": "Keep the numbers between layers on one scale",  "icon": "batchnorm"},
+    {"id": 3, "title": "Early Stopping",           "sub": "End training at the right moment",             "icon": "early-stop"},
 ]
 
 # ── Quiz ────────────────────────────────────────────────────────────────────
 
 QUIZ = [
     {
-        "q": "A neural network has <strong>134,000 parameters</strong> trained on <strong>1,280 samples</strong>. Why is this dangerous for a security model?",
+        "q": "A network with 134,657 parameters learns from 1,280 rows. After 50 epochs it gets <strong>100%</strong> of the training rows right, including those with a random label. What does that tell you?",
         "options": [
-            "More parameters always help",
-            "About 105 parameters per sample &mdash; the network can memorise every training example, including noise; the IDS will recognise exact training attacks but miss novel variants",
-            "Training will be too slow",
-            "scikit-learn won't allow it",
+            "The network found a rule that explains every row",
+            "The network has learned rows by heart, including the noise",
+            "The network needs more epochs to settle",
+            "The validation rows were easier than the training rows",
         ],
         "answer": 1,
-        "explanation": "When parameters &gt;&gt; samples, the network has so much capacity it memorises individual examples instead of learning the underlying patterns (e.g. 'high connection rate + many failed logins = brute force'). It looks great in training, fails on novel attacks. This is exactly when you need <strong>regularisation</strong>.",
+        "explanation": "No rule explains a random label, so the only way to get those rows right is to memorise them. With about 105 parameters for each row there is room for that. A perfect training score on noisy data is a warning, not a success.",
     },
     {
-        "q": "How does Dropout actually regularise a network during training?",
+        "q": "During training, the validation loss rises for 20 epochs while the validation accuracy stays at 93%. What is happening?",
         "options": [
-            "It permanently removes neurons",
-            "On each training step, it randomly zeros out a fraction of neurons &mdash; forcing the network to not rely on any single neuron and learn redundant representations",
-            "It speeds up training",
-            "It increases the loss",
+            "Nothing: only the accuracy counts",
+            "The validation set is too large",
+            "The learning rate is too small",
+            "The network makes about as many mistakes, but with growing confidence",
         ],
-        "answer": 1,
-        "explanation": "Dropout randomly silences (e.g.) 50% of neurons each training step. The network can't rely on any specific neuron because it might be dropped on the next batch, so it learns <strong>redundant, distributed</strong> representations. Result: better generalisation.",
+        "answer": 3,
+        "explanation": "Accuracy counts only the side of the threshold. The loss also punishes a wrong answer more the surer the network is. In the lab the large network gave 10 of its 13 missed attacks a score below 1%, so a lower alert threshold hardly helps any more.",
     },
     {
-        "q": "You deploy a model with <code>Dropout(0.5)</code>. During inference on live traffic, are neurons still being dropped?",
+        "q": "What does <code>Dropout(0.3)</code> do while the network trains?",
         "options": [
-            "Yes &mdash; that's what makes Dropout work",
-            "No &mdash; Dropout is automatically disabled at inference; if it weren't, the same packet could get different predictions every time",
-            "Only on Tuesdays",
-            "Only if you call .train() first",
+            "For every sample it sets each neuron of the layer to zero with a chance of 30%",
+            "It deletes the 30% of the neurons with the smallest weights",
+            "It leaves out 30% of the training rows",
+            "It lowers the learning rate by 30%",
         ],
-        "answer": 1,
-        "explanation": "Dropout is a <strong>training-only</strong> regulariser. At inference, all neurons are active and their outputs are used unchanged, because Keras already scaled the surviving outputs up during training. Keras handles this via the <code>training</code> flag automatically. If neurons were still dropped during inference, predictions would be random and inconsistent &mdash; unacceptable for a SOC alerting pipeline.",
+        "answer": 0,
+        "explanation": "The selection is random and new for every sample. The neurons that stay on are scaled up to keep the level. Because no neuron can count on its neighbours, each one has to learn something that is useful on its own.",
     },
     {
-        "q": "Without Batch Normalisation, layer 2's input distribution shifts during training (mean=0.5 at epoch 1, mean=2.1 at epoch 10). What's the practical cost?",
+        "q": "You send the same event five times to a model that was trained with dropout, and you get five different scores. What is the most likely cause?",
         "options": [
-            "Nothing &mdash; this is normal",
-            "<strong>Internal covariate shift</strong> &mdash; layer 2 must constantly re-adapt to a moving target, slowing convergence and forcing a lower learning rate",
-            "The model becomes too accurate",
-            "Memory usage doubles",
+            "This is normal for a network with dropout",
+            "The dropout rate was too low",
+            "Dropout is still switched on in the serving code",
+            "The model was trained for too few epochs",
         ],
-        "answer": 1,
-        "explanation": "When upstream layers change their output distribution, downstream layers chase a moving target. <strong>BatchNorm</strong> renormalises each layer's inputs to mean 0 / variance 1, fixing the distribution and allowing higher learning rates and faster, more stable training.",
+        "answer": 2,
+        "explanation": "Dropout belongs to training only. In prediction all neurons work and the answer is always the same. Keras takes care of this in <code>predict</code>. In other serving code somebody has to switch it off, and five equal events are a quick test.",
     },
     {
-        "q": "You set <code>patience=5</code> on early stopping. Best validation loss was at epoch 25; training stopped at epoch 30. With <code>restore_best_weights=True</code>, which epoch's weights does the deployed model use?",
+        "q": "A colleague adds BatchNorm to an overfitting network and expects the overfitting to stop. What did the lab show?",
         "options": [
-            "Epoch 30 (the last one)",
-            "Epoch 25 (the best one)",
-            "An average of epochs 25-30",
-            "Epoch 1",
+            "He is right: BatchNorm replaces dropout",
+            "Training became faster and steadier, but the validation loss still climbed",
+            "BatchNorm made no difference to training at all",
+            "BatchNorm works only together with early stopping",
         ],
         "answer": 1,
-        "explanation": "<code>restore_best_weights=True</code> rolls the model back to the epoch with the best validation metric &mdash; epoch 25 here. Without it, you'd ship the epoch 30 weights, which are <em>worse</em> than what you had 5 epochs ago. Always pair early stopping with restore_best_weights.",
+        "explanation": "With BatchNorm the training loss rose in 4 epochs instead of 12. The network still reached 100% on the training rows, and its validation loss ended at 0.565, about twice its best value. BatchNorm helps training. Dropout and early stopping work against overfitting.",
+    },
+    {
+        "q": "Training runs with <code>patience=5</code> and <code>restore_best_weights=True</code>. The best validation loss was at epoch 25. When does training stop, and which weights does the model keep?",
+        "options": [
+            "It stops at epoch 25 and keeps epoch 25",
+            "It stops at epoch 30 and keeps epoch 30",
+            "It stops at epoch 30 and keeps the average of epochs 25 to 30",
+            "It stops at epoch 30 and keeps epoch 25",
+        ],
+        "answer": 3,
+        "explanation": "The callback needs five epochs without a new best value to be sure, so it stops at epoch 30. Then it puts the weights of epoch 25 back. Without <code>restore_best_weights=True</code> you would ship epoch 30, which is worse.",
     },
 ]
 
 
 CHALLENGES = {
     0: {
-        "q": "A network has 134,000 parameters but only 1,280 training samples. What ratio does that give, and why is it a problem for a security ML model?",
-        "a": "<strong>About 105 parameters per sample</strong> — the network can memorise every training example, including noise. In security, an overfit IDS memorises exact attack signatures from training but <strong>misses novel attack variants</strong> because it never learned the underlying pattern (e.g. high connection rate + many failed logins = brute force).",
+        "q": "A vendor shows you a detector with 100% on its training data and 93% on validation data, and suggests a network with more layers to close the gap. What do you answer?",
+        "a": "<strong>More layers will not close the gap.</strong> 100% on the training data means the network already has room to memorise; more layers add more room. In the lab, going from three to five layers left the accuracy gap as it was and raised the validation loss from 0.78 to 1.27. Ask for the <strong>loss curves</strong> and the epoch with the lowest validation loss, and suggest less capacity, dropout, early stopping or more data.",
     },
     1: {
-        "q": "A SOC deploys a model with Dropout(0.5). During inference on live traffic, are neurons still being dropped? What would happen if they were?",
-        "a": "No — Dropout is <strong>automatically disabled during inference</strong> (Keras handles this via the <code>training</code> flag). If neurons were still dropped during inference, predictions would be <strong>random and inconsistent</strong> — the same packet could be classified as malicious one second and benign the next. That is unacceptable for production alerting.",
+        "q": "In the lab, the dropout rate 0.5 gave a lower validation loss than 0.3. Would you set 0.5 as the standard for every model of your team?",
+        "a": "<strong>No.</strong> 0.5 won because the network was far too large for 1,280 rows and had neurons to spare. A small network can lose too much capacity at the same rate. You would see that in a poor <strong>training</strong> accuracy: the model then learns too little, not too much. Start at 0.2 to 0.3, compare the validation loss, and raise the rate if the network still overfits.",
     },
     2: {
-        "q": "Without BatchNorm, layer 2 receives inputs with mean=0.5 at epoch 1 but mean=2.1 at epoch 10. How does this 'internal covariate shift' affect a malware classifier in practice?",
-        "a": "Layer 2 must constantly re-adapt to a <strong>moving target distribution</strong>, slowing convergence and requiring a lower learning rate. For a malware classifier, this means <strong>longer training times</strong> and more sensitivity to weight initialisation. BatchNorm fixes the input distribution at each layer, allowing higher learning rates and <strong>faster, more stable training</strong>.",
+        "q": "A model with BatchNorm has run well for a year. Then the company moves to a new proxy, and transfers look three times as large to the sensor. Why can the scores change although nobody touched the model?",
+        "a": "In prediction BatchNorm does not measure the live traffic. It uses the <strong>mean and spread stored during training</strong>, and those describe the old traffic. The new values land in another range, and so does everything after them. The scaler in front of the network has the same problem. Compare the <strong>score distribution</strong> before and after the change, and retrain with new data when it has moved.",
     },
     3: {
-        "q": "You set patience=5 and the model's best val_loss was at epoch 25. Training stopped at epoch 30. With restore_best_weights=True, which epoch's weights does the model use for prediction?",
-        "a": "Epoch <strong>25</strong> — the epoch with the best validation loss. Without <code>restore_best_weights=True</code>, the model would use the <strong>epoch 30 weights</strong>, which are worse. In security ML, this matters because those last 5 epochs of overfitting could cause the model to <strong>miss new attack patterns</strong> it had previously learned to detect.",
+        "q": "A nightly job retrains your phishing model for a fixed 100 epochs. You may change one line. What do you change, and which number do you write to the log every night?",
+        "a": "Add <strong>EarlyStopping</strong> on the validation loss with a patience of 5 to 10 and <code>restore_best_weights=True</code>. The 100 epochs become an upper limit. Log the <strong>best epoch</strong> and its validation loss. If the best epoch jumps from 12 to 1, or the loss doubles overnight, look at the new training data before the model goes live.",
     },
 }
 

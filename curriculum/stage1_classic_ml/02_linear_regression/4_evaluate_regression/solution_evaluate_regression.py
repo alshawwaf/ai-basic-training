@@ -1,7 +1,6 @@
 import sys
 import numpy as np
 import pandas as pd
-import matplotlib.pyplot as plt
 from sklearn.linear_model import LinearRegression
 from sklearn.model_selection import train_test_split
 from sklearn.metrics import mean_squared_error, mean_absolute_error, r2_score
@@ -10,7 +9,7 @@ from sklearn.metrics import mean_squared_error, mean_absolute_error, r2_score
 if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(encoding="utf-8")
 
-# Rebuild dataset, split, train, and generate predictions (same as previous exercises)
+# Rebuild dataset, split, train, and generate predictions (same as in the lab Fit and Predict)
 np.random.seed(42)
 n = 500
 requests_per_second = np.random.uniform(5, 200, n)

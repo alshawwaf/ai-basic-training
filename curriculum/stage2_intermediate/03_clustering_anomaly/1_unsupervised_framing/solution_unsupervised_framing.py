@@ -1,4 +1,4 @@
-# Exercise 1 — Unsupervised Framing
+# Learning Without Labels
 #
 # Goal: Understand why labels are often unavailable in security monitoring,
 #       explore the dataset WITHOUT labels, and see why normal traffic
@@ -89,21 +89,21 @@ true_classes = df_full['true_class'].values
 # ============================================================
 # TASK 1 — Unlabelled dataset inspection
 # ============================================================
-# In real security monitoring, you rarely have labels. You just have
+# In real security monitoring, you rarely have labels. You have
 # raw connection data and need to find patterns yourself.
 print("=" * 60)
 print("TASK 1 — Unlabelled dataset inspection")
 print("=" * 60)
 print(f"Shape: {X.shape}")
 print(f"Columns: {list(X.columns)}")
-print(f"\nNote: NO label column — this is unsupervised!")
+print(f"\nNote: there is no label column, so this is unsupervised.")
 print(f"\nDescriptive stats:")
 print(X.describe().round(1).to_string())
 
 # ============================================================
 # TASK 2 — Feature distributions
 # ============================================================
-# Can you spot the attacks in the histograms? (Spoiler: not easily. You see
+# Can you spot the attacks in the histograms? (Not easily. You see
 # several humps, which are the normal behaviours, and thin tails.)
 print("\n" + "=" * 60)
 print("TASK 2 — Feature distributions (can you spot attacks?)")
@@ -132,7 +132,7 @@ print("TASK 3 — Diagnostic scatter (labels revealed for visualisation only)")
 print("=" * 60)
 
 colours = {'web': 'steelblue', 'dns': 'purple', 'remote_admin': 'grey',
-           'file_transfer': 'brown', 'port_scan': 'orange', 'exfil': 'green', 'DoS': 'red'}
+           'file_transfer': 'brown', 'port_scan': 'black', 'exfil': 'green', 'DoS': 'red'}
 plt.figure(figsize=(9, 6))
 for cls in colours:
     mask = true_classes == cls
@@ -175,4 +175,4 @@ for name, desc in expected.items():
 # c) Port scan: scattered from the web cluster down towards the DNS cluster
 # d) Normal: four dense clusters. The quietest attacks sit inside them.
 
-print("\n--- Exercise 1 complete. Move to ../2_kmeans_and_visualisation/solution_kmeans_and_visualisation.py ---")
+print("\nDone: you searched for attacks without labels, then checked with them.")

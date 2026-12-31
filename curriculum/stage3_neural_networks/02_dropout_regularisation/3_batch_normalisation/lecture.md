@@ -1,141 +1,58 @@
 # Batch Normalisation
 
-> **How to use this page:** Read this page first, then open the [lab](handson.md). The finished script is [solution_batch_normalisation.py](solution_batch_normalisation.py).
+You scale your features once, before training, because a byte count of 50,000 would drown a failed-login count of 3. Inside a network the same problem comes back at every layer, and there it changes all the time. Batch normalisation repeats the scaling between the layers, during training, for every batch.
 
----
+## Why the layers get out of step
 
-## What you will learn
+Every correction of the weights changes what a layer passes on. The second layer may have learned to work with values around 0.5. A few epochs later the first layer sends values around 2, with a much wider spread. The second layer now has to learn the pattern and follow the moving numbers at the same time.
 
-- How `BatchNormalization` normalises layer activations within each mini-batch
-- How BatchNorm speeds up training and gives a smoother training loss
-- How to combine BatchNorm and Dropout in a single architecture
-- How the placement of BatchNorm layers affects training behaviour
+A small learning rate keeps the movement small and makes training slow. Batch normalisation goes the other way: it fixes the scale, so that the layers can move faster.
 
----
+> **Note:** The authors of the method (Ioffe and Szegedy, 2015) called this movement internal covariate shift. Later work (Santurkar and others, 2018) found that it does not explain the benefit well. A better explanation is that normalised layers make the loss change more evenly with each step.
 
-## Concept: Internal covariate shift
+## What the layer does with a batch
 
-As training progresses, the weights in early layers change. This shifts the distribution of inputs to later layers, forcing them to constantly re-adapt. This is called **internal covariate shift**.
+The lab trains on batches of 32 rows. For each neuron, the layer looks at the 32 values of the batch and does three things:
 
-Example without BatchNorm (invented numbers, to show the idea):
+1. It measures their mean and spread.
+2. It subtracts the mean and divides by the spread. Now the mean is 0 and the spread is 1.
+3. It multiplies by γ (gamma) and adds β (beta). Both are learned.
 
-```text
-Epoch 1:   layer 2 receives inputs with mean=0.5,  std=1.2
-Epoch 10:  layer 2 now receives inputs with mean=2.1,  std=3.8
-Epoch 20:  layer 2 now receives inputs with mean=-0.3, std=0.4
-```
+The picture shows the same values after each step. Watch the numbers under the charts, because the scale of the axis changes too.
 
-Layer 2 must continuously adjust to a moving target — slowing learning and causing instability.
+<div class="lecture-visual"><img src="/static/lecture_assets/dr_batchnorm_distribution.png" alt="Three histograms of the same values. Before: mean 2.14, spread 3.80. Centred and scaled: mean 0, spread 1. After the learned gamma and beta: mean 0.30, spread 0.80."><div class="vis-caption">Example numbers for one neuron. The shape of the distribution stays the same. Only its place and its width change.</div></div>
 
----
+Step 3 looks as if it undid step 2. The difference is that the scale is now one setting per neuron that training controls directly. It no longer depends on everything that happened in the layers before.
 
-## Concept: What BatchNorm does
+## What it brings in the lab
 
-```python
-keras.layers.BatchNormalization()
-```
+In the left chart, compare the first ten epochs. In the right chart, look at the end.
 
-For each mini-batch, this layer:
+<div class="lecture-visual"><img src="/static/lecture_assets/dr_batchnorm_smoothing.png" alt="Two line charts over 50 epochs. Training loss: with BatchNorm it starts higher and falls faster. Validation loss: both networks climb, to 0.78 without and 0.56 with BatchNorm."><div class="vis-caption">Measured in the lab. BatchNorm makes training faster and steadier. It does not stop overfitting: both validation curves climb.</div></div>
 
-1. Computes mean μ and variance σ² of each feature across the batch
-2. Normalises: `z = (x - μ) / sqrt(σ² + ε)`
-3. Applies learned scale γ and shift β: `output = γ·z + β`
+| Network, 50 epochs | Training loss rose in | Final validation loss |
+|:--|--:|--:|
+| Plain | 12 epochs | 0.779 |
+| With BatchNorm | 4 epochs | 0.565 |
+| With Dropout(0.3) | 17 epochs | 0.353 |
+| With both | 15 epochs | 0.375 |
 
-The result: the next layer receives inputs with a stable mean and spread, regardless of what happened in earlier layers. Training starts with β=0 and γ=1, so with mean 0 and std 1, and then adjusts both.
+BatchNorm is a tool for training, not a cure for overfitting. On this data it adds nothing on top of dropout. It shows its worth in deep networks and when you want large steps. We repeated the run with a learning rate a hundred times larger. The plain network stopped learning and found 3 of the 48 attacks in the test rows. The network with BatchNorm still reached 95% accuracy in training.
 
-<div class="lecture-visual">
-  <img src="/static/lecture_assets/dr_batchnorm_distribution.png" alt="Three side-by-side histograms of the same 4000 activations. Left 'Before BN — drifted' (grey): a wide bell shape stretching from -10 to 14, mean ≈ 2.1, std ≈ 3.8 with a red dashed line at the mean. Middle 'Centred + scaled' (cyan): a tighter bell from -4 to 4, mean ≈ 0, std ≈ 1, red dashed line at zero. Right 'After learned γ·z + β' (green): a similar tight bell shifted slightly so mean ≈ 0.3, std ≈ 0.8.">
-  <div class="vis-caption">What BatchNorm does to one feature inside a mini-batch, with example numbers. First the activations are centred and scaled to mean ≈ 0, std ≈ 1. Then the learned <code>γ</code> and <code>β</code> reshape them, which gives the layer the freedom to undo BN if it's unhelpful.</div>
-</div>
+## Where to put it
 
-| Stage                           | Distribution mean | Distribution std | Notes                                                                                        |
-|:--------------------------------|:-----------------:|:----------------:|:---------------------------------------------------------------------------------------------|
-| Before BatchNorm (layer input)  |        2.1        |       3.8        | drifts as earlier layers train                                                               |
-| After step 2 (centre + rescale) |        0.0        |       1.0        | mean and variance computed across the batch                                                  |
-| After step 3 (`γ·z + β`)        |         β         |        γ         | learned scale `γ` and shift `β` give the layer freedom to undo BN if it's actually unhelpful |
+The common block is `Dense`, then `BatchNormalization`, then `Dropout`:
 
-The key effect: every later layer receives inputs whose statistics are pinned to a stable target instead of drifting around as training progresses, which is what the original paper credits for the faster training. Later research questions that explanation, but the speed-up itself is well established.
+<div class="lecture-visual"><img src="/static/lecture_assets/dr_combined_block.png" alt="A chain of four boxes: Dense with 256 neurons and relu, BatchNormalization, Dropout 0.3, and the next block or the final Dense layer."><div class="vis-caption">One block of the combined network. You repeat it for each hidden layer. The output layer gets neither BatchNorm nor dropout.</div></div>
 
----
+The original paper puts the layer between `Dense` and its activation. The lab puts it after the activation, which is shorter to write. For most problems the difference is small. A dropout layer directly before it is a mistake, because dropout changes the spread in training only.
 
-## Concept: Effect on training
+## Security angle: one score must not depend on its neighbours
 
-| Without BatchNorm                  | With BatchNorm               |
-|:-----------------------------------|:-----------------------------|
-| Spiky, noisy loss curves           | Smooth, steady loss decrease |
-| Slow convergence                   | Faster convergence           |
-| Must use small learning rate       | Can use larger learning rate |
-| Sensitive to weight initialisation | More robust                  |
+In training, a value is judged against the other 31 rows of its batch. In production that would be dangerous. We judged normal connections by their batch, first among normal traffic, then among attacks. In an extreme case the score fell from 93% to 0%; over 40 connections it moved by 16 points on average. An attacker could hide by sending the right company.
 
-<div class="lecture-visual">
-  <img src="/static/lecture_assets/dr_batchnorm_smoothing.png" alt="Two side-by-side line charts. Left 'Training loss — BN falls faster and rises less often': the grey curve without BatchNorm starts lower but jumps up several times, the cyan With-BatchNorm curve starts higher, drops below it by epoch 3 and falls more smoothly. Right 'Validation loss — both still overfit': both curves climb after the first epochs, to about 0.78 without and about 0.56 with BatchNorm.">
-  <div class="vis-caption">Real lab numbers. With BatchNorm the training loss falls faster and goes back up in fewer epochs (4 against 12 in this run). The validation loss still climbs in both networks. Your own numbers can differ a little: another TensorFlow version or processor changes the last digits.</div>
-</div>
+Keras avoids this. During training the layer keeps running averages of mean and spread, and `predict` uses those.
 
-BatchNorm does not stop overfitting. In the lab the network with BatchNorm still reaches 100% training accuracy, and its val_loss still climbs.
+The stored values are a picture of the training traffic. After a merger or a new proxy the traffic looks different, and the old averages no longer fit. Check the score distribution after every large change in the network, and retrain when it has moved.
 
-> **Want to go deeper?** [Batch normalisation (Wikipedia)](https://en.wikipedia.org/wiki/Batch_normalization)
-
----
-
-## Concept: Where to place BatchNorm
-
-Two common conventions:
-
-**After activation (simpler, used in the lab):**
-
-```text
-Dense(256, activation='relu') → BatchNormalization()
-```
-
-**Before activation (original paper, and networks such as ResNet):**
-
-```text
-Dense(256) → BatchNormalization() → Activation('relu')
-```
-
-In practice the difference is small for most problems. Use the first (simpler) placement unless you have a specific reason not to.
-
-**Combined with Dropout:**
-The standard order is: `Dense → BatchNorm → Dropout → next Dense`
-BatchNorm comes before Dropout because Dropout raises the variance of its outputs during training, but not at prediction time. A BatchNorm placed after it would store statistics that do not fit at prediction time.
-
-<div class="lecture-visual">
-  <img src="/static/lecture_assets/dr_combined_block.png" alt="Horizontal flow diagram of four boxes connected by left-to-right arrows. Cyan box 'Dense(256, relu)' with caption 'compute activations'. Orange box 'BatchNormalization()' with caption 'stabilise mean ≈ 0, std ≈ 1'. Violet box 'Dropout(0.3)' with caption 'zero 30% of neurons'. Grey box '→ next block' with caption 'or final Dense head'.">
-  <div class="vis-caption">The recommended block: <code>Dense → BatchNorm → Dropout</code>. BatchNorm goes before Dropout because Dropout raises the variance of its outputs during training, but not at prediction time.</div>
-</div>
-
-Stack two or three of these blocks back-to-back, then finish with `Dense(1, sigmoid)` (or `Dense(N, softmax)`). The final output layer gets neither BatchNorm nor Dropout — its job is to produce the actual prediction distribution, and both regularisers would distort it.
-
----
-
-## What each task asks you to do
-
-### Task 1: Add BatchNorm after each Dense layer
-
-Insert `BatchNormalization()` after each of the three Dense(256) layers. Train for 50 epochs. The first epoch starts with a higher loss than in Exercise 1, but by epoch 3 it is lower.
-
-### Task 2: Compare training stability
-
-Build a matching model without BatchNorm and plot both training loss curves side by side. The BatchNorm version falls faster and goes back up less often: 4 epochs against 12 in the lab.
-
-### Task 3: Combine BatchNorm + dropout
-
-Add both BatchNorm and Dropout(0.3) after each Dense layer. Compare the final val_loss to the BatchNorm-only model from Task 1, and to Dropout(0.3) alone from Exercise 2. In the lab the combination clearly beats BatchNorm alone, but not dropout alone (about 0.37 against 0.35). Always measure the combination instead of assuming it is best.
-
-### Task 4: Asymmetric placement (bonus)
-
-Remove BatchNorm from the middle layer only. Count the epochs in which the training loss went up: more of them means noisier, less stable training. In a network this shallow, one missing layer makes no clear difference.
-
----
-
-## Common mistakes
-
-- **Placing BatchNorm after the output layer**: The sigmoid output needs to remain in [0,1]. BatchNorm would distort this distribution. Only use BatchNorm in hidden layers.
-- **Using Dropout before BatchNorm**: Dropout raises the variance of its outputs, but only during training. If applied before BatchNorm, the stored statistics do not fit at prediction time. Always apply BatchNorm first, then Dropout.
-- **Expecting BatchNorm to cure overfitting by itself**: BatchNorm provides very mild regularisation as a side effect. It is primarily a training stability technique, not a regulariser. Use it alongside Dropout.
-
-**Next step**
-
-- Do the [lab](handson.md)
-- Back to the [lesson index](../README.md)
+> **Takeaway:** Batch normalisation keeps the numbers inside a network on a common scale, so training is faster and steadier. Against overfitting you still need dropout or early stopping.

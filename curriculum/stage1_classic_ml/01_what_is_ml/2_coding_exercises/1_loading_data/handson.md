@@ -1,70 +1,15 @@
-# Lab — Loading a Dataset
+# Lab: Dataset Shape
 
-> Follow each step in order. Write the code into your script file as you go. By the final step you will have a complete, runnable Python script.
+You load the digits, read their shape, turn them into a table with names and look at one sample. If Python is not set up yet, do part 1 of the lab Pixels Are Numbers first.
 
----
+## 1. Load the dataset
 
-## Step 0: Set up your environment and install the required packages
-
-A **virtual environment** ("venv") is an isolated Python sandbox for one project — packages you install inside it stay inside it, so different projects can't break each other's dependencies. You create it once, then activate it every time you sit down to work.
-
-**1. Create the venv** (only the very first time):
-
-Open a new terminal. It starts in your home folder, which is a good place for the venv. Run:
-
-```bash
-python -m venv .venv
-```
-
-This creates a hidden `.venv` folder containing a private copy of Python.
-
-> **Note on the `venv` module:** It ships with Python's standard library, so Windows and macOS users already have it. On **Ubuntu / Debian** it is split into a separate system package — if the command above complains that `venv` is missing, install it once with `sudo apt install python3-venv` and re-run. On **macOS**, if `python` isn't found, use `python3` (and `python3 -m venv .venv`) — newer macOS versions don't alias `python` to Python 3 by default.
-
-**2. Activate it** (every time you open a new terminal):
-
-| Platform             | Command                      |
-|:---------------------|:-----------------------------|
-| Windows (PowerShell) | `.venv\Scripts\Activate.ps1` |
-| Windows (cmd.exe)    | `.venv\Scripts\activate.bat` |
-| macOS / Linux        | `source .venv/bin/activate`  |
-
-You'll know it worked when your prompt changes to start with `(.venv)`.
-
-> **PowerShell blocked the script?** Run this once, then try again: `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`
-
-**3. Install the libraries** used throughout Stages 1 and 2:
-
-```bash
-pip install pandas scikit-learn matplotlib seaborn
-```
-
-> You only need to install once per venv. From now on, just **activate** the venv at the start of each session and you're ready to go.
-
----
-
-## Step 1: Create your script file
-
-Create a new file called `01_loading_data.py` in this folder.
-
----
-
-## Step 2: Add the imports
-
-Add these imports to the top of your file:
+Create a file `loading_data.py`:
 
 ```python
-import numpy as np
 import pandas as pd
 from sklearn.datasets import load_digits
-```
 
----
-
-## Step 3: Load the dataset
-
-`load_digits()` returns a `Bunch` object — a container with named fields. Add this to your file:
-
-```python
 digits = load_digits()
 
 print("Dataset loaded.")
@@ -72,35 +17,20 @@ print(f"Type: {type(digits)}")
 print(f"Fields available: {list(digits.keys())}")
 ```
 
-Run your file. You should see:
+Run it with `python loading_data.py`:
 
 ```text
 Dataset loaded.
 Type: <class 'sklearn.utils._bunch.Bunch'>
-Fields available: ['data', 'target', 'frame', 'feature_names', 'target_names', 'images', 'DESCR']
+Fields available: ['data', 'target', 'frame', 'feature_names', 'target_names',
+                   'images', 'DESCR']
 ```
 
----
+On your screen the list of fields is one line. `data`, `target`, `images` and `DESCR` are the four you will use. A `NameError` for `digits` means that a later line runs before `load_digits()`.
 
-## Step 4: Access the raw arrays
+## 2. Read the shape of features and labels
 
-Every supervised ML dataset has two parts:
-
-- **Features (X)** — the measurements the model uses to make predictions. Here, the pixel intensities of each image.
-- **Labels (y)** — the correct answer for each sample. Here, which digit (0–9) the image actually shows.
-
-They are stored as two separate arrays that line up by row — row 0 of X pairs with row 0 of y, row 1 with row 1, and so on:
-
-|              | Features (X)               |     |   Labels (y)    |                     |
-|:-------------|:---------------------------|:---:|:---------------:|:--------------------|
-| sample 0:    | 0 0 5 13 ...               | --> |        0        | this image is a "0" |
-| sample 1:    | 0 0 0 12 ...               | --> |        1        | this image is a "1" |
-| sample 2:    | 0 0 0 4 ...                | --> |        2        | this image is a "2" |
-| ...          | (1797 rows)                |     |       ...       |                     |
-| sample 1796: | 0 0 10 14 ...              | --> |        8        |                     |
-|              | **1797 rows x 64 columns** |     | **1797 values** |                     |
-
-`.shape` tells you the dimensions. Add this to your file:
+`.shape` gives the size, rows first:
 
 ```python
 print(f"Features (X) shape: {digits.data.shape}")
@@ -112,26 +42,14 @@ Features (X) shape: (1797, 64)
 Labels   (y) shape: (1797,)
 ```
 
-`(1797, 64)` means 1,797 samples, each described by 64 features (one per pixel). `(1797,)` means a flat array of 1,797 labels — one per sample.
+There are 1,797 images with 64 pixels each, and one label for each image. The comma in `(1797,)` is how Python writes a list with one dimension. The two arrays belong together row by row.
 
----
-
-## Step 5: Wrap the data in a DataFrame
-
-So far the data lives in a NumPy array — just rows of numbers with no column names. A **DataFrame** (from the `pandas` library) adds column names and gives you powerful inspection methods like `.head()`, `.describe()`, and `.shape`.
-
-Add this to your file:
+## 3. Make a table with names
 
 ```python
 df = pd.DataFrame(digits.data, columns=[f"pixel_{i}" for i in range(64)])
 df["target"] = digits.target
-```
 
-This creates a table with 64 columns named `pixel_0` through `pixel_63` (one per pixel in the 8x8 image) plus a `target` column holding the digit label (0–9).
-
-Printing all 65 columns would flood the terminal, so we pick a few to preview. Add this to your file:
-
-```python
 preview_cols = ["pixel_21", "pixel_28", "pixel_36", "pixel_43", "target"]
 print("\nFirst 5 rows (selected columns):")
 print(df[preview_cols].head().to_string())
@@ -139,18 +57,7 @@ print(f"\nFull DataFrame shape: {df.shape}")
 print(f"Columns: pixel_0 ... pixel_63, target  ({df.shape[1]} total)")
 ```
 
-**Why these columns?** Each image is an 8x8 grid — 64 pixels numbered left-to-right, top-to-bottom. The corner pixels (0, 7, 56, 63) are almost always zero because handwriting sits in the centre. Pixels 21, 28, 36, and 43 are in the middle rows where the ink actually is, so they show meaningful variation across different digits.
-
-```text
- 0   1   2   3   4   5   6   7   ← top row (corners blank)
- 8   9  10  11  12  13  14  15
-16  17  18  19  20 [21] 22  23   ← pixel 21
-24  25  26  27 [28] 29  30  31   ← pixel 28
-32  33  34  35 [36] 37  38  39   ← pixel 36
-40  41  42 [43] 44  45  46  47   ← pixel 43
-48  49  50  51  52  53  54  55
-56  57  58  59  60  61  62  63   ← bottom row (corners blank)
-```
+All 65 columns would flood the screen, so you print four pixels and the label. These four lie in the middle rows, where the ink is. The corners would show almost only zeros.
 
 ```text
 First 5 rows (selected columns):
@@ -165,17 +72,17 @@ Full DataFrame shape: (1797, 65)
 Columns: pixel_0 ... pixel_63, target  (65 total)
 ```
 
-Notice how each digit has a different pattern of pixel intensities — that is exactly what the model will learn from.
+If you see `(1797, 64)`, the line that adds `target` is missing or comes too late. That is also the reason for a `KeyError: 'target'`.
 
----
+## 4. Look at one sample
 
-## Step 6: Inspect one sample
-
-Print the label and first 10 pixel values of the very first row. Add this to your file:
+`digits.data[0, :10]` means row 0, and the columns before number 10.
 
 ```python
 print(f"\nFirst sample — label: {digits.target[0]}")
 print(f"First 10 pixel values: {digits.data[0, :10]}")
+
+print("\nDone: you loaded the digits and checked the shape of the table.")
 ```
 
 ```text
@@ -183,25 +90,19 @@ First sample — label: 0
 First 10 pixel values: [ 0.  0.  5. 13.  9.  1.  0.  0.  0.  0.]
 ```
 
----
+These are the first row of the grid you printed in Pixels Are Numbers and the start of the second row, now in one line.
 
-## Step 7: Add the completion message
+## 5. Optional: ask the table a question
+
+This part is not in the solution file. Count the images of a 3, then look at the last sample:
 
 ```python
-print("\n--- Loading a Dataset — complete ---")
+print(len(df[df["target"] == 3]))   # 183
+print(digits.target[1796])          # 8
 ```
 
----
+Now ask for sample 1797 and read the error. With 1,797 samples the last number is 1796.
 
-## Your completed script
+## Compare with the solution
 
-At this point your file contains all the working code. Compare it against the matching solution file ([solution_loading_data.py](solution_loading_data.py)) if anything looks different. It loads the same data and prints the same values. The solution also prints lines that start with `##SECTION:`. They are markers for the training portal.
-
----
-
-## Where next
-
-- **Read the lecture:** [Loading a Dataset](lecture.md)
-- **Solution script:** [solution_loading_data.py](solution_loading_data.py)
-- **Next exercise:** [Shape, Statistics, and Missing Values](../2_statistics/lecture.md)
-- **Lesson index:** [Lesson 1.1: What is Machine Learning?](../../README.md)
+The solution loads the same data and prints the same values. Lines that start with `##SECTION:` only divide its output into parts.

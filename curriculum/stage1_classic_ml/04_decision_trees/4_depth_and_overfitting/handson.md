@@ -1,37 +1,27 @@
-# Lab -- Exercise 4: Depth and Overfitting
+# Depth and Overfitting
 
-> Follow each step in order. Write the code into your script file as you go. By the final step you will have a complete, runnable Python script.
+You train 15 trees, one for each depth, and find the point where more questions stop helping. Work from top to bottom in one file, `04_depth_and_overfitting.py`.
 
----
+## Bring back the data
 
-## Step 1: Create your script file
-
-Create a new file called `04_depth_and_overfitting.py` in this folder.
-
----
-
-## Step 2: Add the imports
-
-Add these imports to the top of your file:
+If you still have a script from the labs before, copy its data part and only add the imports.
 
 ```python
-import numpy as np                                    # NumPy: array math
-import pandas as pd                                   # pandas: tabular data
-import matplotlib.pyplot as plt                       # matplotlib: plotting
-from sklearn.tree import DecisionTreeClassifier       # the tree algorithm
-from sklearn.model_selection import train_test_split  # holdout-set helper
-from sklearn.metrics import classification_report     # precision/recall/F1 per class
-```
+import numpy as np
+import pandas as pd
+import matplotlib.pyplot as plt
+from sklearn.tree import DecisionTreeClassifier
+from sklearn.model_selection import train_test_split
+from sklearn.metrics import classification_report
 
----
-
-## Step 3: Set up the dataset
-
-This code creates the data for this exercise. The four traffic types overlap, and about 8% of the rows get a random label to act as labelling mistakes. All four labs of this lesson use the same data. Add the code after the imports:
-
-```python
 np.random.seed(42)
 n_per_class = 500
+```
+
+The generator is the one from the lab How Trees Make Decisions, wrapped in a function. It is long, so it comes in two blocks; the second continues the function of the first.
+
+```python
+# Synthetic network traffic: each kind has its own profile
 def make_traffic():
     benign = pd.DataFrame({
         'connection_rate':    np.random.normal(15, 6, n_per_class).clip(1, 60),
@@ -51,6 +41,9 @@ def make_traffic():
         'failed_connections': np.random.poisson(4, n_per_class),
         'label': 1
     })
+```
+
+```python
     exfil = pd.DataFrame({
         'connection_rate':    np.random.normal(12, 5, n_per_class).clip(1, 60),
         'bytes_sent':         np.random.normal(15000, 6000, n_per_class).clip(1000, 60000),
@@ -72,6 +65,9 @@ def make_traffic():
     return pd.concat([benign, port_scan, exfil, dos], ignore_index=True).sample(
         frac=1, random_state=42
     )
+```
+
+```python
 df = make_traffic()
 # About 8% of the rows get a random label, as in messy real alert data
 flip = np.random.rand(len(df)) < 0.08
@@ -79,41 +75,39 @@ df.loc[flip, 'label'] = np.random.randint(0, 4, flip.sum())
 FEATURES    = ['connection_rate', 'bytes_sent', 'bytes_received',
                'unique_dest_ports', 'duration_seconds', 'failed_connections']
 CLASS_NAMES = ['benign', 'port_scan', 'exfil', 'DoS']
-X = df[FEATURES]  # 6 numeric features
-y = df['label']   # 0..3 attack class
+X = df[FEATURES]
+y = df['label']
+# Hold out 20% for testing; stratify keeps class proportions equal in both splits
 X_train, X_test, y_train, y_test = train_test_split(
-    X, y, test_size=0.2, random_state=42, stratify=y  # stratified 80/20 split
+    X, y, test_size=0.2, random_state=42, stratify=y
 )
 ```
 
----
+## Train one tree for each depth
 
-## Step 4: Depth Sweep (Depths 1 to 15)
-
-For each depth from 1 to 15: - Train a new DecisionTreeClassifier with that max_depth - Record training accuracy and test accuracy
-
-Add this to your file:
+The loop creates a new model in every round. Record both scores; the training score alone cannot show overfitting.
 
 ```python
 print("=" * 60)
 print("TASK 1 — Depth sweep (max_depth 1 to 15)")
 print("=" * 60)
-depths = range(1, 16)           # 15 different tree complexities
-train_accs, test_accs = [], []  # collect both metrics for plotting later
+# Train a separate tree at each depth from 1 to 15 and record both accuracies
+# The gap between train and test accuracy reveals overfitting
+depths = range(1, 16)
+train_accs, test_accs = [], []
 print(f"{'Depth':>5} | {'Train Acc':>9} | {'Test Acc':>8} | {'Gap':>6}")
 print("-" * 40)
 for d in depths:
     m = DecisionTreeClassifier(max_depth=d, random_state=42)
     m.fit(X_train, y_train)
-    tr = m.score(X_train, y_train)  # how well it fits seen data
-    te = m.score(X_test,  y_test)   # how well it generalises
+    tr = m.score(X_train, y_train)
+    te = m.score(X_test,  y_test)
     train_accs.append(tr)
     test_accs.append(te)
-    # Gap = train - test → grows as the tree memorises training noise (overfitting)
     print(f"{d:>5} | {tr:>9.3f} | {te:>8.3f} | {tr-te:>6.3f}")
 ```
 
-Run your file. You should see:
+Run the file. You should see:
 
 ```text
 Depth | Train Acc | Test Acc |    Gap
@@ -135,26 +129,16 @@ Depth | Train Acc | Test Acc |    Gap
    15 |     0.983 |    0.812 |  0.170
 ```
 
-Read the table in three parts:
+Up to depth 3 both scores climb together. From 4 to 9 the test score is flat. From 10 on it falls while the training score climbs. The exact best value is 351 of 400, or 87.75%; Python prints 0.877, the lecture rounds to 87.8%.
 
-- **Depths 1 to 3, underfitting:** both accuracies are low and rise together.
-- **Depths 4 to 9, the plateau:** test accuracy stays between 0.858 and 0.877.
-- **Depths 10 to 15, overfitting:** training accuracy climbs to 0.983 while test accuracy falls to about 0.81. The gap grows from 0.007 at depth 6 to 0.170 at depth 15.
-
-The gap is slightly negative at depths 1 to 4. That is chance: this test set happened to be a little easier than the training set.
-
----
-
-## Step 5: Find the Sweet Spot
-
-Identify the depth with the highest test accuracy. If two depths tie, `np.argmax` picks the smaller one, which is also the simpler tree.
+## Find the best depth
 
 ```python
 print("\n" + "=" * 60)
 print("TASK 2 — Find the optimal depth")
 print("=" * 60)
-# np.argmax → index of the highest test score; depths[index] → the matching depth value
-best_test_depth = depths[np.argmax(test_accs)]  # need to run Task 1 first
+# Pick the depth that gives the highest test accuracy (best generalisation)
+best_test_depth = depths[np.argmax(test_accs)]
 best_test_acc   = max(test_accs)
 print(f"Best test accuracy: {best_test_acc:.3f} at depth={best_test_depth}")
 print(f"Recommended max_depth: {best_test_depth}")
@@ -165,105 +149,54 @@ Best test accuracy: 0.877 at depth=6
 Recommended max_depth: 6
 ```
 
-Choosing the depth on the test set is a shortcut to keep this lab short. Lesson 2.4 does it properly with a validation set.
+Depth 9 has the same score. `np.argmax` returns the first of the two, which is also the smaller tree. Do not pick the depth with the smallest gap: depth 1 has hardly any and is wrong half of the time.
 
----
-
-## Step 6: Plot the Depth Sweep
-
-Create a line plot: - x-axis: depth (1 to 15) - y-axis: accuracy
+## Draw both curves
 
 ```python
 print("\n" + "=" * 60)
 print("TASK 3 — Train vs test accuracy plot")
 print("=" * 60)
 print("Depth sweep plot created.")
+# Where the two curves part, overfitting begins
 fig, ax = plt.subplots(figsize=(10, 6))
-# Solid blue line = training, dashed red = test — the gap between them is what matters
 ax.plot(list(depths), train_accs, 'b-o', label='Training accuracy', markersize=4)
 ax.plot(list(depths), test_accs,  'r--o', label='Test accuracy', markersize=4)
-# Vertical green line marks the best depth — visual sweet spot
-ax.axvline(x=best_test_depth, color='green', linestyle=':', label=f'Sweet spot (depth={best_test_depth})')
+# Mark the optimal depth with a vertical line
+ax.axvline(x=best_test_depth, color='green', linestyle=':',
+           label=f'Sweet spot (depth={best_test_depth})')
 ax.set_xlabel('max_depth')
 ax.set_ylabel('Accuracy')
 ax.set_title('Decision Tree: Depth vs Accuracy (Overfitting Diagnostic)')
 ax.legend()
-ax.grid(True, alpha=0.3)  # subtle gridlines for readability
+ax.grid(True, alpha=0.3)
 plt.tight_layout()
 plt.show()
 ```
 
----
-
-## Step 7: TASK 4 (BONUS) — Compare Underfit vs Good Fit vs Overfit
-
-Train three models: depth=1 (underfit), the best depth from step 5 (good), depth=15 (overfit). Print classification_report for each on the test set. Comment on how the per-class metrics change.
+## Bonus: compare three trees class by class
 
 ```python
 print("\n" + "=" * 60)
 print("TASK 4 (BONUS) — Underfit vs good fit vs overfit")
 print("=" * 60)
-# Three depths chosen to show the U-shape: too shallow, just right, too deep
+# Compare three regimes: too shallow (underfit), just right, too deep (overfit)
 for depth, label in [(1, "Underfit"), (best_test_depth, "Good fit"), (15, "Overfit")]:
     m = DecisionTreeClassifier(max_depth=depth, random_state=42)
     m.fit(X_train, y_train)
     y_pred = m.predict(X_test)
     print(f"\n--- depth={depth} ({label}) ---")
-    # Per-class metrics highlight WHICH classes suffer at each depth
-    print(classification_report(y_test, y_pred, target_names=CLASS_NAMES, zero_division=0))
+    print(classification_report(y_test, y_pred, target_names=CLASS_NAMES,
+                                zero_division=0))
 ```
 
-```text
---- depth=1 (Underfit) ---
-              precision    recall  f1-score   support
+The reports are long. Compare the column `f1-score`, which combines precision and recall in one number:
 
-      benign       0.00      0.00      0.00        97
-   port_scan       0.00      0.00      0.00        98
-       exfil       0.33      1.00      0.50       103
-         DoS       0.97      0.87      0.92       102
+| Class | Depth 1 | Depth 6 | Depth 15 |
+|:--|--:|--:|--:|
+| benign | 0.00 | 0.82 | 0.72 |
+| port_scan | 0.00 | 0.91 | 0.86 |
+| exfil | 0.50 | 0.88 | 0.83 |
+| DoS | 0.92 | 0.90 | 0.83 |
 
-    accuracy                           0.48       400
-   macro avg       0.33      0.47      0.35       400
-weighted avg       0.33      0.48      0.36       400
-
---- depth=6 (Good fit) ---
-              precision    recall  f1-score   support
-
-      benign       0.83      0.81      0.82        97
-   port_scan       0.84      0.98      0.91        98
-       exfil       0.90      0.85      0.88       103
-         DoS       0.95      0.86      0.90       102
-
-    accuracy                           0.88       400
-   macro avg       0.88      0.88      0.88       400
-weighted avg       0.88      0.88      0.88       400
-
---- depth=15 (Overfit) ---
-              precision    recall  f1-score   support
-
-      benign       0.73      0.71      0.72        97
-   port_scan       0.85      0.87      0.86        98
-       exfil       0.83      0.83      0.83       103
-         DoS       0.83      0.83      0.83       102
-
-    accuracy                           0.81       400
-   macro avg       0.81      0.81      0.81       400
-weighted avg       0.81      0.81      0.81       400
-```
-
-The depth-1 tree can only name two classes, so benign and port_scan get no predictions at all. At depth 15 the F1 score is lower than at depth 6 for every class. Benign drops the most, from 0.82 to 0.72.
-
----
-
-## Your completed script
-
-At this point your file contains all the working code. Compare it against the matching [solution_depth_and_overfitting.py](solution_depth_and_overfitting.py) file if anything looks different.
-
----
-
-## Where next
-
-- **Read the lecture:** [Exercise 4: Depth and Overfitting](lecture.md)
-- **Solution script:** [solution_depth_and_overfitting.py](solution_depth_and_overfitting.py)
-- **Next lesson:** [Lesson 1.5: Model Evaluation](../../05_model_evaluation/README.md)
-- **Lesson index:** [Lesson 1.4: Decision Trees](../README.md)
+A tree of depth 1 has two leaves, so it can name only two classes. At depth 15 every class is worse than at depth 6. Benign loses most, and that means more false alarms.

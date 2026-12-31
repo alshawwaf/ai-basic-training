@@ -1,14 +1,16 @@
 # Facilitator Guide — Session 4.1: How LLMs Work
 
 > **Stage:** 4  |  **Week:** 11  |  **Lecture deck:** `Lecture-14-How-LLMs-Work.pptx`  |  **Total time:** 60 min
+>
+> **Steps of the lesson (10):** Next-Token Prediction · Tokenisation · Vocabulary Limits · Embeddings · Comparing Embeddings · Attention · Context Vectors · Pretraining · Types of LLMs · LLMs vs Classic ML
 
 ---
 
 ## Pre-Session Checklist
 
-- [ ] Reviewed the lecture slides and all 3 exercise guides
-- [ ] Run through the tokenisation exercise — confirmed the vocab lookup and `<UNK>` handling work correctly
-- [ ] Run through the embeddings exercise — confirmed cosine similarity output makes intuitive sense (e.g., "malicious" closer to "attack" than to "normal")
+- [ ] Reviewed the lecture slides and the 6 labs of the lesson (they build three scripts)
+- [ ] Run through the labs Tokenisation and Vocabulary Limits — confirmed the vocab lookup and `<UNK>` handling work correctly
+- [ ] Run through the labs Embeddings and Comparing Embeddings — confirmed cosine similarity output makes intuitive sense (e.g., "malicious" closer to "attack" than to "normal")
 - [ ] Prepared a whiteboard-ready comparison table: classic ML (tabular features, explicit training) vs LLMs (text in, text out, pre-trained on internet-scale data)
 
 ---
@@ -20,8 +22,9 @@
 | 0:00 – 0:05 | Bridge from Stage 3 | "In neural networks, we designed feature vectors by hand. What if the model could read raw text and figure out the features itself? That's what LLMs do." |
 | 0:05 – 0:15 | Next-token prediction | Explain LLMs as sophisticated autocomplete: given a sequence of tokens, predict the next one. Show a simple example: "The firewall blocked the ___." The model assigns probabilities to every token in its vocabulary. Draw the pipeline on the whiteboard: text → tokens → embeddings → transformer → probability distribution → next token. |
 | 0:15 – 0:25 | Tokenisation and embeddings | Explain that LLMs don't see words — they see token IDs, which get converted to numerical vectors (embeddings). Tokens can be words, sub-words, or single characters. Embeddings capture meaning: similar words end up as nearby vectors. Use the "map coordinates" analogy — each word gets a location in meaning-space, and words with similar meanings are close together. |
-| 0:25 – 0:35 | Attention mechanism | Explain that attention lets each token look at every other token and decide which ones matter most for its meaning. "blocked" attends most to "firewall" (0.45, what did the blocking?), then to "malicious" (0.28) and "connection" (0.24, what was blocked?). This is the key innovation that makes transformers work — context is everything. |
-| 0:35 – 0:50 | Hands-on exercises | Participants work through Exercises 1-3: tokenisation (building a vocab and encoding text), embeddings (cosine similarity between security terms), and attention (interpreting an attention matrix). Circulate and help. |
+| 0:25 – 0:35 | Attention mechanism | Explain that attention lets each token look at every other token and decide which ones matter most for its meaning. "blocked" attends most to "firewall" (0.45, what did the blocking?), then to "malicious" (0.28) and "connection" (0.24, what was blocked?). This is the key innovation that makes transformers work — context is everything. The step Context Vectors shows the result: each word leaves with a new vector that has taken in its surroundings. |
+| 0:35 – 0:45 | Hands-on exercises | Participants start with the labs Tokenisation (building a vocab and encoding text), Comparing Embeddings (cosine similarity between security terms) and Attention (interpreting an attention matrix). They finish the other three labs on their own. Circulate and help. |
+| 0:45 – 0:50 | Pretraining and types of LLMs | Where the weights come from and why that is expensive: the model reads huge amounts of text and learns to predict the next token. Then name the types a customer will mention. Ask: "Which type would you pick for a job that must stay on your own servers?" |
 | 0:50 – 0:55 | Classic ML vs LLMs | Draw a comparison table: classic ML needs structured features and labelled data for each task; LLMs are pre-trained once on massive text and then applied to many tasks. Ask: "When would you still choose classic ML over an LLM?" (Structured tabular data, latency constraints, interpretability requirements.) |
 | 0:55 – 1:00 | Wrap-up | Preview Session 4.2 (HuggingFace). Key bridge: "Now you know what's happening inside. Next session, we'll use pre-trained models off the shelf — no training required — and apply them to real security text." |
 
@@ -58,9 +61,9 @@ A: Knowing how tokenisation, embeddings, and attention work helps you debug and 
 
 ## Facilitator Notes
 
-- The tokenisation exercise is pure Python with no dependencies — it's a good warm-up that builds confidence before the NumPy-based exercises. Make sure participants understand that real LLM tokenisers (like GPT's BPE) use sub-word tokens, not whole words — the exercise simplifies this deliberately.
-- The embeddings exercise prints the similarity of four word pairs and the closest words to "attack" and "network". The Cosine Similarity step of the portal shows the whole matrix. Project it on screen and ask: "Which pair of security terms is most similar? Does that match your intuition?" The moment participants see "malicious" and "attack" are close while "malicious" and "normal" are far apart, the concept clicks. Say that these values are written by hand: in a real model related words rarely score close to 1, and "malicious" and "benign" score 0.40, not -0.91.
-- The attention exercise uses a hand-crafted 5x5 attention matrix. Emphasise that in real transformers, these weights are learned — not hand-set. The exercise just makes the concept visible and concrete.
+- The lab Tokenisation is pure Python with no dependencies — it's a good warm-up that builds confidence before the NumPy-based exercises. Make sure participants understand that real LLM tokenisers (like GPT's BPE) use sub-word tokens, not whole words — the exercise simplifies this deliberately.
+- The script of the two embeddings labs prints the similarity of four word pairs and the closest words to "attack" and "network". The step Comparing Embeddings on the site shows the scores of all pairs. Project it on screen and ask: "Which pair of security terms is most similar? Does that match your intuition?" The moment participants see "malicious" and "attack" are close while "malicious" and "normal" are far apart, the concept clicks. Say that these values are written by hand: in a real model related words rarely score close to 1, and "malicious" and "benign" score 0.40, not -0.91.
+- The lab Attention uses a hand-crafted 5x5 attention matrix. Emphasise that in real transformers, these weights are learned — not hand-set. The exercise just makes the concept visible and concrete.
 
 ---
 

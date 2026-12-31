@@ -1,104 +1,60 @@
 # Demonstrate Overfitting
 
-> **How to use this page:** Read this page first, then open the [lab](handson.md). The finished script is [solution_demonstrate_overfitting.py](solution_demonstrate_overfitting.py).
+In the lesson First Neural Network in Keras, a small network began to overfit after eight epochs. What happens when the network is almost fifty times as large, as it easily is when somebody copies an architecture from a paper? It overfits after two. You build that network on purpose, because you need the disease before you can test the cures.
 
----
+## Why size turns into memory
 
-## What you will learn
+A network's **capacity** is the range of patterns it can represent. It grows with the number of parameters, the weights and biases that training adjusts. Three layers of 256 neurons sound modest, but every neuron connects to every neuron of the layer before it:
 
-- How too much model capacity relative to training data causes overfitting
-- How to read the diverging loss curves that signal overfitting
-- How to measure the overfitting gap numerically
-- Whether going deeper changes the problem
+| Layer | Calculation | Parameters |
+|:--|:--|--:|
+| Dense(256) after 10 inputs | 10 × 256 + 256 | 2,816 |
+| Dense(256) | 256 × 256 + 256 | 65,792 |
+| Dense(256) | 256 × 256 + 256 | 65,792 |
+| Dense(1), the output | 256 × 1 + 1 | 257 |
+| **Total** | | **134,657** |
 
----
+The lab has 1,600 training rows and holds 20% of them back for validation, so 1,280 rows are left to learn from. The picture compares the two numbers.
 
-## Concept: Model capacity and overfitting
+<div class="lecture-visual"><img src="/static/lecture_assets/dr_capacity_vs_data.png" alt="A large block with 134,657 trainable parameters beside a smaller block with 1,280 training samples, about 105 parameters for each sample."><div class="vis-caption">About 105 adjustable numbers for every row of data. The network has room to store each row instead of finding what the rows have in common.</div></div>
 
-**Model capacity** = how many distinct functions the model can represent. A network with more parameters has higher capacity — it can fit more complex patterns.
+The lab makes this visible. 5% of its rows carry a random label, so no rule can explain them. The large network gets every one of them right in training. It can only have learned them by heart.
 
-With 3 x Dense(256) layers and 10 input features, this model has 134,657 parameters. The lab trains it on 1,280 samples, because 320 of the 1,600 are held out for validation. That is about 105 parameters per training sample. The model has enough capacity to memorise every training example, including the random noise in the data.
+> **Note:** The ratio is a warning sign, not a law. Large models with far more parameters than rows can work well, usually with much more data and with methods like the ones in this lesson.
 
-<div class="lecture-visual">
-  <img src="/static/lecture_assets/dr_capacity_vs_data.png" alt="Side-by-side blocks. Left: a large red block containing the number 134,657 labelled 'trainable parameters (3 × Dense(256))'. Right: a smaller cyan block containing the number 1,280 labelled 'training samples'. Below both: a banner reading 'approximately 105 parameters per training sample — far too much capacity'.">
-  <div class="vis-caption">The 3 × Dense(256) network has about 105 trainable parameters for every training sample. With that much capacity it can simply memorise the noise in the training set instead of learning the real attack pattern.</div>
-</div>
+## How the damage shows in the curves
 
-**The overfit architecture:**
+In the left chart below, look at the dashed line. Everything to the right of it is wasted training.
 
-| Layer     | Size | Activation | Parameters               |
-|:----------|-----:|:-----------|:-------------------------|
-| Input     |   10 | —          | —                        |
-| Dense     |  256 | relu       | 10 x 256 + 256 = 2,816   |
-| Dense     |  256 | relu       | 256 x 256 + 256 = 65,792 |
-| Dense     |  256 | relu       | 256 x 256 + 256 = 65,792 |
-| Output    |    1 | sigmoid    | 256 x 1 + 1 = 257        |
-| **Total** |      |            | **134,657**      |
+<div class="lecture-visual"><img src="/static/lecture_assets/dr_overfit_curves.png" alt="Two line charts over 50 epochs. Loss: the training line falls to almost zero, the validation line is lowest at epoch 2 and climbs to 0.78. Accuracy: the training line reaches 1.0, the validation line moves between 0.87 and 0.94 and ends at 0.93."><div class="vis-caption">Measured in the lab with 3 × 256 neurons. The validation loss is lowest after epoch 2. The validation accuracy jumps up and down between 0.87 and 0.94 and shows no clear trend.</div></div>
 
-```text
-Too much capacity:
-  model learns: "training sample #47 had these exact values → label=1"
-  Real pattern: "high connection_rate AND many failed_connections → attack"
+| After epoch | Training loss | Validation loss | What happens |
+|--:|--:|--:|:--|
+| 1 | 0.351 | 0.268 | Both are learning |
+| 2 | 0.199 | **0.245** | The best moment |
+| 10 | 0.075 | 0.305 | Memorising has begun |
+| 50 | 0.001 | 0.779 | Every training row is known by heart |
 
-Result:
-  Training accuracy: 100% (memorised examples)
-  Validation accuracy: 93% (noise patterns don't generalise)
-```
+Between epoch 2 and epoch 50 the validation loss triples. Final accuracy hides this: 100% on the training rows, 92.8% on the validation rows. A gap of seven points looks harmless in a report.
 
----
+## Why more depth is no way out
 
-## Concept: The diverging loss signature
+A common reaction is to add layers. Each layer can combine the patterns of the one before it, so depth helps when the data holds patterns inside patterns, as images do. Here it only adds capacity.
 
-In a healthy training run, train loss and val loss both decrease and track each other. With too much capacity, they pull apart:
+The lab trains a second network with five layers and 266,241 parameters. Its accuracy gap is the same, except for one row. Its validation loss ends at 1.27 instead of 0.78. Both networks make about as many mistakes, but the deeper one makes them with more confidence.
 
-<div class="lecture-visual">
-  <img src="/static/lecture_assets/dr_overfit_curves.png" alt="Two side-by-side line charts of 50 training epochs for the 3 × Dense(256) baseline. Left panel 'Loss — train falls towards zero, val turns upward': cyan train loss decreases to almost zero, red val loss is lowest at epoch 2, marked by a green dashed line, then climbs to about 0.78. Right panel 'Accuracy — gap = 0.072 at epoch 50': cyan train accuracy reaches 1.0 while red val accuracy wobbles below 0.94 and ends at about 0.93, leaving a clear gap.">
-  <div class="vis-caption">Real numbers from <code>solution_demonstrate_overfitting.py</code>. Train loss falls to almost zero. Val loss reaches its minimum at about epoch 2 and then climbs for the rest of the run: the textbook overfitting signature.</div>
-</div>
+You could also take a smaller network, and often you should. The next steps keep the large one and tame it, because the methods are the same ones that large models need.
 
-**Healthy training:** Both train and val loss decrease together and converge toward the same low value.
+## Security angle: the alert threshold stops working
 
-**Overfitting signature:** Val loss stops falling, then starts rising, while train loss continues decreasing. A big network on a small dataset gets there very quickly. These are the numbers of the lab run. Your own numbers can differ a little: another TensorFlow version or processor changes the last digits.
+We let two trained networks score the 400 test rows, which contain 48 attacks. One is the large network after 50 epochs. The other was stopped early and uses dropout, the methods of the next steps. Then we lowered the alert threshold, as an analyst does after a missed attack:
 
-| Epoch range | Train loss     | Val loss                   | What's happening                     |
-|:------------|:---------------|:---------------------------|:-------------------------------------|
-| 1 to 2      | 0.351 to 0.199 | 0.268 to **0.245 (best)**  | Both learning: healthy               |
-| 3 to 10     | falls to 0.075 | starts rising, 0.305 at 10 | Validation has already turned        |
-| 10 to 50    | falls to 0.001 | **rises to 0.779**         | Overfitting: model memorising noise  |
+| Threshold | Large, 50 epochs | Stopped early |
+|--:|:--|:--|
+| 50% | 35 found, 10 false alarms | 31 found, 8 false alarms |
+| 20% | 35 found, 13 false alarms | 40 found, 28 false alarms |
+| 10% | 36 found, 16 false alarms | 42 found, 67 false alarms |
 
-The point where val loss hits its minimum is the ideal stopping point. Training beyond that point makes the model worse on unseen data.
+The overfitted network hardly reacts. It gave 10 of its 13 missed attacks a score below 1%, so between 50% and 10% there is almost nothing left to find. When you compare products, ask how a missed sample was scored, not only how many were missed.
 
-> **Want to go deeper?** [Overfitting (Wikipedia)](https://en.wikipedia.org/wiki/Overfitting)
-
----
-
-## What each task asks you to do
-
-### Task 1: Build and train the large network
-
-Build 3 × Dense(256) with sigmoid output, train for 50 epochs with no regularisation. Print the total parameter count (should be >130,000) and final train vs val accuracy.
-
-### Task 2: Plot the diverging curves
-
-Plot train loss vs val loss on a single graph. You should see val loss start rising within the first few epochs while train loss continues falling. This is the core overfitting signal.
-
-### Task 3: Measure the gap
-
-Print the numerical overfitting gap. An accuracy gap above 0.05 is significant. A loss gap has no such limit, so look at how it grows: here from 0.05 at epoch 2, where the val loss is lowest, to 0.78 at epoch 50. These numbers give you a baseline to compare against in exercises 2-4.
-
-### Task 4: More depth (bonus)
-
-Add 2 more Dense(256) layers (5 total) and compare the final gaps. Both models fit the training data almost perfectly, so the accuracy gaps are about equal. The loss gap shows the difference: it is larger for the deeper model in the lab. Extra depth without regularisation does not help.
-
----
-
-## Common mistakes
-
-- **Training for too few epochs**: With only a few epochs you may not see divergence. Use 50.
-- **Using small Dense layers**: Dense(16)×3 won't overfit much. You need Dense(256) to see the effect clearly.
-- **Forgetting to set random seed**: Without `keras.utils.set_random_seed(42)`, results vary significantly between runs.
-
-**Next step**
-
-- Do the [lab](handson.md)
-- Back to the [lesson index](../README.md)
+> **Takeaway:** A network that is too large for its data learns the examples and not the rule. Accuracy may hide it. The rising validation loss does not.

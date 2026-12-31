@@ -1,176 +1,109 @@
 {% extends "lesson_base.html" %}
 {% block content %}
-<div class="card">
-    <h3>Risk scoring: anomaly detection for AI usage</h3>
-    <p>A teaching model, not a product screen: a <strong>risk score</strong> for one user, built from AI usage events that you export, for example to a SIEM. Adjust the sliders to simulate a user's behaviour and watch the risk score change in real time.</p>
-
-    <div style="display:grid; grid-template-columns:1fr 1fr; gap:20px;">
-        <div>
-            <div class="controls" style="flex-direction:column; align-items:stretch;">
-                <label style="display:flex; justify-content:space-between; align-items:center;">
-                    Daily prompts: <strong id="val-prompts">15</strong>
-                    <input type="range" min="1" max="200" value="15" id="sl-prompts" oninput="updateRisk()" style="width:180px;">
-                </label>
-                <label style="display:flex; justify-content:space-between; align-items:center;">
-                    Sensitive data %: <strong id="val-sensitive">5</strong>
-                    <input type="range" min="0" max="100" value="5" id="sl-sensitive" oninput="updateRisk()" style="width:180px;">
-                </label>
-                <label style="display:flex; justify-content:space-between; align-items:center;">
-                    AI apps used: <strong id="val-apps">2</strong>
-                    <input type="range" min="1" max="10" value="2" id="sl-apps" oninput="updateRisk()" style="width:180px;">
-                </label>
-                <label style="display:flex; justify-content:space-between; align-items:center;">
-                    After-hours %: <strong id="val-afterhours">10</strong>
-                    <input type="range" min="0" max="100" value="10" id="sl-afterhours" oninput="updateRisk()" style="width:180px;">
-                </label>
-                <label style="display:flex; justify-content:space-between; align-items:center;">
-                    File uploads/day: <strong id="val-uploads">0</strong>
-                    <input type="range" min="0" max="50" value="0" id="sl-uploads" oninput="updateRisk()" style="width:180px;">
-                </label>
-            </div>
-
-            <div style="margin-top:16px;">
-                <div style="font-size:12px; color:var(--text-dim); margin-bottom:4px;">Preset scenarios:</div>
-                <div style="display:flex; gap:6px; flex-wrap:wrap;">
-                    <button class="btn" style="font-size:11px; padding:4px 10px;" onclick="setScenario('normal')">Normal user</button>
-                    <button class="btn" style="font-size:11px; padding:4px 10px;" onclick="setScenario('power')">Power user</button>
-                    <button class="btn" style="font-size:11px; padding:4px 10px;" onclick="setScenario('suspicious')">Suspicious</button>
-                    <button class="btn" style="font-size:11px; padding:4px 10px;" onclick="setScenario('exfil')">Data exfiltration</button>
-                </div>
-            </div>
-        </div>
-
-        <div style="text-align:center;">
-            <div id="risk-gauge" style="position:relative; width:200px; height:120px; margin:0 auto;">
-                <svg width="200" height="120" viewBox="0 0 200 120">
-                    <path d="M 20 110 A 80 80 0 0 1 180 110" fill="none" stroke="var(--grid-bg)" stroke-width="16" stroke-linecap="round"/>
-                    <path id="risk-arc" d="M 20 110 A 80 80 0 0 1 180 110" fill="none" stroke="var(--green)" stroke-width="16" stroke-linecap="round" stroke-dasharray="251.2" stroke-dashoffset="226"/>
-                </svg>
-                <div style="position:absolute; bottom:10px; left:50%; transform:translateX(-50%); text-align:center;">
-                    <div id="risk-value" style="font-size:36px; font-weight:700; color:var(--green);">12</div>
-                    <div style="font-size:11px; color:var(--text-dim);">Risk Score</div>
-                </div>
-            </div>
-            <div id="risk-label" style="font-size:14px; font-weight:600; margin-top:8px; color:var(--green);">LOW RISK</div>
-            <div id="risk-detail" style="font-size:12px; color:var(--text-dim); margin-top:4px;"></div>
-        </div>
+{% include "s5_01/_ws.html" %}
+<style>
+    .rs-bench { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 18px; align-items: stretch; }
+    .rs-sliders { display: grid; gap: 12px; align-content: space-between; }
+    .rs-sliders .lk-ctl { max-width: none; gap: 3px 16px; }
+    .rs-sliders .lk-ctl b { min-width: 74px; text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--text-dim); }
+    .rs-sliders .lk-ctl { grid-template-columns: minmax(0, 1fr) auto auto; }
+    .rs-dial { width: 100%; max-width: 330px; height: auto; }
+    .rs-dial path { fill: none; stroke-width: 18; stroke-linecap: round; stroke: color-mix(in srgb, var(--text) 11%, transparent); }
+    .rs-dial .val { stroke: var(--c); transition: stroke-dashoffset 0.35s var(--ease); }
+    .rs-dial line { stroke: var(--text-dim); stroke-width: 2; }
+    .rs-dial text { text-anchor: middle; fill: var(--text-dim); font: 600 14px var(--font-ui); }
+    .rs-dial .num { fill: var(--text); font: 700 58px var(--font-display); letter-spacing: -0.03em; }
+    .rs-dial .lvl { fill: var(--text); font: 650 16px var(--font-display); }
+    .rs-flag { margin: 0; }
+    .rs-two { display: grid; gap: 16px; }
+    .rs-person { display: grid; grid-template-columns: 190px minmax(0, 1fr) 190px; gap: 20px; align-items: center; font-size: 14.5px; line-height: 1.4; color: var(--text-dim); }
+    .rs-person b { display: block; font-size: 16px; color: var(--text); }
+    .rs-track { position: relative; height: 40px; border-radius: 9px; background: color-mix(in srgb, var(--text) 7%, transparent); }
+    .rs-track i { position: absolute; top: 0; bottom: 0; left: var(--v); width: var(--w); border-radius: 9px; background: color-mix(in srgb, var(--good) 38%, transparent); }
+    .rs-track u { position: absolute; top: -5px; bottom: -5px; left: var(--v); width: 4px; margin-left: -2px; border-radius: 2px; background: var(--text); }
+    .rs-person output b { font: 700 21px/1.2 var(--font-display); }
+    @media (max-width: 900px) { .rs-bench { grid-template-columns: minmax(0, 1fr); } .rs-person { grid-template-columns: minmax(0, 1fr); gap: 8px; } }
+    #out { --room: 113px; }
+    @media (max-width: 700px) { #out { --room: 200px; } .rs-bench .lk-fig { min-height: 264px; } }
+</style>
+<div class="card lk">
+    <h3>Turn a day into a number</h3>
+    <p>Five habits of one user, 20 points each. Load a kind of day, then move the sliders. Two of the days look harmless to the score and are not. Which ones?</p>
+    <div class="lk-controls">
+        <div class="lk-seg" id="days" role="group" aria-label="Kind of day">
+            <button type="button" data-v="normal" aria-pressed="true">Normal</button><button type="button" data-v="power" aria-pressed="false">Power user</button><button type="button" data-v="odd" aria-pressed="false">Suspicious</button><button type="button" data-v="exfil" aria-pressed="false">Exfiltration</button><button type="button" data-v="files" aria-pressed="false">50 uploads</button><button type="button" data-v="secret" aria-pressed="false">All sensitive</button></div>
+        <div class="lk-seg" id="rule" role="group" aria-label="Extra rule"><button type="button" data-v="off" aria-pressed="true">Score only</button><button type="button" data-v="on" aria-pressed="false">Score and a rule</button></div>
     </div>
-
-    <div class="card" style="margin-top:16px;">
-        <h3>Risk factor breakdown</h3>
-        <div id="factor-bars"></div>
+    <div class="rs-bench">
+        <div class="lk-controls rs-sliders" id="sl"></div>
+        <figure class="lk-fig">
+            <svg class="rs-dial" viewBox="0 0 330 196" role="img" aria-label="Risk score from 0 to 100"><path d="M35 170 A130 130 0 0 1 295 170" pathLength="100"/><path class="val" id="arc" d="M35 170 A130 130 0 0 1 295 170" pathLength="100" stroke-dasharray="100 200"/>
+                <text class="num" x="165" y="138" id="num"></text><text class="lvl" x="165" y="168" id="lvl"></text><text x="35" y="195">0</text><text x="295" y="195">100</text></svg>
+            <figcaption id="cap"></figcaption>
+        </figure>
     </div>
-
-    <div class="card" style="margin-top:16px;">
-        <h3>How this score works</h3>
-        <div style="display:grid; grid-template-columns:1fr 1fr; gap:16px;">
-            <div class="info-box green">
-                <strong>Baseline:</strong> Average usage patterns across the organisation.
-                15 prompts/day, 3% sensitive content, 1-2 apps, minimal after-hours usage.
-                This demo uses fixed values. A real model learns this "normal" from your events.
-            </div>
-            <div class="info-box" style="background:rgba(244,63,94,0.08); border-left:4px solid var(--red);">
-                <strong>Anomaly (flagged):</strong> Deviations from baseline trigger risk score increases.
-                The same <strong>anomaly detection</strong> approach from Stage 2 —
-                but applied to AI usage instead of network traffic.
-            </div>
-        </div>
-        <div class="info-box blue" style="margin-top:12px;">
-            <strong>What the product does:</strong> Workforce AI Security shows <strong>Top-Risk Users</strong> (most sessions on high-risk applications or agents)
-            and a trend marker for each application. The risk level describes the application, not the user. The administration guide
-            describes no automatic alert for unusual hours or a sudden spike in uploads, so do not promise one.
-        </div>
-    </div>
+    <div class="lk-result" id="out" role="status"></div>
 </div>
+
+<div class="card lk">
+    <h3>The same day, two people</h3>
+    <p>The score above has one baseline for all. Here each person has their own. Move the number of prompts and see for whom the day is unusual.</p>
+    <div class="lk-controls"><label class="lk-ctl"><span>Prompts today</span><output id="oT"></output><input type="range" id="sT" min="0" max="120" value="40"></label></div>
+    <div class="rs-two" id="two"></div>
+    <div class="ws-key"><span style="--c:color-mix(in srgb, var(--good) 38%, transparent)">usual range, two standard deviations each way</span><span style="--c:var(--text)">today</span></div>
+</div>
+
+<div class="lk-note is-warn"><b>A teaching model, not a product screen</b><p>The product shows Top-Risk Users, a count of sessions with high-risk tools. Its guide describes no learned score per user, so do not promise one.</p></div>
 {% endblock %}
 
 {% block security %}
-<div class="security-callout">
-    <strong>Cybersecurity tie-in:</strong> This kind of score is <strong>UEBA (User and Entity Behaviour Analytics)</strong>
-    applied to AI usage. The same principle you learned in Stage 2 for detecting anomalous network
-    connections — now detecting anomalous AI interactions. The math is the same; the data source is new.
-</div>
+<div class="lk-note lk-sec"><i></i><b>Security angle</b><p>You know this approach as UEBA. It is the anomaly detection from stage 2 with a new source of data. A high score opens a conversation, it does not prove intent.</p></div>
 {% endblock %}
 
 {% block scripts %}
 <script>
-    const baselines = {prompts: 15, sensitive: 3, apps: 2, afterhours: 8, uploads: 1};
-
-    const scenarios = {
-        normal:     {prompts: 15, sensitive: 5, apps: 2, afterhours: 10, uploads: 0},
-        power:      {prompts: 80, sensitive: 8, apps: 4, afterhours: 25, uploads: 3},
-        suspicious: {prompts: 45, sensitive: 35, apps: 6, afterhours: 60, uploads: 8},
-        exfil:      {prompts: 150, sensitive: 70, apps: 8, afterhours: 85, uploads: 40},
+(function () {
+    const $ = id => document.getElementById(id);
+    /* name, max, unit, points (0 to 20) for a value */
+    const F = [['Daily prompts', 200, '', v => Math.max(0, (v - 15) / 10 * 2)], ['Prompts with sensitive data', 100, ' %', v => v / 5], ['AI apps', 10, '', v => Math.max(0, v - 2) * 4], ['Use after hours', 100, ' %', v => v / 5], ['File uploads', 50, '', v => v * 2]];
+    const DAY = { normal: [15, 5, 2, 10, 0], power: [80, 8, 4, 25, 3], odd: [45, 35, 6, 60, 8], exfil: [150, 70, 8, 85, 40], files: [15, 5, 2, 10, 50], secret: [15, 100, 2, 10, 0] };
+    const SAY = {
+        normal: ['A day like most others', 'The score compares every user with one fixed baseline: 15 prompts and two apps.'],
+        power: ['Busy, and honest', 'Many prompts lift the score, although almost nothing is sensitive. Such users are the reason why nobody should react to a medium score alone.'],
+        odd: ['Nothing extreme, but everything a little', 'Several raised habits add up. This is what a sum is good at.'],
+        exfil: ['Every habit is far from normal', 'This person goes to the top of the list, and somebody looks today.'],
+        files: ['50 files left, and the score sees a quiet day', 'Uploads give 20 points at most, so one extreme habit cannot raise the alarm.'],
+        secret: ['Every prompt was sensitive, and the score sees a quiet day', 'Sensitive data gives 20 points at most, like all the others. Equal weights hide the worst case.']
     };
-
-    function setScenario(name) {
-        const s = scenarios[name];
-        document.getElementById('sl-prompts').value = s.prompts;
-        document.getElementById('sl-sensitive').value = s.sensitive;
-        document.getElementById('sl-apps').value = s.apps;
-        document.getElementById('sl-afterhours').value = s.afterhours;
-        document.getElementById('sl-uploads').value = s.uploads;
-        updateRisk();
+    let day = 'normal', rule = false;
+    $('sl').innerHTML = F.map(([n, max, u], i) => `<label class="lk-ctl"><span>${n}</span><output id="o${i}"></output><b id="p${i}"></b><input type="range" id="s${i}" min="${n === 'AI apps' ? 1 : 0}" max="${max}"></label>`).join('');
+    function draw() {
+        const v = F.map((f, i) => +$('s' + i).value), p = F.map((f, i) => Math.min(20, f[3](v[i])));
+        const score = Math.round(p.reduce((a, b) => a + b, 0)), flag = rule && (v[4] >= 50 || v[1] >= 80);
+        F.forEach((f, i) => { $('o' + i).textContent = v[i] + f[2]; $('p' + i).textContent = `${p[i].toFixed(p[i] % 1 ? 1 : 0)} ${p[i] === 1 ? 'point' : 'points'}`; });
+        const [lvl, tone] = score > 70 ? ['critical', 'bad'] : score > 40 ? ['high', 'warn'] : score > 25 ? ['medium', 'info'] : ['low', 'good'];
+        $('arc').style.setProperty('--c', `var(--${flag ? 'bad' : tone})`); $('arc').style.strokeDashoffset = 100 - score;
+        $('num').textContent = score; $('lvl').textContent = flag ? 'Review today' : 'Risk: ' + lvl;
+        const top = p.indexOf(Math.max(...p));
+        $('cap').innerHTML = flag ? '<b>The rule decides, not the sum.</b> 50 uploads, or 80% sensitive prompts, are always reviewed.' : `<b>Largest part: ${F[top][0].toLowerCase()}.</b> ${p[top].toFixed(0)} of at most 20 points.`;
+        if (flag) WS.say($('out'), 'bad', 'Flagged, whatever the sum says', 'A fixed rule beside the score catches the single extreme habit that equal weights hide.', score);
+        else if (day) WS.say($('out'), day === 'files' || day === 'secret' ? 'bad' : tone, ...SAY[day], score);
+        else WS.say($('out'), tone, `Risk ${lvl}: ${score} of 100 points`, 'Can you keep the score below 25 and still send out something terrible?', score);
     }
+    function load(k) { day = k; DAY[k].forEach((v, i) => { $('s' + i).value = v; LK.fill($('s' + i)); }); draw(); }
+    WS.seg($('days'), load); WS.seg($('rule'), v => { rule = v === 'on'; draw(); });
+    $('sl').addEventListener('input', () => { day = null; WS.press($('days'), null); draw(); });
+    load('normal');
 
-    function updateRisk() {
-        const prompts = parseInt(document.getElementById('sl-prompts').value);
-        const sensitive = parseInt(document.getElementById('sl-sensitive').value);
-        const apps = parseInt(document.getElementById('sl-apps').value);
-        const afterhours = parseInt(document.getElementById('sl-afterhours').value);
-        const uploads = parseInt(document.getElementById('sl-uploads').value);
-
-        document.getElementById('val-prompts').textContent = prompts;
-        document.getElementById('val-sensitive').textContent = sensitive;
-        document.getElementById('val-apps').textContent = apps;
-        document.getElementById('val-afterhours').textContent = afterhours;
-        document.getElementById('val-uploads').textContent = uploads;
-
-        // Risk factors (0-20 each, total 0-100)
-        const factors = {
-            'Volume':        Math.min(20, Math.max(0, (prompts - baselines.prompts) / 10) * 2),
-            'Sensitive data': Math.min(20, sensitive / 5),
-            'App diversity':  Math.min(20, Math.max(0, (apps - baselines.apps)) * 4),
-            'After-hours':    Math.min(20, afterhours / 5),
-            'File uploads':   Math.min(20, uploads * 2),
-        };
-
-        const score = Math.min(100, Math.round(Object.values(factors).reduce((s, v) => s + v, 0)));
-
-        const color = score > 70 ? 'var(--red)' : score > 40 ? 'var(--orange)' : score > 20 ? 'var(--cyan)' : 'var(--green)';
-        const label = score > 70 ? 'CRITICAL RISK' : score > 40 ? 'HIGH RISK' : score > 20 ? 'MEDIUM RISK' : 'LOW RISK';
-
-        document.getElementById('risk-value').textContent = score;
-        document.getElementById('risk-value').style.color = color;
-        document.getElementById('risk-label').textContent = label;
-        document.getElementById('risk-label').style.color = color;
-
-        // Gauge arc
-        const arc = document.getElementById('risk-arc');
-        const maxLen = 251.2;
-        arc.style.strokeDashoffset = maxLen * (1 - score / 100);
-        arc.style.stroke = color === 'var(--red)' ? '#e11d48' : color === 'var(--orange)' ? '#d97706' : color === 'var(--cyan)' ? '#06b6d4' : '#10b981';
-
-        // Factor bars
-        document.getElementById('factor-bars').innerHTML = Object.entries(factors).map(([name, val]) => {
-            const pct = (val / 20 * 100).toFixed(0);
-            const c = val > 14 ? 'var(--red)' : val > 8 ? 'var(--orange)' : val > 4 ? 'var(--cyan)' : 'var(--green)';
-            return `<div style="display:flex; align-items:center; gap:8px; padding:5px 0; border-bottom:1px solid var(--border);">
-                <span style="min-width:110px; font-size:13px; font-weight:600;">${name}</span>
-                <div style="flex:1; height:18px; background:var(--grid-bg); border-radius:4px; overflow:hidden;">
-                    <div style="width:${pct}%; height:100%; background:${c}; border-radius:4px; transition:width 0.3s;"></div>
-                </div>
-                <span style="min-width:30px; font-size:12px; font-weight:600; color:${c}; text-align:right;">${val.toFixed(0)}</span>
-            </div>`;
+    const PEOPLE = [['Developer', 80, 10], ['Accountant', 10, 3]];
+    function two() {
+        const t = +$('sT').value; $('oT').textContent = t;
+        $('two').innerHTML = PEOPLE.map(([n, m, s]) => {
+            const z = (t - m) / s, a = Math.abs(z), far = a > 3, z1 = a.toFixed(1).replace('.0', '');
+            return `<div class="rs-person"><span><b>${n}</b>usually ${m}, give or take ${s}</span><div class="rs-track"><i style="--v:${(m - 2 * s) / 1.2}%;--w:${4 * s / 1.2}%"></i><u style="--v:${t / 1.2}%"></u></div><output><b>${z1} ${z < 0 ? 'below' : 'above'}</b>${far ? (z > 0 ? 'Look at this person' : 'Unusually quiet') : a > 2 ? 'Slightly unusual' : 'A normal day'}</output></div>`;
         }).join('');
-
-        // Detail
-        const top = Object.entries(factors).sort((a, b) => b[1] - a[1])[0];
-        document.getElementById('risk-detail').textContent = score > 20
-            ? `Highest factor: ${top[0]} (${top[1].toFixed(0)}/20)`
-            : 'All factors within normal range';
     }
-
-    updateRisk();
+    $('sT').addEventListener('input', two); two();
+})();
 </script>
 {% endblock %}

@@ -1,93 +1,156 @@
 {% extends "lesson_base.html" %}
 {% block content %}
-<div class="card">
-    <h3>The most important hyperparameter</h3>
-    <p>Learning rate controls how far the optimizer moves the weights each update step. It is universally considered the <strong>single most impactful hyperparameter</strong>. Getting it wrong makes everything else irrelevant.</p>
-
-    <pre><code class="language-python"># The weight update rule
-new_weight = old_weight - learning_rate * gradient</code></pre>
-
-    <table class="info-table">
-        <thead><tr><th>Learning rate</th><th>Step size</th><th>Behaviour</th><th>Loss curve pattern</th></tr></thead>
-        <tbody>
-            <tr><td><code>0.0001</code></td><td>Tiny</td><td>Very slow convergence</td><td>Loss crawls down gradually, may never reach minimum in budget</td></tr>
-            <tr><td><code>0.001</code></td><td>Normal</td><td>Usually converges well</td><td>Smooth, steady decrease -- reaches minimum efficiently</td></tr>
-            <tr><td><code>0.01</code></td><td>Bigger</td><td>Faster start, may oscillate</td><td>Quick initial drop then bouncing near minimum</td></tr>
-            <tr><td><code>0.1</code></td><td>Huge</td><td>Often diverges</td><td>Loss explodes or oscillates wildly -- never converges</td></tr>
-        </tbody>
-    </table>
+<style>
+    /* settings and result on the left, the figure on the right, so both are on one screen */
+    .hy-lab { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.75fr); gap: 18px; align-items: start; }
+    .hy-side { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
+    .hy-side .lk-controls { gap: 14px; }
+    .hy-side .lk-ctl { flex: 1 1 100%; max-width: none; }
+    @media (max-width: 1100px) { .hy-lab { grid-template-columns: minmax(0, 1fr); } }
+    .lk-fig > .lr-svg { display: block; width: 100%; height: 270px; }
+    .lr-svg text { font: 500 13px var(--font-ui); fill: var(--text-dim); }
+    .lr-curve { fill: none; stroke: var(--border-strong); stroke-width: 2.5; }
+    .lr-path { fill: none; stroke: var(--stage-accent); stroke-width: 1.8; stroke-dasharray: 5 4; }
+    .lr-dot { fill: var(--stage-accent); stroke: var(--bg-card); stroke-width: 1.5; }
+    .lr-tip { fill: var(--stage-accent); }
+    .lr-first { fill: var(--c1); } .lr-last { fill: var(--c3); }
+    .lr-pick { display: grid; gap: 10px; padding: 16px 20px 20px; border: 1px solid var(--border); border-radius: 16px; background: var(--panel); }
+    .lr-pick .btn { justify-content: center; text-align: center; }
+    @media (max-width: 700px) { .lr-pick { padding-inline: 14px; } .lr-pick .btn { padding-inline: 6px; } }
+    @media (max-width: 1100px) { .lr-pick { grid-template-columns: repeat(3, minmax(0, 1fr)); } .lr-pick .lk-label { grid-column: 1 / -1; } }
+</style>
+<div class="card lk">
+    <h3>One weight, ten steps downhill</h3>
+    <p>The curve shows the loss for every value of one weight. Training starts high on the left and takes ten steps towards the bottom. Move the slider: how large can a step be before it fails?</p>
+    <div class="hy-lab"><div class="hy-side">
+    <div class="lk-controls">
+        <label class="lk-ctl"><span>Learning rate in this model</span><output id="lrOut">0.05</output><input type="range" id="lrIn" min="0.01" max="1.1" step="0.01" value="0.05"></label>
+    </div>
+    <div class="lk-result" id="lrSay" role="status"></div>
+    </div>
+    <figure class="lk-fig">
+        <div class="lk-legend"><span style="--c:var(--c1)">Start</span><span style="--c:var(--stage-accent)">Steps</span><span style="--c:var(--c3)">After ten steps</span></div>
+        <svg class="lr-svg" id="lrSvg" role="img" aria-label="Bowl-shaped loss curve with the ten steps of gradient descent"></svg>
+        <figcaption>Computed on the simplest possible loss, the square of the weight. A real network has thousands of weights, so its good rates are other numbers.</figcaption>
+    </figure>
+    </div>
 </div>
 
-<div class="card">
-    <h3>The experiment: three learning rates</h3>
-    <p>Train the same model architecture three times, changing only the learning rate, and plot the loss curves:</p>
-
-    <pre><code class="language-python">from tensorflow import keras
-import matplotlib.pyplot as plt
-
-learning_rates = [0.001, 0.1, 0.00001]
-histories = {}
-
-for lr in learning_rates:
-    keras.utils.set_random_seed(42)   # same start for every run
-    model = keras.Sequential([
-        keras.layers.Dense(64, activation='relu', input_shape=(20,)),
-        keras.layers.Dense(32, activation='relu'),
-        keras.layers.Dense(1, activation='sigmoid'),
-    ])
-    model.compile(
-        optimizer=keras.optimizers.Adam(learning_rate=lr),
-        loss='binary_crossentropy',
-        metrics=['accuracy'],
-    )
-    histories[lr] = model.fit(
-        X_train, y_train,
-        validation_data=(X_val, y_val),
-        epochs=30, batch_size=32, verbose=0,
-    )
-
-# Plot all three loss curves
-for lr, h in histories.items():
-    plt.plot(h.history['loss'], label=f'lr={lr}')
-plt.xlabel('Epoch')
-plt.ylabel('Training Loss')
-plt.legend()
-plt.title('Learning Rate Comparison')
-plt.show()</code></pre>
-
-    <p style="margin-top:12px;">In the lab, the final validation accuracy is about 0.90 with 0.001, but only about 0.63 with 0.1 and about 0.62 with 0.00001.</p>
+<div class="card lk">
+    <h3>Read the curve of a real run</h3>
+    <p>Five real runs of the lab's network, 30 epochs each. The learning rate is hidden. What would you do with it?</p>
+    <div class="hy-lab"><div class="hy-side">
+    <div class="lr-pick" id="lrPick">
+        <span class="lk-label" id="lrNo">Run 1 of 5</span>
+        <button class="btn" type="button" value="raise">Raise the rate</button>
+        <button class="btn" type="button" value="keep">Keep it</button>
+        <button class="btn" type="button" value="lower">Lower it</button>
+    </div>
+    </div>
+    <figure class="lk-fig">
+        <div class="lk-legend"><span style="--c:var(--c1)">Training loss</span><span style="--c:var(--c2)">Validation loss</span></div>
+        <div class="lk-plot"><canvas id="lrChart" role="img" aria-label="Training and validation loss over 30 epochs"></canvas></div>
+        <figcaption>A network that guesses has a loss of 0.69. Lower is better.</figcaption>
+    </figure>
+    </div>
 </div>
 
-<div class="card">
-    <h3>Diagnosing learning rate from the loss curve</h3>
-    <table class="info-table">
-        <thead><tr><th>Symptom</th><th>Diagnosis</th><th>Fix</th></tr></thead>
-        <tbody>
-            <tr><td>Loss barely moves after many epochs</td><td>Learning rate too low</td><td>Increase by 3-10x</td></tr>
-            <tr><td>Loss decreases smoothly, then plateaus</td><td>Learning rate about right</td><td>Keep it; consider lr scheduling</td></tr>
-            <tr><td>Loss oscillates but trends downward</td><td>Learning rate slightly high</td><td>Reduce by 2-3x</td></tr>
-            <tr><td>Loss spikes up or diverges to NaN</td><td>Learning rate much too high</td><td>Reduce by 10x or more</td></tr>
-        </tbody>
-    </table>
-</div>
-
-<div class="card">
-    <h3>Practical starting points</h3>
-    <table class="info-table">
-        <thead><tr><th>Optimizer</th><th>Default learning rate</th><th>Search range</th></tr></thead>
-        <tbody>
-            <tr><td>Adam</td><td>0.001</td><td>[0.0001, 0.001, 0.01]</td></tr>
-            <tr><td>SGD</td><td>0.01</td><td>[0.001, 0.01, 0.1]</td></tr>
-            <tr><td>RMSprop</td><td>0.001</td><td>[0.0001, 0.001, 0.01]</td></tr>
-        </tbody>
-    </table>
-
-    <p style="margin-top:12px;"><strong>Rule of thumb:</strong> Start with the optimizer's default. If loss is unstable, reduce by 3x. If loss is too slow, increase by 3x. Three tries usually finds a working range.</p>
-</div>
+<dialog class="lk-dialog" id="lrDlg" aria-labelledby="lrDlgT">
+    <h2 id="lrDlgT"></h2>
+    <p id="lrDlgP"></p>
+    <div class="lk-body"><div class="lk-stats">
+        <div class="lk-stat"><span class="lk-label">Learning rate</span><b id="lrDlgR"></b></div>
+        <div class="lk-stat"><span class="lk-label">Validation accuracy</span><b id="lrDlgA"></b></div>
+    </div></div>
+    <footer><button class="btn btn-primary" type="button" id="lrNext" autofocus>Next run</button></footer>
+</dialog>
 {% endblock %}
 
 {% block security %}
-<div class="security-callout">
-    <strong>Cybersecurity tie-in:</strong> In security ML, you often need to retrain models on <strong>shifting distributions</strong> (new attack types appear, old ones fade). A learning rate that worked last month may not work on this month's data. Building the habit of checking loss curves after every retrain ensures your threat detection model actually converged rather than silently failing.
-</div>
+<div class="lk-note lk-sec"><i></i><b>Security angle: a failed training makes no noise</b><p>A wrong learning rate raises no error. The run ends, prints a score and saves a model. After every automatic retraining, compare the new detector with the old one before it goes live.</p></div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+    /* 1  Gradient descent on loss = w * w */
+    const input = document.getElementById('lrIn'), svg = document.getElementById('lrSvg'), box = document.getElementById('lrSay');
+    function bowl() {
+        const lr = Number(input.value), W = svg.clientWidth, H = 270, R = 3, top = 10.8;
+        const X = w => (w / R + 1) / 2 * (W - 24) + 12, Y = l => H - 30 - Math.min(l, 12) / top * (H - 46);
+        const pts = [-2.7]; for (let i = 0; i < 10; i++) pts.push(pts[i] - lr * 2 * pts[i]);
+        const out = pts.findIndex(w => Math.abs(w) > R), inside = out < 0 ? pts : pts.slice(0, out);
+        let d = ''; for (let i = 0; i <= 80; i++) { const w = -R + i / 80 * 2 * R; d += (i ? 'L' : 'M') + X(w).toFixed(1) + ' ' + Y(w * w).toFixed(1); }
+        let html = '<path class="lr-curve" d="' + d + '"/><path class="lr-path" d="' + inside.map((w, i) => (i ? 'L' : 'M') + X(w).toFixed(1) + ' ' + Y(w * w).toFixed(1)).join('') + '"/>';
+        inside.forEach((w, i) => { html += '<circle class="lr-dot' + (i === 0 ? ' lr-first' : i === 10 ? ' lr-last' : '') + '" cx="' + X(w).toFixed(1) + '" cy="' + Y(w * w).toFixed(1) + '" r="' + (i === 0 || i === 10 ? 8 : 5.5) + '"/>'; });
+        if (out > 0) {   /* this step lands outside the picture: draw it up to the edge, with an arrow */
+            const a = pts[out - 1], b = pts[out], edge = Math.sign(b) * R, l = a * a + (b * b - a * a) * (edge - a) / (b - a);
+            const x1 = X(a), y1 = Y(a * a), x2 = X(edge), y2 = Y(l), turn = Math.atan2(y2 - y1, x2 - x1) * 180 / Math.PI;
+            html += '<path class="lr-path" d="M' + x1.toFixed(1) + ' ' + y1.toFixed(1) + 'L' + x2.toFixed(1) + ' ' + y2.toFixed(1) + '"/><path class="lr-tip" d="M2 0l-12 -6v12z" transform="translate(' + x2.toFixed(1) + ' ' + y2.toFixed(1) + ') rotate(' + turn.toFixed(1) + ')"/>'
+                + '<text x="' + (edge > 0 ? W - 4 : 4) + '" y="' + (y2 - 10).toFixed(1) + '" text-anchor="' + (edge > 0 ? 'end' : 'start') + '">step ' + out + ' leaves the picture</text>';
+        }
+        html += '<text x="' + W / 2 + '" y="' + (H - 6) + '" text-anchor="middle">value of the weight</text>' + (out > 0 && W < 560 ? '' : '<text x="' + W / 2 + '" y="18" text-anchor="middle">loss (height)</text>');
+        svg.innerHTML = html;
+        const end = pts[10] * pts[10], shown = end >= 100 ? Math.round(end) : end.toFixed(2);
+        const s = lr < 0.12 ? ['is-warn', 'Too small', 'Every step helps, but ten of them do not reach the bottom.']
+            : lr === 0.5 ? ['is-good', 'One step to the bottom', 'Exactly right for this simple curve. A real loss never makes it this easy.']
+            : lr < 0.5 ? ['is-good', 'It arrives', 'The steps get shorter by themselves, because the slope flattens near the bottom.']
+            : lr < 0.9 ? ['is-good', 'It overshoots and still settles', 'Each step lands on the other side, but always a little lower.']
+            : lr < 1 ? ['is-warn', 'It jumps across the valley', 'Almost all of each step is wasted. Lower the rate.']
+            : lr === 1 ? ['is-bad', 'It jumps for ever', 'Every step lands at exactly the same height on the other side.']
+            : ['is-bad', 'It climbs out of the valley', 'Every step lands higher than the one before. The loss explodes.'];
+        document.getElementById('lrOut').textContent = lr.toFixed(2);
+        box.className = 'lk-result ' + s[0];
+        box.innerHTML = '<strong>' + shown + '</strong><div><b>' + s[1] + '</b><p>Loss after ten steps, from 7.29 at the start. ' + s[2] + '</p></div>';
+    }
+    input.addEventListener('input', bowl); window.addEventListener('resize', bowl); bowl();
+
+    /* 2  Measured runs: TensorFlow 2.22, seed 42, the data and network of the lab */
+    const RUNS = [
+        { lr: '0.001', acc: '0.898', ok: 'keep', why: 'Both losses fall smoothly and level off. The validation loss is lowest around epoch 23, so there is little left to gain.',
+          t: [.619,.5,.441,.405,.374,.347,.323,.303,.286,.27,.257,.245,.234,.224,.214,.206,.197,.189,.182,.175,.168,.162,.156,.15,.144,.139,.134,.129,.124,.119],
+          v: [.553,.488,.456,.43,.404,.38,.36,.344,.33,.32,.312,.305,.301,.297,.293,.292,.29,.289,.287,.286,.285,.284,.282,.283,.283,.284,.287,.286,.287,.289] },
+        { lr: '0.00001', acc: '0.623', ok: 'raise', why: 'The loss has hardly left the level of guessing. The direction is right, the steps are far too small. Multiply by ten.',
+          t: [.712,.708,.705,.703,.7,.697,.694,.692,.689,.686,.684,.681,.679,.676,.674,.672,.669,.667,.665,.663,.661,.658,.656,.654,.652,.65,.648,.646,.644,.642],
+          v: [.697,.694,.692,.689,.687,.685,.682,.68,.678,.676,.674,.672,.67,.668,.666,.664,.662,.66,.658,.656,.655,.653,.651,.649,.648,.646,.644,.643,.641,.639] },
+        { lr: '0.1', acc: '0.628', ok: 'lower', why: 'The loss jumps up and down and ends higher than it began. Divide by ten.',
+          t: [.555,.534,.5,.456,.486,.463,.435,.449,.453,.466,.483,.452,.389,.426,.408,.618,.56,.51,.447,.486,.543,.528,.631,.671,.632,.779,.609,.562,.557,.61],
+          v: [.589,.518,.763,.598,.49,.492,.494,.49,.489,.6,.511,.683,.488,.485,.714,.614,.506,.476,.665,.747,.561,.589,.639,.664,.619,.63,.673,.548,.598,.597] },
+        { lr: '0.0001', acc: '0.783', ok: 'raise', why: 'Both losses still fall steadily at the end. The run is not finished: use a higher rate or more epochs.',
+          t: [.699,.673,.651,.632,.615,.598,.583,.568,.555,.542,.53,.519,.509,.499,.491,.483,.475,.468,.462,.456,.45,.445,.44,.435,.43,.426,.421,.417,.413,.409],
+          v: [.675,.656,.639,.624,.609,.596,.583,.572,.561,.551,.542,.533,.525,.518,.511,.505,.499,.494,.489,.485,.48,.476,.473,.469,.466,.462,.459,.456,.453,.45] },
+        { lr: '0.01', acc: '0.853', ok: 'lower', why: 'The training loss looks excellent, but the validation loss rises from epoch 5 on. The network learned fast and then memorised. Lower the rate, or stop early.',
+          t: [.483,.347,.29,.251,.216,.194,.181,.153,.125,.103,.094,.072,.062,.062,.065,.108,.082,.078,.039,.035,.036,.027,.02,.011,.015,.022,.014,.016,.032,.09],
+          v: [.395,.337,.307,.291,.315,.356,.344,.429,.4,.383,.366,.426,.4,.464,.471,.438,.436,.459,.469,.454,.489,.46,.499,.546,.568,.544,.608,.629,.593,.881] }
+    ];
+    const NAMES = { raise: 'raise it', keep: 'keep it', lower: 'lower it' };
+    let at = 0, right = 0;
+    const line = (data, c) => ({ data, borderColor: LK.c(c), backgroundColor: LK.c(c), borderWidth: 2.5, pointRadius: 0, pointHoverRadius: 4, tension: 0.15 });
+    const redraw = LK.chart(document.getElementById('lrChart'), () => ({
+        type: 'line',
+        data: { labels: RUNS[at].t.map((_, i) => i + 1), datasets: [line(RUNS[at].t, '--c1'), line(RUNS[at].v, '--c2')] },
+        options: { responsive: true, animation: { duration: 300 }, interaction: { mode: 'index', intersect: false },
+            plugins: { tooltip: { callbacks: { title: i => 'Epoch ' + i[0].label, label: i => (i.datasetIndex ? 'Validation ' : 'Training ') + i.parsed.y.toFixed(3) } } },
+            scales: { y: { min: 0, max: 0.9, title: { display: true, text: 'Loss', font: { size: 13 } }, ticks: { font: { size: 13 } } },
+                      x: { title: { display: true, text: 'Epoch', font: { size: 13 } }, ticks: { font: { size: 13 }, maxTicksLimit: 7, maxRotation: 0 }, grid: { display: false } } } }
+    }));
+    const el = id => document.getElementById(id), dlg = el('lrDlg');
+    el('lrPick').addEventListener('click', e => {
+        const b = e.target.closest('button'); if (!b) return;
+        const r = RUNS[at], good = b.value === r.ok, last = at === RUNS.length - 1;
+        if (good) right++;
+        dlg.className = 'lk-dialog ' + (good ? 'is-good' : 'is-bad');
+        el('lrDlgT').textContent = good ? 'Right: ' + NAMES[r.ok] : 'Better: ' + NAMES[r.ok];
+        el('lrDlgP').textContent = r.why + (last ? ' You read ' + right + ' of 5 curves correctly.' : '');
+        el('lrDlgR').textContent = r.lr; el('lrDlgA').textContent = r.acc;
+        el('lrNext').textContent = last ? 'Start again' : 'Next run';
+        LK.open('lrDlg');
+    });
+    el('lrNext').addEventListener('click', () => dlg.close());
+    dlg.addEventListener('close', () => {
+        at = (at + 1) % RUNS.length; if (!at) right = 0;
+        el('lrNo').textContent = 'Run ' + (at + 1) + ' of 5'; redraw();
+    });
+})();
+</script>
 {% endblock %}

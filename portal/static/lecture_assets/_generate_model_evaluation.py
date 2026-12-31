@@ -4,39 +4,23 @@ Generate visuals for the five Model Evaluation lectures (Stage 1.5).
 
 Reproduces the lab dataset (10 000 events, 95% benign / 5% attack) and trains
 LogisticRegression / DecisionTree / DummyClassifier exactly as the solutions do.
+
+Every picture is written for both looks of the site: "x.png" and "x.dark.png".
 """
-from pathlib import Path
 import numpy as np
 import matplotlib.pyplot as plt
-from matplotlib.patches import Rectangle, FancyBboxPatch
+from matplotlib.patches import Rectangle
+from matplotlib.patheffects import withStroke
 from sklearn.dummy import DummyClassifier
 from sklearn.linear_model import LogisticRegression
 from sklearn.tree import DecisionTreeClassifier
 from sklearn.model_selection import train_test_split
 from sklearn.preprocessing import StandardScaler
-from sklearn.metrics import (confusion_matrix, precision_score, recall_score,
+from sklearn.metrics import (accuracy_score, confusion_matrix, precision_score, recall_score,
                              f1_score, fbeta_score, roc_curve, roc_auc_score,
                              precision_recall_curve)
 
-OUT = Path(__file__).resolve().parent
-
-DPI = 140
-SAVE = dict(dpi=DPI, bbox_inches="tight", facecolor="white")
-ACCENT = "#0891b2"   # cyan — benign / good
-VIOLET = "#8b5cf6"
-RED    = "#dc2626"   # attack / bad
-ORANGE = "#f59e0b"
-GREEN  = "#16a34a"
-GREY   = "#64748b"
-
-plt.rcParams.update({
-    "font.family": "DejaVu Sans",
-    "axes.titlesize": 13,
-    "axes.labelsize": 11,
-    "xtick.labelsize": 10,
-    "ytick.labelsize": 10,
-    "legend.fontsize": 10,
-})
+from _look import each_look, save
 
 # ── Lab dataset (matches every Stage 1.5 solution file) ───────────────────────
 np.random.seed(42)
@@ -77,338 +61,237 @@ dt_proba    = dt.predict_proba(X_test)[:, 1]
 dummy_proba = np.zeros(len(y_test))
 
 
-# ════════════════════════════════════════════════════════════════════════════
-# 1.5.1 — The Accuracy Trap
-# ════════════════════════════════════════════════════════════════════════════
-
-# ── me_imbalance_bar.png ─────────────────────────────────────────────────────
-fig, ax = plt.subplots(figsize=(8.5, 4.2))
-counts = [n_benign, n_attack]
-bars = ax.bar(["benign", "attack"], counts, color=[ACCENT, RED],
-              edgecolor="white", linewidth=2, width=0.55)
-ax.set_ylim(0, 11000)
-ax.set_ylabel("Number of events")
-ax.set_title("10 000 network events  ·  95% benign  /  5% attack")
-for bar, c in zip(bars, counts):
-    pct = 100 * c / sum(counts)
-    ax.text(bar.get_x() + bar.get_width() / 2, bar.get_height() + 250,
-            f"{c:,}\n({pct:.0f}%)", ha="center", fontsize=12,
-            family="monospace", weight="bold")
-# Annotate the "always-benign trap"
-ax.annotate("a model that always says\n\"benign\" already scores 95% accuracy",
-            xy=(0, 9500), xytext=(0.55, 7400),
-            fontsize=10, color=GREY, ha="left",
-            arrowprops=dict(arrowstyle="->", color=GREY, lw=1.2))
-ax.spines[["top", "right"]].set_visible(False)
-ax.grid(axis="y", alpha=0.25)
-plt.tight_layout()
-plt.savefig(OUT / "me_imbalance_bar.png", **SAVE)
-plt.close()
-
-# ── me_dummy_vs_lr.png ───────────────────────────────────────────────────────
-from sklearn.metrics import accuracy_score
-acc_dummy = accuracy_score(y_test, dummy_pred)
-rec_dummy = recall_score(y_test, dummy_pred)
-acc_lr    = accuracy_score(y_test, lr_pred)
-rec_lr    = recall_score(y_test, lr_pred)
-
-fig, ax = plt.subplots(figsize=(8.8, 4.6))
-labels = ["DummyClassifier\n(always benign)", "LogisticRegression"]
-xpos = np.arange(len(labels))
-w = 0.35
-b1 = ax.bar(xpos - w/2, [acc_dummy, acc_lr], w, label="Accuracy",
-            color=ACCENT, edgecolor="white", linewidth=1.5)
-b2 = ax.bar(xpos + w/2, [rec_dummy, rec_lr], w, label="Attack-class recall",
-            color=RED, edgecolor="white", linewidth=1.5)
-ax.set_xticks(xpos)
-ax.set_xticklabels(labels)
-ax.set_ylim(0, 1.3)
-ax.set_ylabel("Score")
-ax.set_title("Same accuracy story, very different security stories")
-for bars in (b1, b2):
-    for bar in bars:
-        ax.text(bar.get_x() + bar.get_width() / 2, bar.get_height() + 0.02,
-                f"{bar.get_height():.2f}", ha="center", fontsize=10,
-                family="monospace", weight="bold")
-ax.legend(loc="upper left", framealpha=0.95)
-ax.spines[["top", "right"]].set_visible(False)
-ax.grid(axis="y", alpha=0.25)
-plt.tight_layout()
-plt.savefig(OUT / "me_dummy_vs_lr.png", **SAVE)
-plt.close()
-
-
-# ════════════════════════════════════════════════════════════════════════════
-# 1.5.2 — Confusion Matrix
-# ════════════════════════════════════════════════════════════════════════════
-
 cm = confusion_matrix(y_test, lr_pred)   # rows actual, cols predicted
-TN, FP = cm[0, 0], cm[0, 1]
-FN, TP = cm[1, 0], cm[1, 1]
+TN, FP, FN, TP = (int(v) for v in cm.ravel())
 
-# ── me_confusion_heatmap.png ─────────────────────────────────────────────────
-fig, ax = plt.subplots(figsize=(6.6, 5.6))
-norm = cm / cm.max()
-ax.imshow(norm, cmap="Blues", vmin=0, vmax=1)
-labels = [["TN", "FP"], ["FN", "TP"]]
-notes  = [["benign correctly\nignored", "false alarm\n(analyst burden)"],
-          ["MISSED ATTACK\n(high cost)", "attack correctly\ncaught"]]
-for i in range(2):
-    for j in range(2):
-        text_color = "white" if norm[i, j] > 0.5 else "#0f172a"
-        ax.text(j, i - 0.15, f"{labels[i][j]} = {cm[i, j]:,}",
-                ha="center", va="center", fontsize=14,
-                family="monospace", weight="bold", color=text_color)
-        ax.text(j, i + 0.18, notes[i][j],
-                ha="center", va="center", fontsize=9, color=text_color)
-ax.set_xticks([0, 1])
-ax.set_yticks([0, 1])
-ax.set_xticklabels(["Predicted Benign", "Predicted Attack"])
-ax.set_yticklabels(["Actual Benign", "Actual Attack"])
-ax.set_title("Confusion matrix  ·  LogisticRegression on the test set")
-plt.tight_layout()
-plt.savefig(OUT / "me_confusion_heatmap.png", **SAVE)
-plt.close()
 
-# ── me_metric_zones.png ──────────────────────────────────────────────────────
-fig, ax = plt.subplots(figsize=(8.4, 5.2))
-ax.set_xlim(0, 4)
-ax.set_ylim(-0.04, 2.75)
-ax.set_aspect("equal")
-ax.axis("off")
-# 2x2 cells (centered on 1.5,1.5 / 2.5,1.5 / 1.5,0.5 / 2.5,0.5)
-cells = [
-    (1, 1, "TN", f"{TN:,}", "benign\nignored", ACCENT),
-    (2, 1, "FP", f"{FP:,}", "false alarm",     ORANGE),
-    (1, 0, "FN", f"{FN:,}", "missed attack",   RED),
-    (2, 0, "TP", f"{TP:,}", "attack caught",   GREEN),
-]
-for x, y0, name, val, note, col in cells:
-    ax.add_patch(Rectangle((x, y0), 1, 1, facecolor=col, alpha=0.18,
-                           edgecolor=col, linewidth=2))
-    ax.text(x + 0.5, y0 + 0.72, name, ha="center", fontsize=13,
-            family="monospace", weight="bold", color="#0f172a")
-    ax.text(x + 0.5, y0 + 0.45, val, ha="center", fontsize=14,
-            family="monospace", weight="bold", color=col)
-    ax.text(x + 0.5, y0 + 0.18, note, ha="center", fontsize=9, color="#334155")
+def legend_above(ax, **kwargs):
+    """The legend in one row above the plot, never on top of the data."""
+    opts = dict(loc="lower center", bbox_to_anchor=(0.5, 1.01), ncol=3, fontsize=11.5,
+                handlelength=1.6, columnspacing=1.8)
+    opts.update(kwargs)
+    ax.legend(**opts)
 
-# Row / column header
-ax.text(0.95, 2.1, "Predicted →", ha="right", fontsize=11, color="#334155")
-ax.text(1.5, 2.05, "Benign", ha="center", fontsize=11, weight="bold")
-ax.text(2.5, 2.05, "Attack", ha="center", fontsize=11, weight="bold")
-ax.text(0.95, 1.5, "Actual\nBenign", ha="right", va="center", fontsize=11, weight="bold")
-ax.text(0.95, 0.5, "Actual\nAttack", ha="right", va="center", fontsize=11, weight="bold")
 
-# Recall bracket on the Actual Attack ROW
-ax.add_patch(Rectangle((1, 0), 2, 1, fill=False, edgecolor=RED,
-                       linewidth=2, linestyle="--"))
-ax.text(3.05, 0.5, "Recall\nTP / (TP+FN)\n= of all real\nattacks, how\nmany did we\ncatch?",
-        va="center", fontsize=9, color=RED)
-
-# Precision bracket on the Predicted Attack COLUMN
-ax.add_patch(Rectangle((2, 0), 1, 2, fill=False, edgecolor=VIOLET,
-                       linewidth=2, linestyle="--"))
-ax.text(2.5, 2.45, "Precision\nTP / (TP+FP)  ·  of every alert, how many were real?",
-        ha="center", fontsize=9, color=VIOLET)
-
-ax.set_title("Where each metric lives inside the confusion matrix",
-             fontsize=13, pad=8)
-plt.tight_layout()
-plt.savefig(OUT / "me_metric_zones.png", **SAVE)
-plt.close()
+def grouped_bars(ax, P, names, series, width=0.35):
+    """Two bars per model with the value on top."""
+    xpos = np.arange(len(names))
+    for k, (label, values, tone) in enumerate(series):
+        x = xpos + (k - 0.5) * width
+        ax.bar(x, values, width * 0.94, label=label, color=tone)
+        for xi, v in zip(x, values):
+            ax.text(xi, v + 0.02, f"{v:.2f}", ha="center", fontsize=12.5, fontweight="bold")
+    ax.set_xticks(xpos, names)
+    ax.tick_params(axis="x", length=0, labelsize=11.5, labelcolor=P.text)
+    ax.grid(axis="x", visible=False)
 
 
 # ════════════════════════════════════════════════════════════════════════════
-# 1.5.3 — Precision, Recall, F1
+# 1.5.1: The Accuracy Trap
 # ════════════════════════════════════════════════════════════════════════════
+def draw_imbalance(P):
+    counts = [n_benign, n_attack]
+    fig, ax = plt.subplots(figsize=(6.6, 3.7))
+    ax.bar(["benign", "attack"], counts, color=[P.c2, P.bad], width=0.5)
+    for k, c in enumerate(counts):
+        ax.text(k, c + 200, f"{c:,}  ({c / sum(counts):.0%})", ha="center", fontsize=13,
+                fontweight="bold")
+    ax.annotate("a model that always\nsays \"benign\" already\nscores 95% accuracy",
+                xy=(0.27, 8200), xytext=(0.52, 6700), fontsize=12, color=P.dim, ha="left",
+                va="center", arrowprops=dict(arrowstyle="-|>", color=P.dim, lw=1.5))
+    ax.set_ylabel("Number of events")
+    ax.set_xlim(-0.45, 1.5)
+    ax.set_ylim(0, 10800)
+    ax.set_yticks([0, 2500, 5000, 7500], ["0", "2,500", "5,000", "7,500"])
+    ax.tick_params(axis="x", length=0, labelsize=12.5, labelcolor=P.text)
+    ax.grid(axis="x", visible=False)
+    save(fig, "me_imbalance_bar", P)
 
-# ── me_pr_tradeoff.png ───────────────────────────────────────────────────────
+
+def draw_dummy_vs_lr(P):
+    preds = [dummy_pred, lr_pred]
+    fig, ax = plt.subplots(figsize=(6.6, 3.8))
+    grouped_bars(ax, P, ["DummyClassifier\n(always benign)", "LogisticRegression"], [
+        ("accuracy", [accuracy_score(y_test, p) for p in preds], P.c2),
+        ("attack-class recall", [recall_score(y_test, p) for p in preds], P.c3)])
+    ax.set_ylim(0, 1.12)
+    ax.set_yticks([0, 0.25, 0.5, 0.75])
+    ax.set_ylabel("score")
+    legend_above(ax, ncol=2)
+    save(fig, "me_dummy_vs_lr", P)
+
+
+# ════════════════════════════════════════════════════════════════════════════
+# 1.5.2: Confusion Matrix
+# ════════════════════════════════════════════════════════════════════════════
+def draw_heatmap(P):
+    norm = cm / cm.max()
+    labels = [["TN", "FP"], ["FN", "TP"]]
+    notes = [["benign, ignored", "false alarm"], ["MISSED ATTACK", "attack caught"]]
+    fig, ax = plt.subplots(figsize=(6.0, 4.4))
+    ax.imshow(norm, cmap=P.cmap(), vmin=0, vmax=1, aspect="auto")
+    ax.grid(False)
+    for i in range(2):
+        for j in range(2):
+            colour = P.card if norm[i, j] > 0.5 else P.text
+            ax.text(j, i - 0.1, f"{labels[i][j]} = {cm[i, j]:,}", ha="center", va="center",
+                    fontsize=17, fontweight="bold", color=colour)
+            ax.text(j, i + 0.17, notes[i][j], ha="center", va="center", fontsize=12, color=colour)
+    ax.set_xticks([0, 1], ["predicted: benign", "predicted: attack"])
+    ax.set_yticks([0, 1], ["actual: benign", "actual: attack"])
+    ax.tick_params(length=0, labelsize=11, labelcolor=P.text)
+    for spine in ax.spines.values():
+        spine.set_visible(True)
+    ax.axhline(0.5, color=P.line_strong, linewidth=0.9)
+    ax.axvline(0.5, color=P.line_strong, linewidth=0.9)
+    save(fig, "me_confusion_heatmap", P)
+
+
+def draw_zones(P):
+    fig, ax = plt.subplots(figsize=(6.6, 4.5))
+    fig.subplots_adjust(left=0, right=1, bottom=0, top=1)
+    ax.set_xlim(0, 6.6)
+    ax.set_ylim(0, 4.5)
+    ax.axis("off")
+    x0, y0, w, h, gap = 0.95, 0.12, 1.9, 1.42, 0.10
+
+    cells = [(0, 1, "TN", TN, "benign, ignored", P.c2, P.info),
+             (1, 1, "FP", FP, "false alarm", P.warn, P.warn),
+             (0, 0, "FN", FN, "missed attack", P.bad, P.bad),
+             (1, 0, "TP", TP, "attack caught", P.good, P.good)]
+    for cx, cy, name, val, note, tone, ink in cells:
+        x, y_ = x0 + cx * (w + gap), y0 + cy * (h + gap)
+        ax.add_patch(Rectangle((x + 0.05, y_ + 0.05), w - 0.1, h - 0.1,
+                               facecolor=P.soft(tone, 0.18), edgecolor="none"))
+        mid = x + w / 2
+        ax.text(mid, y_ + h * 0.74, name, ha="center", va="center", fontsize=14, fontweight="bold")
+        ax.text(mid, y_ + h * 0.48, f"{val:,}", ha="center", va="center", fontsize=18,
+                fontweight="bold", color=ink)
+        ax.text(mid, y_ + h * 0.22, note, ha="center", va="center", fontsize=11, color=P.text)
+
+    for cy, name in [(1, "actual\nbenign"), (0, "actual\nattack")]:
+        ax.text(x0 - 0.12, y0 + cy * (h + gap) + h / 2, name, ha="right", va="center",
+                fontsize=11.5, fontweight="bold")
+    top = y0 + 2 * h + gap
+    for cx, name in [(0, "predicted benign"), (1, "predicted attack")]:
+        ax.text(x0 + cx * (w + gap) + w / 2, top + 0.2, name, ha="center", va="center",
+                fontsize=11.5, fontweight="bold")
+
+    # Recall = the row of the actual attacks, precision = the column of the alerts
+    ax.add_patch(Rectangle((x0, y0), 2 * w + gap, h, fill=False, edgecolor=P.c3,
+                           linewidth=2.6, linestyle="--"))
+    ax.add_patch(Rectangle((x0 + w + gap - 0.05, y0 - 0.06), w + 0.1, 2 * h + gap + 0.12,
+                           fill=False, edgecolor=P.c1, linewidth=2.6, linestyle="--"))
+    x_note = x0 + 2 * w + gap + 0.16
+    ax.text(x_note, y0 + h * 0.78, "Recall", fontsize=14, color=P.c3, fontweight="bold", va="center")
+    ax.text(x_note, y0 + h * 0.36, "TP / (TP+FN)\nreal attacks:\nhow many\ncaught?", fontsize=11,
+            va="center", linespacing=1.3)
+    ax.text(x0 + w + gap + w / 2, top + 0.95, "Precision", fontsize=14, color=P.c1,
+            fontweight="bold", ha="center", va="center")
+    ax.text(x0 + w + gap + w / 2, top + 0.62, "TP / (TP+FP)   alerts: how many real?", fontsize=11,
+            ha="center", va="center")
+    save(fig, "me_metric_zones", P)
+
+
+# ════════════════════════════════════════════════════════════════════════════
+# 1.5.3: Precision, Recall, F1
+# ════════════════════════════════════════════════════════════════════════════
 prec_curve, rec_curve, thr_curve = precision_recall_curve(y_test, lr_proba)
 # precision_recall_curve returns one extra precision/recall, drop last
 prec_curve = prec_curve[:-1]
 rec_curve  = rec_curve[:-1]
 f1_curve   = 2 * prec_curve * rec_curve / (prec_curve + rec_curve + 1e-12)
-best_f1_idx = int(np.argmax(f1_curve))
-best_thr = thr_curve[best_f1_idx]
+best_thr = thr_curve[int(np.argmax(f1_curve))]
 
-fig, ax = plt.subplots(figsize=(9.2, 5.0))
-ax.plot(thr_curve, prec_curve, color=VIOLET, lw=2.4, label="Precision")
-ax.plot(thr_curve, rec_curve,  color=RED,    lw=2.4, label="Recall")
-ax.plot(thr_curve, f1_curve,   color=ACCENT, lw=2.0, ls="--", label="F1")
-ax.axvline(0.5, color=GREY, lw=1, ls=":", alpha=0.7)
-ax.text(0.51, 0.04, "default\nthreshold = 0.5", color=GREY, fontsize=9)
-ax.axvline(best_thr, color=ORANGE, lw=1.4, ls="-", alpha=0.8)
-ax.text(best_thr - 0.01, 0.3, f"max F1 @ {best_thr:.3f}", color=ORANGE, fontsize=9, ha="right")
-ax.set_xlim(0.05, 0.95)
-ax.set_ylim(0, 1.05)
-ax.set_xlabel("Decision threshold (LogisticRegression P(attack))")
-ax.set_ylabel("Score on attack class")
-ax.set_title("The precision-recall tradeoff: every threshold is a different model")
-ax.legend(loc="lower left", framealpha=0.95)
-ax.grid(alpha=0.25)
-ax.spines[["top", "right"]].set_visible(False)
-plt.tight_layout()
-plt.savefig(OUT / "me_pr_tradeoff.png", **SAVE)
-plt.close()
 
-# ── me_f1_f2_compare.png ─────────────────────────────────────────────────────
-models = [
-    ("DummyClassifier",     dummy_pred),
-    ("LogisticRegression",  lr_pred),
-    ("DecisionTree",        dt_pred),
-]
-f1s = [f1_score(y_test, p, zero_division=0) for _, p in models]
-f2s = [fbeta_score(y_test, p, beta=2, zero_division=0) for _, p in models]
+def draw_pr_tradeoff(P):
+    fig, ax = plt.subplots(figsize=(6.6, 4.1))
+    ax.axvline(best_thr, color=P.c4, lw=2)
+    ax.axvline(0.5, color=P.dim, lw=1.6, ls=":")
+    ax.plot(thr_curve, prec_curve, color=P.c1, lw=2.6, label="precision")
+    ax.plot(thr_curve, rec_curve, color=P.c3, lw=2.6, label="recall")
+    ax.plot(thr_curve, f1_curve, color=P.c2, lw=2.4, ls="--", label="F1")
+    ax.text(best_thr - 0.015, 0.2, f"best F1\nat {best_thr:.3f}", color=P.warn, fontsize=12,
+            fontweight="bold", ha="right", va="center")
+    ax.text(0.515, 0.2, "default\n0.5", color=P.dim, fontsize=12, va="center")
+    ax.set_xlim(0.05, 0.95)
+    ax.set_ylim(0, 1.03)
+    ax.set_xlabel("decision threshold")
+    ax.set_ylabel("score on the attack class")
+    legend_above(ax, fontsize=12)
+    save(fig, "me_pr_tradeoff", P)
 
-fig, ax = plt.subplots(figsize=(9.0, 4.6))
-xpos = np.arange(len(models))
-w = 0.35
-b1 = ax.bar(xpos - w/2, f1s, w, label="F1 (balanced)",
-            color=ACCENT, edgecolor="white", linewidth=1.5)
-b2 = ax.bar(xpos + w/2, f2s, w, label="F2 (recall-weighted)",
-            color=RED, edgecolor="white", linewidth=1.5)
-ax.set_xticks(xpos)
-ax.set_xticklabels([m[0] for m in models])
-ax.set_ylim(0, 1.05)
-ax.set_ylabel("Score on attack class")
-ax.set_title("F1 vs F2  ·  F2 weighs recall higher — better for security")
-for bars in (b1, b2):
-    for bar in bars:
-        ax.text(bar.get_x() + bar.get_width() / 2, bar.get_height() + 0.02,
-                f"{bar.get_height():.2f}", ha="center", fontsize=10,
-                family="monospace", weight="bold")
-ax.legend(loc="upper left", framealpha=0.95)
-ax.spines[["top", "right"]].set_visible(False)
-ax.grid(axis="y", alpha=0.25)
-plt.tight_layout()
-plt.savefig(OUT / "me_f1_f2_compare.png", **SAVE)
-plt.close()
+
+def draw_f1_f2(P):
+    preds = [dummy_pred, lr_pred, dt_pred]
+    fig, ax = plt.subplots(figsize=(6.6, 3.8))
+    grouped_bars(ax, P, ["Dummy\nClassifier", "Logistic\nRegression", "Decision\nTree"], [
+        ("F1 (balanced)", [f1_score(y_test, p, zero_division=0) for p in preds], P.c2),
+        ("F2 (recall counts more)", [fbeta_score(y_test, p, beta=2, zero_division=0)
+                                     for p in preds], P.c3)], width=0.4)
+    ax.set_ylim(0, 1.0)
+    ax.set_ylabel("score on the attack class")
+    legend_above(ax, ncol=2)
+    save(fig, "me_f1_f2_compare", P)
 
 
 # ════════════════════════════════════════════════════════════════════════════
-# 1.5.4 — ROC and AUC
+# 1.5.4: ROC and AUC
 # ════════════════════════════════════════════════════════════════════════════
-
-# ── me_roc_single.png ────────────────────────────────────────────────────────
-fpr, tpr, thr = roc_curve(y_test, lr_proba)
-auc_lr = roc_auc_score(y_test, lr_proba)
+auc_lr    = roc_auc_score(y_test, lr_proba)
+auc_dt    = roc_auc_score(y_test, dt_proba)
+auc_dummy = roc_auc_score(y_test, dummy_proba)
 fpr_05, tpr_05 = FP / (FP + TN), TP / (TP + FN)   # the default threshold, 0.5
 
-fig, ax = plt.subplots(figsize=(7.0, 6.0))
-ax.fill_between(fpr, tpr, color=ACCENT, alpha=0.18,
-                label=f"AUC = {auc_lr:.3f}")
-ax.plot(fpr, tpr, color=ACCENT, lw=2.5, label="LogisticRegression")
-ax.plot([0, 1], [0, 1], "--", color=GREY, lw=1.4, label="Random  (AUC = 0.50)")
-ax.scatter([fpr_05], [tpr_05], s=90, color=RED, zorder=5,
-           edgecolor="white", linewidth=1.5)
-ax.annotate(f"threshold = 0.5\nFPR={fpr_05:.03f}  TPR={tpr_05:.03f}",
-            xy=(fpr_05, tpr_05), xytext=(0.1, 0.55),
-            fontsize=9, color=RED,
-            arrowprops=dict(arrowstyle="->", color=RED, lw=1.2))
-ax.text(0.14, 0.92, "(0,1) perfect classifier\n— catches every attack,\n   zero false alarms",
-        fontsize=8.5, color="#0f172a", va="top")
-ax.set_xlim(-0.02, 1.02)
-ax.set_ylim(-0.02, 1.02)
-ax.set_xlabel("False Positive Rate  =  FP / (FP + TN)")
-ax.set_ylabel("True Positive Rate  =  TP / (TP + FN)  =  Recall")
-ax.set_title("ROC curve  ·  the closer to the top-left corner, the better")
-ax.legend(loc="lower right", framealpha=0.95)
-ax.grid(alpha=0.25)
-plt.tight_layout()
-plt.savefig(OUT / "me_roc_single.png", **SAVE)
-plt.close()
 
-# ── me_roc_compare.png ───────────────────────────────────────────────────────
-fig, ax = plt.subplots(figsize=(7.6, 6.0))
-auc_dummy = roc_auc_score(y_test, dummy_proba)
-auc_dt    = roc_auc_score(y_test, dt_proba)
-for name, scores, col in [
-    ("DummyClassifier",    dummy_proba, GREY),
-    ("DecisionTree",       dt_proba,    VIOLET),
-    ("LogisticRegression", lr_proba,    ACCENT),
-]:
-    fpr_m, tpr_m, _ = roc_curve(y_test, scores)
-    auc_m = roc_auc_score(y_test, scores)
-    ax.plot(fpr_m, tpr_m, lw=2.6, color=col,
-            label=f"{name}  (AUC = {auc_m:.3f})")
-ax.plot([0, 1], [0, 1], "--", color="#0f172a", lw=1.0, alpha=0.6, label="Random")
-ax.set_xlim(-0.02, 1.02)
-ax.set_ylim(-0.02, 1.02)
-ax.set_xlabel("False Positive Rate")
-ax.set_ylabel("True Positive Rate (Recall)")
-ax.set_title("Three models on one ROC plot  ·  AUC ranks them objectively")
-ax.legend(loc="lower right", framealpha=0.95)
-ax.grid(alpha=0.25)
-plt.tight_layout()
-plt.savefig(OUT / "me_roc_compare.png", **SAVE)
-plt.close()
+def roc_axes(ax):
+    ax.set_xlim(-0.02, 1.02)
+    ax.set_ylim(-0.02, 1.03)
+    ax.set_xlabel("false positive rate  =  FP / (FP + TN)")
+    ax.set_ylabel("true positive rate  =  recall")
+
+
+def draw_roc(P):
+    fpr, tpr, _ = roc_curve(y_test, lr_proba)
+    fig, ax = plt.subplots(figsize=(6.6, 4.9))
+    ax.fill_between(fpr, tpr, color=P.soft(P.c2, 0.14), linewidth=0, zorder=0)
+    ax.plot([0, 1], [0, 1], "--", color=P.dim, lw=1.8)
+    ax.plot(fpr, tpr, color=P.c2, lw=2.8)
+    ax.plot(0, 1, "*", color=P.good, markersize=17, zorder=6, clip_on=False)
+    ax.text(0.17, 0.885, "★ perfect classifier", fontsize=11.5,
+            color=P.good, fontweight="bold", va="center")
+    ax.plot(fpr_05, tpr_05, "o", color=P.seal, markersize=12, markeredgecolor=P.card, zorder=5)
+    ax.annotate(f"threshold = 0.5\nFPR {fpr_05:.3f}\nTPR {tpr_05:.3f}", xy=(fpr_05, tpr_05),
+                xytext=(0.17, 0.60), fontsize=12, color=P.seal, fontweight="bold", va="center",
+                arrowprops=dict(arrowstyle="-|>", color=P.seal, lw=1.8, shrinkB=7))
+    ax.text(0.62, 0.36, f"AUC = {auc_lr:.3f}\n(shaded area)", fontsize=14, color=P.info,
+            fontweight="bold", va="center")
+    ax.text(0.62, 0.12, "dashed: random\nAUC = 0.500", fontsize=11.5, color=P.dim, va="center")
+    roc_axes(ax)
+    save(fig, "me_roc_single", P)
+
+
+def draw_roc_compare(P):
+    fig, ax = plt.subplots(figsize=(6.6, 4.9))
+    for name, scores, auc, tone, style in [
+        ("DummyClassifier", dummy_proba, auc_dummy, P.faint, "-"),
+        ("DecisionTree", dt_proba, auc_dt, P.c1, "-"),
+        ("LogisticRegression", lr_proba, auc_lr, P.c2, "-"),
+    ]:
+        fpr, tpr, _ = roc_curve(y_test, scores)
+        ax.plot(fpr, tpr, style, lw=5 if name.startswith("Dummy") else 2.8, color=tone,
+                alpha=0.55 if name.startswith("Dummy") else 1, label=f"{name}: AUC {auc:.3f}")
+    ax.plot([0, 1], [0, 1], "--", color=P.text, lw=1.5, label="random")
+    roc_axes(ax)
+    ax.legend(loc="lower right", fontsize=12)
+    save(fig, "me_roc_compare", P)
 
 
 # ════════════════════════════════════════════════════════════════════════════
-# 1.5.5 — Threshold Tuning
+# 1.5.5: Threshold Tuning
 # ════════════════════════════════════════════════════════════════════════════
-
-# ── me_threshold_table.png ───────────────────────────────────────────────────
-# Sample a few thresholds and compute alert volume / TP / FP
-sample_thr = [0.05, 0.20, 0.30, 0.50, 0.70, 0.90]
-totals = {"alerts": [], "caught": [], "false_alarms": []}
 n_test_attacks = int((y_test == 1).sum())
-for t in sample_thr:
-    pred_t = (lr_proba >= t).astype(int)
-    tp = int(((pred_t == 1) & (y_test == 1)).sum())
-    fp = int(((pred_t == 1) & (y_test == 0)).sum())
-    totals["alerts"].append(tp + fp)
-    totals["caught"].append(tp)
-    totals["false_alarms"].append(fp)
 
-fig, ax = plt.subplots(figsize=(9.4, 4.8))
-xpos = np.arange(len(sample_thr))
-w = 0.27
-b1 = ax.bar(xpos - w, totals["alerts"], w, label="Total alerts",
-            color=GREY, edgecolor="white", linewidth=1.2)
-b2 = ax.bar(xpos,     totals["caught"], w, label="True attacks caught",
-            color=GREEN, edgecolor="white", linewidth=1.2)
-b3 = ax.bar(xpos + w, totals["false_alarms"], w, label="False alarms",
-            color=ORANGE, edgecolor="white", linewidth=1.2)
-ax.axhline(n_test_attacks, color=RED, ls="--", lw=1.2, alpha=0.7)
-ax.text(len(sample_thr) - 0.45, n_test_attacks + 4,
-        f"{n_test_attacks} actual attacks in test set",
-        color=RED, fontsize=9, ha="right")
-ax.set_xticks(xpos)
-ax.set_xticklabels([f"{t:.2f}" for t in sample_thr])
-ax.set_xlabel("Decision threshold")
-ax.set_ylabel("Count (test set, 2 000 events)")
-ax.set_title("Sliding the threshold reshapes the alert load")
-for bars in (b1, b2, b3):
-    for bar in bars:
-        h = bar.get_height()
-        ax.text(bar.get_x() + bar.get_width() / 2, h + 3, f"{int(h)}",
-                ha="center", fontsize=8.5, family="monospace")
-ax.legend(loc="upper right", framealpha=0.95)
-ax.spines[["top", "right"]].set_visible(False)
-ax.grid(axis="y", alpha=0.25)
-plt.tight_layout()
-plt.savefig(OUT / "me_threshold_table.png", **SAVE)
-plt.close()
-
-# ── me_scenario_compare.png ──────────────────────────────────────────────────
-# Find Scenario A (recall>=0.95) and Scenario B (precision>=0.95)
-def find_scenario_a(probs, y_true):
-    for t in np.arange(0.9, 0.0, -0.01):
-        pred = (probs >= t).astype(int)
-        if recall_score(y_true, pred) >= 0.95:
-            return t, pred
-    return 0.5, (probs >= 0.5).astype(int)
-
-def find_scenario_b(probs, y_true):
-    for t in np.arange(0.0, 0.95, 0.01):
-        pred = (probs >= t).astype(int)
-        if precision_score(y_true, pred, zero_division=0) >= 0.95:
-            return t, pred
-    return 0.5, (probs >= 0.5).astype(int)
-
-t_a, pred_a = find_scenario_a(lr_proba, y_test)
-t_b, pred_b = find_scenario_b(lr_proba, y_test)
 
 def metrics_for(pred):
     tp = int(((pred == 1) & (y_test == 1)).sum())
@@ -419,36 +302,90 @@ def metrics_for(pred):
                 recall=tp / max(tp + fn, 1),
                 alerts=tp + fp)
 
+
+def draw_threshold_table(P):
+    sample_thr = [0.05, 0.20, 0.30, 0.50, 0.70, 0.90]
+    rows = [metrics_for((lr_proba >= t).astype(int)) for t in sample_thr]
+    fig, ax = plt.subplots(figsize=(6.6, 4.1))
+    xpos = np.arange(len(sample_thr))
+    w = 0.3
+    for k, (key, label, tone) in enumerate([("alerts", "all alerts", P.faint),
+                                            ("tp", "attacks caught", P.good),
+                                            ("fp", "false alarms", P.c4)]):
+        x = xpos + (k - 1) * w
+        ax.bar(x, [r[key] for r in rows], w * 0.92, color=tone, label=label)
+        for xi, r in zip(x, rows):
+            ax.text(xi, r[key] + 3, str(r[key]), ha="center", fontsize=10.5,
+                    path_effects=[withStroke(linewidth=3.5, foreground=P.card)])
+    ax.axhline(n_test_attacks, color=P.bad, ls="--", lw=1.8)
+    ax.text(5.48, n_test_attacks + 21, f"{n_test_attacks} real attacks in the test set",
+            color=P.bad, fontsize=12, ha="right", va="center", fontweight="bold")
+    ax.set_xticks(xpos, [f"{t:.2f}" for t in sample_thr])
+    ax.set_xlim(-0.52, 5.52)
+    ax.set_ylim(0, 220)
+    ax.set_xlabel("decision threshold")
+    ax.set_ylabel("count (2,000 test events)")
+    ax.tick_params(axis="x", length=0, labelsize=11.5, labelcolor=P.text)
+    ax.grid(axis="x", visible=False)
+    legend_above(ax)
+    save(fig, "me_threshold_table", P)
+
+
+# Find Scenario A (recall>=0.95) and Scenario B (precision>=0.95)
+def find_scenario_a(probs, y_true):
+    for t in np.arange(0.9, 0.0, -0.01):
+        pred = (probs >= t).astype(int)
+        if recall_score(y_true, pred) >= 0.95:
+            return t, pred
+    return 0.5, (probs >= 0.5).astype(int)
+
+
+def find_scenario_b(probs, y_true):
+    for t in np.arange(0.0, 0.95, 0.01):
+        pred = (probs >= t).astype(int)
+        if precision_score(y_true, pred, zero_division=0) >= 0.95:
+            return t, pred
+    return 0.5, (probs >= 0.5).astype(int)
+
+
+t_a, pred_a = find_scenario_a(lr_proba, y_test)
+t_b, pred_b = find_scenario_b(lr_proba, y_test)
 ma = metrics_for(pred_a)
 mb = metrics_for(pred_b)
 
-fig, axes = plt.subplots(1, 2, figsize=(11.0, 5.2))
-for ax, m, t, title, col in [
-    (axes[0], ma, t_a, f"Scenario A · catch every attack\n(threshold = {t_a:.2f})", RED),
-    (axes[1], mb, t_b, f"Scenario B · trusted alerts only\n(threshold = {t_b:.2f})", ACCENT),
-]:
-    cats = ["Total\nalerts", "Attacks\ncaught", "False\nalarms", "Attacks\nMISSED"]
-    vals = [m["alerts"], m["tp"], m["fp"], m["fn"]]
-    cols = [GREY, GREEN, ORANGE, RED]
-    bars = ax.bar(cats, vals, color=cols, edgecolor="white", linewidth=1.5)
-    for bar in bars:
-        ax.text(bar.get_x() + bar.get_width() / 2, bar.get_height() + 3,
-                f"{int(bar.get_height())}", ha="center", fontsize=11,
-                family="monospace", weight="bold")
-    ax.set_ylim(0, max(ma["alerts"], mb["alerts"]) * 1.25)
-    ax.set_title(title, color=col, fontsize=12, weight="bold")
-    ax.text(0.5, -0.22,
-            f"precision = {m['precision']:.3f}   ·   recall = {m['recall']:.3f}",
-            transform=ax.transAxes, ha="center", fontsize=10, color="#334155")
-    ax.spines[["top", "right"]].set_visible(False)
-    ax.grid(axis="y", alpha=0.25)
-fig.suptitle("Two thresholds, two operational realities", fontsize=13, y=1.02)
-plt.tight_layout()
-plt.savefig(OUT / "me_scenario_compare.png", **SAVE)
-plt.close()
+
+def draw_scenarios(P):
+    fig, axes = plt.subplots(1, 2, figsize=(6.6, 3.9), sharey=True, gridspec_kw=dict(wspace=0.08))
+    for ax, m, title in [(axes[0], ma, f"A · catch every attack\nthreshold {t_a:.2f}"),
+                         (axes[1], mb, f"B · trusted alerts only\nthreshold {t_b:.2f}")]:
+        vals = [m["alerts"], m["tp"], m["fp"], m["fn"]]
+        ax.bar(range(4), vals, color=[P.faint, P.good, P.c4, P.bad], width=0.74)
+        for k, v in enumerate(vals):
+            ax.text(k, v + 3, str(v), ha="center", fontsize=13.5, fontweight="bold")
+        ax.set_xticks(range(4), ["all\nalerts", "attacks\ncaught", "false\nalarms", "attacks\nmissed"])
+        ax.tick_params(axis="x", length=0, labelsize=10.5, labelcolor=P.text)
+        ax.set_ylim(0, 225)
+        ax.set_title(title)
+        ax.set_xlabel(f"precision {m['precision']:.3f}  ·  recall {m['recall']:.3f}",
+                      fontsize=11.5, labelpad=9)
+        ax.grid(axis="x", visible=False)
+    axes[0].set_ylabel("test events")
+    save(fig, "me_scenario_compare", P)
 
 
-print("Generated 10 model-evaluation visuals in", OUT)
+for P in each_look():
+    draw_imbalance(P)
+    draw_dummy_vs_lr(P)
+    draw_heatmap(P)
+    draw_zones(P)
+    draw_pr_tradeoff(P)
+    draw_f1_f2(P)
+    draw_roc(P)
+    draw_roc_compare(P)
+    draw_threshold_table(P)
+    draw_scenarios(P)
+
+print("Generated 10 model-evaluation visuals in both looks")
 print(f"  Scenario A: t={t_a:.2f}  prec={ma['precision']:.3f}  rec={ma['recall']:.3f}  alerts={ma['alerts']}")
 print(f"  Scenario B: t={t_b:.2f}  prec={mb['precision']:.3f}  rec={mb['recall']:.3f}  alerts={mb['alerts']}")
 print(f"  LR confusion: TN={TN} FP={FP} FN={FN} TP={TP}")

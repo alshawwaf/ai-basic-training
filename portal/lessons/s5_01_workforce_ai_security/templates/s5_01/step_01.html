@@ -1,95 +1,134 @@
 {% extends "lesson_base.html" %}
 {% block content %}
-<div class="card">
-    <h3>Classify the risk: what data is at stake?</h3>
-    <p>Workforce AI Security classifies the prompts it monitors in real time. Your job: read each prompt and decide which sensitive data types it contains. Then click the prompt to compare with the answer.</p>
-
-    <div id="prompts-list"></div>
-
-    <div style="margin-top:20px;" id="score-area">
-        <div class="metric-card" style="text-align:center;">
-            <div style="font-size:28px; font-weight:700; color:var(--text-dim);" id="score-total">0 / {{ prompts | length }}</div>
-            <div style="font-size:12px; color:var(--text-dim);">Prompts reviewed</div>
+{% include "s5_01/_ws.html" %}
+<style>
+    .da-prompt { min-height: 176px; }
+    .da-prompt p.ws-text { font-size: 16.5px; }
+    .da-kinds { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+    .da-kinds button { min-height: 50px; padding: 8px 14px; border: 1px solid var(--border-strong); border-radius: 12px; background: var(--panel); color: var(--text); font: 600 15px/1.25 var(--font-ui); text-align: left; cursor: pointer; }
+    .da-kinds button:hover:enabled { background: var(--card-hover); }
+    .da-kinds button[aria-pressed="true"] { border-color: var(--stage-accent); box-shadow: inset 0 0 0 1px var(--stage-accent); background: color-mix(in srgb, var(--stage-accent) 16%, transparent); }
+    .da-kinds button:disabled { cursor: default; }
+    .da-kinds button small { display: block; font-size: 13px; font-weight: 500; color: var(--text-dim); }
+    .da-kinds .none { grid-column: 1 / -1; }
+    .da-kinds button.right { border-color: var(--good); background: color-mix(in srgb, var(--good) 13%, transparent); box-shadow: none; }
+    .da-kinds button.wrong { border-color: var(--bad); background: color-mix(in srgb, var(--bad) 13%, transparent); box-shadow: none; }
+    .da-marks { display: grid; grid-template-columns: repeat(10, 1fr); gap: 5px; }
+    .da-marks i { height: 7px; border-radius: 3px; background: color-mix(in srgb, var(--text) 13%, transparent); }
+    .da-marks i.ok { background: var(--good); } .da-marks i.no { background: var(--bad); } .da-marks i.now { background: var(--text-dim); }
+    .da-dots { display: block; width: 100%; height: auto; }
+    .da-dots rect { fill: color-mix(in srgb, var(--text) 13%, transparent); }
+    .da-dots .hit { fill: var(--good); } .da-dots .miss { fill: none; stroke: var(--bad); stroke-width: 2; } .da-dots .false { fill: var(--warn); }
+    #say { --room: 113px; }
+    @media (max-width: 1500px) { #say { --room: 162px; } }
+    @media (max-width: 700px) { .da-prompt { min-height: 204px; } }
+</style>
+<div class="card lk">
+    <h3>You are the detector</h3>
+    <p>Read the prompt and choose every kind of data it contains. Some prompts hold two kinds, some hold none. After ten prompts you get your own precision and recall.</p>
+    <div class="ws-bench">
+        <div class="ws-col">
+            <div class="lk-side da-prompt"><span class="lk-label" id="no"></span><p class="ws-text" id="text"></p></div>
+            <div class="da-marks" id="marks" aria-hidden="true"></div>
+            <div class="lk-result" id="say" role="status" data-empty="Choose one or more kinds, then check."></div>
+        </div>
+        <div class="ws-col">
+            <div class="da-kinds" id="kinds" role="group" aria-label="Kinds of data"></div>
+            <div class="ws-row"><button class="btn btn-primary" type="button" id="go">Check</button></div>
         </div>
     </div>
+</div>
 
-    <div class="card" style="margin-top:16px;">
-        <h3>Data classification categories</h3>
-        <table class="log-table" style="font-size:13px;">
-            <thead><tr><th>Category</th><th>Examples</th><th>Typical Action</th></tr></thead>
-            <tbody>
-                <tr><td><span style="color:var(--red); font-weight:600;">PII</span></td>
-                    <td>Names, SSNs, DOBs, addresses, phone numbers</td><td>Redact or Prevent</td></tr>
-                <tr><td><span style="color:var(--orange); font-weight:600;">Credentials</span></td>
-                    <td>API keys, passwords, tokens, certificates</td><td>Prevent (always)</td></tr>
-                <tr><td><span style="color:var(--violet); font-weight:600;">Source Code</span></td>
-                    <td>Proprietary code, internal libraries, config files</td><td>Prevent or Ask</td></tr>
-                <tr><td><span style="color:var(--cyan); font-weight:600;">Financial</span></td>
-                    <td>Revenue, forecasts, M&A data, salaries</td><td>Prevent or Redact</td></tr>
-                <tr><td><span style="color:var(--green); font-weight:600;">Medical/PHI</span></td>
-                    <td>Patient records, diagnoses, treatment plans</td><td>Prevent (HIPAA)</td></tr>
-                <tr><td><span style="color:#6366f1; font-weight:600;">Confidential</span></td>
-                    <td>Unreleased plans, partnerships, internal strategy</td><td>Ask or Detect</td></tr>
-                <tr><td style="color:var(--text-dim);">Safe</td>
-                    <td>General queries, public info, learning questions</td><td>Allow</td></tr>
-            </tbody>
-        </table>
+<div class="card lk">
+    <h3>Why a good detector still annoys people</h3>
+    <p>Each square is one of 1,000 prompts on one day. Move the sliders and watch how many alarms are real.</p>
+    <div class="lk-controls">
+        <label class="lk-ctl"><span>Risky prompts</span><output id="oR"></output><input type="range" id="sR" min="1" max="20" value="4"></label>
+        <label class="lk-ctl"><span>Harmless prompts flagged by mistake</span><output id="oF"></output><input type="range" id="sF" min="0" max="10" step="0.5" value="5"></label>
+    </div>
+    <div class="ws-bench">
+        <div class="ws-col"><div class="lk-result" id="prec" role="status"></div>
+            <div class="ws-key"><span style="--c:var(--good)">Risky, caught <b id="kH"></b></span><span style="--c:var(--warn)">Harmless, flagged <b id="kF"></b></span><span style="--c:var(--bad)">Risky, missed <b id="kM"></b></span></div>
+            <p class="lk-src">A calculation with invented rates. The detector always finds 90% of the risky prompts.</p></div>
+        <svg class="da-dots" id="dots" viewBox="0 0 750 300" role="img" aria-label="1,000 prompts, coloured by the answer of the detector"></svg>
     </div>
 </div>
+
+<dialog class="lk-dialog" id="done" aria-labelledby="doneT">
+    <h2 id="doneT"></h2><p id="doneP"></p>
+    <div class="lk-body"><div class="lk-stats">
+        <div class="lk-stat"><span class="lk-label">Your precision</span><b id="dP"></b><span>of the kinds you chose were right</span></div>
+        <div class="lk-stat"><span class="lk-label">Your recall</span><b id="dR"></b><span>of the kinds in the prompts were found</span></div>
+    </div></div>
+    <footer><button class="btn" type="button" data-close>Close</button><button class="btn btn-primary" type="button" id="again" autofocus>Start again</button></footer>
+</dialog>
 {% endblock %}
 
 {% block security %}
-<div class="security-callout">
-    <strong>Cybersecurity tie-in:</strong> This classification task is what Workforce AI Security does
-    <strong>automatically on monitored prompts</strong>. Part of it uses rules: patterns, keywords, dictionaries and templates.
-    Context data types use AI to judge the meaning of typed or pasted text. It is the classification problem
-    from Stage 1, running inline while the user waits.
-</div>
+<div class="lk-note lk-sec"><i></i><b>Security angle</b><p>This is the classification task from stage 1, running while the user waits. Every false alarm meets an honest colleague, so watch a new rule before you let it stop anyone.</p></div>
 {% endblock %}
 
 {% block scripts %}
 <script>
-    const prompts = {{ prompts | tojson }};
-    const typeColors = {
-        pii: {label: 'PII', color: 'var(--red)'},
-        credentials: {label: 'Credentials', color: 'var(--orange)'},
-        source_code: {label: 'Source Code', color: 'var(--violet)'},
-        financial: {label: 'Financial', color: 'var(--cyan)'},
-        medical: {label: 'Medical/PHI', color: 'var(--green)'},
-        confidential: {label: 'Confidential', color: '#6366f1'},
-        safe: {label: 'Safe', color: 'var(--text-dim)'},
-    };
-    const riskColors = {critical: 'var(--red)', high: 'var(--orange)', medium: 'var(--cyan)', low: 'var(--green)'};
-
-    let reviewed = 0;
-
-    const list = document.getElementById('prompts-list');
-    list.innerHTML = prompts.map((p, i) => {
-        const tags = p.types.map(t => {
-            const tc = typeColors[t] || {label: t, color: 'var(--text-dim)'};
-            return `<span style="display:inline-block; padding:2px 8px; border-radius:4px; font-size:11px; font-weight:600; background:${tc.color}20; color:${tc.color}; border:1px solid ${tc.color}40; margin-right:4px;">${tc.label}</span>`;
-        }).join('');
-
-        return `<div class="card" id="prompt-${i}" style="margin:8px 0; cursor:pointer;" onclick="revealPrompt(${i})">
-            <div style="font-size:13px; color:var(--text); line-height:1.6; padding:4px 0; font-family:var(--font-mono);">
-                "${p.text}"
-            </div>
-            <div id="prompt-answer-${i}" style="display:none; margin-top:10px; padding-top:10px; border-top:1px solid var(--border);">
-                <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
-                    <span style="font-size:12px; color:var(--text-dim);">Classification:</span>
-                    ${tags}
-                    <span style="margin-left:auto; font-size:12px; font-weight:600; color:${riskColors[p.risk]};">Risk: ${p.risk.toUpperCase()}</span>
-                </div>
-            </div>
-        </div>`;
-    }).join('');
-
-    function revealPrompt(i) {
-        const answer = document.getElementById('prompt-answer-' + i);
-        if (answer.style.display !== 'none') return;
-        answer.style.display = 'block';
-        reviewed++;
-        document.getElementById('score-total').textContent = reviewed + ' / ' + prompts.length;
+(function () {
+    const $ = id => document.getElementById(id), P = {{ prompts | tojson }};
+    const KINDS = { pii: ['Personal data', 'names, birth dates, ID numbers'], credentials: ['Credentials', 'passwords, keys, tokens'], source_code: ['Source code', 'internal functions'],
+        financial: ['Financial data', 'unpublished figures, salaries'], medical: ['Health data', 'a diagnosis with a name'], confidential: ['Business secret', 'plans nobody knows yet'], safe: ['Nothing sensitive', 'let it pass'] };
+    let at = 0, hit = 0, chosen = 0, real = 0, clean = 0, checked = false;
+    $('kinds').innerHTML = Object.entries(KINDS).map(([k, [n, d]]) => `<button type="button" data-k="${k}" aria-pressed="false"${k === 'safe' ? ' class="none"' : ''}>${n}<small>${d}</small></button>`).join('');
+    const all = () => [...$('kinds').children], picked = () => all().filter(b => b.getAttribute('aria-pressed') === 'true').map(b => b.dataset.k);
+    const note = (b, t) => b.querySelector('small').textContent = t;
+    function show() {
+        checked = false; $('no').textContent = `Prompt ${at + 1} of ${P.length}`; $('text').textContent = P[at].text;
+        all().forEach(b => { b.setAttribute('aria-pressed', false); b.disabled = false; b.classList.remove('right', 'wrong'); note(b, KINDS[b.dataset.k][1]); });
+        $('say').className = 'lk-result'; $('say').textContent = ''; $('go').textContent = 'Check'; $('go').disabled = true;
+        $('marks').children[at].className = 'now';
     }
+    function reset() { at = hit = chosen = real = clean = 0; $('marks').innerHTML = P.map(() => '<i></i>').join(''); show(); }
+    $('kinds').addEventListener('click', e => {
+        const b = e.target.closest('button'); if (!b || checked) return;
+        const on = b.getAttribute('aria-pressed') !== 'true';
+        if (on) all().forEach(x => { if ((x.dataset.k === 'safe') !== (b.dataset.k === 'safe')) x.setAttribute('aria-pressed', false); });
+        b.setAttribute('aria-pressed', on); $('go').disabled = !picked().length;
+    });
+    $('go').addEventListener('click', () => {
+        if (checked) { if (++at < P.length) return show(); at = P.length - 1; return end(); }
+        checked = true;
+        const mine = picked(), t = P[at].types, right = mine.filter(k => t.includes(k)), ok = right.length === t.length && mine.length === t.length;
+        const no = k => k !== 'safe';
+        hit += right.filter(no).length; chosen += mine.filter(no).length; real += t.filter(no).length; if (ok) clean++;
+        all().forEach(b => { b.disabled = true; const m = mine.includes(b.dataset.k);
+            if (t.includes(b.dataset.k)) { b.classList.add('right'); note(b, m ? 'right, you found it' : 'right, but you missed it'); } else if (m) { b.classList.add('wrong'); note(b, 'wrong, not in this prompt'); } });
+        $('marks').children[at].className = ok ? 'ok' : 'no';
+        const miss = t.filter(k => !mine.includes(k)).map(k => KINDS[k][0].toLowerCase());
+        WS.say($('say'), ok ? 'good' : 'bad', ok ? 'Right: ' + t.map(k => KINDS[k][0].toLowerCase()).join(' and ') : right.length && miss.length ? 'Partly right. Missed: ' + miss.join(' and ') : miss.length ? 'Not quite. It is: ' + miss.join(' and ') : 'You chose more than the prompt contains', P[at].why);
+        $('go').textContent = at < P.length - 1 ? 'Next prompt' : 'Show my result';
+    });
+    function end() {
+        const pc = (a, b) => b ? Math.round(a / b * 100) + '<small>%</small>' : 'none';
+        $('dP').innerHTML = pc(hit, chosen); $('dR').innerHTML = pc(hit, real);
+        $('doneT').textContent = `${clean} of ${P.length} prompts fully right`;
+        $('done').className = 'lk-dialog' + (clean >= 8 ? ' is-good' : ' is-warn');
+        $('doneP').textContent = 'A product gets the same two marks. Low precision stops honest people, low recall lets data out.';
+        LK.open('done');
+    }
+    $('again').addEventListener('click', () => { $('done').close(); reset(); });
+    reset();
+
+    /* 1,000 squares in a fixed, mixed order, so that the coloured ones lie scattered */
+    const N = 1000, order = [...Array(N).keys()]; let seed = 7;
+    for (let i = N - 1; i > 0; i--) { seed = (seed * 1103515245 + 12345) % 2147483648; const j = seed % (i + 1); [order[i], order[j]] = [order[j], order[i]]; }
+    $('dots').innerHTML = [...Array(N).keys()].map(i => `<rect x="${(i % 50) * 15 + 2}" y="${Math.floor(i / 50) * 15 + 2}" width="11" height="11" rx="2.5"/>`).join('');
+    const sq = $('dots').children;
+    function dots() {
+        const r = +$('sR').value, f = +$('sF').value, risky = r * 10, caught = Math.round(risky * 0.9), wrong = Math.round((N - risky) * f / 100);
+        $('oR').textContent = r + ' %'; $('oF').textContent = f + ' %';
+        for (let i = 0; i < N; i++) sq[order[i]].setAttribute('class', i < caught ? 'hit' : i < risky ? 'miss' : i < risky + wrong ? 'false' : '');
+        $('kH').textContent = caught; $('kM').textContent = risky - caught; $('kF').textContent = wrong;
+        const p = Math.round(caught / (caught + wrong) * 100);
+        WS.say($('prec'), p >= 75 ? 'good' : p >= 50 ? 'warn' : 'bad', `${p} of 100 alarms are real`, `${caught + wrong} alarms, ${wrong} of them stop somebody who did nothing wrong.`, p + ' %');
+    }
+    $('sR').addEventListener('input', dots); $('sF').addEventListener('input', dots); dots();
+})();
 </script>
 {% endblock %}

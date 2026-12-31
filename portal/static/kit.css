@@ -1,0 +1,248 @@
+/* ════════════════════════════════════════════════════════════════════════════
+   kit.css: the building blocks of all lesson pages.
+   Load it after refresh.css, in lesson_base.html. It is not in a cascade layer.
+   Rules: every colour is a token; a block gets its meaning from one class
+   (is-good, is-bad, is-warn, is-info), which only sets --tone.
+   ════════════════════════════════════════════════════════════════════════════ */
+
+/* ── 0  Tokens the kit adds ─────────────────────────────────────────────── */
+:root {
+    --good: var(--green);
+    --bad:  var(--red);
+    --warn: var(--orange);            /* the token is a gold; no orange anywhere */
+    --info: var(--cyan);
+    --neutral: var(--text-dim);
+    /* series colours for charts, always in this order, never for good or bad */
+    --c1: #6548CF;  --c2: #17A0B8;  --c3: #C2357B;  --c4: #A8861A;
+    --c-grid: rgba(22, 23, 40, 0.10);
+    --panel: color-mix(in srgb, var(--text) 3.5%, transparent);
+    /* code on paper in the light look */
+    --code-bg: #F4F0E5;      --code-border: rgba(22, 23, 40, 0.13);
+    --code-text: #161728;    --code-punct: #5C5B66;     --code-comment: #6B6A78;
+    --code-keyword: #6A3FC0; --code-function: #1F5FBF;  --code-string: #17704E;
+    --code-number: #B02A6C;  --code-inserted: #0A6680;
+    /* glyphs for the seal of a note, used as masks */
+    --g-note:   url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.6' stroke-linecap='round'%3E%3Cpath d='M12 11v7M12 6v.2'/%3E%3C/svg%3E");
+    --g-good:   url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.6 4.5L19 7.5'/%3E%3C/svg%3E");
+    --g-bad:    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.8' stroke-linecap='round'%3E%3Cpath d='M7 7l10 10M17 7L7 17'/%3E%3C/svg%3E");
+    --g-warn:   url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.8' stroke-linecap='round'%3E%3Cpath d='M12 5v8M12 18v.2'/%3E%3C/svg%3E");
+    --g-shield: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.2' stroke-linejoin='round'%3E%3Cpath d='M12 3.5l7 2.7v5.3c0 4.4-3 7.4-7 9-4-1.6-7-4.6-7-9V6.2z'/%3E%3C/svg%3E");
+    --g-arrow:  url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12h13M12.5 6l6 6-6 6'/%3E%3C/svg%3E");
+}
+[data-theme="dark"] {
+    --c1: #8F78E8;  --c2: #35B0C4;  --c3: #D4548A;  --c4: #A88A2A;
+    --c-grid: rgba(242, 237, 225, 0.10);
+    --code-bg: #0A0B14;      --code-border: rgba(242, 237, 225, 0.11);
+    --code-text: #E6E2D8;    --code-punct: #A9A7AE;     --code-comment: #8B8A98;
+    --code-keyword: #B9A7F5; --code-function: #8DB7F7;  --code-string: #9BD8B0;
+    --code-number: #F58FB4;  --code-inserted: #5CCFE0;
+}
+[class*="lk-"] { --tone: var(--stage-accent); }
+[class*="lk-"] [class*="lk-"]:not(.is-good, .is-bad, .is-warn, .is-info, .lk-sec) { --tone: inherit; }
+[class*="lk-"].is-good { --tone: var(--good); }
+[class*="lk-"].is-bad  { --tone: var(--bad); }
+[class*="lk-"].is-warn { --tone: var(--warn); }
+[class*="lk-"].is-info { --tone: var(--info); }
+
+/* ── 1  Rhythm and layout: no more margin-top in style attributes ───────── */
+.lk { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; }
+.lk > * { margin: 0; }
+.lk-cols  { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--min, 260px)), 1fr)); gap: 14px; }
+.lk-split { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 28px; align-items: start; }
+.lk-label { font-size: 12px; font-weight: 600; line-height: 1.4; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-dim); }
+.lk-src   { font-size: 13px; line-height: 1.5; color: var(--text-dim); max-width: 86ch; }
+
+/* ── 2  Callout ─────────────────────────────────────────────────────────── */
+.lk-note {
+    position: relative; isolation: isolate; overflow: hidden;
+    display: grid; grid-template-columns: 34px minmax(0, 1fr); gap: 0 16px; align-items: start;
+    padding: 16px 20px 17px 18px;
+    border: 1px solid color-mix(in srgb, var(--tone) 24%, transparent);
+    border-radius: 14px;
+    background: color-mix(in srgb, var(--tone) 7%, transparent);
+    font-size: 15.5px; line-height: 1.58; color: var(--text);
+}
+.lk-note::before {                    /* the seal: tilted, like the stage seals of the home page */
+    content: ''; grid-row: 1 / span 2; width: 34px; height: 34px; border-radius: 10px;
+    background: color-mix(in srgb, var(--tone) 18%, transparent);
+    box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--tone) 50%, transparent);
+    transform: rotate(-4deg);
+}
+.lk-note::after {
+    content: ''; position: absolute; left: 25px; top: 23px; width: 20px; height: 20px;
+    background: var(--tone); transform: rotate(-4deg);
+    -webkit-mask: var(--glyph, var(--g-note)) center / contain no-repeat;
+    mask: var(--glyph, var(--g-note)) center / contain no-repeat;
+}
+.lk-note > * { grid-column: 2; margin: 0; max-width: 86ch; }
+.lk-note > * + *:not(i) { margin-top: 4px; }
+.lk-note > b:first-child { padding-top: 5px; font-family: var(--font-display); font-size: 16.5px; font-weight: 650; line-height: 1.3; letter-spacing: -0.015em; }
+.lk-note.is-good { --glyph: var(--g-good); }
+.lk-note.is-bad  { --glyph: var(--g-bad); }
+.lk-note.is-warn { --glyph: var(--g-warn); }
+/* the security angle: the red of the program's own seal, a shield, and the weave of the stage */
+.lk-note.lk-sec { --tone: var(--seal); --glyph: var(--g-shield); background: var(--card-bg); border-color: color-mix(in srgb, var(--seal) 32%, transparent); }
+.lk-sec > i {
+    position: absolute; z-index: -1; inset: 0 0 0 55%; max-width: none; background: var(--seal); opacity: 0.2;
+    -webkit-mask-image: var(--stage-pat), linear-gradient(100deg, transparent, #000); -webkit-mask-composite: source-in;
+    mask-image: var(--stage-pat), linear-gradient(100deg, transparent, #000); mask-composite: intersect;
+}
+
+/* ── 3  Result panel ────────────────────────────────────────────────────── */
+.lk-result {
+    display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 22px; align-items: center;
+    min-height: var(--room, 92px); padding: 18px 22px;
+    border: 1px solid color-mix(in srgb, var(--tone) 34%, transparent); border-radius: 16px;
+    background: radial-gradient(120% 160% at 0% 0%, color-mix(in srgb, var(--tone) 14%, transparent), transparent 60%), var(--panel);
+}
+.lk-result > strong { font-family: var(--font-display); font-size: 34px; font-weight: 700; line-height: 1; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; color: var(--tone); }
+.lk-result > div { grid-column: 2; min-width: 0; max-width: 80ch; }
+.lk-result > div:first-child { grid-column: 1 / -1; }
+.lk-result b { display: block; font-family: var(--font-display); font-size: 17px; font-weight: 650; letter-spacing: -0.015em; color: var(--text); }
+.lk-result p { margin: 3px 0 0; font-size: 15px; line-height: 1.5; color: var(--text-dim); }
+.lk-result:empty::before { content: attr(data-empty); grid-column: 1 / -1; color: var(--text-dim); font-size: 15px; }
+.lk-result:empty { border-style: dashed; border-color: var(--border-strong); background: none; }
+
+/* ── 4  Stat tiles ──────────────────────────────────────────────────────── */
+.lk-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr)); border: 1px solid var(--border); border-radius: 16px; background: var(--border); gap: 1px; overflow: hidden; }
+.lk-stat  { display: flex; flex-direction: column; gap: 7px; padding: 16px 20px 17px; background: var(--bg-card); }
+.lk-stat > b { font-family: var(--font-display); font-size: 34px; font-weight: 700; line-height: 1; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; color: var(--text); }
+.lk-stat > b small { margin-left: 5px; font-size: 0.5em; font-weight: 600; letter-spacing: 0; color: var(--text-dim); }
+.lk-stat > span { font-size: 13.5px; line-height: 1.45; color: var(--text-dim); }
+.lk-stat.is-good > b, .lk-stat.is-bad > b, .lk-stat.is-warn > b { color: var(--tone); }
+
+/* ── 5  Data table ──────────────────────────────────────────────────────── */
+.lk-table { overflow-x: auto; }
+.lk-table table { width: 100%; border-collapse: collapse; font-size: 15px; line-height: 1.45; }
+.lk-table th, .lk-table td { padding: 11px 18px 11px 0; border: 0; border-bottom: 1px solid var(--border); text-align: left; vertical-align: top; color: var(--text-dim); background: none; }
+.lk-table thead th { padding-top: 0; border-bottom-color: var(--border-strong); font-size: 12px; font-weight: 600; letter-spacing: 0.07em; text-transform: uppercase; white-space: nowrap; }
+.lk-table tbody th, .lk-table td:first-child { font-weight: 600; color: var(--text); }
+.lk-table tbody tr:last-child > * { border-bottom: 0; }
+.lk-table tbody tr:hover > * { background: var(--panel); }
+.lk-table .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.lk-table tr.is-here > * { background: color-mix(in srgb, var(--stage-accent) 11%, transparent); color: var(--text); }
+@media (max-width: 700px) {
+    .lk-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+    .lk-table table, .lk-table tbody, .lk-table tr, .lk-table tr > * { display: block; width: auto; }
+    .lk-table tr { padding: 12px 0; border-bottom: 1px solid var(--border); }
+    .lk-table tr > *, .lk-table .num { padding: 2px 0; border: 0; text-align: left; white-space: normal; }
+    .lk-table td[data-label]::before { content: attr(data-label) ': '; color: var(--text-dim); }
+}
+
+/* ── 6  Figure ──────────────────────────────────────────────────────────── */
+.lk-fig { display: grid; gap: 14px; justify-items: center; padding: 22px 22px 18px; border: 1px solid var(--border); border-radius: 18px; background: var(--panel); }
+.lk-fig > img, .lk-fig > svg, .lk-fig > .lk-plot { display: block; width: min(100%, var(--w, 860px)); height: auto; }
+.lk-fig > .lk-plot { position: relative; height: var(--h, 280px); }
+.lk-fig > figcaption { max-width: 74ch; font-size: 14px; line-height: 1.5; text-align: center; text-wrap: balance; color: var(--text-dim); }
+.lk-fig > figcaption b { color: var(--text); font-weight: 600; }
+/* a chart picture with a white background takes the colour of the page in both looks */
+.lk-fig.is-chart > img { mix-blend-mode: multiply; border-radius: 0; box-shadow: none; }
+[data-theme="dark"] .lk-fig.is-chart > img { filter: invert(1) hue-rotate(180deg) brightness(1.12); mix-blend-mode: screen; }
+/* or two pictures, one for each look */
+.lk-fig > .for-dark { display: none; }
+[data-theme="dark"] .lk-fig > .for-dark { display: block; }
+[data-theme="dark"] .lk-fig > .for-light { display: none; }
+.lk-legend { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 18px; font-size: 13.5px; color: var(--text-dim); }
+.lk-legend span { display: inline-flex; align-items: center; gap: 8px; }
+.lk-legend span::before { content: ''; width: 14px; height: 4px; border-radius: 2px; background: var(--c, var(--stage-accent)); }
+
+/* ── 7  Control row ─────────────────────────────────────────────────────── */
+.lk-controls { display: flex; flex-wrap: wrap; align-items: end; gap: 16px 28px; padding: 16px 20px; border: 1px solid var(--border); border-radius: 16px; background: var(--panel); }
+.lk-ctl { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px 16px; align-items: baseline; flex: 1 1 260px; max-width: 520px; font-size: 14.5px; font-weight: 500; color: var(--text-dim); }
+.lk-ctl output { font-family: var(--font-display); font-size: 19px; font-weight: 700; line-height: 1; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; color: var(--text); }
+.lk-ctl input[type="range"] {
+    --p: 0%;
+    grid-column: 1 / -1; -webkit-appearance: none; appearance: none; width: 100%; height: 24px; margin: 0; background: none; cursor: pointer;
+}
+.lk-ctl input[type="range"]::-webkit-slider-runnable-track { height: 6px; border-radius: 6px; background: linear-gradient(90deg, var(--stage-accent) var(--p), color-mix(in srgb, var(--text) 14%, transparent) var(--p)); }
+.lk-ctl input[type="range"]::-moz-range-track { height: 6px; border-radius: 6px; background: color-mix(in srgb, var(--text) 14%, transparent); }
+.lk-ctl input[type="range"]::-moz-range-progress { height: 6px; border-radius: 6px; background: var(--stage-accent); }
+.lk-ctl input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; width: 20px; height: 20px; margin-top: -7px; border: 0; border-radius: 6px; background: var(--accent-solid); box-shadow: 0 0 0 3px var(--bg-card), 0 0 0 4.5px var(--stage-accent); transform: rotate(45deg) scale(0.8); }
+.lk-ctl input[type="range"]::-moz-range-thumb { width: 18px; height: 18px; border: 0; border-radius: 6px; background: var(--accent-solid); box-shadow: 0 0 0 3px var(--bg-card), 0 0 0 4.5px var(--stage-accent); transform: rotate(45deg) scale(0.8); }
+/* a choice of one: one connected strip, as in the top bar */
+.lk-seg { display: inline-flex; flex-wrap: wrap; gap: 4px; padding: 4px; border: 1px solid var(--border); border-radius: 14px; background: var(--card-subtle); }
+.lk-seg button { min-height: 36px; padding: 0 15px; border: 0; border-radius: 10px; background: none; color: var(--text-dim); font: 600 14.5px/1.2 var(--font-ui); cursor: pointer; transition: background 0.2s, color 0.2s; }
+.lk-seg button:hover { background: var(--card-hover); color: var(--text); }
+.lk-seg button[aria-pressed="true"] { background: color-mix(in srgb, var(--stage-accent) 18%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--stage-accent) 50%, transparent); color: var(--text); }
+
+/* ── 8  Before and after ────────────────────────────────────────────────── */
+.lk-pair { position: relative; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 44px; }
+.lk-side { display: flex; flex-direction: column; gap: 10px; min-width: 0; padding: 16px 20px 18px; border: 1px solid color-mix(in srgb, var(--tone) 34%, transparent); border-radius: 16px; background: color-mix(in srgb, var(--tone) 6%, transparent); font-size: 15px; line-height: 1.55; color: var(--text); overflow-wrap: anywhere; }
+.lk-pair > .lk-side:not(.is-good, .is-bad, .is-warn, .is-info) { --tone: var(--text-dim); }
+.lk-side > .lk-label { color: var(--tone); }
+.lk-pair::after { content: ''; position: absolute; left: 50%; top: 50%; width: 24px; height: 24px; margin: -12px 0 0 -12px; background: var(--text-dim); -webkit-mask: var(--g-arrow) center / contain no-repeat; mask: var(--g-arrow) center / contain no-repeat; }
+.lk-pair.is-versus::after { content: 'or'; width: auto; margin: -10px 0 0 -8px; background: none; -webkit-mask: none; mask: none; font-size: 14px; line-height: 20px; color: var(--text-dim); }
+
+/* ── 9  Key term ────────────────────────────────────────────────────────── */
+.lk-term { display: inline; padding: 0 2px; border: 0; border-bottom: 1.5px dashed color-mix(in srgb, var(--stage-accent) 75%, transparent); border-radius: 3px 3px 0 0; background: none; color: var(--text); font: inherit; font-weight: 600; cursor: help; }
+.lk-term:hover, .lk-term[aria-expanded="true"] { background: color-mix(in srgb, var(--stage-accent) 15%, transparent); }
+.lk-pop { position: fixed; inset: auto; margin: 0; width: max-content; max-width: min(340px, calc(100vw - 24px)); padding: 13px 16px 14px; border: 1px solid var(--border-strong); border-radius: 13px; background: var(--bg-elevated); color: var(--text-dim); box-shadow: var(--shadow-pop); font-size: 14.5px; line-height: 1.5; }
+.lk-pop b { display: block; margin-bottom: 2px; font-family: var(--font-display); font-size: 16px; color: var(--text); }
+.lk-chip { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border: 1px solid color-mix(in srgb, var(--tone) 42%, transparent); border-radius: 8px; background: color-mix(in srgb, var(--tone) 9%, transparent); color: var(--text); font-size: 13px; font-weight: 600; line-height: 1.4; white-space: nowrap; }
+.lk-chip::before { content: ''; width: 7px; height: 7px; border-radius: 2px; background: var(--tone); transform: rotate(45deg); }
+
+/* ── 10  Bars, steps, flow, code ────────────────────────────────────────── */
+.lk-bars { display: grid; gap: 4px; align-content: start; }
+.lk-bar  { display: grid; grid-template-columns: minmax(84px, 170px) minmax(0, 1fr) minmax(56px, auto); gap: 16px; align-items: center; min-height: 32px; font-size: 15px; color: var(--text); }
+.lk-bar > i { display: block; height: 12px; border-radius: 4px; background: color-mix(in srgb, var(--text) 8%, transparent); overflow: hidden; }
+.lk-bar > i::before { content: ''; display: block; width: var(--v, 0%); height: 100%; border-radius: 4px; background: var(--tone); transition: width 0.35s var(--ease); }
+.lk-bar > output { text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }
+
+.lk-steps { display: grid; gap: 0; margin: 0; padding: 0; list-style: none; counter-reset: s; }
+:is(body.lesson-page .card, body) .lk-steps > li { position: relative; display: block; min-height: 52px; margin: 0; padding: 4px 0 20px 52px; border: 0; background: none; counter-increment: s; font-size: 15.5px; line-height: 1.55; color: var(--text-dim); }
+:is(body.lesson-page .card, body) .lk-steps > li::before { content: counter(s); position: absolute; left: 0; top: 0; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 10px; border: 1.5px solid color-mix(in srgb, var(--stage-accent) 55%, transparent); background: color-mix(in srgb, var(--stage-accent) 10%, transparent); color: var(--stage-accent); font: 700 16px/1 var(--font-display); transform: rotate(-4deg); }
+:is(body.lesson-page .card, body) .lk-steps > li:not(:last-child)::after { content: ''; position: absolute; left: 17px; top: 41px; bottom: 4px; border-left: 1.5px dashed color-mix(in srgb, var(--stage-accent) 40%, transparent); }
+:is(body.lesson-page .card, body) .lk-steps > li:last-child { padding-bottom: 0; }
+.lk-steps b { display: block; font-family: var(--font-display); font-size: 16.5px; font-weight: 650; letter-spacing: -0.015em; color: var(--text); }
+
+.lk-flow { display: flex; gap: 34px; }
+.lk-node { position: relative; flex: 1 1 0; min-width: 0; padding: 13px 15px; border: 1px solid var(--border-strong); border-radius: 13px; background: var(--panel); font-size: 14px; line-height: 1.45; color: var(--text-dim); transition: border-color 0.2s, background 0.2s, opacity 0.2s; }
+.lk-node b { display: block; font-family: var(--font-display); font-size: 15.5px; font-weight: 650; color: var(--text); }
+.lk-node + .lk-node::before { content: ''; position: absolute; left: -28px; top: 50%; width: 20px; height: 20px; margin-top: -10px; background: var(--text-faint); -webkit-mask: var(--g-arrow) center / contain no-repeat; mask: var(--g-arrow) center / contain no-repeat; }
+.lk-node.is-here, .lk-node.is-good, .lk-node.is-bad { border-color: var(--tone); background: color-mix(in srgb, var(--tone) 12%, transparent); }
+.lk-node.is-off { opacity: 0.5; }
+
+.lk-code { position: relative; margin: 0; }
+.lk-code > figcaption { padding: 0 2px 8px; font-size: 13.5px; font-weight: 600; color: var(--text-dim); }
+.lk-code pre, body.lesson-page .card pre { margin: 0; padding: 16px 20px; border: 1px solid var(--code-border); border-radius: 14px; background: var(--code-bg); color: var(--code-text); overflow-x: auto; }
+
+/* ── 11  Dialog: one focused result ─────────────────────────────────────── */
+.lk-dialog {
+    position: fixed; inset: 0; margin: auto; width: min(var(--w, 640px), calc(100vw - 32px)); height: fit-content; max-height: calc(100dvh - 48px); overflow: auto;
+    padding: 28px 30px 24px; border: 1px solid color-mix(in srgb, var(--tone) 40%, transparent); border-radius: 24px;
+    background: radial-gradient(120% 90% at 0% 0%, color-mix(in srgb, var(--tone) 14%, transparent), transparent 58%), var(--bg-elevated);
+    color: var(--text); box-shadow: var(--shadow-pop);
+}
+.lk-dialog::backdrop { background: var(--overlay-bg); backdrop-filter: blur(6px); }
+.lk-dialog[open] { animation: lk-in 0.26s var(--ease); }
+@keyframes lk-in { from { opacity: 0; transform: translateY(14px) scale(0.98); } }
+.lk-dialog > h2 { margin: 0; font-family: var(--font-display); font-size: 32px; font-weight: 700; line-height: 1.08; letter-spacing: -0.03em; }
+.lk-dialog > p { margin: 8px 0 0; font-size: 16.5px; line-height: 1.5; color: var(--text-dim); }
+.lk-dialog > .lk-body { margin-top: 20px; }
+.lk-dialog > footer { display: flex; justify-content: flex-end; gap: 10px; margin-top: 24px; }
+
+/* ── 12  Phone ──────────────────────────────────────────────────────────── */
+@media (max-width: 900px) { .lk-split { grid-template-columns: minmax(0, 1fr); gap: 18px; } }
+@media (max-width: 700px) {
+    .lk { gap: 14px; }
+    .lk-note { padding: 14px; gap: 0 13px; }
+    .lk-note::after { left: 21px; top: 21px; }
+    .lk-result { grid-template-columns: minmax(0, 1fr); }
+    .lk-result > div { grid-column: 1; }
+    .lk-pair { grid-template-columns: minmax(0, 1fr); gap: 40px; }
+    .lk-pair::after { transform: rotate(90deg); }
+    .lk-pair.is-versus::after { transform: none; }
+    .lk-flow { flex-direction: column; gap: 32px; }
+    .lk-node + .lk-node::before { left: 50%; top: -26px; margin: 0 0 0 -10px; transform: rotate(90deg); }
+    .lk-bar { grid-template-columns: minmax(74px, 104px) minmax(0, 1fr) minmax(46px, auto); gap: 10px; font-size: 14px; }
+    .lk-fig { padding: 14px 12px; }
+    .lk-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .lk-stats > .lk-stat:last-child:nth-child(odd) { grid-column: 1 / -1; }    /* three or five figures: no empty cell */
+    .lk-stat { padding: 13px 14px; }
+    .lk-stat > b { font-size: 27px; }
+    .lk-dialog { padding: 22px 18px 18px; border-radius: 20px; }
+}
+
+/* small gaps the lesson pages had closed one by one */
+.lk-legend [hidden] { display: none; }
+.lk-src a { color: var(--stage-accent); }

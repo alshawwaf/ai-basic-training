@@ -1,46 +1,150 @@
-/* Lesson 6.3: the line drawings (SVG) and a few small helpers. Colours come from the site only. */
-.s63-draw svg { display: block; width: 100%; max-width: 600px; height: auto; margin: 0 auto; font-family: var(--font-ui); }
-.s63-draw text { fill: var(--text); font-size: 12px; font-weight: 600; text-anchor: middle; }
-.s63-draw text.s63-sub { fill: var(--text-dim); font-size: 10.5px; font-weight: 400; }
-.s63-draw text.s63-left { text-anchor: start; }
-.s63-draw text.s63-code { font-family: var(--font-mono); font-size: 11px; font-weight: 500; }
-.s63-box rect { fill: var(--card-subtle); stroke: var(--border-strong); stroke-width: 1.2; transition: fill 0.2s, stroke 0.2s; }
-.s63-box { transition: opacity 0.2s; }
-.s63-box.on rect { stroke: var(--tone, var(--stage-accent)); fill: color-mix(in srgb, var(--tone, var(--stage-accent)) 15%, transparent); }
-.s63-box.off { opacity: 0.35; }
-.s63-area { fill: none; stroke: var(--border-strong); stroke-width: 1.2; stroke-dasharray: 5 4; }
-.s63-board { fill: color-mix(in srgb, var(--stage-accent) 5%, transparent); stroke: var(--border-strong); stroke-width: 1.4; }
-.s63-lane { color: var(--border-strong); opacity: 0.6; transition: opacity 0.2s; }
-.s63-lane path { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round; }
-.s63-lane path.s63-tip { fill: currentColor; stroke: none; }
-.s63-lane.on { color: var(--tone, var(--stage-accent)); opacity: 1; }
-.s63-lane.on path:not(.s63-tip) { stroke-width: 2.6; stroke-dasharray: 9 5; animation: s63-run 0.9s linear infinite; }
-.s63-lane.off { opacity: 0.22; }
-@keyframes s63-run { to { stroke-dashoffset: -14; } }
-@media (prefers-reduced-motion: reduce) { .s63-lane.on path:not(.s63-tip) { animation: none; } }
+/* Lesson 5.3, Protecting the AI Factory: the line drawings (SVG) and the few blocks the lesson kit does not have.
+   Every colour is a token of the site. Each drawing exists twice: .is-wide, and .is-tall for a phone. */
 
-/* one labelled row of choices */
-.s63-choice { display: grid; gap: 6px; margin-top: 12px; }
-.s63-choice .btn-group { display: flex; flex-wrap: wrap; gap: 6px; }
-.s63-choice.idle { opacity: 0.45; }
-/* a small dated line */
-body.lesson-page .card .s63-dates, .s63-dates { display: grid; gap: 0; margin: 0; padding: 0; list-style: none; }
-.s63-dates li { display: grid; grid-template-columns: 132px minmax(0, 1fr); gap: 14px; padding: 9px 0; border-top: 1px solid var(--border); font-size: 14.5px; line-height: 1.5; }
-body.lesson-page .card .s63-dates > li { padding-left: 0; }
-body.lesson-page .card .s63-dates > li::before { content: none; }
-.s63-dates li:first-child { border-top: 0; }
-.s63-dates time { color: var(--stage-accent); font-weight: 600; font-variant-numeric: tabular-nums; }
-/* the rulebase */
-.s63-rules tr { transition: opacity 0.2s, background 0.2s; }
-.s63-rules tr.passed-over { opacity: 0.42; }
-.s63-rules tr.hit td { background: color-mix(in srgb, var(--tone, var(--stage-accent)) 14%, transparent); }
+/* result and drawing side by side when the drawing keeps its full size, one below the other when not */
+.s63-stage { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; }
+@media (min-width: 1620px) {
+    .s63-stage { grid-template-columns: minmax(0, 1.75fr) minmax(0, 1fr); }
+    .s63-stage > .lk-result { grid-column: 2; grid-row: 1; align-content: start; }
+    .s63-stage > .lk-fig { grid-column: 1; grid-row: 1; align-content: center; }
+}
+.s63-stage .lk-result p + p { margin-top: 9px; }
+.lk-result em { color: var(--text); font-style: normal; font-weight: 600; }
+
+/* a choice with its name above it */
+.s63-set { display: grid; gap: 7px; justify-items: start; min-width: 0; }
+.s63-set.is-idle { opacity: 0.5; }
+.s63-set.is-idle button { cursor: default; }
+.s63-act { display: flex; flex-wrap: wrap; gap: 10px; }
+.s63-act .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+.s63-pull .lk-bar { grid-template-columns: minmax(96px, 220px) minmax(0, 1fr) minmax(60px, auto); }
+@media (max-width: 700px) {
+    .s63-pull .lk-bar { grid-template-columns: minmax(0, 1fr) minmax(60px, auto); gap: 4px 10px; padding-bottom: 8px; }
+    .s63-pull .lk-bar > span { grid-column: 1 / -1; }
+    .lk-result { align-content: center; }
+}
+.s63-code, .lk-seg.s63-code button, .lk-seg button.s63-code { font-family: var(--font-mono); }
+/* the copy of a result panel that is measured, never seen */
+.lk-result.s63-ghost { position: absolute; width: var(--w); visibility: hidden; pointer-events: none; }
+
+/* ── drawings ── */
+.s63-draw { font-family: var(--font-ui); }
+.lk-fig > .s63-draw.is-tall { display: none; width: min(100%, 340px); }
+/* the wide drawing only where its labels keep 13 px, whatever the window and the side list leave */
+.s63-stage > .lk-fig { container-type: inline-size; }
+@container (max-width: 692px) {
+    .lk-fig > .s63-draw.is-wide { display: none; }
+    .lk-fig > .s63-draw.is-tall { display: block; }
+}
+.s63-draw text { fill: var(--text); font-size: 14.5px; font-weight: 600; text-anchor: middle; }
+.s63-draw text.is-sub { fill: var(--text-dim); font-size: 13.5px; font-weight: 400; }
+.s63-draw text.is-left { text-anchor: start; }
+.s63-draw text.is-right { text-anchor: end; }
+.s63-draw text.is-mono { font-family: var(--font-mono); font-size: 13.5px; font-weight: 500; }
+.s63-area { fill: none; stroke: var(--border-strong); stroke-width: 1.3; stroke-dasharray: 5 5; }
+.s63-board { fill: color-mix(in srgb, var(--stage-accent) 6%, transparent); stroke: color-mix(in srgb, var(--stage-accent) 40%, transparent); stroke-width: 1.4; }
+.s63-box { --tone: var(--stage-accent); transition: opacity 0.25s; }
+.s63-box > rect:first-child { fill: var(--bg-card); stroke: var(--border-strong); stroke-width: 1.3; transition: fill 0.25s, stroke 0.25s; }
+.s63-box.is-on > rect:first-child { fill: color-mix(in srgb, var(--tone) 20%, var(--bg-card)); stroke: var(--tone); stroke-width: 1.8; }
+.s63-box.is-bad { --tone: var(--bad); }
+.s63-box.is-off { opacity: 0.45; }
+.s63-core { fill: color-mix(in srgb, var(--text) 16%, transparent); transition: fill 0.25s; }
+.is-on > .s63-core { fill: var(--stage-accent); }
+.s63-lane { --tone: var(--stage-accent); color: var(--text-dim); opacity: 0.5; transition: opacity 0.25s; }
+.s63-lane path { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round; }
+.s63-lane path.is-tip { fill: currentColor; stroke: none; }
+.s63-lane.is-on { color: var(--tone); opacity: 1; }
+.s63-lane.is-on path:not(.is-tip) { stroke-width: 2.8; stroke-dasharray: 9 5; animation: s63-run 0.9s linear infinite; }
+.s63-lane.is-off { opacity: 0.2; }
+.s63-lane.is-gone { opacity: 0; }
+.s63-draw.is-badlane .s63-lane.is-on { --tone: var(--bad); }
+.s63-cut { opacity: 0; stroke: var(--bad); stroke-width: 3.4; stroke-linecap: round; }
+.s63-cut.is-on { opacity: 1; }
+@keyframes s63-run { to { stroke-dashoffset: -14; } }
+@media (prefers-reduced-motion: reduce) { .s63-lane.is-on path:not(.is-tip) { animation: none; } }
+
+/* ── Three Kinds of Traffic: what a firewall sees from each place ── */
+.s63-seen { display: flex; flex-wrap: wrap; }
+.s63-seen > .lk-stat { flex: 1 1 128px; }
+.s63-seen .lk-stat > b { font-size: 21px; line-height: 1.15; }
+.s63-shield { display: none; position: absolute; right: 12px; top: 12px; width: 20px; height: 20px; background: var(--tone); -webkit-mask: var(--g-shield) center / contain no-repeat; mask: var(--g-shield) center / contain no-repeat; }
+.lk-node.is-here > .s63-shield { display: block; }
+@media (min-width: 701px) and (max-width: 1300px) { .lk-node.is-here > .s63-shield { display: none; } }
+
+/* ── The Firewall on the Card: the list of sixteen names ── */
+.s63-names { display: flex; flex-wrap: wrap; gap: 9px; }
+.s63-names button { min-height: 42px; padding: 0 21px; border: 1px solid var(--border-strong); border-radius: 12px; background: var(--panel); color: var(--text); font: 600 14.5px/1.2 var(--font-ui); cursor: pointer; transition: background 0.2s, border-color 0.2s; }
+.s63-names button:disabled { opacity: 0.5; cursor: default; }
+.s63-names button:hover:not(:disabled) { background: var(--card-hover); }
+.s63-names button[aria-pressed="true"] { border-color: var(--stage-accent); background: color-mix(in srgb, var(--stage-accent) 18%, transparent); }
+.s63-names button.is-good, .s63-names button.is-bad { --tone: var(--good); border-color: color-mix(in srgb, var(--tone) 55%, transparent); background: color-mix(in srgb, var(--tone) 11%, transparent); padding: 0 10.5px; }
+.s63-names button.is-good[aria-pressed="true"], .s63-names button.is-bad[aria-pressed="true"] { border-color: var(--tone); background: color-mix(in srgb, var(--tone) 24%, transparent); }
+.s63-names button.is-bad { --tone: var(--bad); }
+.s63-names button.is-good::before, .s63-names button.is-bad::before { content: ''; display: inline-block; width: 13px; height: 13px; margin: 0 8px -1px 0; background: var(--tone); -webkit-mask: var(--g-good) center / contain no-repeat; mask: var(--g-good) center / contain no-repeat; }
+.s63-names button.is-bad::before { -webkit-mask-image: var(--g-bad); mask-image: var(--g-bad); }
+
+/* ── Managing Many Tenants: the pods behind a label ── */
+.s63-pods { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; }
+.s63-pod { display: grid; gap: 4px; justify-items: center; min-width: 138px; padding: 14px 16px; border: 1px solid var(--border-strong); border-radius: 14px; background: var(--bg-card); font-size: 14px; color: var(--text-dim); }
+.s63-pod b { font-family: var(--font-mono); font-size: 14px; font-weight: 600; color: var(--text); }
+.s63-pod.is-new { border-style: dashed; background: none; }
+.s63-pod.is-new.is-in { border-style: solid; border-color: var(--stage-accent); background: color-mix(in srgb, var(--stage-accent) 13%, var(--bg-card)); }
+
+/* ── Zero Touch: the card on the left, the Domain on the right, the wire between them ── */
+.s63-duo { display: grid; grid-template-columns: minmax(0, 1fr) minmax(220px, 1.35fr) minmax(0, 1fr); gap: 20px; width: 100%; align-items: stretch; }
+.s63-end { display: grid; gap: 9px; align-content: start; padding: 16px 18px 18px; border: 1px solid var(--border-strong); border-radius: 16px; background: var(--bg-card); }
+.s63-end > b { font-family: var(--font-display); font-size: 17px; font-weight: 650; }
+.s63-slot { display: flex; justify-content: space-between; gap: 6px 12px; padding: 9px 13px; border: 1px dashed var(--border-strong); border-radius: 10px; font-size: 14.5px; line-height: 1.35; color: var(--text-dim); transition: background 0.25s, border-color 0.25s; }
+.s63-slot i { font-style: normal; font-size: 13px; text-align: right; }
+.s63-slot.is-good, .s63-slot.is-bad, .s63-slot.is-here { --tone: var(--good); border-style: solid; border-color: color-mix(in srgb, var(--tone) 60%, transparent); background: color-mix(in srgb, var(--tone) 12%, transparent); color: var(--text); }
+.s63-slot.is-bad { --tone: var(--bad); }
+.s63-slot.is-here { --tone: var(--stage-accent); }
+.s63-wire { --tone: var(--stage-accent); display: grid; align-content: center; gap: 14px; text-align: center; font-size: 14px; line-height: 1.4; color: var(--text); }
+.s63-wire > .lk-result { padding: 14px 18px; text-align: left; align-content: center; }
+.s63-wire.is-bad { --tone: var(--bad); }
+.s63-wire > i { position: relative; display: block; height: 3px; border-radius: 3px; background: repeating-linear-gradient(90deg, var(--tone) 0 9px, transparent 9px 14px); }
+.s63-wire > i::after { content: ''; position: absolute; right: -4px; top: -5px; border: 6.5px solid transparent; border-left: 9px solid var(--tone); border-right: 0; }
+.s63-wire.is-left > i::after { right: auto; left: -4px; border: 6.5px solid transparent; border-right: 9px solid var(--tone); border-left: 0; }
+.s63-wire.is-idle > i { background: var(--border-strong); }
+.s63-wire.is-idle > i::after { display: none; }
+@media (max-width: 760px) {
+    .s63-duo { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+}
 /* the handoff file, one button per line */
-.s63-file { display: grid; gap: 2px; padding: 12px; border: 1px solid var(--border); border-radius: var(--radius-sm, 10px); background: var(--grid-bg); font-family: var(--font-mono); font-size: 12.5px; line-height: 1.5; }
-.s63-file button { padding: 5px 8px; border: 1px solid transparent; border-radius: 6px; background: transparent; color: var(--text); font: inherit; text-align: left; overflow-wrap: anywhere; cursor: pointer; }
-.s63-file button:hover { background: var(--card-hover); }
-.s63-file button:focus-visible { outline: 2px solid var(--stage-accent); outline-offset: 1px; }
-.s63-file button.active { border-color: var(--stage-accent); background: color-mix(in srgb, var(--stage-accent) 11%, transparent); }
-.s63-file span { padding: 0 8px; color: var(--text-faint); }
-.s63-file em { color: var(--text-dim); font-style: normal; }
-.s63-swipe { display: none; }
-@media (max-width: 700px) { .s63-swipe { display: block; } }
+.s63-file { display: grid; gap: 3px; padding: 14px; border: 1px solid var(--code-border); border-radius: 14px; background: var(--code-bg); color: var(--code-punct); font-family: var(--font-mono); font-size: 14px; line-height: 1.5; }
+.s63-file > span { padding: 0 9px; }
+.s63-file button { padding: 6px 9px; border: 1px solid transparent; border-radius: 8px; background: none; color: var(--code-text); font: inherit; text-align: left; overflow-wrap: anywhere; cursor: pointer; }
+.s63-file button:hover { background: color-mix(in srgb, var(--stage-accent) 9%, transparent); }
+.s63-file button[aria-pressed="true"] { border-color: var(--stage-accent); background: color-mix(in srgb, var(--stage-accent) 14%, transparent); }
+.s63-file em { color: var(--code-string); font-style: normal; }
+
+/* ── Rules, Limits and Questions ── */
+.s63-rules td { transition: background 0.2s, opacity 0.2s; transition-delay: calc(var(--v, 0) * 60ms); }
+.s63-rules tr.is-past > td { opacity: 0.45; }
+.s63-rules tr.is-hit > td { background: color-mix(in srgb, var(--tone) 15%, transparent); color: var(--text); }
+.s63-rules tr.is-hit { --tone: var(--good); }
+.s63-rules tr.is-hit.is-drop { --tone: var(--bad); }
+@media (min-width: 701px) { .s63-rules tr > :first-child { padding-left: 12px; } }
+.s63-rules td:nth-child(2) { font-weight: 600; color: var(--text); white-space: nowrap; }
+.s63-layers { display: grid; gap: 8px; width: min(100%, 860px); margin: 0; padding: 0; list-style: none; }
+body.lesson-page .card .s63-layers > li, .s63-layers > li { display: grid; grid-template-columns: 34px minmax(0, 1fr) minmax(0, 1.1fr); gap: 4px 16px; align-items: center; margin: 0; padding: 11px 16px; border: 1px solid var(--border-strong); border-radius: 12px; background: var(--bg-card); font-size: 14.5px; line-height: 1.4; color: var(--text-dim); transition: opacity 0.25s, border-color 0.25s, background 0.25s; }
+body.lesson-page .card .s63-layers > li::before { content: none; }
+.s63-layers > li > i { font: 700 19px/1 var(--font-display); color: var(--text-dim); }
+.s63-layers > li > b { font-weight: 600; color: var(--text); }
+body.lesson-page .card .s63-layers > li.is-on { border-color: var(--stage-accent); background: color-mix(in srgb, var(--stage-accent) 16%, var(--bg-card)); color: var(--text); }
+.s63-layers > li.is-on > i { color: var(--stage-accent); }
+.s63-ask { font-family: var(--font-display); font-size: 25px; font-weight: 650; line-height: 1.25; letter-spacing: -0.02em; color: var(--text); }
+.s63-answers { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr)); gap: 12px; }
+.s63-answers button { min-height: 66px; padding: 13px 17px; border: 1px solid var(--border-strong); border-radius: 13px; background: var(--panel); color: var(--text); font: 500 15px/1.45 var(--font-ui); text-align: left; cursor: pointer; }
+.s63-answers button:hover:not(:disabled) { border-color: var(--stage-accent); background: var(--card-hover); }
+.s63-answers button:disabled { cursor: default; color: var(--text-dim); }
+.s63-answers button.is-good, .s63-answers button.is-bad { --tone: var(--good); border-color: var(--tone); background: color-mix(in srgb, var(--tone) 12%, transparent); color: var(--text); }
+.s63-answers button.is-bad { --tone: var(--bad); }
+@media (max-width: 700px) {
+    body.lesson-page .card .s63-layers > li, .s63-layers > li { grid-template-columns: 26px minmax(0, 1fr); }
+    .s63-layers > li > span { grid-column: 2; }
+    .s63-ask { font-size: 21px; }
+    .s63-rules tbody tr { padding: 12px 10px; }
+    .s63-rules tr.is-hit { border-radius: 12px; background: color-mix(in srgb, var(--tone) 15%, transparent); }
+    .s63-rules tr.is-hit > td { background: none; }
+}

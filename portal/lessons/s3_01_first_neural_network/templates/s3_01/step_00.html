@@ -1,116 +1,100 @@
 {% extends "lesson_base.html" %}
 {% block content %}
-<div class="card">
-    <h3>A single neuron</h3>
-    <p>Every neural network is built from this one operation: multiply each input by a weight, sum them, add a bias, then apply an activation function.</p>
-
-    <div class="neuron-lab">
-        <div class="neuron-inputs" id="neuron-inputs">
-            <div class="ni-row">
-                <label>x<sub>1</sub></label>
-                <input type="range" min="-5" max="5" step="0.1" value="2" class="n-input" data-idx="0" oninput="computeNeuron()">
-                <span class="ni-val" id="x0">2.0</span>
-                <span class="ni-times">&times;</span>
-                <input type="range" min="-3" max="3" step="0.1" value="0.5" class="n-weight" data-idx="0" oninput="computeNeuron()">
-                <span class="ni-val" id="w0">0.5</span>
-            </div>
-            <div class="ni-row">
-                <label>x<sub>2</sub></label>
-                <input type="range" min="-5" max="5" step="0.1" value="-1" class="n-input" data-idx="1" oninput="computeNeuron()">
-                <span class="ni-val" id="x1">-1.0</span>
-                <span class="ni-times">&times;</span>
-                <input type="range" min="-3" max="3" step="0.1" value="0.8" class="n-weight" data-idx="1" oninput="computeNeuron()">
-                <span class="ni-val" id="w1">0.8</span>
-            </div>
-            <div class="ni-row">
-                <label>x<sub>3</sub></label>
-                <input type="range" min="-5" max="5" step="0.1" value="3" class="n-input" data-idx="2" oninput="computeNeuron()">
-                <span class="ni-val" id="x2">3.0</span>
-                <span class="ni-times">&times;</span>
-                <input type="range" min="-3" max="3" step="0.1" value="-0.3" class="n-weight" data-idx="2" oninput="computeNeuron()">
-                <span class="ni-val" id="w2">-0.3</span>
-            </div>
-        </div>
-
-        <div class="neuron-compute">
-            <div class="derive-step">
-                <div class="derive-label">Weighted sum</div>
-                <div class="derive-val" id="n-sum">—</div>
-            </div>
-            <div class="derive-arrow">+</div>
-            <div class="derive-step">
-                <div class="derive-label">Bias</div>
-                <input type="range" min="-2" max="2" step="0.1" value="0.1" id="n-bias" oninput="computeNeuron()" style="width:80px;">
-                <div class="derive-val" id="n-bias-val">0.1</div>
-            </div>
-            <div class="derive-arrow">&rarr;</div>
-            <div class="derive-step">
-                <div class="derive-label">
-                    <select id="n-act" onchange="computeNeuron()">
-                        <option value="relu" selected>ReLU</option>
-                        <option value="sigmoid">Sigmoid</option>
-                    </select>
+<style>
+    .nu-lab { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.45fr); gap: 18px; align-items: start; }
+    .nu-side { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
+    .nu-in { display: grid; gap: 10px; width: 100%; }
+    .nu-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 26px; width: 100%; margin: 0; padding: 0 0 8px; border: 0; border-bottom: 1px solid var(--border); }
+    .nu-bias { grid-template-columns: minmax(0, 1fr); }
+    .nu-row > b { grid-column: 1 / -1; font-size: 15px; color: var(--text); }
+    .nu-row .lk-ctl { max-width: none; }
+    .nu-row .lk-ctl output { font-size: 17px; }
+    .nu-last { display: flex; flex-wrap: wrap; gap: 14px 22px; align-items: center; width: 100%; }
+    .lk-fig > .nu-svg { width: 100%; height: 312px; }
+    .nu-svg text { font: 500 13.5px var(--font-ui); fill: var(--text-dim); }
+    .nu-svg .big { font: 700 19px var(--font-display); fill: var(--text); }
+    .nu-svg .out { font-size: 23px; }
+    .nu-box { fill: var(--bg-card); stroke: var(--border-strong); stroke-width: 1.5; }
+    .nu-hot { stroke: var(--stage-accent); stroke-width: 2.5; }
+    .nu-w { fill: none; stroke: var(--border-strong); stroke-linecap: round; transition: stroke-width 0.2s; }
+    .nu-w.up { stroke: var(--c3); } .nu-w.down { stroke: var(--c2); }
+    .nu-tag { fill: var(--bg-card); stroke: var(--border); }
+    .nu-fn { fill: none; stroke: var(--stage-accent); stroke-width: 2.5; stroke-linejoin: round; }
+    .nu-dot { fill: var(--text); }
+    @media (max-width: 1100px) { .nu-lab { grid-template-columns: minmax(0, 1fr); } }
+</style>
+<div class="card lk">
+    <h3>One neuron looks at one connection</h3>
+    <p>Three facts about a connection go in, one number comes out. A thicker line pushes harder. Start with the known host: set it to 0, as if you had never seen this machine.</p>
+    <div class="nu-lab">
+        <div class="nu-side">
+            <div class="lk-controls">
+                <div class="nu-in" id="nuIn"></div>
+                <div class="nu-last">
+                    <div class="lk-seg" role="group" aria-label="Activation function" id="nuAct"><button type="button" value="relu" aria-pressed="true">ReLU</button><button type="button" value="sigmoid" aria-pressed="false">Sigmoid</button></div>
+                    <button class="btn" type="button" id="nuReset">Start values</button>
                 </div>
-                <div class="derive-val" id="n-pre">—</div>
-            </div>
-            <div class="derive-arrow">=</div>
-            <div class="derive-step highlight">
-                <div class="derive-label">Output</div>
-                <div class="derive-val" id="n-out">—</div>
             </div>
         </div>
-    </div>
-
-    <div class="info-box blue" style="margin-top:16px;">
-        <strong>Formula:</strong> <code>output = activation(x₁·w₁ + x₂·w₂ + x₃·w₃ + bias)</code><br>
-        This is the fundamental building block. A neural network is just <em>many</em> of these connected together.
+        <div class="nu-side">
+            <figure class="lk-fig">
+                <div class="lk-legend"><span style="--c:var(--c3)">Pushes the sum up</span><span style="--c:var(--c2)">Pulls the sum down</span></div>
+                <svg class="nu-svg" id="nuSvg" role="img" aria-label="A neuron: three inputs and a bias flow into a sum, the sum goes through the activation function to the output"></svg>
+                <figcaption>Inputs are scaled: 0 is average. You play the part of training here and choose the weights by hand.</figcaption>
+            </figure>
+            <div class="lk-result" id="nuSay" role="status"></div>
+        </div>
     </div>
 </div>
 {% endblock %}
 
 {% block security %}
-<div class="security-callout">
-    <strong>Cybersecurity tie-in:</strong> Each input could be a log feature: bytes_per_second, port_risk_score,
-    packet_rate. The weights learn how much each feature matters for detecting attacks.
-    A high weight on bytes_per_second means the neuron pays attention to transfer speed.
-</div>
+<div class="lk-note lk-sec"><i></i><b>Security angle: a weight is a policy</b><p>A weight of -1.5 on "known host" means that a familiar machine gets away with more. That is also what an attacker on a hijacked laptop hopes for.</p></div>
 {% endblock %}
 
 {% block scripts %}
 <script>
-    function computeNeuron() {
-        const inputs = document.querySelectorAll('.n-input');
-        const weights = document.querySelectorAll('.n-weight');
-        const bias = parseFloat(document.getElementById('n-bias').value);
-        const act = document.getElementById('n-act').value;
-
-        let sum = 0;
-        inputs.forEach((inp, i) => {
-            const x = parseFloat(inp.value);
-            const w = parseFloat(weights[i].value);
-            document.getElementById('x' + i).textContent = x.toFixed(1);
-            document.getElementById('w' + i).textContent = w.toFixed(1);
-            sum += x * w;
+(function () {
+    const NAMES = ['Failed logins', 'Bytes sent out', 'Known host'], START = { x: [2, 0.5, 1], w: [1.2, 0.8, -1.5], b: -0.5 };
+    let x, w, b, act = 'relu';
+    const box = document.getElementById('nuIn'), svg = document.getElementById('nuSvg'), say = document.getElementById('nuSay');
+    const ctl = (id, label, min, max, step) => '<label class="lk-ctl"><span>' + label + '</span><output id="' + id + 'o"></output><input type="range" id="' + id + '" min="' + min + '" max="' + max + '" step="' + step + '"></label>';
+    box.innerHTML = NAMES.map((n, i) => '<div class="nu-row" role="group" aria-label="' + n + '"><b>' + n + '</b>' + ctl('nx' + i, 'Value', i === 2 ? 0 : -3, i === 2 ? 1 : 3, i === 2 ? 1 : 0.1) + ctl('nw' + i, 'Weight', -3, 3, 0.1) + '</div>').join('')
+        + '<div class="nu-row nu-bias" role="group" aria-label="Bias">' + ctl('nb', 'Bias, the fixed offset', -3, 3, 0.1) + '</div>';
+    const get = id => document.getElementById(id), num = (v, d) => (v < 0 ? '\u2212' : '') + Math.abs(v).toFixed(d), signed = v => Math.abs(v) < 0.005 ? '0' : (v < 0 ? '\u2212' : '+') + Math.abs(v).toFixed(2);
+    function reset() { x = START.x.slice(); w = START.w.slice(); b = START.b; for (let i = 0; i < 3; i++) { get('nx' + i).value = x[i]; get('nw' + i).value = w[i]; } get('nb').value = b; document.querySelectorAll('#nuIn input').forEach(LK.fill); draw(); }
+    function draw() {
+        for (let i = 0; i < 3; i++) { get('nx' + i + 'o').textContent = num(x[i], i === 2 ? 0 : 1); get('nw' + i + 'o').textContent = num(w[i], 1); }
+        get('nbo').textContent = num(b, 1);
+        const part = x.map((v, i) => v * w[i]), sum = Math.round((part[0] + part[1] + part[2] + b) * 100) / 100, out = act === 'relu' ? Math.max(0, sum) : 1 / (1 + Math.exp(-sum));
+        const W = svg.clientWidth; if (!W) return;
+        const small = W < 520, bw = small ? 98 : 136, sx = W * (small ? 0.52 : 0.5), ax = W * (small ? 0.74 : 0.72), ab = small ? 21 : 27, ox = W - (small ? 27 : 50), sy = 130, r = small ? 25 : 36, ys = [32, 130, 228];
+        let h = '';
+        const wire = (d, v) => '<path class="nu-w ' + (v > 0.004 ? 'up' : v < -0.004 ? 'down' : '') + '" stroke-width="' + (1.5 + Math.min(16, Math.abs(v) * 4)).toFixed(1) + '" d="' + d + '"/>';
+        ys.forEach((y, i) => { h += wire('M' + bw + ' ' + y + 'C' + (bw + 50) + ' ' + y + ' ' + (sx - r - 60) + ' ' + sy + ' ' + (sx - r) + ' ' + sy, part[i]); });
+        h += wire('M' + sx + ' 256V' + (sy + r), b) + wire('M' + (sx + r) + ' ' + sy + 'H' + (ax - ab), sum) + wire('M' + (ax + ab) + ' ' + sy + 'H' + (ox - 24), out);
+        ys.forEach((y, i) => {
+            h += '<rect class="nu-box" x="1" y="' + (y - 29) + '" width="' + bw + '" height="58" rx="13"/><text x="' + (small ? 9 : 14) + '" y="' + (y - 7) + '">' + (small && i === 1 ? 'Bytes out' : NAMES[i]) + '</text><text class="big" x="' + (small ? 9 : 14) + '" y="' + (y + 17) + '">' + num(x[i], i === 2 ? 0 : 1) + '</text>';
+            if (!small) { const tx = bw + (sx - r - bw) * 0.36, ty = i === 1 ? y : y + (sy - y) * 0.24; h += '<rect class="nu-tag" x="' + (tx - 29) + '" y="' + (ty - 13) + '" width="58" height="26" rx="8"/><text x="' + tx + '" y="' + (ty + 5) + '" text-anchor="middle">' + signed(part[i]) + '</text>'; }
         });
-
-        document.getElementById('n-bias-val').textContent = bias.toFixed(1);
-        document.getElementById('n-sum').textContent = sum.toFixed(2);
-
-        const pre = sum + bias;
-        document.getElementById('n-pre').textContent = pre.toFixed(2);
-
-        let out;
-        if (act === 'relu') {
-            out = Math.max(0, pre);
-        } else {
-            out = 1 / (1 + Math.exp(-pre));
-        }
-
-        const outEl = document.getElementById('n-out');
-        outEl.textContent = out.toFixed(3);
-        outEl.style.color = out > 0.5 ? 'var(--green)' : out === 0 ? 'var(--red)' : 'var(--text)';
+        h += '<rect class="nu-box" x="' + (sx - 48) + '" y="254" width="96" height="54" rx="13"/><text x="' + sx + '" y="275" text-anchor="middle">Bias</text><text class="big" x="' + sx + '" y="298" text-anchor="middle">' + num(b, 1) + '</text>';
+        h += '<circle class="nu-box" cx="' + sx + '" cy="' + sy + '" r="' + r + '"/><text class="big" x="' + sx + '" y="' + (sy + 7) + '" text-anchor="middle">' + num(sum, small ? 1 : 2) + '</text><text x="' + sx + '" y="' + (sy - r - 12) + '" text-anchor="middle">Sum</text>';
+        h += '<rect class="nu-box" x="' + (ax - ab) + '" y="' + (sy - ab) + '" width="' + 2 * ab + '" height="' + 2 * ab + '" rx="12"/><text x="' + ax + '" y="' + (sy - 39) + '" text-anchor="middle">' + (act === 'relu' ? 'ReLU' : 'Sigmoid') + '</text>';
+        const fx = v => ax + v / 5 * (ab - 7), fy = v => sy + 15 - (act === 'relu' ? Math.max(0, v) / 5 : 1 / (1 + Math.exp(-v * 1.6))) * 30;
+        let d = ''; for (let i = 0; i <= 30; i++) { const v = -5 + i / 3; d += (i ? 'L' : 'M') + fx(v).toFixed(1) + ' ' + fy(v).toFixed(1); }
+        const s = Math.max(-5, Math.min(5, sum));
+        h += '<path class="nu-fn" d="' + d + '"/><circle class="nu-dot" cx="' + fx(s) + '" cy="' + fy(s) + '" r="5"/>';
+        h += '<circle class="nu-box nu-hot" cx="' + ox + '" cy="' + sy + '" r="' + (small ? 25 : 38) + '"/><text class="big' + (small ? '' : ' out') + '" x="' + ox + '" y="' + (sy + (small ? 7 : 8)) + '" text-anchor="middle">' + (small && out >= 10 ? out.toFixed(1) : out.toFixed(2)) + '</text><text x="' + ox + '" y="' + (sy - (small ? 39 : 50)) + '" text-anchor="' + (small ? 'end' : 'middle') + '"' + (small ? ' dx="27"' : '') + '>Output</text>';
+        svg.innerHTML = h;
+        const all = [...NAMES, 'The bias'].map((n, i) => [n, i < 3 ? part[i] : b]), up = all.filter(a => a[1] > 0.004).sort((p, q) => q[1] - p[1])[0], down = all.filter(a => a[1] < -0.004).sort((p, q) => p[1] - q[1])[0];
+        const title = w.every(v => Math.abs(v) < 0.05) ? 'With all weights at 0, the inputs no longer matter' : act === 'relu' && out === 0 ? 'Silent: ReLU turns this sum into 0' : act === 'relu' ? 'ReLU lets the positive sum through' : 'Sigmoid turns the sum into a share between 0 and 1';
+        say.innerHTML = '<strong>' + out.toFixed(2) + '</strong><div><b>' + title + '</b><p>' + (up ? 'Strongest push up: ' + up[0].toLowerCase() + ' (' + signed(up[1]) + '). ' : 'Nothing pushes the sum up. ') + (down ? 'Strongest pull down: ' + down[0].toLowerCase() + ' (' + signed(down[1]) + ').' : 'Nothing pulls it down.') + '</p></div>';
     }
-
-    computeNeuron();
+    box.addEventListener('input', () => { for (let i = 0; i < 3; i++) { x[i] = Number(get('nx' + i).value); w[i] = Number(get('nw' + i).value); } b = Number(get('nb').value); draw(); });
+    get('nuAct').addEventListener('click', e => { const t = e.target.closest('button'); if (!t) return; act = t.value; get('nuAct').querySelectorAll('button').forEach(q => q.setAttribute('aria-pressed', q === t)); draw(); });
+    get('nuReset').addEventListener('click', reset);
+    reset();
+    new ResizeObserver(draw).observe(svg);
+})();
 </script>
 {% endblock %}

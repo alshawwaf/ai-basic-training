@@ -1,65 +1,91 @@
 {% extends "lesson_base.html" %}
 {% block content %}
-<div class="card">
-    <h3>Feature Importance</h3>
-    <p>After training, <code>model.feature_importances_</code> tells you how much each feature contributed to the tree's decisions.</p>
-    <p>Each value is the total <strong>information gain</strong> that feature contributed across all splits, normalised so they sum to 1.0:</p>
-    <pre><code class="language-python">importances = model.feature_importances_
-for name, imp in sorted(zip(FEATURES, importances),
-                        key=lambda x: x[1], reverse=True):
-    bar = '█' * int(imp * 40)
-    print(f"  {name:25s} {bar} {imp:.3f}")</code></pre>
-    <p>A feature near the root (where it improves the split most) accumulates more importance.</p>
+<style>
+    .fi-list { display: grid; gap: 4px; }
+    .fi-row { display: grid; grid-template-columns: 218px minmax(0, 1fr) 52px; gap: 18px; align-items: center; }
+    .lk-fig > .lk-bars { width: min(100%, 560px); }
+    #sets { flex: 1 1 100%; } #sets button { flex: 1 1 auto; }
+    .fi-row button { display: flex; align-items: center; gap: 12px; min-height: 42px; padding: 0 12px; border: 1px solid var(--border); border-radius: 12px; background: var(--panel); color: var(--text); font: 600 14.5px/1.2 var(--font-ui); text-align: left; cursor: pointer; }
+    .fi-row button:hover { border-color: var(--border-strong); }
+    .fi-row button::before { content: ''; flex: none; width: 30px; height: 18px; border-radius: 9px; background: radial-gradient(circle 6px at 21px 50%, var(--bg-card) 96%, transparent), var(--stage-accent); }
+    .fi-row button[aria-checked="false"] { color: var(--text-dim); }
+    .fi-row button[aria-checked="false"]::before { background: radial-gradient(circle 6px at 9px 50%, var(--bg-card) 96%, transparent), var(--text-dim); }
+    .fi-row > i { display: block; height: 16px; border-radius: 5px; background: color-mix(in srgb, var(--text) 8%, transparent); overflow: hidden; }
+    .fi-row > i::before { content: ''; display: block; width: var(--v); height: 100%; border-radius: 5px; background: var(--stage-accent); transition: width 0.35s var(--ease); }
+    .fi-row output { text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }
+    @media (max-width: 700px) {
+        .fi-row { grid-template-columns: minmax(0, 1fr) 52px; gap: 6px 12px; padding-bottom: 8px; }
+        .fi-row > i { grid-column: 1; grid-row: 2; } .fi-row output { grid-row: 2; } .fi-row button { grid-column: 1 / -1; }
+    }
+</style>
+
+<div class="card lk">
+    <h3>Switch a feature off and train again</h3>
+    <p>The bars show how much each feature contributes to the lab's tree. Every feature costs a sensor something to collect. <b>Your task:</b> find the smallest set that loses at most one point of test accuracy.</p>
+    <div class="lk-controls"><div class="lk-seg" role="group" aria-label="Sets of features" id="sets"></div></div>
+    <div class="lk-split">
+        <div class="fi-list" id="list"></div>
+        <div class="lk">
+            <div class="lk-stats">
+                <div class="lk-stat"><span class="lk-label">Test accuracy</span><b id="acc"></b><span id="diff"></span></div>
+                <div class="lk-stat"><span class="lk-label">Collected</span><b id="cnt"></b><span>of 6 features</span></div>
+            </div>
+            <div class="lk-result" role="status" id="say" style="--room:128px"></div>
+        </div>
+    </div>
+    <p class="lk-src">A tree of depth 4 was trained in advance for each of the 63 possible sets, with the lab's data.</p>
 </div>
 
-<div class="card">
-    <h3>Why These Features Matter for Network Security</h3>
-    <table class="info-table">
-        <thead><tr><th>Feature</th><th>High value suggests (and importance in the lab)</th></tr></thead>
-        <tbody>
-            <tr><td><code>connection_rate</code></td><td>Denial of service (DoS flood). The strongest feature in the lab: 0.373</td></tr>
-            <tr><td><code>bytes_sent</code></td><td>Data exfiltration (large outbound transfer): 0.251</td></tr>
-            <tr><td><code>unique_dest_ports</code></td><td>Port scanning (probing many services): 0.314</td></tr>
-            <tr><td><code>duration_seconds</code></td><td>Long transfers such as exfiltration; scans and floods are short: 0.062</td></tr>
-            <tr><td><code>failed_connections</code></td><td>Port scanning. The lab tree does not use it (0.000), because <code>unique_dest_ports</code> separates scans better</td></tr>
-        </tbody>
-    </table>
-</div>
-
-<div class="card">
-    <h3>Visualising Feature Importance</h3>
-    <pre><code class="language-python">import matplotlib.pyplot as plt
-
-# Sort features by importance
-sorted_idx = importances.argsort()[::-1]
-plt.figure(figsize=(10, 5))
-plt.barh(range(len(FEATURES)),
-         importances[sorted_idx],
-         align='center')
-plt.yticks(range(len(FEATURES)),
-           [FEATURES[i] for i in sorted_idx])
-plt.xlabel('Feature Importance (MDI)')
-plt.title('Which features drive predictions?')
-plt.gca().invert_yaxis()
-plt.tight_layout()
-plt.show()</code></pre>
-</div>
-
-<div class="card">
-    <h3>What Importance Does NOT Tell You</h3>
-    <ul>
-        <li>Whether the relationship is positive or negative</li>
-        <li>Whether the effect is linear or non-linear</li>
-        <li>Whether the feature would be important in a different model type</li>
-        <li>Correlated features split importance between them &mdash; each looks less important individually</li>
-    </ul>
+<div class="card lk">
+    <h3>Zero does not mean useless</h3>
+    <div class="lk-split">
+        <figure class="lk-fig">
+            <div class="lk-bars" id="fails"></div>
+            <figcaption><b>Average number of failed connections.</b> Scans and floods stand out, yet the importance is 0.000.</figcaption>
+        </figure>
+        <p>The tree asked about rate and ports first. After that, failed connections added nothing new. Importance describes one trained tree, not the value of a log field.</p>
+    </div>
 </div>
 {% endblock %}
 
 {% block security %}
-<div class="security-callout">
-    <strong>Cybersecurity tie-in:</strong> Feature importance guides <strong>feature selection</strong>.
-    In the lab <code>bytes_received</code> has an importance of 0.000, so you might drop it to simplify the model
-    and reduce the data you need to collect. In production, less data collection = lower storage and processing cost.
-</div>
+<div class="lk-note lk-sec"><i></i><b>Security angle</b><p>Fewer features mean fewer log fields to collect, store and protect. But a detector that rests on one field is easy to dodge: keep a second signal.</p></div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+    const $ = id => document.getElementById(id);
+    const NAME = ['connection_rate', 'bytes_sent', 'bytes_received', 'unique_dest_ports', 'duration_seconds', 'failed_connections'];
+    const ORDER = [0, 3, 1, 4, 2, 5];        // the ranking of the full tree
+    // Per set of features (bit i = feature i): test rows right out of 400, then the six importances in thousandths.
+    const R = [0,[251,1000,0,0,0,0,0],[253,0,1000,0,0,0,0],[316,578,422,0,0,0,0],[165,0,0,1000,0,0,0],[272,820,0,180,0,0,0],[269,0,800,200,0,0,0],[312,558,355,87,0,0,0],[191,0,0,0,1000,0,0],[287,593,0,0,407,0,0],[330,0,623,0,377,0,0],[341,426,255,0,320,0,0],[236,0,0,401,599,0,0],[302,510,0,127,363,0,0],[333,0,445,232,323,0,0],[335,383,250,50,317,0,0],[260,0,0,0,0,1000,0],[305,591,0,0,0,409,0],[305,0,618,0,0,382,0],[339,406,388,0,0,205,0],[258,0,0,284,0,716,0],[307,532,0,156,0,312,0],[299,0,563,133,0,304,0],[339,406,387,6,0,201,0],[307,0,0,0,436,564,0],[322,462,0,0,355,183,0],[342,0,412,0,303,285,0],[343,373,251,0,314,62,0],[295,0,0,133,387,480,0],[311,408,0,81,344,168,0],[345,0,404,12,303,281,0],[343,373,251,0,316,61,0],[174,0,0,0,0,0,1000],[275,664,0,0,0,0,336],[267,0,794,0,0,0,206],[333,453,331,0,0,0,216],[206,0,0,429,0,0,571],[293,561,0,139,0,0,300],[279,0,687,134,0,0,179],[329,399,329,57,0,0,215],[249,0,0,0,683,0,317],[286,520,0,0,412,0,68],[329,0,601,0,347,0,53],[342,376,252,0,317,0,56],[276,0,0,276,502,0,222],[302,490,0,126,361,0,23],[336,0,434,217,320,0,29],[336,375,252,48,316,0,9],[273,0,0,0,0,808,192],[309,506,0,0,0,218,277],[307,0,515,0,0,315,170],[334,391,317,0,0,79,213],[273,0,0,198,0,642,160],[305,434,0,97,0,203,266],[311,0,501,53,0,285,161],[334,391,316,6,0,75,213],[312,0,0,0,417,522,61],[328,417,0,0,353,180,50],[341,0,408,0,303,285,4],[343,373,251,0,314,62,0],[298,0,0,130,362,467,41],[311,408,0,79,344,170,0],[344,0,406,12,301,281,0],[343,373,251,0,314,62,0]];
+    const SETS = [['All six', 63], ['Top three', 11], ['Without connection_rate', 62], ['Ports and rate off', 54]];
+    let on = 63;
+    const count = m => m.toString(2).replace(/0/g, '').length;
+    ORDER.forEach(i => {
+        const row = document.createElement('div'); row.className = 'fi-row';
+        row.innerHTML = `<button type="button" role="switch" aria-checked="true">${NAME[i]}</button><i></i><output></output>`;
+        row.firstChild.onclick = () => { if (on ^ (1 << i)) { on ^= 1 << i; update(); } else { say('is-warn', 'One feature must stay', 'A tree without a feature has no question to ask.'); } };
+        row.dataset.i = i; $('list').append(row);
+    });
+    SETS.forEach(([name, m]) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = name; b.onclick = () => { on = m; update(); }; $('sets').append(b); });
+    function say(tone, head, text) { $('say').className = 'lk-result ' + tone; $('say').innerHTML = `<div><b>${head}</b><p>${text}</p></div>`; }
+    function update() {
+        const r = R[on], n = count(on), d = (r[0] - R[63][0]) / 4;
+        document.querySelectorAll('.fi-row').forEach(row => { const i = +row.dataset.i, is = !!(on >> i & 1);
+            row.children[0].setAttribute('aria-checked', is); row.children[1].style.setProperty('--v', (is ? r[i + 1] / 10 : 0) + '%'); row.children[2].textContent = is ? (r[i + 1] / 1000).toFixed(3) : 'off'; });
+        [...$('sets').children].forEach((b, k) => b.setAttribute('aria-pressed', SETS[k][1] === on));
+        $('acc').innerHTML = (r[0] / 4).toFixed(1) + '<small>%</small>'; $('cnt').textContent = n;
+        $('diff').textContent = n === 6 ? 'the starting point' : d === 0 ? 'the same as with all six' : Math.abs(d).toFixed(1) + (d < 0 ? ' points less' : ' points more') + ' than with all six';
+        if (n === 6) say('', 'Two features have an importance of zero', 'Switch them off first. What happens to the accuracy?');
+        else if (on === 62) say('is-info', 'The strongest feature is gone, and nothing breaks', 'bytes_sent and duration_seconds take over. They carry much of the same signal.');
+        else if (d < -1) say('is-bad', 'Too much is missing', 'The tree loses ' + Math.abs(d).toFixed(1) + ' points. Switch one feature back on.');
+        else if (n === 3) say('is-good', 'Three features are enough', on === 11 ? 'These are the three with the highest importance. One other set of three does slightly better.' : on === 26 ? 'This set gets one test connection more right than the top three of the ranking. The ranking is a hint, not a rule.' : 'You halve what the sensor collects and stay within one point.');
+        else say('is-warn', 'Goal met, but it can be smaller', 'You stay within one point. Try to switch off one more.');
+    }
+    $('fails').innerHTML = [['benign', 1.1], ['port_scan', 4.0], ['exfil', 0.9], ['DoS', 3.1]].map(([k, v]) => `<div class="lk-bar"><span>${k}</span><i style="--v:${v / 4.5 * 100}%"></i><output>${v.toFixed(1)}</output></div>`).join('');
+    update();
+})();
+</script>
 {% endblock %}

@@ -1,0 +1,176 @@
+{% extends "lesson_base.html" %}
+{% block content %}
+<style>
+.at-stage { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 20px; align-items: stretch; }
+.at-msg { display: flex; flex-direction: column; border: 1px solid var(--border-strong); border-radius: 18px; background: var(--bg-card); overflow: hidden; }
+.at-head { display: grid; grid-template-columns: 42px minmax(0, 1fr); gap: 2px 14px; align-items: center; padding: 16px 18px 14px; border-bottom: 1px solid var(--border); background: var(--panel); font-size: 14px; line-height: 1.4; color: var(--text-dim); }
+.at-head svg { grid-row: 1 / span 2; width: 42px; height: 42px; color: var(--stage-accent); }
+.at-head b { font-family: var(--font-display); font-size: 16.5px; color: var(--text); }
+.at-body { flex: 1; padding: 18px; font-size: 16px; line-height: 1.6; color: var(--text); }
+.at-body p { margin: 0 0 12px; }
+.at-call { display: flex; align-items: center; gap: 14px; padding: 13px 18px; border-top: 1px solid var(--border); font-size: 14px; color: var(--text-dim); }
+.at-wave { display: flex; align-items: center; gap: 3px; height: 26px; flex: none; }
+.at-wave i { width: 3px; height: calc(var(--v) * 1%); border-radius: 2px; background: var(--stage-accent); }
+.at-signs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; align-content: stretch; }
+.at-sign { display: grid; grid-template-columns: 24px minmax(0, 1fr); gap: 2px 12px; align-content: center; min-height: 72px; padding: 11px 14px; border: 1px solid var(--border-strong); border-radius: 13px; background: var(--bg-card); color: var(--text); font: 600 15px/1.35 var(--font-ui); text-align: left; cursor: pointer; transition: border-color 0.25s, background 0.25s; }
+.at-sign:hover { border-color: var(--stage-accent); }
+.at-box { grid-row: 1 / span 2; align-self: center; width: 22px; height: 22px; border: 1.5px solid var(--text-faint); border-radius: 7px; }
+.at-sign[aria-pressed="true"] { border-color: var(--stage-accent); background: color-mix(in srgb, var(--stage-accent) 10%, transparent); }
+.at-sign[aria-pressed="true"] .at-box { border-color: var(--stage-accent); background: var(--stage-accent); -webkit-mask: var(--g-good) center / 22px no-repeat, linear-gradient(currentColor 0 0); -webkit-mask-composite: xor; mask: var(--g-good) center / 22px no-repeat, linear-gradient(currentColor 0 0); mask-composite: exclude; }
+.at-sign small:empty { display: none; }
+.at-sign small { grid-column: 2; font-size: 13px; font-weight: 500; color: var(--text-dim); }
+.at-sign.is-gone { border-style: dashed; }
+.at-sign.is-gone .at-name { text-decoration: line-through; text-decoration-color: var(--bad); text-decoration-thickness: 2px; color: var(--text-dim); }
+.at-sign.is-gone small { color: var(--bad); }
+.at-sign.is-held { border-color: color-mix(in srgb, var(--good) 65%, transparent); }
+.at-sign.is-held small { color: var(--good); }
+.fn-rows { display: grid; gap: 10px; }
+.fn-row { display: grid; grid-template-columns: minmax(0, 268px) minmax(0, 1fr) 92px; gap: 18px; align-items: center; }
+.fn-ctl { display: grid; grid-template-columns: 24px minmax(0, 1fr); gap: 0 12px; align-items: center; padding: 9px 13px; border: 1px solid var(--border-strong); border-radius: 12px; background: var(--bg-card); color: var(--text); font: 600 14.5px/1.35 var(--font-ui); text-align: left; cursor: pointer; }
+.fn-ctl:hover { border-color: var(--stage-accent); }
+.fn-ctl small { grid-column: 2; font-size: 13px; font-weight: 500; color: var(--text-dim); }
+.fn-ctl[aria-pressed="true"] { border-color: var(--stage-accent); background: color-mix(in srgb, var(--stage-accent) 10%, transparent); }
+.fn-ctl[aria-pressed="true"] .at-box { border-color: var(--stage-accent); background: var(--stage-accent); -webkit-mask: var(--g-good) center / 22px no-repeat, linear-gradient(currentColor 0 0); -webkit-mask-composite: xor; mask: var(--g-good) center / 22px no-repeat, linear-gradient(currentColor 0 0); mask-composite: exclude; }
+.fn-first { padding: 9px 0; font-weight: 600; font-size: 15px; color: var(--text); }
+.fn-lane { height: 40px; display: grid; place-items: center; border-radius: 10px; background: color-mix(in srgb, var(--text) 5%, transparent); }
+.fn-lane i { display: block; width: max(3px, var(--v)); height: 100%; border-radius: 10px; background: color-mix(in srgb, var(--c1) 78%, transparent); transition: width 0.35s var(--ease); }
+.fn-row:last-child .fn-lane i { background: var(--bad); }
+.fn-row output { text-align: right; font: 700 20px/1 var(--font-display); font-variant-numeric: tabular-nums; color: var(--text); }
+@media (max-width: 900px) { .at-stage { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 700px) {
+    .at-signs { grid-template-columns: minmax(0, 1fr); }
+    .fn-row { grid-template-columns: minmax(0, 1fr) 80px; gap: 6px 12px; }
+    .fn-row > :first-child { grid-column: 1 / -1; }
+    .fn-lane { height: 26px; }
+}
+</style>
+
+<div class="card lk">
+    <h3>Which signals would you trust?</h3>
+    <p>The finance director of an invented company writes, then calls. Tick every signal that would convince you. Then give the attacker a model.</p>
+    <div class="at-stage">
+        <div class="at-msg">
+            <div class="at-head">
+                <svg viewBox="0 0 42 42" fill="none" aria-hidden="true"><rect x="1" y="1" width="40" height="40" rx="12" fill="currentColor" opacity="0.14"/><circle cx="21" cy="16" r="6.5" stroke="currentColor" stroke-width="2.2"/><path d="M8.5 35c1.6-7 6.400-10 12.500-10s10.900 3 12.500 10" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
+                <b>Finance director</b><span>Halden Pumps, 16:42</span>
+            </div>
+            <div class="at-body">
+                <p>Hi Sam, thanks again for the pump station figures on Monday.</p>
+                <p>One supplier payment has to leave today. The bank details have changed. I will call you in two minutes.</p>
+            </div>
+            <div class="at-call"><span class="at-wave" id="atWave" aria-hidden="true"></span><span>Incoming call, her name on the screen</span></div>
+        </div>
+        <div class="at-signs" id="atSigns" role="group" aria-label="Signals to trust"></div>
+    </div>
+    <div class="lk-controls">
+        <button class="btn btn-primary" type="button" id="atGo">Give the attacker a model</button>
+        <button class="btn" type="button" id="atReset">Start again</button>
+    </div>
+    <div class="lk-result" id="atOut" role="status" data-empty="Tick the signals first."></div>
+</div>
+
+<div class="card lk">
+    <h3>What did not change: the way in and out</h3>
+    <p>AI makes attempts cheap. Each attempt still has to pass four gates. Raise the number, then switch on the controls you sell.</p>
+    <div class="lk-controls">
+        <label class="lk-ctl"><span>Attempts in a month</span><output id="fnVal"></output>
+            <input type="range" id="fnTry" min="2" max="5" step="0.1" value="3"></label>
+    </div>
+    <div class="fn-rows" id="fnRows"></div>
+    <div class="lk-result" id="fnOut" role="status"></div>
+    <p class="lk-src">A simplified model: attempts times four pass rates. The rates are invented, and the bars use a logarithmic scale.</p>
+</div>
+{% endblock %}
+
+{% block security %}
+<div class="lk-note lk-sec"><i></i><b>Security angle</b><p>Speed is the real change. A control that waits for a person to notice loses first; a control that stands in the path does not care who wrote the attack.</p></div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+    const el = id => document.getElementById(id);
+    const make = (tag, text, cls) => { const e = document.createElement(tag); if (text != null) e.textContent = text; if (cls) e.className = cls; return e; };
+    function result(box, tone, figure, title, text) {
+        box.className = 'lk-result is-' + tone; box.textContent = '';
+        const d = make('div'); d.append(make('b', title), make('p', text));
+        box.append(make('strong', figure), d);
+    }
+    const count = n => n >= 10 ? Math.round(n).toLocaleString('en-GB') : n >= 1 ? n.toFixed(1) : n >= 0.01 ? n.toFixed(2) : 'under 0.01';
+
+    /* ── signals: name, does it hold?, why ── */
+    [34, 62, 88, 46, 100, 70, 30, 84, 56, 96, 42, 66, 28].forEach(v => { const i = make('i'); i.style.setProperty('--v', v); el('atWave').append(i); });
+    const SIGNS = [
+        ['No spelling mistakes', false, 'Perfect in any language'],
+        ['The bank details match our file', true, 'Holds: your record, not theirs'],
+        ['It sounds like her writing', false, 'Learned from a few old mails'],
+        ['She knows about Monday', false, 'Collected from public posts'],
+        ['She answers when I call her back', true, 'Holds: you choose the number'],
+        ['The voice is hers', false, 'Cloned from a short recording'],
+        ['Her name is on the screen', false, 'Faked, long before AI'],
+        ['The mail is signed with her key', true, 'Holds, unless the key is stolen'],
+    ];
+    let shown = false;
+    const signs = SIGNS.map(s => {
+        const b = make('button', null, 'at-sign'); b.type = 'button'; b.setAttribute('aria-pressed', 'false');
+        b.append(make('span', null, 'at-box'), make('span', s[0], 'at-name'), make('small', ''));
+        b.onclick = () => { b.setAttribute('aria-pressed', String(b.getAttribute('aria-pressed') !== 'true')); if (shown) verdict(); };
+        el('atSigns').append(b); return b;
+    });
+    function verdict() {
+        const picked = SIGNS.filter((s, i) => signs[i].getAttribute('aria-pressed') === 'true');
+        const held = picked.filter(s => s[1]).length, out = el('atOut'), figure = held + ' of ' + picked.length;
+        if (!picked.length) result(out, 'warn', '0', 'You trusted nothing', 'Safe, but the real director cannot get paid either. Tick what you would accept.');
+        else if (held === picked.length) result(out, 'good', figure, 'All your signals still hold', 'Each one rests on something the attacker does not control: your file, your phone call or a key.');
+        else if (held) result(out, 'warn', figure, 'Some of your signals still hold', 'The crossed-out ones describe how the message looks. The others are checks that you make.');
+        else result(out, 'bad', figure, 'None of your signals holds', 'They all describe how the message looks and sounds. That is the part a model produces for nothing.');
+    }
+    el('atGo').onclick = () => {
+        shown = true;
+        signs.forEach((b, i) => { b.classList.add(SIGNS[i][1] ? 'is-held' : 'is-gone'); b.lastChild.textContent = SIGNS[i][2]; });
+        verdict();
+    };
+    el('atReset').onclick = () => {
+        shown = false;
+        signs.forEach(b => { b.classList.remove('is-held', 'is-gone'); b.setAttribute('aria-pressed', 'false'); b.lastChild.textContent = ''; });
+        const out = el('atOut'); out.className = 'lk-result'; out.textContent = '';
+    };
+
+    /* ── four gates: name, control, pass rate without it, pass rate with it ── */
+    const GATES = [
+        ['Get in', 'Sign-in that cannot be phished', 0.10, 0.01],
+        ['Run a flaw or a tool', 'Patches and IPS', 0.50, 0.10],
+        ['Reach other systems', 'Segmentation', 0.50, 0.10],
+        ['Get the data out', 'Checks on outgoing traffic', 0.60, 0.15],
+    ];
+    const on = GATES.map(() => false);
+    function row(first, value, max) {
+        const r = make('div', null, 'fn-row'), lane = make('div', null, 'fn-lane'), bar = make('i'), o = make('output', count(value));
+        /* logarithmic: 0.1 is empty, the largest possible number of attempts is full */
+        bar.style.setProperty('--v', Math.max(0, (Math.log10(value) + 1) / (Math.log10(max) + 1) * 100) + '%');
+        lane.append(bar); r.append(first, lane, o); return r;
+    }
+    function funnel() {
+        const tries = Math.pow(10, +el('fnTry').value), box = el('fnRows'), at = [...box.querySelectorAll('.fn-ctl')].indexOf(document.activeElement);
+        el('fnVal').textContent = count(tries); box.textContent = '';
+        box.append(row(make('div', 'Attempts', 'fn-first'), tries, 1e5));
+        let left = tries;
+        GATES.forEach((g, i) => {
+            left *= on[i] ? g[3] : g[2];
+            const b = make('button', null, 'fn-ctl'); b.type = 'button'; b.setAttribute('aria-pressed', String(on[i]));
+            b.append(make('span', null, 'at-box'), make('span', g[0]), make('small', g[1]));
+            b.onclick = () => { on[i] = !on[i]; funnel(); };
+            box.append(row(b, left, 1e5));
+        });
+        if (at >= 0) box.querySelectorAll('.fn-ctl')[at].focus();
+        const n = on.filter(Boolean).length;
+        result(el('fnOut'), left >= 1 ? 'bad' : 'good', count(left), left >= 1 ? 'attacks reach the end each month' : 'attacks expected each month',
+            n === 0 ? 'Ten times the attempts give ten times the damage. Now switch on one control.'
+            : n < 4 ? 'Each control cuts everything that comes after it, whoever wrote the attack.'
+            : 'Four ordinary controls cut the rate by a factor of 1,000. That is the whole length of the slider.');
+    }
+    el('fnTry').addEventListener('input', funnel);
+    funnel();
+})();
+</script>
+{% endblock %}

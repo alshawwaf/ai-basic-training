@@ -1,65 +1,120 @@
 {% extends "lesson_base.html" %}
 {% block content %}
-<div class="card">
-    <h3>The Four Outcomes</h3>
-    <p>Every prediction for a binary classifier falls into one of four cells:</p>
-    <table class="info-table">
-        <thead><tr><th></th><th>Predicted: Benign</th><th>Predicted: Attack</th></tr></thead>
-        <tbody>
-            <tr><td><strong>Actual: Benign</strong></td><td style="color:var(--green);">TN &mdash; correct pass</td><td style="color:var(--red);">FP &mdash; false alarm</td></tr>
-            <tr><td><strong>Actual: Attack</strong></td><td style="color:var(--red);">FN &mdash; missed threat</td><td style="color:var(--green);">TP &mdash; caught it</td></tr>
-        </tbody>
-    </table>
-    <table class="info-table" style="margin-top:12px;">
-        <thead><tr><th>Outcome</th><th>Security cost</th></tr></thead>
-        <tbody>
-            <tr><td><strong>TP</strong> &mdash; True Positive</td><td>Low &mdash; this is what we want</td></tr>
-            <tr><td><strong>TN</strong> &mdash; True Negative</td><td>Low &mdash; no action needed</td></tr>
-            <tr><td><strong>FP</strong> &mdash; False Positive</td><td>Medium &mdash; analyst time wasted</td></tr>
-            <tr><td><strong>FN</strong> &mdash; False Negative</td><td>High &mdash; system compromised</td></tr>
-        </tbody>
-    </table>
-    <p>In security, <strong>FN cost >> FP cost</strong>. A missed attack is almost always more damaging than a false alarm.</p>
+{% include "s1_05/_lab.html" %}
+<style>
+    .cm-case { min-height: 132px; }
+    .cm-case p { font-size: 17px; line-height: 1.5; }
+    .cm-lab .ev-cell { border-color: var(--border); background: transparent; }
+    .cm-lab .ev-cell b, .cm-lab .ev-cell span { color: var(--text-faint); }
+    .cm-lab .ev-cell.below b, .cm-lab .ev-cell.top b { color: var(--text); }
+    .cm-lab .ev-cell.below span, .cm-lab .ev-cell.top span { color: var(--text-dim); }
+    .cm-lab .ev-cell.below { border-style: dashed; border-color: var(--stage-accent); background: color-mix(in srgb, var(--tone) 7%, transparent); }
+    .cm-lab .ev-cell.top { border-style: solid; border-width: 2.5px; background: color-mix(in srgb, var(--stage-accent) 20%, transparent); }
+    .lk-result p.cm-sum { font-family: var(--font-display); font-size: 20px; font-weight: 650; line-height: 1.35; color: var(--text); }
+</style>
+<div class="card lk">
+    <h3>Sort six cases into four boxes</h3>
+    <p>Read the case, then click the box where it belongs. Ask two things: did the model raise an alert, and was it really an attack?</p>
+    <div class="ev-bench"><div class="ev-side">
+        <div class="lk-side cm-case"><span class="lk-label" id="caseNo">Case 1 of 6</span><p id="caseText"></p></div>
+        <div class="lk-result" id="say" role="status" data-empty="Click a box. The answer appears here."></div>
+    </div>
+    <figure class="lk-fig">
+        <div class="ev-cm" id="game">
+            <span></span><span class="lk-label">Model: benign</span><span class="lk-label">Model: attack</span>
+            <span class="lk-label row">Really benign</span>
+            <button class="ev-cell" type="button" data-k="TN"><b>0</b><span>True negative: rightly ignored</span></button>
+            <button class="ev-cell is-bad" type="button" data-k="FP"><b>0</b><span>False positive: false alarm</span></button>
+            <span class="lk-label row">Really attack</span>
+            <button class="ev-cell is-bad" type="button" data-k="FN"><b>0</b><span>False negative: missed attack</span></button>
+            <button class="ev-cell" type="button" data-k="TP"><b>0</b><span>True positive: attack caught</span></button>
+        </div>
+        <figcaption><b>"Positive" means alert, "true" means right.</b> The model speaks in the columns, the truth stands in the rows.</figcaption>
+    </figure></div>
 </div>
 
-<div class="card">
-    <h3>Computing the Confusion Matrix</h3>
-    <pre><code class="language-python">from sklearn.metrics import confusion_matrix, ConfusionMatrixDisplay
-import matplotlib.pyplot as plt
-
-cm = confusion_matrix(y_test, y_pred)
-print(cm)
-# [[TN, FP],
-#  [FN, TP]]
-
-# Visualise as a heatmap
-disp = ConfusionMatrixDisplay(cm, display_labels=['Benign', 'Attack'])
-disp.plot(cmap='Blues')
-plt.title('Confusion Matrix')
-plt.show()</code></pre>
+<div class="card lk">
+    <h3>Each score reads other boxes</h3>
+    <p>These are the 2,000 test events of the lab. Choose a score to see what it counts and what it leaves out.</p>
+    <div class="lk-controls"><div class="lk-seg" id="score" role="group" aria-label="Score">
+        <button type="button" data-v="acc" aria-pressed="false">Accuracy</button><button type="button" data-v="pre" aria-pressed="true">Precision</button><button type="button" data-v="rec" aria-pressed="false">Recall</button><button type="button" data-v="fpr" aria-pressed="false">False positive rate</button></div></div>
+    <div class="ev-bench"><div class="ev-side"><div class="lk-result" id="formula" role="status"></div></div>
+    <figure class="lk-fig cm-lab">
+        <div class="ev-cm" id="lab">
+            <span></span><span class="lk-label">Model: benign</span><span class="lk-label">Model: attack</span>
+            <span class="lk-label row">Really benign</span>
+            <div class="ev-cell" data-k="TN"><b>1,894</b><span>TN</span></div><div class="ev-cell is-bad" data-k="FP"><b>6</b><span>FP</span></div>
+            <span class="lk-label row">Really attack</span>
+            <div class="ev-cell is-bad" data-k="FN"><b>23</b><span>FN</span></div><div class="ev-cell" data-k="TP"><b>77</b><span>TP</span></div>
+        </div>
+        <figcaption><b>Filled boxes are counted, framed boxes are the group they are compared with.</b> Grey boxes play no part.</figcaption>
+    </figure></div>
 </div>
 
-<div class="card">
-    <h3>Deriving All Metrics from the Matrix</h3>
-    <pre><code class="language-python">TN, FP, FN, TP = cm.ravel()
-
-accuracy  = (TP + TN) / (TP + TN + FP + FN)
-precision = TP / (TP + FP)    # of those flagged, how many real?
-recall    = TP / (TP + FN)    # of all attacks, how many caught?
-f1        = 2 * precision * recall / (precision + recall)
-
-print(f"Accuracy:  {accuracy:.3f}")
-print(f"Precision: {precision:.3f}")
-print(f"Recall:    {recall:.3f}")
-print(f"F1:        {f1:.3f}")</code></pre>
-    <p>Every evaluation metric is just a different combination of these four numbers. In the lab TN = 1,894, FP = 6, FN = 23 and TP = 77, which gives accuracy 0.986, precision 0.928, recall 0.770 and F1 0.842.</p>
-</div>
+<dialog class="lk-dialog" id="done" aria-labelledby="doneT">
+    <h2 id="doneT"></h2><p>Four of the six cases were mistakes of the model. They look equal in an accuracy score, but they cost very different things.</p>
+    <div class="lk-body"><div class="lk-stats">
+        <div class="lk-stat is-warn"><span class="lk-label">2 false alarms</span><b>10<small>min</small></b><span>of an analyst, at 5 minutes each</span></div>
+        <div class="lk-stat is-bad"><span class="lk-label">2 missed attacks</span><b>1<small>week</small></b><span>passed before anyone saw the ransomware</span></div>
+    </div></div>
+    <footer><button class="btn" type="button" data-close>Close</button><button class="btn btn-primary" type="button" id="again" autofocus>Sort them again</button></footer>
+</dialog>
 {% endblock %}
 
 {% block security %}
-<div class="security-callout">
-    <strong>Cybersecurity tie-in:</strong> The confusion matrix is the universal language of security ML evaluation.
-    When comparing two IDS vendors, don't compare accuracy &mdash; compare confusion matrices at the same threshold
-    and ask which one produces fewer FN (missed attacks) at an acceptable FP rate.
-</div>
+<div class="lk-note lk-sec"><i></i><b>Security angle</b><p>Ask a vendor for all four counts from one test. The missed attacks are the box that never opens a ticket, so nobody sees it in the console.</p></div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+    const $ = id => document.getElementById(id);
+    const CASES = [
+        ['The model raises an alert. It is the backup job that runs every night.', 'FP', 'An alert, but no attack. An analyst spends five minutes on a backup.'],
+        ['The model stays silent. A week later the same host is encrypted by ransomware.', 'FN', 'Silence, although it was an attack. Nobody looks until the damage is done.'],
+        ['The model raises an alert. The host really was scanning the network.', 'TP', 'An alert, and it was right. This is what you pay for.'],
+        ['The model stays silent. It was a normal video call.', 'TN', 'Silence, and rightly so. Most events of a day end here.'],
+        ['The model raises an alert about a login from Spain. The user is there on holiday.', 'FP', 'Unusual, but harmless. The model was wrong to call it an attack.'],
+        ['The model stays silent. Passwords left the company hidden in DNS queries.', 'FN', 'An attack that looked like normal DNS. It appears in no report.']
+    ];
+    const NAME = { TP: 'true positive', TN: 'true negative', FP: 'false positive', FN: 'false negative' };
+    let at = 0, first = 0, tried = false;
+    const cell = k => $('game').querySelector(`[data-k="${k}"] b`);
+    function show() { $('caseNo').textContent = `Case ${at + 1} of 6`; $('caseText').textContent = CASES[at][0]; tried = false; }
+    function reset() { at = 0; first = 0; Object.keys(NAME).forEach(k => cell(k).textContent = 0); $('say').className = 'lk-result'; $('say').textContent = ''; show(); }
+    $('game').addEventListener('click', e => {
+        const b = e.target.closest('button'); if (!b) return;
+        if (at >= 6) return LK.open('done');
+        const k = b.dataset.k, [, want, why] = CASES[at], say = $('say'), ok = k === want;
+        say.className = 'lk-result ' + (ok ? 'is-good' : 'is-bad');
+        if (!ok) {
+            tried = true;
+            const alertWrong = 'TP FP'.includes(k) !== 'TP FP'.includes(want);
+            say.innerHTML = `<div><b>Not a ${NAME[k]}</b><p>${alertWrong ? 'Look at the column again: did the model raise an alert?' : 'The column is right. Look at the row: was it really an attack?'}</p></div>`;
+            return;
+        }
+        if (!tried) first++;
+        cell(k).textContent = +cell(k).textContent + 1;
+        say.innerHTML = `<div><b>Right: a ${NAME[k]}</b><p>${why}</p></div>`;
+        if (++at < 6) return show();
+        $('caseNo').textContent = 'All six sorted'; $('caseText').textContent = 'One catch, one quiet event, two false alarms and two missed attacks. Click any box to see your result again.';
+        $('done').className = 'lk-dialog ' + (first === 6 ? 'is-good' : ''); $('doneT').textContent = `${first} of 6 right at the first try`;
+        LK.open('done');
+    });
+    $('again').addEventListener('click', () => { $('done').close(); reset(); });
+
+    const S = {
+        acc: ['TP TN', 'TP TN FP FN', '0.986', 'Of all answers, how many are right?', '(77 + 1,894) / 2,000', 'The 1,894 easy ones drown everything else.'],
+        pre: ['TP', 'TP FP', '0.928', 'Of all alerts, how many are real?', '77 / (77 + 6)', 'It never looks at the 23 missed attacks.'],
+        rec: ['TP', 'TP FN', '0.770', 'Of all attacks, how many are caught?', '77 / (77 + 23)', 'It never looks at the false alarms.'],
+        fpr: ['FP', 'FP TN', '0.003', 'Of all benign events, how many raise an alert?', '6 / (6 + 1,894)', 'Counted per event it is 0.3%. Counted per alert, 7% are false.']
+    };
+    function pick(v) {
+        const [top, below, val, q, sum, note] = S[v];
+        $('lab').querySelectorAll('.ev-cell').forEach(c => { const k = c.dataset.k; c.classList.toggle('top', top.split(' ').includes(k)); c.classList.toggle('below', below.split(' ').includes(k)); });
+        $('formula').innerHTML = `<strong>${val}</strong><div><b>${q}</b><p class="cm-sum">${sum}</p><p>${note}</p></div>`;
+    }
+    EV.seg($('score'), pick); show(); pick('pre');
+})();
+</script>
 {% endblock %}

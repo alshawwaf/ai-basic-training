@@ -1,96 +1,114 @@
 {% extends "lesson_base.html" %}
+{% from "s4_01/_parts.html" import parts_style, parts_script %}
 {% block content %}
-<div class="card step1-compact">
-    <h3>A Large Language Model is a next-token predictor</h3>
-    <p><strong>LLM</strong> = <strong>Large Language Model</strong> — the engine behind ChatGPT, Claude, and Gemini. Despite the name, its job is surprisingly narrow:</p>
-    <blockquote class="llm-quote"><em>Given the words so far, predict what word comes next</em> — one token at a time.</blockquote>
-    <p>Everything else — reasoning, coding, summarisation — <strong>emerges</strong> from training this one task on trillions of tokens of text.</p>
-
-    <div class="prompt-input-wrap">
-        <label class="prompt-input-label" for="prompt-input">&#9998; Type or edit a sentence below — predictions update live</label>
-        <input type="text" id="prompt-input" class="prompt-input-field" placeholder="Try: The attacker used a SQL injection to" value="The attacker used a SQL injection to"
-               oninput="predict()">
-    </div>
-
-    <div class="token-flow" id="token-flow"></div>
-
-    <div class="pred-block">
-        <div class="pred-label">
-            Predicted next tokens
-            <button class="pred-info-btn" onclick="document.getElementById('pred-info').classList.toggle('hidden')" title="How does this work?">&#9432;</button>
+{{ parts_style() }}
+<style>#odds { min-height: 176px; }</style>
+<div class="card lk">
+    <h3>Write a sentence, one prediction at a time</h3>
+    <p>This small model has read 30 short sentences about security. Give it a start and press <b>Predict and add</b>. Each word it adds becomes input for the next prediction.</p>
+    <div class="lk-controls">
+        <label class="hw-field">Start of the text<input type="text" id="start" value="the attacker" maxlength="80" spellcheck="false" autocomplete="off"></label>
+        <div class="lk-seg" role="group" aria-label="Examples" id="starts">
+            <button type="button" data-v="the attacker" aria-pressed="true">the attacker</button>
+            <button type="button" data-v="the firewall" aria-pressed="false">the firewall</button>
+            <button type="button" data-v="the password" aria-pressed="false">the password</button>
+            <button type="button" data-v="the chef" aria-pressed="false">the chef</button>
         </div>
-        <div id="pred-info" class="pred-info-panel hidden">
-            This is a <strong>toy demo</strong>, not a real LLM. Predictions come from a small hardcoded dictionary of ~12 keyword patterns (e.g. "injection to" → exfiltrate, bypass…) with illustrative confidence scores. A real LLM has billions of parameters trained on trillions of tokens — it doesn't use keyword matching. The point here is to show the <em>concept</em>: given words so far, predict what comes next.
+        <div class="lk-seg" role="group" aria-label="How the next word is chosen" id="mode">
+            <button type="button" data-v="top" aria-pressed="true">Take the most likely</button>
+            <button type="button" data-v="dice" aria-pressed="false">Roll weighted dice</button>
         </div>
-        <div id="predictions"></div>
+        <button class="btn btn-primary" type="button" id="go">Predict and add</button>
+        <button class="btn" type="button" id="again">Start again</button>
     </div>
-
-    <div class="info-box blue compact-info">
-        <strong>The loop:</strong> predict → append → predict → append. Each token is chosen based on <strong>all previous tokens</strong>.
+    <div class="hw-toks" id="text" aria-live="polite"></div>
+    <div class="lk-split">
+        <div class="hw-part"><span class="lk-label">Most likely next words</span><div class="lk-bars" id="odds"></div></div>
+        <div class="lk-result" role="status" id="say" style="--room:172px"></div>
     </div>
 </div>
+
+<div class="lk-note"><b>What a real LLM does differently</b><p>This toy counts which word followed the last two words. A real LLM weighs every token of the text with billions of learned numbers. The loop around it is the same: predict, add, repeat.</p></div>
 {% endblock %}
 
 {% block security %}
-<div class="security-callout">
-    <strong>Cybersecurity tie-in:</strong> When a security analyst asks an LLM to "analyze this log entry",
-    the model predicts the most likely next tokens given the context. It doesn't "understand" the log —
-    it generates the most probable continuation based on patterns learned from training data.
-</div>
+<div class="lk-note lk-sec"><i></i><b>Security angle</b><p>Ask an LLM about a log entry and it writes the most likely continuation. That text is often right, but nothing in the loop checks it. Verify each CVE number, hash and package name at its source.</p></div>
 {% endblock %}
 
 {% block scripts %}
+{{ parts_script() }}
 <script>
-    // Toy "next token predictor" — pattern-matching for demo purposes
-    const predictions = {
-        'attack': ['vector', 'surface', 'was', 'detected', 'on'],
-        'sql injection': ['to', 'attack', 'vulnerability', 'was'],
-        'injection to': ['exfiltrate', 'bypass', 'extract', 'compromise', 'access'],
-        'firewall': ['blocked', 'rule', 'detected', 'allowed', 'policy'],
-        'malware': ['was', 'detected', 'sample', 'infected', 'analysis'],
-        'the attacker': ['used', 'exploited', 'compromised', 'gained', 'launched'],
-        'password': ['was', 'reset', 'hash', 'spray', 'brute'],
-        'ransomware': ['encrypted', 'attack', 'gang', 'variant', 'payload'],
-        'phishing': ['email', 'attack', 'campaign', 'link', 'attempt'],
-        'vulnerability': ['was', 'in', 'allows', 'CVE', 'exploited'],
-        'endpoint': ['detection', 'protection', 'agent', 'was', 'security'],
-        'network': ['traffic', 'connection', 'scan', 'segmentation', 'anomaly'],
-        'default': ['the', 'a', 'was', 'is', 'and'],
-    };
+(function () {
+    const $ = HW.id, END = 'end mark', MAX = 14;
+    const READ = `the attacker used a stolen password
+the attacker used a sql injection to read the database
+the attacker used a phishing email to steal the password
+the attacker used a script to scan the network
+the attacker exploited a weak password
+the attacker exploited a flaw in the server
+the attacker moved to the server
+the attacker opened a connection to the server
+the firewall blocked the connection
+the firewall blocked the connection to the server
+the firewall blocked the traffic on port 443
+the firewall blocked the attack
+the firewall blocked a scan of the network
+the firewall allowed the connection
+the firewall allowed the traffic on port 443
+the firewall logged the attack
+the password was stolen in a phishing email
+the password was reset by the user
+the password was weak
+the password hash was stolen
+the password expired
+the analyst opened the alert
+the analyst closed the alert
+the analyst blocked the user
+the user opened a phishing email
+the user opened the attachment
+the user reported the email to the analyst
+the server sent a file to the attacker
+the malware encrypted the database
+the malware opened a connection to the attacker`.split('\n').map(s => s.trim().split(' ').concat(END));
 
+    // The model: count what followed the last two words, the last word, or anything
+    const after = Object.create(null);
+    const count = (key, w) => { (after[key] = after[key] || Object.create(null))[w] = (after[key][w] || 0) + 1; };
+    READ.forEach(s => s.forEach((w, i) => { count('', w); if (i) count(s[i - 1], w); if (i > 1) count(s[i - 2] + ' ' + s[i - 1], w); }));
+
+    let words, turn, over, mode = 'top', last;
+    const split = t => t.toLowerCase().replace(/[^a-z0-9 ]/g, ' ').trim().split(/\s+/).filter(Boolean);
     function predict() {
-        const text = document.getElementById('prompt-input').value.trim().toLowerCase();
-        const words = text.split(/\s+/);
-
-        // Show token flow
-        const flow = document.getElementById('token-flow');
-        flow.innerHTML = words.map((w, i) =>
-            `<span class="token-chip">${w}<span class="token-id">${i}</span></span>`
-        ).join('<span class="token-arrow">&rarr;</span>') +
-        '<span class="token-arrow">&rarr;</span><span class="token-chip predict">???</span>';
-
-        // Find best matching prediction
-        let matched = null;
-        for (let len = Math.min(3, words.length); len >= 1; len--) {
-            const key = words.slice(-len).join(' ');
-            if (predictions[key]) { matched = predictions[key]; break; }
-        }
-        // Try single last word
-        if (!matched && predictions[words[words.length - 1]]) {
-            matched = predictions[words[words.length - 1]];
-        }
-        if (!matched) matched = predictions['default'];
-
-        const predEl = document.getElementById('predictions');
-        predEl.innerHTML = matched.map((w, i) => {
-            const conf = Math.max(10, 90 - i * 18);
-            return `<div class="pred-chip" style="opacity:${conf/100};">
-                <span class="pred-word">${w}</span>
-                <span class="pred-conf">${conf}%</span>
-            </div>`;
-        }).join('');
+        const two = words.slice(-2).join(' '), one = words[words.length - 1] || '';
+        const key = words.length > 1 && after[two] ? two : one && after[one] ? one : '';
+        const total = Object.values(after[key]).reduce((a, b) => a + b, 0);
+        const list = Object.entries(after[key]).map(([w, n]) => ({ w, p: n / total })).sort((a, b) => b.p - a.p);
+        return { key, total, list };
     }
-
-    predict();
+    function draw() {
+        const p = predict();
+        $('text').innerHTML = words.map((w, i) => `<span class="hw-tok${turn && i === words.length - 1 && !over ? ' is-new' : ''}">${HW.esc(w)}</span>`).join('')
+            + `<span class="hw-tok ${over ? 'is-new' : 'is-ask'}">${over ? 'end' : '?'}</span>`;
+        $('odds').innerHTML = p.list.slice(0, 5).map(x => `<div class="lk-bar"><span>${HW.esc(x.w)}</span><i style="--v:${(x.p * 100).toFixed(1)}%"></i><output>${Math.round(x.p * 100)}%</output></div>`).join('');
+        $('go').disabled = over;
+        if (over) HW.say($('say'), 'good', turn + (turn === 1 ? ' turn' : ' turns'), over === 'cap' ? 'Stopped by the program' : 'The model chose the end mark', over === 'cap' ? 'It would go on, so the page stops after ' + MAX + ' turns. Real programs set such a limit too.' : 'One word per turn, and one turn for the end. Start again with the dice to get another text.');
+        else if (!words.length) HW.say($('say'), '', '', 'Type a start', 'Without any text the model can only offer the words it saw most often.');
+        else if (!p.key) HW.say($('say'), 'warn', turn ? 'Turn ' + turn : '', 'It has never read "' + words[words.length - 1] + '"', 'So it falls back on the words that are frequent everywhere. A real LLM has read about chefs too.');
+        else HW.say($('say'), '', turn ? 'Turn ' + turn : '', last ? '"' + last.w + '" was added, it had ' + Math.round(last.p * 100) + '%' : 'Ready for the first turn', 'The bars show what followed "' + p.key + '" in the 30 sentences. It occurs ' + p.total + (p.total === 1 ? ' time.' : ' times.'));
+    }
+    function reset() { words = split($('start').value); turn = 0; over = false; last = null; HW.press($('starts'), $('start').value.trim().toLowerCase()); draw(); }
+    $('go').onclick = () => {
+        const p = predict(); let pick = p.list[0];
+        if (mode === 'dice') { let u = Math.random(); for (const x of p.list) { pick = x; if ((u -= x.p) < 0) break; } }
+        turn++; last = pick;
+        if (pick.w === END) over = 'end'; else { words.push(pick.w); if (turn >= MAX) over = 'cap'; }
+        draw();
+    };
+    $('again').onclick = reset;
+    $('start').addEventListener('input', reset);
+    HW.seg($('starts'), v => { $('start').value = v; reset(); });
+    HW.seg($('mode'), v => { mode = v; reset(); });
+    reset();
+})();
 </script>
 {% endblock %}

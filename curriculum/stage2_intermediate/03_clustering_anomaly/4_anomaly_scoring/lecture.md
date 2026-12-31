@@ -1,155 +1,51 @@
 # Anomaly Scoring
 
-> Back to [Lesson 2.3: k-Means Clustering (Unsupervised Learning)](../README.md)
+The four groups are found, and all 90 attacks sit inside them with a harmless group number. The number does not help you, but the position does. Most attacks lie at the far edge of their group. The distance to the nearest centroid becomes the alarm.
 
----
+## The score is a distance
 
-## What You Will Learn
-
-- How distance from centroid functions as an anomaly score
-- How to set a threshold on the anomaly score to flag suspicious connections
-- How to verify that flagged anomalies overlap with true attack labels
-- The limitations of K-Means for anomaly detection
-
----
-
-## Concept: Distance as Anomaly Score
-
-After K-Means, every sample belongs to a cluster. Its **anomaly score** = its distance from its assigned centroid.
-
-- Normal samples are close to their centroid (low anomaly score)
-- Attack samples that don't fit any normal cluster are far from all centroids (high score)
+`kmeans.transform()` returns the distance from every connection to every centroid. The smallest of the four is the **anomaly score**.
 
 ```python
-# Distance from each sample to its own centroid
-distances = np.min(kmeans.transform(X_scaled), axis=1)
+all_distances = kmeans.transform(X_scaled)      # 3,000 rows, 4 columns
+anomaly_scores = np.min(all_distances, axis=1)
 ```
 
-**Anomaly score = distance from each sample to its nearest centroid**
+<div class="lecture-visual"><img src="/static/lecture_assets/cluster_distance_concept.png" alt="Drawing of two point clouds with their centroids A and B. A normal point lies close to centroid A. An anomaly, drawn as a star, lies far from both and is joined to centroid A by a long dashed line."><div class="vis-caption">A drawing, not a measurement. The score does not say what the star is, only that no known behaviour is near it.</div></div>
 
-| Sample                                 | Sits inside cluster? | Distance to nearest centroid | Verdict                  |
-|:---------------------------------------|:--------------------:|:-----------------------------|:-------------------------|
-| Typical normal connection (median)     |         yes          | **1.05**                     | low score → not flagged  |
-| Typical attack (median)                |          no          | **3.85**                     | high score → **anomaly** |
-| Quietest attack (a DoS at a DNS rate)  |         yes          | **0.76**                     | low score → **missed**   |
+In the lab, the typical normal connection scores 1.05 and the typical attack 3.85. The two sides overlap, though. The quietest attack is a DoS connection at the rate of ordinary DNS. It scores 0.76, lower than most normal traffic.
 
-The reasoning is purely geometric: K-Means already pulled the dense, repetitive behaviours into tight balls around their centroids, so anything that lives in the empty space *between* the balls is by definition far from any known pattern — a candidate to investigate. The third row is the price of that reasoning: an attack that copies normal traffic sits inside a ball and scores like normal traffic.
+## The threshold is a budget
 
-<div class="lecture-visual">
-  <img src="/static/lecture_assets/cluster_distance_concept.png" alt="2D scatter plot showing two cyan and violet point clouds, each with a black X marker labelled centroid A and centroid B. A green circular point near centroid A is connected to it with a short solid green line labelled 'normal, short distance'. A red star far from both centroids has a long dashed red line connecting it to centroid A labelled 'anomaly, far from every centroid'.">
-  <div class="vis-caption">The geometric intuition. Normal points hug a centroid; anomalies sit in the empty space between them. The score is just "how far is your nearest centroid?".</div>
-</div>
+A score needs a line above which someone gets an alert. The usual choice is a percentile: at the 95th, the top 5% are flagged. In the lab that line is at 2.75 and gives 150 alerts. A common alternative, the mean plus two standard deviations, lands at 2.82 and hardly differs.
 
-`kmeans.transform(X_scaled)` returns an (n, K) matrix of distances from each sample to each centroid. `np.min(..., axis=1)` gives the distance to the nearest centroid.
+| Threshold | Alerts | Attacks caught (of 90) | Precision | Recall |
+|:--|--:|--:|--:|--:|
+| 90th percentile | 300 | 71 | 0.24 | 0.79 |
+| 95th percentile | 150 | 63 | 0.42 | 0.70 |
+| 97th percentile | 90 | 57 | 0.63 | 0.63 |
+| 99th percentile | 30 | 28 | 0.93 | 0.31 |
 
-> **Want to go deeper?** [Anomaly detection (Wikipedia)](https://en.wikipedia.org/wiki/Anomaly_detection)
+Doubling the alerts from 150 to 300 finds only eight more attacks. The rest copy normal traffic too well. So the percentile is less a property of the data than of your team: how many alerts can it check?
 
----
+<div class="lecture-visual"><img src="/static/lecture_assets/cluster_pr_recall_tradeoff.png" alt="Line chart for thresholds from the 80th to the 99th percentile. Precision rises from 0.12 to 0.93. Recall stays near 0.8 up to the 92nd percentile and then falls to 0.31."><div class="vis-caption">Up to about the 92nd percentile a stricter line costs almost no attacks and saves many false alarms. After that you pay for precision with recall.</div></div>
 
-## Concept: Setting the Threshold
+A precision of 0.42 sounds poor until you compare it. Only 3% of the connections are attacks, so 150 random picks would hold about five. The score finds 63 and has never seen a label.
 
-Choose a percentile threshold:
+## Normal does not stay normal
 
-- Top 5% of distances are flagged as anomalous
-- This is calibrated to your false-positive budget
+The centroids describe the traffic of the week they were trained on. Then someone rolls out a new video app. In a test we added 600 such connections to the lab data and scored them with the old model. All 600 were flagged, and the share of alerts jumped from 5% to 21%. Nothing was wrong with the model. The network had changed. This is **concept drift**.
 
-**Anomaly score distribution at a glance**
+The cure is to retrain on recent data. In the test, a model with a fifth group gave the app its own centroid. With a new line at the 95th percentile it raised 180 alerts instead of 750, and it still caught 62 of the 90 attacks. Before you retrain, look at what is new. If the change is an intruder, retraining teaches the model to accept it.
 
-| Score range                  | Share of samples     | Status                                                     |
-|:-----------------------------|:---------------------|:-----------------------------------------------------------|
-| 0.0 – 1.0                    | 44.5% of the dataset | obvious normals, close to a centroid (4 attacks hide here) |
-| 1.0 – 2.75                   | 50.5%                | the rest of the clusters (23 quiet attacks hide here)      |
-| **> 2.75 (95th percentile)** | **top 5%**           | **flagged as anomalies** (63 attacks, 87 false alarms)     |
+## Where the method ends
 
-The threshold (`2.75` here) is the 95th-percentile of the score distribution. Sliding it left raises the alert volume; sliding it right is more conservative. A purely statistical alternative is `mean + 2σ` (`2.82` here), which assumes a roughly Gaussian tail.
+- It misses attacks that look normal. 27 of 90 stay below the line in the lab.
+- It works only while attacks are rare. A flood of similar attacks gets its own centroid and scores low.
+- It expects round, similar-sized groups. For long or irregular shapes, look at DBSCAN or Gaussian mixture models.
 
-<div class="lecture-visual">
-  <img src="/static/lecture_assets/cluster_anomaly_histogram.png" alt="Histogram of anomaly scores for 3000 connections. Cyan bars on the left form one tall hump around 1, red bars on the right show the top 5% flagged anomalies with a thin tail that reaches 8.75. A black dashed vertical line marks the 95th percentile threshold at 2.75. A note reports 150 of 3000 flagged, 63 true positives, 87 false alarms, precision 42.0%, recall 70.0%.">
-  <div class="vis-caption">The lab anomaly score distribution. The red tail past the threshold contains 150 connections: 63 are real attacks, the other 87 are unusual but legitimate.</div>
-</div>
+> **Security angle:** Products for user and entity behaviour analytics (UEBA) rest on the same idea: learn a baseline for each user or machine and score the difference. Their methods are more refined, but two questions stay useful in any demo. How many alerts a day does it raise at the default setting? And what happens in the week after a big change?
 
-**What sliding the threshold does on this dataset (90 attacks in 3,000 connections)**
+<!-- keeps the two boxes apart -->
 
-| Threshold           | Flagged | True attacks | Precision |   Recall  |
-|:--------------------|:-------:|:------------:|:---------:|:---------:|
-| 90th percentile     |   300   |      71      |   0.237   |   0.789   |
-| **95th percentile** | **150** |    **63**    | **0.420** | **0.700** |
-| 97th percentile     |    90   |      57      |   0.633   |   0.633   |
-| 99th percentile     |    30   |      28      |   0.933   |   0.311   |
-
-A higher threshold gives cleaner alerts but misses more attacks. No threshold gives both, because the quiet attacks score like normal traffic.
-
-<div class="lecture-visual">
-  <img src="/static/lecture_assets/cluster_pr_recall_tradeoff.png" alt="Line chart with the threshold percentile from 80 to 99 on the x-axis. A cyan line labelled Precision rises from 0.12 to 0.93. An orange line labelled Recall stays near 0.8 up to the 92nd percentile and then falls to 0.31. The two lines cross at the 97th percentile, and a black dashed vertical line marks the default threshold at the 95th.">
-  <div class="vis-caption">The same trade-off as a curve. Up to about the 92nd percentile a stricter threshold costs almost no recall and saves many false alarms; after that every gain in precision is paid for with missed attacks.</div>
-</div>
-
-Or use a statistical approach: mean + 2σ of distances.
-
----
-
-## What Each Task Asks You to Do
-
-### Task 1: Compute Anomaly Scores
-
-Fit K-Means with K=4 on X_scaled. Compute the distance from each sample to its nearest centroid. Print distribution statistics.
-
-### Task 2: Flag Anomalies
-
-Set the threshold at the 95th percentile. Flag the top 5% as anomalous. Print how many flagged.
-
-### Task 3: Verify with True Labels
-
-Of the flagged anomalies, how many are actually attacks (true_label != 0)? Print: precision (fraction flagged that are attacks) and recall (fraction of all attacks that were flagged).
-
-### Task 4 (BONUS) — Plot Anomaly Score Distribution
-
-Plot a histogram of anomaly scores. Mark the threshold. Shade flagged anomalies in red.
-
----
-
-## Expected Outputs
-
-```text
-TASK 1 — Anomaly score distribution
-Mean:       1.294
-Std:        0.764
-Max:        8.752
-
-TASK 2 — Flag top-5% anomalies
-Threshold (95th pct): 2.749
-Flagged anomalies: 150 / 3000 (5.0%)
-
-TASK 3 — Verification: flagged anomalies vs true attacks
-Total attacks in dataset: 90
-True attacks in flagged:  63
-Precision: 0.420  (of flagged, fraction are real attacks)
-Recall:    0.700  (of all attacks, fraction were flagged)
-
-Note: missed attacks are the quiet ones that look like normal traffic.
-False alarms are normal connections at the edge of their cluster.
-```
-
-The score catches most attacks because they are rare and far from the four normal clusters. It misses 27 of 90: these copy normal traffic closely enough to stay under the threshold.
-
-This works only while attacks are rare. If one attack type made up a large share of the traffic, K-Means would give it its own centroid and its samples would score as normal.
-
----
-
-## Common Mistakes
-
-| Mistake                                 | Consequence                                         | Fix                                                         |
-|:----------------------------------------|:----------------------------------------------------|:------------------------------------------------------------|
-| Using raw X (not scaled) for transform  | Distances are biased                                | Use X_scaled                                                |
-| Expecting K-Means to catch all attacks  | Quiet attacks sit inside normal clusters            | Combine it with other detections (rules, supervised models) |
-| Judging precision without the base rate | 0.420 looks poor, but only 3% of traffic is attacks | Compare with random flagging (0.030)                        |
-| Setting threshold too low               | Too many false alarms                               | Raise it: 229 at the 90th percentile, 87 at the 95th        |
-
----
-
-## Where next
-
-- **Do the lab:** [Lab 4: Anomaly Scoring](handson.md)
-- **Solution script:** [solution_anomaly_scoring.py](solution_anomaly_scoring.py)
-- **Next lesson:** [Lesson 2.4: Cross-Validation & Overfitting](../../04_overfitting_crossval/README.md)
-- **Lesson index:** [Lesson 2.3: k-Means Clustering (Unsupervised Learning)](../README.md)
+> **Takeaway:** Distance from normal finds many attacks without a single label. The threshold is set by how many alerts your team can check, and the baseline must be renewed as the network changes.

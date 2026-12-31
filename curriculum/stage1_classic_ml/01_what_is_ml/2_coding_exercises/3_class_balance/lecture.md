@@ -1,25 +1,33 @@
-# Class Balance & the Accuracy Trap
+# Class Balance
 
-> Read this guide fully before opening the lab.
+Out of a million connections on a normal day, perhaps a handful belong to an attack. A model that learns from this data sees almost only harmless traffic. Before training, count how many examples each class has. That count decides which figures you may trust later.
 
----
+## Count first
 
-## What You Will Learn
+A **class** is one of the possible labels. The digits have ten classes, a phishing filter has two. The two lines below count the samples of each class and divide the largest count by the smallest. The result is the **imbalance ratio**.
 
-- What class imbalance is and why it matters more in security than anywhere else
-- How to measure it and calculate the imbalance ratio
-- Why a model with 95% accuracy can catch zero attacks
-- How to calculate the **naive baseline** — the accuracy a model gets without learning anything
+```python
+counts = df["target"].value_counts()
+ratio = counts.max() / counts.min()   # 183 / 174 = 1.05
+```
 
----
+At 1.05 to 1 the digits are as balanced as real data gets. The chart shows ten bars of nearly the same height, so no digit can dominate the training.
 
-## Concept: What Class Imbalance Is
+<div class="lecture-visual">
+  <img src="/static/lecture_assets/class_balance_digits.png" alt="Bar chart with ten bars of almost equal height, between 174 and 183 samples for each digit">
+  <div class="vis-caption">Samples for each digit in the dataset. The digit 3 has the most with 183, the digit 8 the fewest with 174.</div>
+</div>
 
-> **Want to go deeper?** [Supervised Learning — Wikipedia](https://en.wikipedia.org/wiki/Supervised_learning)
+## Security data is rarely balanced
 
-In a classification dataset, **class imbalance** means one class has far more examples than another.
+Now compare that with a typical detection problem. In the next chart, 9,500 connections are normal and 500 are attacks. That is a ratio of 19 to 1, and still mild for security.
 
-This is the rule in security ML, not the exception. Four public datasets, counted:
+<div class="lecture-visual">
+  <img src="/static/lecture_assets/class_balance_security.png" alt="Bar chart with a tall bar for 9,500 normal samples and a very small bar for 500 attacks">
+  <div class="vis-caption">An invented example with 95% normal traffic and 5% attacks. The attack class is the one that matters, and it is the one with few examples.</div>
+</div>
+
+Public datasets show how wide the range is:
 
 | Public dataset | Samples | Fraud, spam or attacks |
 |:--|--:|--:|
@@ -28,177 +36,28 @@ This is the rule in security ML, not the exception. Four public datasets, counte
 | [Network flows, CICIDS2017](https://arxiv.org/abs/1910.02203) | 2,830,743 | 557,646 (19.7%) |
 | [URLs, PhiUSIIL](https://archive.ics.uci.edu/dataset/967/phiusiil+phishing+url+dataset) | 235,795 | 100,945 (42.8%) |
 
-A high share says little about your own network. In CICIDS2017, for example, the attacks were launched on purpose from one test network against another. Live traffic usually holds far fewer. Count the classes in your own data before you train.
+Read the high shares with care. In CICIDS2017 the attacks were launched on purpose, in a test network, so that there would be enough to learn from. Such a share says nothing about how often attacks happen in live traffic.
 
-The digits dataset in this lesson is **balanced**. Every class has between 174 and 183 samples, so accuracy is a fair measure of model quality:
+## Why few examples hurt twice
 
-<div class="lecture-visual">
-  <img src="/static/lecture_assets/class_balance_digits.png" alt="Bar chart of the digits dataset showing all ten digit classes with 174 to 183 samples each">
-  <div class="vis-caption">Real <code>value_counts()</code> output for <code>digits.target</code>. The largest class has 183 samples, the smallest 174 (ratio 1.05 : 1).</div>
-</div>
+First, the model has little to learn from. With nine examples of an attack it sees nine variants, and the tenth looks new. Second, your test becomes unreliable. If only two attacks are in the test data, the share you catch can only be 0%, 50% or 100%. Nobody should decide on a product with such a figure.
 
-A dataset with rare attacks looks very different. This example has 9,500 normal samples and 500 attacks:
+## What you can do about it
 
-<div class="lecture-visual">
-  <img src="/static/lecture_assets/class_balance_security.png" alt="Bar chart with a tall blue Normal bar at 9500 and a tiny red Attack bar at 500">
-  <div class="vis-caption">A 95% / 5% split. The model can "cheat" by always predicting Normal and still reach 95% accuracy.</div>
-</div>
+As a rule of thumb, a ratio up to about 3 to 1 needs no special care. From about 10 to 1 you should plan for it. These are the usual ways, and the first one is the best if you can afford it:
 
----
+- **Collect more of the rare class:** old incidents, a red team exercise, shared samples
+- **Weigh it more:** the setting `class_weight="balanced"` makes a mistake on a rare sample cost more
+- **Show it more often:** repeat rare samples or create similar ones, known as oversampling
+- **Remove some of the common class:** quick, but you throw real data away
+- **Learn only what is normal:** report everything that deviates. This is anomaly detection, which the lesson k-Means Clustering covers
 
-## Concept: The Naive Accuracy Trap
+None of them replaces an honest measurement. Change the training data if you must, but test on data with the balance of real life.
 
-Here is a model that achieves 95% accuracy on a network intrusion dataset:
+## Where the examples come from
 
-```python
-def predict(connection):
-    return "normal"  # always. no matter what.
-```
+> **Security angle:** When a vendor reports a detection rate, ask what share of the test data was malicious. A test with half malware and half clean files is easy to run and shows how well the engine recognises malware. It hides the false alarms. On a network where 1 file in 10,000 is bad, a false alarm rate of 1% means about 100 false alarms for each real hit.
 
-It has learned nothing. It does not look at a single feature. It simply predicts the majority class every time.
+<!-- keeps the two boxes apart -->
 
-If 95% of your data is labelled "normal," this strategy scores 95% — and catches **zero attacks**. The confusion matrix, a table that counts every kind of right and wrong answer, shows the failure:
-
-<div class="lecture-visual">
-  <img src="/static/lecture_assets/class_balance_trap.png" alt="Confusion matrix where TN=9500, FP=0, FN=500, TP=0; title says always predict Normal, accuracy 95 percent, recall 0 percent">
-  <div class="vis-caption">Every real attack falls into the FN cell (false negative, a missed attack). Accuracy still reads 95% because the 9,500 normal samples dominate the count.</div>
-</div>
-
-This is called the **naive baseline** — the score an unintelligent model achieves by always predicting the majority class. An accuracy near this number proves nothing. An accuracy below it does not make a model useless either: in Lesson 1.5 one setting has an accuracy of 94.5% and catches 95 of 100 attacks.
-
-The trap is easy to fall into:
-
-**The Accuracy Trap — step by step**
-
-|   # | What you do          | What you think          | What's actually happening                      |
-|----:|:---------------------|:------------------------|:-----------------------------------------------|
-|   1 | Train the model      | "Time to see the score" | model memorises *"always say normal"*          |
-|   2 | See **95% accuracy** | "Looks great!"          | accuracy is dominated by 95% normal traffic    |
-|   3 | Deploy to production | "Ship it"               | model has never correctly flagged an attack    |
-|   4 | Attacks arrive       | *(silence)*             | **every attack goes undetected · recall = 0%** |
-
-- You train a model
-- You see 95% accuracy
-- You conclude the model is excellent
-- You deploy it
-- Every single attack goes undetected
-
-Check the class balance before you train, and never read accuracy without recall next to it.
-
----
-
-## Concept: The Metrics That Expose the Trap
-
-Accuracy is:
-
-```text
-(correct predictions) / (total predictions)
-```
-
-It does not distinguish between types of correct and types of wrong. You need metrics that do:
-
-| Metric                   | What it measures                                                   |
-|:-------------------------|:-------------------------------------------------------------------|
-| **Precision**            | Of all the times the model said "attack" — how often was it right? |
-| **Recall** (Sensitivity) | Of all the actual attacks — how many did the model catch?          |
-| **F1-score**             | Harmonic mean of precision and recall — a single balanced number   |
-
-The naive model has:
-
-- Accuracy: 95% ← looks good
-- Recall (attack class): 0% ← catches nothing
-- F1-score (attack class): 0% ← useless
-
-You will calculate all of these properly in **Lesson 1.5 — Model Evaluation**. For now, learn to spot the problem before it happens.
-
----
-
-## Concept: How to Measure Imbalance
-
-```python
-counts = df["target"].value_counts()
-
-majority = counts.max()  # most frequent class
-minority = counts.min()  # least frequent class
-ratio = majority / minority
-```
-
-Rule of thumb for how serious the imbalance is:
-
-| Ratio        | Severity       | Action                                                      |
-|:-------------|:---------------|:------------------------------------------------------------|
-| 1:1 – 2:1    | Balanced       | None needed                                                 |
-| 2:1 – 10:1   | Mild imbalance | Use `class_weight="balanced"`                               |
-| 10:1 – 100:1 | Severe         | Oversample minority (SMOTE) or undersample majority         |
-| > 100:1      | Extreme        | Anomaly detection approaches; standard classifiers struggle |
-
----
-
-## Concept: What You Can Do About It
-
-It helps to know that these techniques exist. Anomaly detection comes back in Lesson 2.3 and class weights in Stage 3. The course does not use the other two:
-
-**`class_weight="balanced"` (easiest)**
-Many scikit-learn classifiers accept this parameter, such as logistic regression, decision trees and random forests. It automatically penalises errors on the minority class more heavily during training. Zero extra code.
-
-```python
-model = LogisticRegression(class_weight="balanced")
-```
-
-**Oversampling the minority class (SMOTE)**
-Generates synthetic samples of the minority class to even out the distribution. The `imbalanced-learn` library provides this.
-
-**Undersampling the majority class**
-Randomly remove majority class samples. Simple but discards real data. Only use when data is plentiful.
-
-**Anomaly detection framing**
-Instead of classifying normal vs attack, model "what does normal look like?" and flag anything that deviates significantly. This sidesteps the label problem entirely — useful when you have very few attack examples.
-
----
-
-## What Each Task Asks You to Do
-
-### Task 1: Count samples per class
-
-`df["target"].value_counts().sort_index()` counts each class and sorts by label.
-
-`.sort_index()` forces 0, 1, 2... order (rather than sorted by count). Always use this when you want to see the natural label ordering.
-
-### Task 2: Calculate the imbalance ratio
-
-Get `.max()` and `.min()` from the counts Series. Divide. Print with context.
-
-Then print what the naive accuracy would be for a hypothetical security dataset with a 19:1 ratio (95% vs 5%) — just arithmetic, no model needed.
-
-### Task 3: Simulate the security scenario
-
-Create two variables: `normal_count = 950`, `attack_count = 50`.
-
-Calculate:
-
-- What percentage is normal? (950/1000 × 100)
-- What accuracy does a model that always predicts "normal" achieve?
-- What percentage of attacks does it catch?
-
-Print these formatted clearly.
-
-### Task 4: ASCII bar chart
-
-Loop over the class counts. For each class, print a bar of `#` characters proportional to its count. This builds the habit of visual sanity-checking.
-
----
-
-## The Bigger Picture
-
-This lesson uses a balanced dataset intentionally — it lets you learn the workflow without fighting imbalance at the same time. In **Lesson 1.5** you will work with an imbalanced one: 95% benign traffic and 5% attacks.
-
-In every classification lesson from this point on, the first check after loading data is: what is the class distribution? Before checking accuracy. Before looking at any other metric. Always.
-
----
-
-## Where next
-
-- **Do the lab:** [Lab 3: Class Balance & the Accuracy Trap](handson.md)
-- **Solution script:** [solution_class_balance.py](solution_class_balance.py)
-- **Next exercise:** [Visualising Your Data](../4_visualise/lecture.md)
-- **Lesson index:** [Lesson 1.1: What is Machine Learning?](../../README.md)
+> **Takeaway:** Count the classes before you train and before you believe a result. In security the class you care about is nearly always the rare one.

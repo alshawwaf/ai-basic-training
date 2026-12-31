@@ -1,35 +1,18 @@
-# Lab -- Exercise 4: Evaluate Regression and Build a Security Baseline
+# Lab: Evaluate and Detect
 
-> Follow each step in order. Write the code into your script file as you go. By the final step you will have a complete, runnable Python script.
+You measure how good the line is, then turn it into a detector and test it on simulated attacks. Add each block to the same file and run the file after each step.
 
----
+## Step 1: Set up the data and the model
 
-## Step 1: Create your script file
-
-Create a new file called `04_evaluate_regression.py` in this folder.
-
----
-
-## Step 2: Add the imports
-
-Add these imports to the top of your file:
+Create a file `04_evaluate_regression.py`. It starts like the last one. First the imports and the data:
 
 ```python
 import numpy as np
 import pandas as pd
-import matplotlib.pyplot as plt
 from sklearn.linear_model import LinearRegression
 from sklearn.model_selection import train_test_split
 from sklearn.metrics import mean_squared_error, mean_absolute_error, r2_score
-```
 
----
-
-## Step 3: Set up the dataset
-
-This code creates the data for this exercise. Add it after the imports:
-
-```python
 np.random.seed(42)
 n = 500
 requests_per_second = np.random.uniform(5, 200, n)
@@ -38,6 +21,11 @@ df = pd.DataFrame({
     "requests_per_second": requests_per_second,
     "response_time_ms": response_time_ms
 })
+```
+
+Then the split, the model and its predictions on both sets:
+
+```python
 X = df[["requests_per_second"]]
 y = df["response_time_ms"]
 X_train, X_test, y_train, y_test = train_test_split(
@@ -49,32 +37,25 @@ y_pred_train = model.predict(X_train)
 y_pred_test  = model.predict(X_test)
 ```
 
----
+## Step 2: Calculate the four metrics
 
-## Step 4: Calculate All Four Metrics
-
-Compute MSE, RMSE, MAE, and R² for the TEST set. First compute manually using numpy, then verify with sklearn functions. Print all values clearly with units.
-
-Add this to your file:
+Work them out by hand first, then check two of them against scikit-learn:
 
 ```python
 print("=" * 60)
 print("TASK 1 — Regression metrics on test set")
 print("=" * 60)
 
-# Manual calculation:
-mse_manual  = np.mean((y_test.values - y_pred_test) ** 2)
+errors = y_test.values - y_pred_test
+mse_manual  = np.mean(errors ** 2)
 rmse_manual = np.sqrt(mse_manual)
-mae_manual  = np.mean(np.abs(y_test.values - y_pred_test))
-r2_manual   = 1 - np.sum((y_test.values - y_pred_test)**2) / \
-                  np.sum((y_test.values - y_test.mean())**2)
+mae_manual  = np.mean(np.abs(errors))
+r2_manual   = 1 - np.sum(errors ** 2) / np.sum((y_test.values - y_test.mean()) ** 2)
 
-# sklearn verification:
-mse_sk  = mean_squared_error(y_test, y_pred_test)
-mae_sk  = mean_absolute_error(y_test, y_pred_test)
-r2_sk   = r2_score(y_test, y_pred_test)
+mse_sk = mean_squared_error(y_test, y_pred_test)
+mae_sk = mean_absolute_error(y_test, y_pred_test)
+r2_sk  = r2_score(y_test, y_pred_test)
 
-# Print all values with units
 print(f"MSE:   {mse_manual:.1f} ms²")
 print(f"RMSE:  {rmse_manual:.1f} ms")
 print(f"MAE:   {mae_manual:.1f} ms")
@@ -83,21 +64,11 @@ print(f"sklearn values match manual values: "
       f"{np.isclose(mse_manual, mse_sk) and np.isclose(r2_manual, r2_sk)}")
 ```
 
-Run your file. You should see:
+You should see 234.9 ms², 15.3 ms, 12.2 ms, 0.979 and `True`. `mean_squared_error` returns the MSE. Take the square root, or you report 235 where you mean 15.
 
-```text
-MSE:   234.9 ms²
-RMSE:  15.3 ms
-MAE:   12.2 ms
-R²:    0.979
-sklearn values match manual values: True
-```
+## Step 3: Look at the residuals
 
----
-
-## Step 5: Residual Analysis
-
-Compute residuals for the test set (`residual = actual - predicted`). Print the mean residual (should be near 0 compared with the spread), the standard deviation, and the 5 largest positive residuals (actual >> predicted).
+A residual is the actual value minus the prediction. Large positive residuals are the slow answers, the ones a security team cares about. List the five largest:
 
 ```python
 print("\n" + "=" * 60)
@@ -114,61 +85,39 @@ top5 = test_df.nlargest(5, 'residual')
 print(top5.to_string(index=False))
 ```
 
-```text
-Mean residual: 1.1 ms
-Std residual:  15.4 ms
-Top 5 largest positive residuals:
- requests_per_second     actual  predicted  residual
-           75.100774 203.781791 164.595286 39.186506
-           95.421189 239.662127 201.535881 38.126245
-          131.596009 303.702318 267.298289 36.404029
-          127.373826 289.425954 259.622758 29.803196
-          113.001585 260.341019 233.495382 26.845636
-```
+The mean is 1.1 ms, close to zero compared with the spread of 15.4 ms. The first row in the list took 203.8 ms where the model expected 164.6 ms. That is 39.2 ms too slow, and still normal traffic.
 
----
+## Step 4: Build the detector
 
-## Step 6: Build the Security Baseline (3σ Alert Threshold)
-
-1. Compute training residuals: y_train - y_pred_train
-2. Compute the standard deviation of training residuals (sigma)
-3. Set alert_threshold = 3 * sigma
-4. Count alerts on two sets: the normal test set, where every alert is a false alarm, and 50 simulated attack measurements, where the server is 20 to 120 ms slower than its load explains
+σ comes from the training rows only. The 50 attacks follow the same line, plus 20 to 120 ms of extra delay:
 
 ```python
 print("\n" + "=" * 60)
 print("TASK 3 — Security baseline anomaly detection")
 print("=" * 60)
-train_residuals = y_train.values - y_pred_train
-sigma = np.std(train_residuals)
+sigma = np.std(y_train.values - y_pred_train)
 alert_threshold = 3 * sigma
 test_residuals  = y_test.values - y_pred_test
 flagged = np.sum(test_residuals > alert_threshold)
-# Simulate 50 measurements during an attack: the same line plus 20 to 120 ms of extra delay
+
 attack_rps = np.random.uniform(5, 200, 50)
-attack_ms  = 1.8 * attack_rps + 30 + np.random.normal(0, 15, 50) + np.random.uniform(20, 120, 50)
-attack_residuals = attack_ms - model.predict(pd.DataFrame({"requests_per_second": attack_rps}))
+attack_ms  = (1.8 * attack_rps + 30 + np.random.normal(0, 15, 50)
+              + np.random.uniform(20, 120, 50))
+attack_df  = pd.DataFrame({"requests_per_second": attack_rps})
+attack_residuals = attack_ms - model.predict(attack_df)
 caught = np.sum(attack_residuals > alert_threshold)
+
 print(f"Training σ:             {sigma:.1f} ms")
 print(f"Alert threshold (3σ):   {alert_threshold:.1f} ms")
 print(f"Normal traffic flagged: {flagged} / {len(y_test)}")
 print(f"Attack traffic caught:  {caught} / {len(attack_residuals)}")
 ```
 
-```text
-Training σ:             15.0 ms
-Alert threshold (3σ):   45.0 ms
-Normal traffic flagged: 0 / 100
-Attack traffic caught:  34 / 50
-```
+σ is 15.0 ms and the alarm line lies 45.0 ms above the prediction. It flags 0 of 100 normal rows and catches 34 of 50 attacks. The other 16 add so little delay that they look like noise.
 
-The detector raises no false alarm on the 100 normal rows and catches 34 of the 50 attacks. The 16 it misses are the milder ones: their extra delay stays close to the normal noise.
+## Step 5: Try other values of k
 
----
-
-## Step 7: TASK 4 (BONUS) — Threshold Sensitivity Table
-
-Vary k from 1.5 to 4.0 in steps of 0.5. For each k, compute threshold = k * sigma and count how many normal test observations are flagged (false alarms) and how many of the 50 attack measurements are caught.
+The factor 3 was a choice, not a law. Count false alarms and caught attacks for six values of k and compare the rows:
 
 ```python
 print("\n" + "=" * 60)
@@ -195,19 +144,4 @@ for k in np.arange(1.5, 4.1, 0.5):
   4.0         60.0 ms        0      0.0%       28
 ```
 
-This is the tradeoff in one table. A low threshold (k = 1.5) catches 45 of 50 attacks but flags 13 of 100 normal measurements. A high threshold (k = 4.0) gives no false alarms but catches only 28.
-
----
-
-## Your completed script
-
-At this point your file contains all the working code. Compare it against the matching [solution_evaluate_regression.py](solution_evaluate_regression.py) file if anything looks different. It uses the same data and prints the same numbers.
-
----
-
-## Where next
-
-- **Read the lecture:** [Exercise 4: Evaluate Regression and Build a Security Baseline](lecture.md)
-- **Solution script:** [solution_evaluate_regression.py](solution_evaluate_regression.py)
-- **Next lesson:** [Lesson 1.3: Logistic Regression](../../03_logistic_regression/README.md)
-- **Lesson index:** [Lesson 1.2: Linear Regression](../README.md)
+`flagged` counts false alarms, `caught` counts attacks found. Which row would you choose for a team that can look at ten alarms a day?

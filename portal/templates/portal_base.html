@@ -8,42 +8,21 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..800&family=Instrument+Sans:ital,wght@0,400..700;1,400..700&family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:ital,wght@0,400;0,500;0,700;1,400&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="/static/style.css?v=44">
-    <link rel="stylesheet" href="/static/refresh.css?v=16">
+    <link rel="stylesheet" href="/static/refresh.css?v=18">
+    <link rel="stylesheet" href="/static/kit.css?v=2">
+    <link rel="stylesheet" href="/static/nav.css?v=4">
     <link rel="icon" type="image/svg+xml" href="/static/favicon.svg?v=3">
     <link rel="icon" type="image/png" sizes="32x32" href="/static/favicon-32.png?v=3">
     <link rel="apple-touch-icon" href="/static/apple-touch-icon.png?v=3">
     <script>if(localStorage.getItem('portalTheme')!=='light')document.documentElement.setAttribute('data-theme','dark');</script>
+    {# app.js comes first: it brings stored progress up to date before anything on the page reads it. #}
+    <script>window.COURSE = {{ course | tojson }};</script>
+    <script src="/static/app.js?v=52"></script>
 </head>
 <body style="justify-content: center;"{% if lesson_id is defined and lesson_id %} data-stage="{{ lesson_id[:2] }}"{% endif %}>
     {% from "_topbar.html" import topbar with context %}
-    {{ topbar(current=(stage.id if stage is defined and stage is mapping else (lesson_id[:2] if lesson_id is defined and lesson_id else '')), menu=true, user_pill=true) }}
-
-    <!-- Progress menu: opens under the progress button of the top bar -->
-    <div class="cmd-overlay" id="cmdOverlay" onclick="closeCommandMenu()"></div>
-    <div class="cmd-menu" id="cmdMenu">
-        <div class="cmd-section" id="cmdContinue"></div>
-        <div class="cmd-section" id="cmdStats"></div>
-        <div class="cmd-section" id="cmdBookmarks"></div>
-        <div class="cmd-divider"></div>
-        <div class="cmd-section cmd-actions">
-            <button class="cmd-btn cmd-btn-bookmark" id="cmdAddBookmark" onclick="addBookmark()" style="display:none">
-                <span class="cmd-icon">&#9733;</span> Bookmark this step
-            </button>
-            <a class="cmd-btn" href="/settings">
-                <span class="cmd-icon">&#9881;&#xFE0E;</span> Settings
-            </a>
-            <button class="cmd-btn cmd-btn-danger" onclick="confirmResetAll()">
-                <span class="cmd-icon">&#8635;</span> Reset all progress
-            </button>
-        </div>
-        <div class="cmd-confirm" id="cmdConfirm" style="display:none">
-            <p>Clear all progress and bookmarks?</p>
-            <div class="cmd-confirm-btns">
-                <button class="cmd-btn cmd-btn-danger" onclick="resetAllProgress()">Yes, reset</button>
-                <button class="cmd-btn" onclick="cancelReset()">Cancel</button>
-            </div>
-        </div>
-    </div>
+    {% from "icons.html" import quiz_icon %}
+    {{ topbar(current=(stage.id if stage is defined and stage is mapping else (lesson_id[:2] if lesson_id is defined and lesson_id else '')), user_pill=true) }}
 
     {% include "_confirm_modal.html" %}
 
@@ -81,7 +60,19 @@
             const steps = cards.map((c, i) => ({ card: c, href: c.getAttribute('href'), done: c.classList.contains('done'),
                 title: (c.querySelector('.title') || {}).textContent || ('Step ' + (i + 1)) }));
             const seen = steps.filter(s => s.done).length, total = steps.length;
-            const next = steps.find(s => !s.done), nextNo = next ? steps.indexOf(next) + 1 : 0;
+            // What comes next in this lesson: a step, then the quiz, then the lesson or stage after it (the rule is in app.js).
+            const lesson = Course.find({{ lesson_id | tojson }}), quizOpen = !!lesson && !Course.quizDone(lesson);
+            const goal = lesson && (Course.inLesson(lesson) || null);
+            const next = goal ? (goal.kind === 'quiz' ? null : steps[goal.step || 0]) : lesson ? null : steps.find(s => !s.done);
+            const nextNo = next ? steps.indexOf(next) + 1 : 0;
+            const quizUrl = '/lesson/{{ lesson_id }}/quiz';
+
+            // The way back leads to the stage this lesson is in.
+            const back = page.querySelector('.welcome-back');
+            if (back) {
+                if (crumbs.stage_id) back.href = '/stage/' + crumbs.stage_id;
+                back.innerHTML = '<i class="nv-ico is-page is-back" aria-hidden="true"></i>' + (crumbs.stage_id ? 'Stage ' + esc(crumbs.stage_num) + ': ' + esc(crumbs.stage_title) : 'All stages');
+            }
 
             const hero = el('div', 'welcome-hero'), copy = el('div', 'welcome-copy'), side = el('div', 'welcome-side');
             if (crumbs.stage_id) {
@@ -94,11 +85,16 @@
             copy.appendChild(h1);
             if (tagline) copy.appendChild(tagline);
             const go = el('a', 'hm-next-link welcome-next');
-            go.href = (next || steps[0]).href;
-            go.innerHTML = '<span class="hm-next-no">' + (next ? nextNo : '&#10003;') + '</span>' +
-                '<span class="hm-next-body"><strong>' + esc(next ? next.title : 'You have seen every step') + '</strong>' +
-                '<span>' + (next ? (seen ? 'Step ' + nextNo + ' of ' + total : 'Step 1 of ' + total + ': start here') : 'Go through the lesson again from step 1') + '</span></span>' +
-                '<span class="hm-next-go"><span>' + (next ? (seen ? 'Continue' : 'Start') : 'Review') + '</span><i aria-hidden="true"></i></span>';
+            const w = next
+                ? { href: goal && goal.kind === 'step' ? Course.words(goal).href : next.href, no: nextNo, title: next.title,
+                    sub: seen ? 'Step ' + nextNo + ' of ' + total : 'Step 1 of ' + total + ': start here', go: seen ? 'Continue' : 'Start' }
+                : quizOpen
+                ? { href: quizUrl, no: '?', title: 'Take the quiz', sub: 'You have seen every step. ' + lesson.quiz + ' questions to finish the lesson.', go: 'Start' }
+                : { href: crumbs.after_href || '/', no: '', title: crumbs.after_label || 'All stages', sub: 'This lesson is finished', go: 'Go on' };
+            go.href = w.href;
+            go.innerHTML = '<span class="hm-next-no">' + (w.no || '<i class="nv-ico is-tick" aria-hidden="true"></i>') + '</span>' +
+                '<span class="hm-next-body"><strong>' + esc(w.title) + '</strong><span>' + esc(w.sub) + '</span></span>' +
+                '<span class="hm-next-go"><span>' + w.go + '</span><i aria-hidden="true"></i></span>';
             copy.appendChild(go);
             const sub = page.querySelector('.welcome-progress-sub');
             if (sub && sub.textContent.trim()) copy.appendChild(el('p', 'welcome-facts', esc(sub.textContent.trim())));
@@ -130,16 +126,25 @@
             hero.appendChild(copy); hero.appendChild(side);
 
             const list = page.querySelector('.step-cards');
-            if (list) list.parentNode.insertBefore(el('h2', 'welcome-path', 'The steps <span>' + total + ' in this lesson</span>'), list);
+            if (list) list.parentNode.insertBefore(el('h2', 'welcome-path', 'The steps <span>' + total + (lesson && lesson.quiz ? ' and a quiz' : ' in this lesson') + '</span>'), list);
+            // The quiz is the last item of the list.
+            if (list && lesson && lesson.quiz) {
+                const quiz = el('a', 'step-card nv-quiz-card' + (quizOpen ? '' : ' done') + (quizOpen && !next ? ' is-next' : ''),
+                    '<div class="num">' + (quizOpen ? '?' : '\u2713') + '</div><div class="info"><div class="title">Quiz</div><div class="desc">' + lesson.quiz + ' questions about this lesson</div></div>' +
+                    '<span class="step-status">' + (quizOpen ? (next ? '' : 'Up next') : 'Done') + '</span>' +
+                    '<div class="step-icon" aria-hidden="true">' + {{ quiz_icon(64) | tojson }} + '</div>');
+                quiz.href = quizUrl;
+                list.appendChild(quiz);
+            }
             if (next) {
                 next.card.classList.add('is-next');
-                const st = next.card.querySelector('.step-status'); if (st) st.textContent = seen ? 'Up next' : 'Start here';
+                const st = next.card.querySelector('.step-status'); if (st) st.textContent = goal && goal.resume ? 'You are here' : seen ? 'Up next' : 'Start here';
             }
             page.classList.add('is-ready');
         })();
     </script>
     {% endif %}
-    <script src="/static/app.js"></script>
+    <script src="/static/kit.js?v=2"></script>
     {% block scripts %}{% endblock %}
 </body>
 </html>

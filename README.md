@@ -10,10 +10,10 @@ Part of the [Dev Hub](https://github.com/alshawwaf/dev-hub) ecosystem — deploy
 [![Flask](https://img.shields.io/badge/Flask-Portal-000000?logo=flask&logoColor=white)](https://flask.palletsprojects.com/)
 [![scikit-learn](https://img.shields.io/badge/scikit--learn-Classic%20ML-F7931E?logo=scikit-learn&logoColor=white)](https://scikit-learn.org/)
 [![TensorFlow](https://img.shields.io/badge/TensorFlow--CPU-Neural%20Networks-FF6F00?logo=tensorflow&logoColor=white)](https://www.tensorflow.org/)
-[![HuggingFace](https://img.shields.io/badge/%F0%9F%A4%97-Transformers-FFD21E)](https://huggingface.co/)
+[![HuggingFace](https://img.shields.io/badge/HuggingFace-Transformers-FFD21E?logo=huggingface&logoColor=black)](https://huggingface.co/)
 [![Docker](https://img.shields.io/badge/Docker-one%20command-2496ED?logo=docker&logoColor=white)](https://www.docker.com/)
 
-**6 stages · 24 lessons · 67 exercises · 4 capstone projects**
+**6 stages · 28 lessons · 74 exercises · 4 capstone projects**
 
 <img src="ops/assets/portal_home_dark.png" alt="Home page of the portal in the dark theme: the program title, the first lesson and a ring that shows the progress through the six stages" width="100%">
 
@@ -32,7 +32,8 @@ The delivery vehicle is an interactive Flask portal. Each lesson is a guided, br
 | | |
 |---|---|
 | **Interactive portal** | Flask web app that turns each lesson into a guided, browser-based experience — numbered step rail, lecture panels, live code execution, and per-lesson quizzes. |
-| **24 lessons, 6 stages** | Classic ML → Intermediate ML → Neural Networks → Generative AI → Check Point AI Security → AI Factories. Every lesson has a lecture, hands-on exercises, and a reference solution. |
+| **Listen** | Every lecture and lab guide can be read aloud by the browser's own voice: play and pause, one paragraph back or on, five speeds, a choice of English voices. The sentence and the word being read are marked, and the page follows the voice with a slow scroll until the learner scrolls away. Code and tables are not read. |
+| **28 lessons, 6 stages** | Classic ML → Intermediate ML → Neural Networks → Generative AI → AI Factories → Check Point AI Security. Every step has a page to explore, a lecture and a question to reflect on. The lessons of stages 1 to 4 add labs with a reference solution. |
 | **Live, sandboxed execution** | Run reference solutions in the browser; stdout, errors, and generated plots stream back to the panel. Only `solution_*.py` files under `curriculum/` run, in a subprocess with output caps and a 120 s timeout. |
 | **4 capstone projects** | End-of-stage projects on real security data: phishing classifier, intrusion detector, packet classifier, security RAG assistant. |
 | **Multi-provider Gen AI** | Stage 4 scripts work with Claude, OpenAI, Gemini, or local Ollama — pick whichever key you have. |
@@ -41,7 +42,7 @@ The delivery vehicle is an interactive Flask portal. Each lesson is a guided, br
 
 ## Curriculum
 
-Six stages, ordered by difficulty and tier. Stages 1 to 5 each end with a capstone project; stage 6 runs in the browser alone.
+Six stages, ordered by difficulty and tier. Stages 1 to 4 each end with a capstone project. Stage 5 runs in the browser alone. Stage 6 ends the course with a rehearsed customer demo.
 
 | Stage | Focus | Lessons | Capstone | Tier |
 |---|---|---|---|---|
@@ -49,15 +50,17 @@ Six stages, ordered by difficulty and tier. Stages 1 to 5 each end with a capsto
 | **2 · Intermediate ML** | Feature engineering, Random Forests, clustering, cross-validation | 4 | Network Intrusion Detector | Foundations |
 | **3 · Neural Networks** | Neurons → Keras → CNNs → hyperparameter tuning (NumPy-first, then framework) | 4 + 8 foundations | Malicious Packet Classifier | Practitioner |
 | **4 · Generative AI** | Tokenisation, embeddings, attention, LLM APIs, RAG | 4 | Security Analyst Assistant (RAG) | Ninja |
-| **5 · Check Point AI Security** | Workforce AI, MCP agent security, guardrails, positioning | 4 | Customer Demo Rehearsal | Ninja |
-| **6 · AI Factories** | The token machine, the inside of an AI factory, the firewall on the DPU | 3 | — | Ninja |
+| **5 · AI Factories** | The token machine, the inside of an AI factory, the firewall on the DPU | 3 | — | Ninja |
+| **6 · Check Point AI Security** | Workforce AI, guardrails, MCP agent security, positioning | 4 | Customer Demo Rehearsal | Ninja |
+
+The folders keep the names they were created with: stage 5 is in `curriculum/stage6_ai_factories/`, stage 6 in `curriculum/stage5_cp_ai_security/`.
 
 <details>
 <summary><strong>Stage 1 — Classic Machine Learning</strong></summary>
 
 | # | Lesson | What you learn |
 |---|---|---|
-| 1.1 | [What is ML?](curriculum/stage1_classic_ml/01_what_is_ml/README.md) | The ML workflow — loading data, exploring features, class balance |
+| 1.1 | [What is Machine Learning?](curriculum/stage1_classic_ml/01_what_is_ml/README.md) | The ML workflow — loading data, exploring features, class balance |
 | 1.2 | [Linear Regression](curriculum/stage1_classic_ml/02_linear_regression/README.md) | Predicting continuous values — response time from traffic load |
 | 1.3 | [Logistic Regression](curriculum/stage1_classic_ml/03_logistic_regression/README.md) | Binary classification — phishing vs. legitimate URLs |
 | 1.4 | [Decision Trees](curriculum/stage1_classic_ml/04_decision_trees/README.md) | Interpretable rule-based splits — traffic as threat or benign |
@@ -74,8 +77,8 @@ Six stages, ordered by difficulty and tier. Stages 1 to 5 each end with a capsto
 |---|---|---|
 | 2.1 | [Feature Engineering](curriculum/stage2_intermediate/01_feature_engineering/README.md) | Extracting numerical signals from raw firewall and NetFlow logs |
 | 2.2 | [Random Forests](curriculum/stage2_intermediate/02_random_forests/README.md) | Ensembles of trees — malware vs. benign file classifier |
-| 2.3 | [Clustering & Anomaly Detection](curriculum/stage2_intermediate/03_clustering_anomaly/README.md) | K-Means to surface anomalous connections — no labels required |
-| 2.4 | [Overfitting & Cross-Validation](curriculum/stage2_intermediate/04_overfitting_crossval/README.md) | Why models fail in production — k-fold CV, bias-variance tradeoff |
+| 2.3 | [k-Means Clustering](curriculum/stage2_intermediate/03_clustering_anomaly/README.md) | K-Means to surface anomalous connections — no labels required |
+| 2.4 | [Cross-Validation & Overfitting](curriculum/stage2_intermediate/04_overfitting_crossval/README.md) | Why models fail in production — k-fold CV, bias-variance tradeoff |
 
 **Capstone:** [Network Intrusion Detector](curriculum/stage2_intermediate/project/intrusion_detector.py) — trained and evaluated on KDD Cup-style connection data.
 
@@ -90,10 +93,10 @@ Six stages, ordered by difficulty and tier. Stages 1 to 5 each end with a capsto
 
 | # | Lesson | What you learn |
 |---|---|---|
-| 3.1 | [First Neural Network](curriculum/stage3_neural_networks/01_first_neural_network/README.md) | Rebuild the NumPy network in Keras in ~10 lines |
-| 3.2 | [Dropout & Regularisation](curriculum/stage3_neural_networks/02_dropout_regularisation/README.md) | Dropout, batch norm, early stopping — prevent memorisation |
-| 3.3 | [Convolutional Networks](curriculum/stage3_neural_networks/03_convolutional_networks/README.md) | CNNs applied to malware binary visualisation |
-| 3.4 | [Hyperparameter Tuning](curriculum/stage3_neural_networks/04_hyperparameter_tuning/README.md) | Learning rate, batch size, architecture — systematic search |
+| 3.1 | [First Neural Network in Keras](curriculum/stage3_neural_networks/01_first_neural_network/README.md) | Rebuild the NumPy network in Keras in ~10 lines |
+| 3.2 | [Deeper Networks & Dropout](curriculum/stage3_neural_networks/02_dropout_regularisation/README.md) | Dropout, batch norm, early stopping — prevent memorisation |
+| 3.3 | [Convolutional Neural Networks](curriculum/stage3_neural_networks/03_convolutional_networks/README.md) | CNNs applied to malware binary visualisation |
+| 3.4 | [Hyperparameters & Tuning](curriculum/stage3_neural_networks/04_hyperparameter_tuning/README.md) | Learning rate, batch size, architecture — systematic search |
 
 **Capstone:** [Malicious Packet Classifier](curriculum/stage3_neural_networks/project/packet_classifier.py) — a neural network trained on packet feature vectors.
 
@@ -105,36 +108,40 @@ Six stages, ordered by difficulty and tier. Stages 1 to 5 each end with a capsto
 | # | Lesson | What you learn |
 |---|---|---|
 | 4.1 | [How LLMs Work](curriculum/stage4_genai/01_how_llms_work/README.md) | Tokenisation, embeddings, attention — pure NumPy, no API key |
-| 4.2 | [HuggingFace Models](curriculum/stage4_genai/02_huggingface/README.md) | Zero-shot classification, sentence embeddings, semantic search |
-| 4.3 | [The LLM API](curriculum/stage4_genai/03_llm_api/README.md) | System prompts, structured JSON output, multi-turn conversation |
+| 4.2 | [HuggingFace Pre-trained Models](curriculum/stage4_genai/02_huggingface/README.md) | Zero-shot classification, sentence embeddings, semantic search |
+| 4.3 | [Working with LLM APIs](curriculum/stage4_genai/03_llm_api/README.md) | System prompts, structured JSON output, multi-turn conversation |
 | 4.4 | [Retrieval-Augmented Generation](curriculum/stage4_genai/04_rag/README.md) | Document chunking, vector retrieval, full RAG pipeline |
+| 4.5 | [Tool Calling and Agents](curriculum/stage4_genai/05_agents/README.md) | A tool call, the agent loop, a small MCP server, memory, several agents |
 
 **Capstone:** [Security Analyst Assistant](curriculum/stage4_genai/project/security_assistant.py) — interactive Q&A over a curated corpus of CVEs, threat reports, and runbooks. Every Stage-4 script routes through [`llm_client.py`](curriculum/stage4_genai/llm_client.py) (Claude / OpenAI / Gemini / Ollama).
 
 </details>
 
 <details>
-<summary><strong>Stage 5 — Check Point AI Security</strong></summary>
+<summary><strong>Stage 5 — AI Factories</strong></summary>
 
-| # | Session | Hands-on |
+| # | Session | What you learn |
 |---|---|---|
-| 5.1 | [Workforce AI Security](curriculum/stage5_cp_ai_security/01_workforce_ai_security/README.md) | Dashboard exploration, policy design |
-| 5.2 | [AI Agent Security + MCP](curriculum/stage5_cp_ai_security/02_ai_agent_security/README.md) | [cp-agentic-mcp-playground](https://github.com/alshawwaf/cp-agentic-mcp-playground) |
-| 5.3 | [AI Guardrails](curriculum/stage5_cp_ai_security/03_ai_guardrails/README.md) | [ai-guardrails-demo](https://github.com/alshawwaf/ai-guardrails-demo) |
-| 5.4 | [Positioning Check Point AI Security](curriculum/stage5_cp_ai_security/04_positioning_cp_ai/README.md) | Customer demo rehearsal |
+| 5.1 | [The Token Machine](curriculum/stage6_ai_factories/01_the_token_machine/README.md) | Training, inference and the token loop in one picture, and why a model needs many GPUs |
+| 5.2 | [Inside the AI Factory](curriculum/stage6_ai_factories/02_inside_the_ai_factory/README.md) | One question followed through the factory: where the money, the power and the time go |
+| 5.3 | [Protecting the AI Factory](curriculum/stage6_ai_factories/03_protecting_the_ai_factory/README.md) | What a DPU is, what the firewall on it inspects, and how it is managed for many tenants |
+
+No lab equipment is needed. Every session runs in the browser.
 
 </details>
 
 <details>
-<summary><strong>Stage 6 — AI Factories</strong></summary>
+<summary><strong>Stage 6 — Check Point AI Security</strong></summary>
 
-| # | Session | What you learn |
+| # | Session | Hands-on |
 |---|---|---|
-| 6.1 | [The Token Machine](curriculum/stage6_ai_factories/01_the_token_machine/README.md) | Training, inference and the token loop in one picture, and why a model needs many GPUs |
-| 6.2 | [Inside the AI Factory](curriculum/stage6_ai_factories/02_inside_the_ai_factory/README.md) | One question followed through the factory: where the money, the power and the time go |
-| 6.3 | [Protecting the AI Factory](curriculum/stage6_ai_factories/03_protecting_the_ai_factory/README.md) | What a DPU is, what the firewall on it inspects, and how it is managed for many tenants |
-
-No lab equipment is needed. Every session runs in the browser.
+| 6.1 | [Workforce AI Security](curriculum/stage5_cp_ai_security/01_workforce_ai_security/README.md) | Dashboard exploration, policy design |
+| 6.2 | [AI Guardrails](curriculum/stage5_cp_ai_security/03_ai_guardrails/README.md) | [ai-guardrails-demo](https://github.com/alshawwaf/ai-guardrails-demo) |
+| 6.3 | [AI Agent Security + MCP](curriculum/stage5_cp_ai_security/02_ai_agent_security/README.md) | [cp-agentic-mcp-playground](https://github.com/alshawwaf/cp-agentic-mcp-playground) (private, ask for access) |
+| 6.4 | [Testing and Red Teaming AI](curriculum/stage5_cp_ai_security/05_ai_red_teaming/README.md) | Evaluation and red team planning in the browser |
+| 6.5 | [Attackers and Defenders with AI](curriculum/stage5_cp_ai_security/06_attackers_and_defenders/README.md) | Deepfake and SOC exercises in the browser |
+| 6.6 | [AI Governance and Law](curriculum/stage5_cp_ai_security/07_ai_governance/README.md) | Classify AI uses, build an AI inventory |
+| 6.7 | [Positioning Check Point AI Security](curriculum/stage5_cp_ai_security/04_positioning_cp_ai/README.md) | Customer demo rehearsal |
 
 </details>
 
@@ -145,10 +152,10 @@ The portal is dark by default and has a light theme. The picture at the top of t
 <table>
   <tr>
     <td width="50%"><img src="ops/assets/portal_home_light.png" alt="Home page of the portal in the light theme"><br><sub><b>Home page, light theme</b></sub></td>
-    <td width="50%"><img src="ops/assets/portal_stage_page.png" alt="Page of stage 6, AI Factories, with its three lessons"><br><sub><b>A stage page</b> with its lessons and progress</sub></td>
+    <td width="50%"><img src="ops/assets/portal_stage_page.png" alt="Page of the stage AI Factories with its three lessons"><br><sub><b>A stage page</b> with its lessons and progress</sub></td>
   </tr>
   <tr>
-    <td width="50%"><img src="ops/assets/portal_lesson_step.png" alt="Step 6 of lesson 1.1, Class Balance: a slider removes samples of one digit and a bar chart shows the imbalance"><br><sub><b>A lesson step:</b> explore, read, build, compare, reflect</sub></td>
+    <td width="50%"><img src="ops/assets/portal_lesson_step.png" alt="The step Class Balance of lesson 1.1: a slider removes samples of one digit and a bar chart shows the imbalance"><br><sub><b>A lesson step:</b> explore, read, build, compare, reflect</sub></td>
     <td width="50%"><img src="ops/assets/portal_answer_dialog.png" alt="Dialog with the answer of a guess: the digit that was shown and the 64 numbers the model receives"><br><sub><b>The answer of a guess</b> opens over the page</sub></td>
   </tr>
 </table>
@@ -195,7 +202,7 @@ All configuration is via environment variables — none are required to run loca
 | `PORTAL_FRAME_ANCESTORS` | auto-derived from host | CSP `frame-ancestors` override controlling who may iframe the portal. |
 | `PORTAL_ASK_NAME` | off | Set to `1` to ask first-time visitors for a display name. Off, learners go straight to the training and progress stays in their browser. |
 | `MPLBACKEND` | `Agg` | Matplotlib backend — headless figure rendering. |
-| `AI_GUIDES_DIR` | Windows lab path | Directory of Stage-5 lab-guide PDFs served via `/api/pdf-guide`. Override per host. |
+| `AI_GUIDES_DIR` | Windows lab path | Directory of the lab-guide PDFs of stage 6 served via `/api/pdf-guide`. Override per host. |
 
 **Stage-4 Gen AI scripts** read a provider key at runtime (any one): `ANTHROPIC_API_KEY` (Claude), `OPENAI_API_KEY`, `GOOGLE_API_KEY` (Gemini), or `OLLAMA_MODEL` (local Ollama, no key). Set it in your own terminal and start the script there: the portal's Run button never passes a key on. Without one, Stage 4's API/RAG exercises fall back to instructions on which key to set; the rest of the curriculum needs no keys.
 
@@ -234,7 +241,7 @@ Repo layout:
 |---|---|
 | [Program Syllabus](docs/PROGRAM_SYLLABUS.md) | Multi-week schedule, tier system, assessment gates |
 | [Ninja Program Blueprint](docs/NINJA_PROGRAM_BLUEPRINT.md) | Strategic plan, recommendations, success metrics |
-| [Facilitator Guides](ops/facilitator_guides/) | Per-lecture delivery guides |
+| [Facilitator Guides](ops/facilitator_guides/) | Delivery guides for every lesson except the three on AI Factories |
 | [Assessments](ops/assessments/) | Quiz, challenge, review, and capstone rubrics |
 | [Stage 0 — AI Positioning](ops/stage0_positioning/) | Non-technical track: landscape, competitors, objections, discovery |
 | [Security Corpus](curriculum/stage4_genai/data/) | Curated CVEs, threat-actor profiles, and IR runbooks for the RAG capstone |

@@ -1,13 +1,15 @@
-# Facilitator Guide — Session 2.3: Clustering & Anomaly Detection
+# Facilitator Guide — Session 2.3: k-Means Clustering
 
 > **Stage:** 2  |  **Week:** 6  |  **Lecture deck:** `Lecture-8-Clustering-Anomaly-Detection.pptx`  |  **Total time:** 60 min
+>
+> **Steps of the lesson (4):** Learning Without Labels · How K-Means Works · Choosing K · Anomaly Scoring
 
 ---
 
 ## Pre-Session Checklist
 
-- [ ] Reviewed the lecture slides and all 4 exercise guides
-- [ ] Run through the k-means visualisation exercise — confirmed cluster plots render correctly with distinct colours
+- [ ] Reviewed the lecture slides and the 4 labs of the lesson
+- [ ] Run through the lab How K-Means Works — confirmed cluster plots render correctly with distinct colours
 - [ ] Prepared an explanation of unsupervised vs supervised learning using a security scenario (monitoring without labels)
 - [ ] Reviewed the elbow method and can explain why the "elbow" indicates diminishing returns
 
@@ -18,12 +20,12 @@
 | Time | Section | Activity |
 |------|---------|----------|
 | 0:00 – 0:05 | Bridge | "Every model so far needed labels — malicious or benign. What happens when you have no labels? When the attack is something you've never seen before? Today we learn to find structure without being told what to look for." |
-| 0:05 – 0:15 | Supervised vs unsupervised | Draw two columns on the whiteboard: supervised (labels required, predicts known categories) vs unsupervised (no labels, discovers structure). Walk through Exercise 1 concepts: why labels are often unavailable in security monitoring. Ask: "How much of your network traffic is actually labelled?" |
+| 0:05 – 0:15 | Supervised vs unsupervised | Draw two columns on the whiteboard: supervised (labels required, predicts known categories) vs unsupervised (no labels, discovers structure). Walk through the ideas of the step Learning Without Labels: why labels are often unavailable in security monitoring. Ask: "How much of your network traffic is actually labelled?" |
 | 0:15 – 0:25 | K-means step by step | Walk through the k-means algorithm: place k centroids randomly, assign each point to the nearest centroid, recompute centroids as the mean of assigned points, repeat. Draw 3-4 iterations on the whiteboard showing centroids moving. Emphasise: normal traffic clusters tightly, anomalies sit far from any centroid. |
-| 0:25 – 0:35 | Elbow method and choosing k | "How do you pick k?" Show the elbow plot: inertia drops as k increases, but the rate of improvement slows. The "elbow" is where adding more clusters gives diminishing returns. Demo Exercise 3 live — project the elbow plot and ask the group to identify the bend. |
-| 0:35 – 0:50 | Hands-on exercises | Participants work through Exercises 2-4: k-means and visualisation, choosing k, anomaly scoring. Circulate and help — the anomaly scoring exercise is the most conceptually important. |
-| 0:50 – 0:55 | Anomaly detection discussion | Reconvene. Ask: "In Exercise 4, which points had the highest anomaly scores? Were they far from all clusters or between clusters?" Discuss: distance from nearest centroid as a proxy for "unusualness." Connect to real-world security: insider threats, lateral movement, and zero-day attacks often appear as outliers, but a quiet attack that copies normal traffic does not. In the lab the top 5% contains 63 of the 90 attacks and 87 false alarms. |
-| 0:55 – 1:00 | Wrap-up | Preview Session 2.4 (overfitting and cross-validation). Key bridge: "We've now built supervised and unsupervised models. But how do we know they'll work on data they haven't seen? Next session we tackle the hardest problem in ML: making sure your model generalises." |
+| 0:25 – 0:35 | Elbow method and choosing k | "How do you pick k?" Show the elbow plot: inertia drops as k increases, but the rate of improvement slows. The "elbow" is where adding more clusters gives diminishing returns. Demo the lab Choosing K live — project the elbow plot and ask the group to identify the bend. |
+| 0:35 – 0:50 | Hands-on exercises | Participants work through the labs How K-Means Works, Choosing K, and Anomaly Scoring. Circulate and help — Anomaly Scoring is the most conceptually important. |
+| 0:50 – 0:55 | Anomaly detection discussion | Reconvene. Ask: "In the lab Anomaly Scoring, which points had the highest anomaly scores? Were they far from all clusters or between clusters?" Discuss: distance from nearest centroid as a proxy for "unusualness." Connect to real-world security: insider threats, lateral movement, and zero-day attacks often appear as outliers, but a quiet attack that copies normal traffic does not. In the lab the top 5% contains 63 of the 90 attacks and 87 false alarms. |
+| 0:55 – 1:00 | Wrap-up | Preview Session 2.4 (cross-validation and overfitting). Key bridge: "We've now built supervised and unsupervised models. But how do we know they'll work on data they haven't seen? Next session we tackle the hardest problem in ML: making sure your model generalises." |
 
 ---
 
@@ -58,9 +60,9 @@ A: K-means itself is a building block. Production systems often use more sophist
 
 ## Facilitator Notes
 
-- The supervised vs unsupervised distinction (Exercise 1) is a conceptual shift. Participants have spent five sessions in supervised mode. Give them time to absorb the idea that a model can be useful without ever seeing a labelled attack. The question "How much of your network traffic is actually labelled?" usually drives the point home.
-- The k-means visualisation (Exercise 2) is the centrepiece. Project the scatter plot with coloured clusters and walk through what each cluster represents. If participants can point at a cluster and say "that's web browsing traffic," the lesson has landed.
-- Anomaly scoring (Exercise 4) is the most important exercise for security application. Make sure participants understand that distance-from-centroid is the anomaly score. Ask them to sort points by score and examine the top 10 — are they genuinely unusual, or is the model confused? This mirrors real SOC triage.
+- The supervised vs unsupervised distinction (the step Learning Without Labels) is a conceptual shift. Every session so far was supervised. Give them time to absorb the idea that a model can be useful without ever seeing a labelled attack. The question "How much of your network traffic is actually labelled?" usually drives the point home.
+- The picture of the clusters (the step How K-Means Works) is the centrepiece. Project the scatter plot with coloured clusters and walk through what each cluster represents. If participants can point at a cluster and say "that's web browsing traffic," the lesson has landed.
+- Anomaly Scoring is the most important step for security application. Make sure participants understand that distance-from-centroid is the anomaly score. Ask them to sort points by score and examine the top 10 — are they genuinely unusual, or is the model confused? This mirrors real SOC triage.
 - Some participants will ask about false positives in anomaly detection. This is an excellent discussion: unsupervised models have high false positive rates by design — they flag anything unusual, not just threats. The analyst's role is to filter signal from noise. This is why anomaly detection is a triage tool, not an automated response trigger.
 
 ---

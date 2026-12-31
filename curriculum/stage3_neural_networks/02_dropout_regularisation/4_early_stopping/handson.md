@@ -1,220 +1,115 @@
-# Lab -- Exercise 4: Early Stopping — Automatic Training Termination at the Best Point
+# Early Stopping
 
-> **How to use this page:** Read the [lecture](lecture.md) first. Then follow each step in order and write the code into your script file as you go. By the final step you have a complete, runnable Python script.
+You let Keras decide when training ends, mark that moment in a chart and test how patient it should be. Plan about 15 minutes.
 
----
+## Step 1: Build the network
 
-## Step 1: Create your script file
-
-Create a new file called `04_early_stopping.py` in this folder.
-
----
-
-## Step 2: Add the imports
-
-Add these imports to the top of your file:
+Create `04_early_stopping.py` next to `overfit_lab.py` from the lab Demonstrate Overfitting. The network is the one from the lab Add Dropout, with a rate of 0.3.
 
 ```python
-import os
-os.environ['TF_ENABLE_ONEDNN_OPTS'] = '0'   # set before importing tensorflow: fewer differences between PCs
-
+import time
 import numpy as np
 import matplotlib.pyplot as plt
-from sklearn.datasets import make_classification
-from sklearn.model_selection import train_test_split
-from sklearn.preprocessing import StandardScaler
-import tensorflow as tf
-from tensorflow import keras
+from overfit_lab import keras, train
 
-keras.utils.set_random_seed(42)                  # Python, NumPy and TensorFlow seeds
-tf.config.experimental.enable_op_determinism()   # same run, same numbers
-```
-
----
-
-## Step 3: Set up the dataset
-
-This code creates the data for this exercise. Add it after the imports:
-
-```python
-X, y = make_classification(n_samples=2000, n_features=10, n_informative=6,
-                            weights=[0.9, 0.1], flip_y=0.05, random_state=42)
-X_train, X_test, y_train, y_test = train_test_split(
-    X, y, test_size=0.2, random_state=42, stratify=y)
-scaler = StandardScaler()
-X_train = scaler.fit_transform(X_train)
-X_test = scaler.transform(X_test)
-print("Dataset ready.")
-def build_model():
-    """Returns a fresh compiled model (call this before each experiment)."""
+def build():
     keras.utils.set_random_seed(42)
-    m = keras.Sequential([
+    return keras.Sequential([
         keras.layers.Dense(256, activation='relu', input_shape=(10,)),
         keras.layers.Dropout(0.3),
         keras.layers.Dense(256, activation='relu'),
         keras.layers.Dropout(0.3),
         keras.layers.Dense(256, activation='relu'),
         keras.layers.Dropout(0.3),
-        keras.layers.Dense(1,   activation='sigmoid')
+        keras.layers.Dense(1, activation='sigmoid')
     ])
-    m.compile(optimizer='adam', loss='binary_crossentropy', metrics=['accuracy'])
-    return m
 ```
 
----
+## Step 2: Train with the callback (Task 1)
 
-## Step 4: Add EarlyStopping callback
-
-Create an EarlyStopping callback with: monitor='val_loss', patience=5, restore_best_weights=True. Pass it to model.fit() via the callbacks argument.
-
-Add this to your file:
+The 200 epochs are now an upper limit. The callback watches the validation loss and ends the run after 5 epochs in a row without a new best value.
 
 ```python
-print("=" * 60)
-print("TASK 1 — Train with EarlyStopping(patience=5)")
-print("=" * 60)
-early_stop = keras.callbacks.EarlyStopping(
+stop = keras.callbacks.EarlyStopping(
     monitor='val_loss',
     patience=5,
     restore_best_weights=True,
     verbose=1
 )
-model = build_model()
-history = model.fit(
-    X_train, y_train,
-    validation_split=0.2,
-    epochs=200,
-    batch_size=32,
-    callbacks=[early_stop],
-    verbose=0
-)
-actual_epochs = len(history.history['loss'])
-print(f"Stopped at epoch: {actual_epochs} out of 200")
-print(f"Final val_loss: {history.history['val_loss'][-1]:.4f}")
-print(f"Final val_acc: {history.history['val_accuracy'][-1]:.4f}")
-best = int(np.argmin(history.history['val_loss']))   # the epoch that was restored
-print(f"Restored epoch: {best + 1}")
-print(f"Restored val_loss: {history.history['val_loss'][best]:.4f}")
-print(f"Restored val_acc: {history.history['val_accuracy'][best]:.4f}")
-```
+start = time.time()
+hist = train(build(), epochs=200, callbacks=[stop])
+seconds = time.time() - start
 
-Run your file. You should see:
+ran = len(hist['loss'])
+best = int(np.argmin(hist['val_loss']))
+print(f"Stopped at epoch:  {ran} of 200, val_loss {hist['val_loss'][-1]:.4f}")
+print(f"Restored epoch:    {best + 1}, val_loss {hist['val_loss'][best]:.4f}")
+print(f"Restored val_acc:  {hist['val_accuracy'][best]:.4f}")
+```
 
 ```text
 Epoch 10: early stopping
 Restoring model weights from the end of the best epoch: 5.
-Stopped at epoch: 10 out of 200
-Final val_loss: 0.2526
-Final val_acc: 0.9281
-Restored epoch: 5
-Restored val_loss: 0.2481
-Restored val_acc: 0.9344
+Stopped at epoch:  10 of 200, val_loss 0.2526
+Restored epoch:    5, val_loss 0.2481
+Restored val_acc:  0.9344
 ```
 
-`Final` is the last epoch that ran. `Restored` is the best epoch, and those are the weights the model keeps.
+The run ended at epoch 10, and the model carries the weights of epoch 5. Those are two different numbers; report both.
 
----
+> **Warning:** Monitor `val_loss`, not `loss`. The training loss of a large network keeps falling while it overfits, so a callback that watches it would stop far too late.
 
-## Step 5: Plot loss curves showing early stop point
+## Step 3: Mark the moment (Task 2)
 
-Plot train_loss and val_loss. Add a vertical dashed line at the epoch where training stopped. Add a marker at the minimum val_loss point.
+Draw the best epoch as a dot and the stop as a dashed line. Python counts from 0, so epoch 5 stands at position 4.
 
 ```python
-print("\n" + "=" * 60)
-print("TASK 2 — Plot with early stop marker")
-print("=" * 60)
-best_epoch = int(np.argmin(history.history['val_loss']))
-plt.figure(figsize=(10, 5))
-plt.plot(history.history['loss'], label='Train loss', color='blue')
-plt.plot(history.history['val_loss'], label='Val loss', color='red')
-plt.axvline(actual_epochs - 1, color='green', linestyle='--',
-            label=f'Early stop (epoch {actual_epochs})')
-plt.scatter([best_epoch], [history.history['val_loss'][best_epoch]],
-            color='gold', s=100, zorder=5, label=f'Best val_loss (epoch {best_epoch+1})')
-plt.xlabel('Epoch')
-plt.ylabel('Loss')
-plt.title('Early Stopping — Training Halted Automatically')
-plt.legend()
-plt.grid(True, alpha=0.3)
-plt.tight_layout()
+fig, ax = plt.subplots(figsize=(10, 5))
+ax.plot(hist['loss'], label='Train loss')
+ax.plot(hist['val_loss'], label='Validation loss')
+ax.plot(best, hist['val_loss'][best], 'o', color='gold', markersize=10,
+        label=f'Best (epoch {best + 1})')
+ax.axvline(ran - 1, color='grey', linestyle='--',
+           label=f'Stopped (epoch {ran})')
+ax.set_xlabel('Epoch')
+ax.set_ylabel('Loss')
+ax.legend()
+plt.savefig('lesson3_2_ex4_early_stopping.png')
 plt.show()
 ```
 
----
-
-## Step 6: Print how many epochs actually ran
-
-Without EarlyStopping this would have run 200 epochs. Print: epochs_scheduled, epochs_ran, epochs_saved, and time_saved_estimate. Assume each epoch takes ~0.3 seconds.
+## Step 4: Report what you saved (Task 3)
 
 ```python
-print("\n" + "=" * 60)
-print("TASK 3 — Training efficiency report")
-print("=" * 60)
-epochs_ran = len(history.history['loss'])
-epochs_saved = 200 - epochs_ran
-time_saved = epochs_saved * 0.3
-print(f"Scheduled epochs: 200")
-print(f"Epochs ran: {epochs_ran}")
-print(f"Epochs saved: {epochs_saved}")
-print(f"Estimated time saved: {time_saved:.1f} seconds")
-print(f"(On a large dataset this could save hours of training)")
+saved = 200 - ran
+print(f"Epochs saved: {saved}")
+print(f"Estimated time saved: {saved * seconds / ran:.0f} s")
 ```
 
-```text
-Scheduled epochs: 200
-Epochs ran: 10
-Epochs saved: 190
-Estimated time saved: 57.0 seconds
-(On a large dataset this could save hours of training)
-```
+The run skipped 190 epochs. The time depends on your computer. Here it is under a few minutes; for a model that needs an hour per epoch the same setting saves days.
 
----
-
-## Step 7: Compare patience=1, patience=5, patience=20 (bonus)
-
-Train three models with different patience values. Record the epochs run, the best epoch, and the validation loss and accuracy at that best epoch, because those are the weights you keep. patience=1 stops very aggressively (may stop too early).
+## Step 5: Compare patience values (Task 4, bonus)
 
 ```python
-print("\n" + "=" * 60)
-print("TASK 4 (BONUS) — Compare patience values")
-print("=" * 60)
-print(f"{'Patience':>10} | {'Epochs ran':>10} | {'Best epoch':>10} | {'Val loss':>8} | {'Val accuracy':>12}")
-print("-" * 62)
+print(f"{'Patience':>8} | {'Ran':>4} | {'Best':>4} | {'Val loss':>8} | {'Val acc':>7}")
 for p in [1, 5, 20]:
-    m = build_model()
     es = keras.callbacks.EarlyStopping(monitor='val_loss', patience=p,
                                        restore_best_weights=True)
-    h = m.fit(X_train, y_train, validation_split=0.2, epochs=200,
-              batch_size=32, callbacks=[es], verbose=0)
-    ep = len(h.history['loss'])
-    b = int(np.argmin(h.history['val_loss']))   # the epoch that was restored
-    loss = h.history['val_loss'][b]
-    acc = h.history['val_accuracy'][b]
-    print(f"{p:>10} | {ep:>10} | {b + 1:>10} | {loss:>8.4f} | {acc:>12.4f}")
+    h = train(build(), epochs=200, callbacks=[es])
+    b = int(np.argmin(h['val_loss']))
+    print(f"{p:>8} | {len(h['loss']):>4} | {b + 1:>4} | "
+          f"{h['val_loss'][b]:>8.4f} | {h['val_accuracy'][b]:>7.4f}")
 ```
-
-Output:
 
 ```text
-  Patience | Epochs ran | Best epoch | Val loss | Val accuracy
---------------------------------------------------------------
-         1 |          6 |          5 |   0.2481 |       0.9344
-         5 |         10 |          5 |   0.2481 |       0.9344
-        20 |         32 |         12 |   0.2443 |       0.9375
+Patience |  Ran | Best | Val loss | Val acc
+       1 |    6 |    5 |   0.2481 |  0.9344
+       5 |   10 |    5 |   0.2481 |  0.9344
+      20 |   32 |   12 |   0.2443 |  0.9375
 ```
 
-Here patience 1 and patience 5 keep the same model: epoch 5 was the best so far for both. Patience 20 waits long enough to find a slightly better epoch 12, and pays for it with 32 epochs instead of 10. On other datasets from this generator patience 5 found a better epoch than patience 1 in most cases. Because the best weights are restored, a long patience costs time, not quality.
+Patience 1 and 5 keep the same model. Patience 20 finds a slightly better epoch 12 and pays with 32 epochs instead of 10. Because the best weights come back, a long patience costs time and not quality.
 
----
+## Compare with the solution
 
-## Your completed script
-
-At this point your file contains all the working code. If anything looks different, compare it with [solution_early_stopping.py](solution_early_stopping.py).
-
-The solution uses the same data, models and seed and prints the same numbers. A few message lines are worded differently.
-
-The sample outputs in this lab come from a real run of the lab code with TensorFlow 2.22 on a CPU. The seeds make your own runs repeat exactly, but another TensorFlow version or processor can change the last digits.
-
-**Next step**
-
-- Back to the [lesson index](../README.md)
+The solution writes out compiling and training each time and prints the time per epoch as well. The layers, the seed and the numbers are the same. They come from TensorFlow 2.22 on a CPU; another version or processor can change the last digits.

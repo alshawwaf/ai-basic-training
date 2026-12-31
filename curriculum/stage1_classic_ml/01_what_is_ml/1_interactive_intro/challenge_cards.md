@@ -1,10 +1,10 @@
-# Lesson 1.1 — Challenge Cards
+# Challenge Cards
 
-After you have played with each `explore_*.py`, come back here and try the challenges. Think each one through first, then click the bar under the question to open its answer.
+The questions follow the numbers of the `explore_*.py` programs. Play with one, then come back to its questions. Think each one through first, then click the bar under the question to open its answer.
 
 ---
 
-## Step 0 — First Look
+## Program 0: First Look
 
 **Q1.** You ran the script 10 times. How many digits were *immediately* obvious to you? How many made you hesitate?
 
@@ -12,7 +12,7 @@ After you have played with each `explore_*.py`, come back here and try the chall
 
 ---
 
-## Step 1 — Draw a Digit
+## Program 1: Draw a Digit
 
 **Q1.** You set every pixel to either 0 or 16 (no shades of grey). Did your digit still look like a digit?
 
@@ -24,7 +24,7 @@ After you have played with each `explore_*.py`, come back here and try the chall
 
 ---
 
-## Step 2 — Spot the Difference
+## Program 2: Spot the Difference
 
 **Q1.** Which digit pair has the *least* difference?
 
@@ -36,7 +36,7 @@ After you have played with each `explore_*.py`, come back here and try the chall
 
 ---
 
-## Step 3 — Dataset Shape (Jupyter)
+## Program 3: Dataset Shape (Jupyter)
 
 **Q1.** What's the average brightness of all 8s vs all 1s? Why?
 
@@ -44,7 +44,7 @@ After you have played with each `explore_*.py`, come back here and try the chall
 
 ---
 
-## Step 4 — Useless Pixels
+## Program 4: Useless Pixels
 
 **Q1.** At threshold 0, how many pixels are "useless"?
 
@@ -58,7 +58,7 @@ After you have played with each `explore_*.py`, come back here and try the chall
 
 ---
 
-## Step 5 — Class Balance
+## Program 5: Class Balance
 
 **Q1.** You shrunk class 0 to 10 samples. What's the new imbalance ratio?
 
@@ -70,19 +70,19 @@ After you have played with each `explore_*.py`, come back here and try the chall
 
 ---
 
-## Step 6 — Accuracy Trap
+## Program 6: Accuracy Trap
 
 **Q1.** At 5 attack samples, what's the accuracy? What's the recall?
 
-> **Answer:** Accuracy is about **99.6%**, higher than the roughly 97% you get with all 180 attack samples. Recall on the attack class usually drops to **0%**. The test part holds only 2 attacks, so a lucky draw can also show 50% or 100%: in about three of four random draws the model caught none. It has learned the lazy strategy: predict "normal" for nearly everything. Accuracy rewards it, and it catches **almost no** attacks. This is the most important takeaway of Lesson 1.1.
+> **Answer:** Accuracy is about **99.6%**, higher than the roughly 97% you get with all 180 attack samples. Recall on the attack class usually drops to **0%**. The test part holds only 2 attacks, so a lucky draw can also show 50% or 100%: in about three of four random draws the model caught none. It has learned the lazy strategy: predict "normal" for nearly everything. Accuracy rewards it, and it catches **almost no** attacks. This is the most important point of the lesson.
 
 **Q2.** Why is the model making this choice?
 
-> **Answer:** LogisticRegression's loss adds up the error of every sample, and each sample weighs the same, whatever its **class**. With 1617 normal samples and 5 attack samples, predicting "normal" for everything misclassifies 5 samples; predicting "attack" for everything misclassifies 1617. The math favours the lazy strategy. The fix is **class weights**, **resampling**, or **a metric that punishes the lazy strategy** (recall, F1). Lesson 1.5 covers the metrics, and class weights come back in Stage 3.
+> **Answer:** LogisticRegression's loss adds up the error of every sample, and each sample weighs the same, whatever its **class**. With 1617 normal samples and 5 attack samples, predicting "normal" for everything misclassifies 5 samples; predicting "attack" for everything misclassifies 1617. The math favours the lazy strategy. The fix is **class weights**, **resampling**, or **a metric that punishes the lazy strategy** (recall, F1). The lesson Model Evaluation covers the metrics, and class weights come back in stage 3.
 
 ---
 
-## Step 7 — Average Digits
+## Program 7: Average Digits
 
 **Q1.** Which digit pair has the smallest distance between prototypes?
 
@@ -98,7 +98,7 @@ After you have played with each `explore_*.py`, come back here and try the chall
 
 ---
 
-## Step 8 — Pixel Importance
+## Program 8: Pixel Importance
 
 **Q1.** Where do the most predictive pixels sit?
 
@@ -110,24 +110,14 @@ After you have played with each `explore_*.py`, come back here and try the chall
 
 ---
 
-## Step 9 — Model's Eye View
+## Program 9: Model's Eye View
 
 **Q1.** You played 5 rounds. How did you score? How did the model do on the same task?
 
-> **Answer:** A trained LogisticRegression gets about 96% on digits it has not seen. You probably got something between 1/5 and 3/5. The model isn't smarter than you — it has seen more than a thousand training examples and learned to spot statistical patterns across all 64 numbers at once. Your brain is doing image recognition; the model is doing **arithmetic on a feature vector**. That arithmetic generalises to network logs, sensor readings, and medical records — anywhere you can encode the input as a list of numbers.
+> **Answer:** A trained LogisticRegression gets about 96% on digits it has not seen. You probably got something between 1/5 and 3/5. The model is not smarter than you. It has seen more than a thousand training examples and learned to spot statistical patterns across all 64 numbers at once. You recognise shapes, the model does **arithmetic on a row of features**. The same arithmetic works on network logs, sensor readings, and medical records, wherever the input can be written as a list of numbers.
 
 ---
 
 ## After all 10 challenges
 
-If you've answered most of these without peeking, you understand the core ideas of Lesson 1.1: **what data is, why class balance matters, why accuracy lies, how features carry signal, and what the model actually sees.**
-
-You're ready for Lesson 1.2.
-
----
-
-## Where next
-
-- **The explorations:** [Explore First, Read Later](EXPLORE_README.md)
-- **The written lectures and labs:** [What is Machine Learning?](../README.md)
-- **Next lesson:** [Lesson 1.2: Linear Regression](../../02_linear_regression/README.md)
+If you answered most of these without looking, you have the core of the lesson: what data is, why class balance matters, why accuracy can mislead, how features carry signal, and what a model receives. The next lesson is [Linear Regression](../../02_linear_regression/README.md).

@@ -1,6 +1,6 @@
 """
-Lesson 2.4 — Overfitting & Cross-Validation
-Flask Blueprint for the overfitting diagnosis and cross-validation workshop.
+Lesson 2.4 — Cross-Validation & Overfitting
+Flask Blueprint for the three-way split, bias and variance, k-fold and validation curves.
 """
 
 from flask import Blueprint, render_template
@@ -17,17 +17,17 @@ LESSON_TITLE = "Cross-Validation & Overfitting"
 # ── Step metadata ───────────────────────────────────────────────────────────
 
 STEPS = [
-    {"id": 0, "title": "Overfitting Demo",
-     "sub": "Watch train vs validation accuracy diverge as depth grows",
+    {"id": 0, "title": "Train, Validation, Test",
+     "sub": "Learn from one set, choose with a second, and open the third only once",
      "icon": "overfit-curve"},
-    {"id": 1, "title": "Bias-Variance Tradeoff",
-     "sub": "Underfit, good fit, overfit -- three regimes visualised",
+    {"id": 1, "title": "Bias and Variance",
+     "sub": "Too simple or too complex: two ways to be wrong, and how to tell them apart",
      "icon": "bias-variance"},
     {"id": 2, "title": "K-Fold Cross-Validation",
-     "sub": "Reliable performance estimates with cross_val_score",
+     "sub": "Five exams instead of one, and what their spread tells you",
      "icon": "kfold-bars"},
     {"id": 3, "title": "Validation Curve",
-     "sub": "Automated parameter sweep with validation_curve()",
+     "sub": "Sweep one setting and choose a value you can defend",
      "icon": "validation-curve"},
 ]
 
@@ -35,79 +35,90 @@ STEPS = [
 
 QUIZ = [
     {
-        "q": "Your intrusion detector scores <strong>100% on training data and 74% on validation</strong>. The security team says 'the model works.' What's actually happening?",
+        "q": "A team tries 200 settings for a phishing filter and keeps the one with the best score on its <strong>test set</strong>. What is wrong with the score they report?",
         "options": [
-            "The model is well-tuned",
-            "Severe overfitting &mdash; the model has memorised training attacks and will miss novel variants in production",
-            "The validation set is wrong",
-            "100% training accuracy is normal",
+            "It is too optimistic, because the test set helped to choose the winner",
+            "It is too pessimistic, because 200 attempts wear a model out",
+            "Nothing: the filter never trained on the test rows",
+            "It only counts if all 200 settings are reported",
         ],
-        "answer": 1,
-        "explanation": "A 26-point train/test gap is a textbook <strong>overfitting</strong> signal. The model has memorised training patterns including noise. In production it will miss novel attacks because it never learned the underlying generalisable patterns. Fix: reduce model complexity until the gap shrinks to 2-3 points.",
+        "answer": 0,
+        "explanation": "Training is not the only way to use data up. <strong>Choosing</strong> uses it up as well: the best of 200 attempts is partly the luckiest one. Choose with a validation set or with cross-validation, and open the test set once at the end.",
     },
     {
-        "q": "A depth-1 tree and a depth-50 tree both fail in production. Why?",
+        "q": "A malware classifier scores 0.71 on its training data and 0.70 on validation data. What should you try first?",
         "options": [
-            "Both are too deep",
-            "Depth-1 is too simple (high bias &mdash; misses most patterns); depth-50 is too complex (high variance &mdash; memorises noise instead of generalising)",
-            "Both have the same problem",
-            "Trees always fail in production",
+            "Collect ten times more data of the same kind",
+            "Make the model simpler",
+            "Give the model more depth or better features",
+            "Ship it, because the gap is only 0.01",
         ],
-        "answer": 1,
-        "explanation": "This is the <strong>bias-variance tradeoff</strong>. Too simple (high bias) underfits both training and test data. Too complex (high variance) overfits training and fails on test. The sweet spot lies in the middle &mdash; complex enough to learn real patterns, simple enough to generalise.",
+        "answer": 2,
+        "explanation": "Both scores are low and close together. That is <strong>high bias</strong>: the model is too simple for the pattern. More of the same rows will not help a model that cannot even describe the rows it has. A small gap is only good news when the scores are high.",
     },
     {
-        "q": "Why is K-Fold Cross-Validation more reliable than a single train/test split?",
+        "q": "You train the same kind of deep tree on the logs of two different weeks. The two trees disagree on every fifth new connection. What does that show?",
         "options": [
-            "It trains the model faster",
-            "It evaluates the model on K different splits and reports the average &mdash; you get a more reliable estimate plus a sense of variance",
-            "It uses more data for training",
-            "It eliminates overfitting entirely",
+            "High bias",
+            "High variance",
+            "A leak from the test set",
+            "One of the weeks must contain an attack",
         ],
         "answer": 1,
-        "explanation": "A single split could be lucky (or unlucky). K-Fold CV trains <em>K</em> times on different splits, so you get K performance estimates. The mean is more reliable than any one split, and the standard deviation tells you how stable the model is across different data slices.",
+        "explanation": "<strong>Variance</strong> means that the result depends on which sample the model happened to see. A deep tree also learns the accidents of its week, and every week has different accidents. A simpler tree, more data or a random forest calms it down.",
     },
     {
-        "q": "You get 5-fold CV scores of <code>[0.98, 0.71, 0.95, 0.96, 0.94]</code>. What should you do?",
+        "q": "In five-fold cross-validation, how often is each row used to score a model?",
         "options": [
-            "Average them (~0.91) and ship the model",
-            "Investigate the 0.71 fold &mdash; that drop signals a subset of data the model can't handle (possibly an entire attack category)",
-            "Drop that fold and report 0.95",
-            "Report only the highest score",
+            "Never: scoring needs separate data",
+            "Five times",
+            "It depends on the shuffle",
+            "Exactly once",
         ],
-        "answer": 1,
-        "explanation": "One fold dropping 27 points below the others is a <strong>red flag</strong>, not noise. There's something distinctive about that subset &mdash; maybe a class imbalance, a unique attack family, or a data quality issue. A single train/test split would never have caught this.",
+        "answer": 3,
+        "explanation": "The rows are cut into five folds, and each fold is the exam in <strong>one</strong> round. In the other four rounds the same row helps to train. So every row is judged once, always by a model that has not seen it.",
     },
     {
-        "q": "A validation curve shows accuracy peaks at <code>max_depth=5</code> and drops off after that. Your manager wants <code>max_depth=15</code> 'because more is better.' What's your response?",
+        "q": "Five folds score <code>[0.98, 0.71, 0.95, 0.96, 0.94]</code>. What is the best next step?",
         "options": [
-            "Defer to your manager",
-            "Show them the validation curve &mdash; depth 15 is past the peak; training accuracy keeps climbing but validation accuracy drops because the tree is memorising noise",
-            "Use depth=20 to compromise",
-            "Disable validation",
+            "Report the mean of 0.91 without a comment",
+            "Drop the weak fold and report 0.96",
+            "Look at the rows of the weak fold before you report anything",
+            "Repeat with new shuffles until all folds are above 0.9",
+        ],
+        "answer": 2,
+        "explanation": "One fold lies 23 points below the next lowest. Ordinary luck rarely does that. The fold may hold one attack family, one customer site or a batch of wrong labels. The <strong>spread</strong> is information: the mean alone would have hidden it.",
+    },
+    {
+        "q": "On a validation curve, depth 6 scores 0.838 and depth 3 scores 0.832. The five folds at depth 6 spread by 0.019. Which choice is easiest to defend?",
+        "options": [
+            "Depth 6, because the highest mean always wins",
+            "Depth 3, because it keeps up and is simpler",
+            "Depth 20, because its training score is the best",
+            "Neither, because the two scores must be equal first",
         ],
         "answer": 1,
-        "explanation": "The validation curve is your <strong>evidence</strong>. Past the peak, the training curve keeps climbing toward 100% but the validation curve drops &mdash; the model is memorising noise. In a security context, this means more false positives on benign traffic and missed novel attacks. Data beats opinions.",
+        "explanation": "The difference is less than one point, far smaller than the spread between folds, so the curve cannot tell the two apart. Then the <strong>simpler</strong> model wins: it is easier to explain and has less room to memorise.",
     },
 ]
 
 
 CHALLENGES = {
     0: {
-        "q": "Your intrusion detector scores 100% on training data and 74% on validation data. The security team says 'the model works.' What do you tell them?",
-        "a": "The 26-point gap is a <strong>massive overfitting signal</strong>. The model has memorised the training attacks but will fail on new attack variants it has never seen. In production, it would miss novel threats while appearing to work in testing. You need to <strong>reduce model complexity</strong> (lower max_depth, add regularisation) and retrain until the gap narrows to 2-3 points -- even if training accuracy drops to 97%.",
+        "q": "A supplier says: 'We tuned our detector for a month, and it now reaches 99% on the test set.' What is your first question, and why?",
+        "a": "Ask: <strong>'Was that test set used while you were tuning?'</strong> If the team looked at it after every change, a month of choices has been fitted to it. The 99% then belongs to that set, not to new traffic. The fix is a <strong>third set</strong>: tune on validation data, and score once on data that no decision has touched. For a customer, the cleanest version is a sample that is newer than the model and that the supplier has never seen.",
     },
     1: {
-        "q": "A depth-1 tree and a depth-50 tree both fail in production, but for opposite reasons. Explain what each gets wrong.",
-        "a": "The <strong>depth-1 tree</strong> (high bias) is too simple -- it uses a single split and misses most attack patterns. In the lab both training and validation accuracy are under 80%. The <strong>depth-50 tree</strong> (high variance) memorises every training sample, including noise. It scores 100% on training data but drops to about 79% on new data. In security, the depth-1 tree misses many attacks outright (about one in three in the lab); the depth-50 tree catches training-set attacks but fails on new attack variants.",
+        "q": "In the lab, a tree of depth 1 and a tree of depth 50 both reach 0.787 on validation data. How do you find out which problem each one has, and what do you change?",
+        "a": "Look at the <strong>training score</strong>. The depth-1 tree has 0.767 there: it fails even on the data it learned from. That is <strong>high bias</strong>, and it needs more depth or better features. The depth-50 tree has 1.000: it knows its own data by heart and drops 0.213 on new data. That is <strong>high variance</strong>, and it needs less depth, more data or a random forest. The damage differs too. The first misses 64 of 200 attacks; the second raises 47 false alarms on 200 normal connections, against 21.",
     },
     2: {
-        "q": "You get cross-validation scores of [0.98, 0.71, 0.95, 0.96, 0.94]. One fold is much lower. Should you worry?",
-        "a": "Yes -- that 0.71 fold is a <strong>red flag</strong>. It means there is a subset of your data where the model performs terribly. In security, this could mean an entire attack category is being missed. Investigate which samples are in that fold. Possible causes: <strong>class imbalance</strong> concentrated in that fold, a distinct attack type the model cannot generalise to, or data quality issues in that subset. A single train/test split might never have caught this.",
+        "q": "A colleague reports one number, 0.858, from a single 80/20 split. Cross-validation of the same model gives 0.837 ± 0.015. Which number do you give the customer, and what do you say about the other?",
+        "a": "Give <strong>0.837 ± 0.015</strong>. It is the mean of five exams, and the spread says how much a single exam can move. The 0.858 is not wrong: it is one result, and it landed above all five folds. That is luck of the draw, not a better model. Say it like this: <strong>'Expect about 84%, give or take one or two points, on traffic like ours.'</strong> The last three words matter, because neither number says anything about traffic of another kind.",
     },
     3: {
-        "q": "The validation curve shows that max_depth=5 gives the best validation score. Your manager asks you to use max_depth=15 because 'more is better.' How do you respond?",
-        "a": "Show the validation curve plot. At depth 15, training accuracy is close to 100% but validation accuracy has <strong>dropped below the peak</strong>. The curve proves that extra depth memorises training noise rather than learning real patterns. In a security context, the depth-15 model would produce more <strong>false positives</strong> on benign traffic (because it learned noise patterns) and miss <strong>novel attacks</strong> (because it overfit to specific training examples). The validation curve is your evidence -- data beats opinions.",
+        "q": "The validation curve peaks at depth 6. Your manager asks for depth 15, 'because more is better'. What do you answer?",
+        "a": "Show the chart and point at two lines. At depth 15 the <strong>training score</strong> is 0.979, and that is the number that looks like progress. The <strong>validation score</strong> is 0.777, down from 0.838 at the peak. A tree with one single question scores the same 0.777. The extra depth went into memorising wrong labels. If the manager wants a real gain, offer a <strong>random forest</strong>: in the lab it reaches about 0.868 on the same data.",
     },
 }
 

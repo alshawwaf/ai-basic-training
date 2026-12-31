@@ -1,14 +1,16 @@
-# Facilitator Guide — Session 3.2: Dropout & Regularisation
+# Facilitator Guide — Session 3.2: Deeper Networks & Dropout
 
 > **Stage:** 3  |  **Week:** 9  |  **Lecture deck:** `Lecture-11-Dropout-Regularisation.pptx`  |  **Total time:** 60 min
+>
+> **Steps of the lesson (4):** Demonstrate Overfitting · Add Dropout · Batch Normalisation · Early Stopping
 
 ---
 
 ## Pre-Session Checklist
 
-- [ ] Reviewed the lecture slides and all 4 exercise guides
+- [ ] Reviewed the lecture slides and the 4 labs of the lesson
 - [ ] Prepared a whiteboard sketch of a network with neurons crossed out (dropout visual) — participants need to see neurons disappearing
-- [ ] Run through the overfitting demonstration exercise — confirmed the train/validation loss divergence is clearly visible in the plot
+- [ ] Run through the lab Demonstrate Overfitting — confirmed the train/validation loss divergence is clearly visible in the plot
 - [ ] Reviewed the three techniques (dropout, batch normalisation, early stopping) — be ready to explain when to use each
 
 ---
@@ -18,10 +20,10 @@
 | Time | Section | Activity |
 |------|---------|----------|
 | 0:00 – 0:05 | Recap | Quick: "Last session your model's training loss dropped to near zero. Was that a good thing?" Let participants recall the train vs validation gap from Session 3.1. Bridge into: "Today we learn why that gap appears and three tools to close it." |
-| 0:05 – 0:15 | Demonstrate overfitting | Walk through Exercise 1 live. Train a network that clearly overfits: training accuracy climbs while validation accuracy stalls or drops. Project the loss curves side by side. Ask: "Would you deploy this model to your SOC?" |
+| 0:05 – 0:15 | Demonstrate overfitting | Walk through the lab Demonstrate Overfitting live. Train a network that clearly overfits: training accuracy climbs while validation accuracy stalls or drops. Project the loss curves side by side. Ask: "Would you deploy this model to your SOC?" |
 | 0:15 – 0:25 | Dropout — the visual | Draw a network on the whiteboard. Randomly cross out neurons with a marker. Explain: "During each training step, Keras randomly disables a fraction of neurons. The network can't rely on any single neuron, so it learns redundant representations." Connect to security: "It's like cross-training your SOC team — if one analyst is out, the team still functions." |
 | 0:25 – 0:35 | Batch normalisation and early stopping | Briefly explain batch normalisation: "It standardises the inputs to each layer, which stabilises and speeds up training." Then early stopping: "Stop training when validation loss stops improving — don't let the model keep memorising." Show the comparison chart from the slides. |
-| 0:35 – 0:50 | Hands-on exercises | Participants work through Exercises 2-4: add dropout, batch normalisation, early stopping. Exercise 1 (overfitting demo) was done live — participants can revisit. Circulate and help participants compare their loss curves with and without regularisation. |
+| 0:35 – 0:50 | Hands-on exercises | Participants work through the labs Add Dropout, Batch Normalisation, and Early Stopping. Demonstrate Overfitting was done live — participants can revisit. Circulate and help participants compare their loss curves with and without regularisation. |
 | 0:50 – 0:55 | Comparison discussion | Facilitate: "Which technique made the biggest difference? Can you combine them? When would you use one over another?" Build a quick reference on the whiteboard summarising all three techniques with their trade-offs. |
 | 0:55 – 1:00 | Wrap-up | Summarise: "Overfitting is the silent failure of neural networks — the model looks great on paper but fails in production. Dropout, batch norm, and early stopping are your defences. Next session: convolutional networks for image and binary data." |
 
@@ -52,13 +54,13 @@ A: Only during training. At inference time, all neurons are active and their out
 A: Yes, and it is common to do so. A typical setup is: batch normalisation after each dense layer, dropout after batch norm, and early stopping monitoring validation loss. They address different aspects of the problem — batch norm stabilises training, dropout prevents co-adaptation, and early stopping prevents training too long.
 
 **Q: How do I know if my model is overfitting?**
-A: Compare training metrics to validation metrics. If training loss is much lower than validation loss, or training accuracy is much higher than validation accuracy, the model is overfitting. The gap between the two curves is your overfitting signal. Exercise 1 makes this visually obvious — the curves diverge like an opening pair of scissors.
+A: Compare training metrics to validation metrics. If training loss is much lower than validation loss, or training accuracy is much higher than validation accuracy, the model is overfitting. The gap between the two curves is your overfitting signal. The lab Demonstrate Overfitting makes this visually obvious — the curves diverge like an opening pair of scissors.
 
 ---
 
 ## Facilitator Notes
 
-- The overfitting demonstration (Exercise 1) is the emotional anchor. Make the divergence between train and validation loss as dramatic as possible — use a small dataset and a large network to exaggerate the effect. When participants see the gap, the concept clicks permanently.
+- The step Demonstrate Overfitting is the emotional anchor. Make the divergence between train and validation loss as dramatic as possible — use a small dataset and a large network to exaggerate the effect. When participants see the gap, the concept clicks permanently.
 - The dropout visual on the whiteboard is critical. Physically crossing out neurons with a marker makes the abstract concept tangible. After drawing it, ask a participant to explain back what is happening — this confirms understanding.
 - Batch normalisation is the most technically dense topic in this session. Keep the explanation at the intuition level: "It re-centres and re-scales the data flowing through each layer." If participants want the maths, point them to the original paper (Ioffe & Szegedy, 2015), but do not derail the session with formulas.
 - Some participants may conflate regularisation with data augmentation. Clarify: "Regularisation constrains the model. Data augmentation increases the diversity of training data. Both fight overfitting, but they work differently."

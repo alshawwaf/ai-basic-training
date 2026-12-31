@@ -1,12 +1,14 @@
 # Facilitator Guide — Session 1.5: Model Evaluation
 
 > **Stage:** 1  |  **Week:** 3  |  **Lecture deck:** `Lecture-5-Model-Evaluation.pptx`  |  **Total time:** 60 min
+>
+> **Steps of the lesson (5):** The Baseline to Beat · Confusion Matrix · Precision, Recall, F1 · ROC Curve and AUC · Threshold Tuning
 
 ---
 
 ## Pre-Session Checklist
 
-- [ ] Reviewed the lecture slides (22 slides) and all 5 exercise guides
+- [ ] Reviewed the lecture slides (22 slides) and the 5 labs of the lesson
 - [ ] Prepared the "accuracy trap" example: a model that predicts "benign" every time on data with 99% benign samples
 - [ ] Run through the ROC/AUC exercise — confirmed the curve plots correctly
 - [ ] Reviewed precision, recall, F1 definitions — be ready to explain each with a security analogy
@@ -18,11 +20,11 @@
 | Time | Section | Activity |
 |------|---------|----------|
 | 0:00 – 0:05 | Recap | Quick: "We've built three models across four sessions. If someone asks 'which one is best?', what do you say?" Let the group struggle with this before proceeding. |
-| 0:05 – 0:15 | The accuracy trap | Present the 99% accuracy model that catches zero attacks. Ask: "Would you deploy this?" Walk through why accuracy fails when classes are imbalanced. Demo Exercise 1 live. |
+| 0:05 – 0:15 | The accuracy trap | Present the 99% accuracy model that catches zero attacks. Ask: "Would you deploy this?" Walk through why accuracy fails when classes are imbalanced. Demo the lab The Baseline to Beat live. Participants met the trap in Session 1.1 (the step Accuracy Trap), so keep the story short and show the dummy model as the baseline. |
 | 0:15 – 0:25 | Confusion matrix | Draw the 2x2 matrix on the whiteboard. Label each cell with a security example: TP = caught a real attack, FP = blocked a legitimate user, FN = missed a real attack, TN = correctly allowed legitimate traffic. |
 | 0:25 – 0:35 | Precision, recall, F1 | Build each metric from the confusion matrix. Use the analogy: precision = "of everything I flagged, how much was real?" Recall = "of everything real, how much did I catch?" F1 = the balance between them. |
 | 0:35 – 0:45 | ROC/AUC and threshold tuning | Walk through the ROC curve: what the axes mean, what the diagonal represents, why AUC summarises model quality. Connect to threshold tuning from Session 1.3. |
-| 0:45 – 0:55 | Hands-on exercises | Participants work through Exercises 2-5: confusion matrix, precision/recall/F1, ROC and AUC, threshold tuning. Exercise 1 (accuracy trap) was demoed earlier — participants can revisit. |
+| 0:45 – 0:55 | Hands-on exercises | Participants work through the labs "Confusion Matrix", "Precision, Recall, F1", "ROC Curve and AUC" and "Threshold Tuning". The Baseline to Beat was demoed earlier — participants can revisit. |
 | 0:55 – 1:00 | Wrap-up | Summarise Stage 1. Preview Stage 2: "You now understand the building blocks. Next we combine models, handle real-world messy data, and tackle harder problems." |
 
 ---
@@ -58,7 +60,7 @@ A: "Think of it as a dial. Turn it one way: we catch more attacks but also bothe
 
 ## Facilitator Notes
 
-- The accuracy trap (Exercise 1) is the emotional anchor of this session. Do not rush it. When participants see a 99% accurate model that catches nothing, the lesson sticks permanently. Ask: "Would you trust your network security to this model?"
+- The accuracy trap (the step The Baseline to Beat) is the emotional anchor of this session. Do not rush it. When participants see a 99% accurate model that catches nothing, the lesson sticks permanently. Ask: "Would you trust your network security to this model?"
 - The confusion matrix should be drawn large on the whiteboard and left visible for the entire session. Every subsequent metric is derived from those four cells. Point back to the matrix constantly.
 - This session is the most metrics-heavy in Stage 1. Watch for participants who get lost in formulas. Redirect to the security analogies: "Forget the formula — precision answers: of everything we flagged, how much was real?" Keep it concrete.
 - Threshold tuning connects back to Session 1.3 (logistic regression). Remind participants: "This is the same idea — you're choosing where to draw the line. Now you have the tools to make that choice rigorously."

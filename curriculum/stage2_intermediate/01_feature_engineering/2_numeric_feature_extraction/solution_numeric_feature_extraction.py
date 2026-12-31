@@ -1,4 +1,4 @@
-# Exercise 2 — Numeric Feature Extraction
+# Parse Hidden Numbers and Security Knowledge
 #
 # Goal: Derive meaningful numeric features from raw log fields.
 #       bytes_per_second, packet_rate, bytes_ratio, port_risk_score,
@@ -8,7 +8,7 @@ import numpy as np
 import pandas as pd
 
 # ── Rebuild the raw log (self-contained) ──────────────────────────────────────
-# The same 2,000 connections are used in all four exercises of this lesson
+# The same 2,000 connections are used in every lab of this lesson
 np.random.seed(42)
 n = 2000
 timestamps = pd.date_range('2024-01-15 08:00', periods=n, freq='45min')
@@ -101,7 +101,7 @@ raw_df['bytes_ratio'] = raw_df['bytes_sent'] / (raw_df['bytes_received'] + 1)
 print("packet_rate stats:")
 pr = raw_df['packet_rate']
 print(f"  mean: {pr.mean():.2f} packets/sec")
-print(f"  max:  {pr.max():.2f}  <- suspicious if very high (SYN flood indicator)")
+print(f"  max:  {pr.max():.2f}  <- not a flood: two packets in 0.01 s")
 print(f"  min:  {pr.min():.2f}")
 
 print("\nbytes_ratio stats (sent / received):")
@@ -187,4 +187,4 @@ for col in ['bytes_sent', 'bytes_received', 'packets', 'dst_port']:
 for col in ['bytes_per_second', 'packet_rate', 'bytes_ratio', 'port_risk_score']:
     print(f"  derived {col:<18} {raw_df[col].corr(is_block):.2f}")
 
-print("\n--- Exercise 2 complete. Move to ../3_categorical_encoding/solution_categorical_encoding.py ---")
+print("\nDone: you turned raw fields into rates, a ratio, a port score and time features.")

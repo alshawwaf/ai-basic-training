@@ -1,185 +1,50 @@
-# Threshold Tuning
+# From Probability to Decision
 
-> Back to [Lesson 1.3: Logistic Regression](../README.md)
+The model says 0.42. Is that an alert? The model does not know. It gives a probability, and a rule turns that into an action. The usual rule says "alert from 0.5 on", but 0.5 is a habit, not a law. This part shows what changes when you move it.
 
----
+## Two ways to ask the model
 
-## What You Will Learn
-
-- How to retrieve probability scores with `predict_proba()`
-- Why the default 0.5 threshold is not always optimal for security
-- How changing the threshold affects precision and recall
-- How to choose a threshold based on operational priorities
-
----
-
-## Concept: predict_proba() vs predict()
-
-> **Want to go deeper?** [Precision and recall — Wikipedia](https://en.wikipedia.org/wiki/Precision_and_recall)
-
-`model.predict(X)` returns hard labels (0 or 1) using the default 0.5 threshold.
-
-`model.predict_proba(X)` returns a 2-column array: `[:, 0]` is P(legitimate), `[:, 1]` is P(phishing). You can then apply any threshold yourself:
+`predict()` returns a finished answer, 0 or 1. Inside, it compares the probability with 0.5 and throws the probability away. `predict_proba()` gives you the probability itself, and you do the comparison:
 
 ```python
-probs = model.predict_proba(X_test_scaled)[:, 1]  # P(phishing) for each URL
-threshold = 0.3
-y_pred_custom = (probs >= threshold).astype(int)
+probs  = model.predict_proba(X_test_scaled)[:, 1]  # P(phishing) for each URL
+alerts = probs >= 0.3                              # your own threshold
 ```
 
-<div class="lecture-visual">
-  <img src="/static/lecture_assets/logreg_proba_hist.png" alt="Histogram of predict_proba output split by true class. Cyan bars (actual legitimate) are highest near 0; red bars (actual phishing) are highest near 1; both spread toward the middle and a black dashed line at 0.5 marks the default threshold">
-  <div class="vis-caption">Real <code>model.predict_proba(X_test_scaled)[:, 1]</code> on the held-out test set, coloured by the true label. Most points sit near the two ends. The ones in the middle are the close calls the threshold actually decides.</div>
-</div>
+The function returns two columns, first legitimate and then phishing. The part `[:, 1]` picks the second one. Take the first by mistake and you raise alerts for the safest URLs.
 
----
+## Where the threshold bites
 
-## Concept: The Precision-Recall Tradeoff
+Most URLs are clear cases. In the picture the legitimate ones pile up near 0 and the phishing ones near 1. For those it does not matter whether the threshold is 0.4 or 0.6. Only 9 of the 200 test URLs have a probability between these two values.
 
-When you lower the threshold:
+<div class="lecture-visual"><img src="/static/lecture_assets/logreg_proba_hist.png" alt="Histogram of the probabilities for the 200 test URLs. Legitimate URLs are concentrated near 0, phishing URLs near 1, with a few of both in between. A dashed line marks 0.5."><div class="vis-caption">The probabilities of the 200 test URLs, split by their true class. The dashed line is the default threshold; what lies on its wrong side is a mistake.</div></div>
 
-- More URLs are flagged as phishing
-- You catch more real phishing (higher recall)
-- But you also flag more legitimate URLs (lower precision)
+The model itself makes some of these mistakes with confidence. One legitimate URL gets 0.99, and one phishing URL gets 0.11. No sensible threshold repairs those. Only better features or more data can.
 
-When you raise the threshold:
+## What moving it costs
 
-- Fewer URLs are flagged
-- You only flag URLs you are very confident about (higher precision)
-- But you miss more actual phishing (lower recall)
+Lower the threshold and you flag more URLs. You catch more phishing, so recall rises. You also flag more honest URLs, so precision falls. Raise it, and the reverse happens. This is the **precision-recall trade-off**, and the lab measures it on the same model:
 
-This is a **fundamental tradeoff** — you cannot have both perfect precision and perfect recall simultaneously (unless your model is perfect).
+| Threshold | Alerts | Phishing caught | False alarms |
+|---:|---:|---:|---:|
+| 0.2 | 126 | 98 | 28 |
+| 0.3 | 111 | 92 | 19 |
+| 0.5 | 103 | 91 | 12 |
+| 0.7 | 92 | 87 | 5 |
+| 0.8 | 86 | 84 | 2 |
 
-**The precision-recall tradeoff as you slide the threshold**
+Read it row by row and the exchange rate appears. From 0.5 to 0.3 you catch one more attack and pay with seven false alarms. From 0.3 to 0.2 you catch six more and pay with nine. No row is "correct". The right one depends on what each mistake costs you.
 
-|  | Low threshold (0.2) | High threshold (0.7) |
-|:--|:--|:--|
-| **Rule applied** | flag as phishing if `P ≥ 0.2` | flag as phishing if `P ≥ 0.7` |
-| **Recall** | **HIGH** (catches almost all phishing) | LOWER (misses some) |
-| **Precision** | LOWER (more false alarms) | **HIGH** (few false alarms) |
-| **Alerts produced** | many | few |
-| **Dominant error type** | False Positives (analyst fatigue) | False Negatives (missed attacks) |
+Nothing is retrained here. The same model with the same weights becomes a cautious detector or a strict one because a single number moves. That also means you can change it later, when the number of analysts or the threat changes.
 
-Sliding the threshold trades the two error types against each other. There is no single "best" setting — only the one that matches your operational priorities.
+## Two traps
 
-| Priority | Preferred threshold | Effect |
-|:--|:--|:--|
-| **Catch every phishing URL (security-first)** | Low (0.2–0.3) | High recall, lower precision |
-| **Minimise analyst alert fatigue** | High (0.6–0.7) | High precision, lower recall |
-| **Balance both** | Medium (0.4–0.5) | Moderate recall and precision |
+The first trap is choosing the threshold on the test data and then reporting the result of the same data. The value then fits these 200 URLs a little too well. The lab does it for simplicity. In a project you keep a third part of the data, the validation set, for such choices.
 
----
+The second trap is trusting the lab's precision. Here every second URL is phishing. In real traffic it may be one in a hundred or fewer, and then the same 12% of flagged legitimate URLs bury the real alerts. The Reflect question of this step lets you work it out.
 
-## Concept: The Tradeoff Table
+> **Security angle:** Many products hide this number behind "sensitivity: low, medium, high". When a customer complains about too many alerts, the first question is not whether the model is bad. Ask where the threshold stands, and which mistake hurts them more: a missed attack or an analyst who stops reading. The lesson Model Evaluation shows how to choose a value from these costs.
 
-A useful operational tool is a table that shows how metrics change across thresholds:
+<!-- keeps the two boxes apart -->
 
-| Threshold | Precision | Recall |   F1 | Flagged |
-|----------:|----------:|-------:|-----:|--------:|
-|       0.2 |      0.78 |   0.98 | 0.87 |     126 |
-|       0.3 |      0.83 |   0.92 | 0.87 |     111 |
-|       0.5 |      0.88 |   0.91 | 0.90 |     103 |
-|       0.7 |      0.95 |   0.87 | 0.91 |      92 |
-
-These are the numbers from the lab: 200 test URLs, 100 of them phishing. F1 barely moves between 0.2 and 0.7, so it cannot make the choice for you. The costs of the two error types have to.
-
-You present this to stakeholders and they decide what to optimise for.
-
-<div class="lecture-visual">
-  <img src="/static/lecture_assets/logreg_threshold_sweep.png" alt="Line plot of precision (cyan), recall (red), and F1 (violet) against threshold from 0.05 to 0.95, with a vertical dashed line at 0.5 marking the default. As threshold rises, precision climbs and recall falls">
-  <div class="vis-caption">Real precision/recall/F1 swept across 19 threshold settings on the lab model. Slide the threshold left to chase recall, right to chase precision.</div>
-</div>
-
-<div class="lecture-visual">
-  <img src="/static/lecture_assets/logreg_pr_curve.png" alt="Precision-recall curve from sklearn precision_recall_curve drawn in cyan with the area shaded; a red dot annotated 'threshold = 0.5' marks the default operating point in the upper-right corner">
-  <div class="vis-caption">Real <code>precision_recall_curve(y_test, probs)</code>. Each point on the curve is one threshold setting — picking a threshold means picking a point on this curve.</div>
-</div>
-
----
-
-## Concept: Cost Asymmetry in Security
-
-In phishing detection, the two types of errors have very different costs:
-
-| Error                  | Name           | Consequence                               |
-|:-----------------------|:---------------|:------------------------------------------|
-| Miss a phishing URL    | False Negative | User visits the site, credentials stolen  |
-| Block a legitimate URL | False Positive | User gets a warning; slight inconvenience |
-
-The cost of a False Negative is typically **much higher** than a False Positive. This asymmetry justifies using a **lower threshold** than 0.5, accepting more false alarms to catch more real attacks.
-
----
-
-## What Each Task Asks You to Do
-
-### Task 1: Get Probability Scores
-
-Call `predict_proba()` and inspect the output. Print the probability scores and default labels for the first 10 test samples. Note which ones are "close calls" (probability near 0.5).
-
-### Task 2: Apply Custom Thresholds
-
-Test thresholds 0.2, 0.3, 0.5, 0.7 and 0.8. For each, print precision, recall, F1, and the number of URLs flagged. Build a comparison table.
-
-### Task 3: Choose a Threshold for Your Use Case
-
-You are a security analyst. Your manager says: "We must catch at least 95% of phishing attempts; alert fatigue is a secondary concern." Find the highest threshold that still achieves recall >= 0.95 and print it. (Lower ones also reach the target, but with more false alarms.)
-
-### Task 4 (BONUS) — Plot the Precision-Recall Curve
-
-Use sklearn's `precision_recall_curve()` to plot how precision and recall change across all possible thresholds. Mark the 0.5 threshold point on the curve.
-
----
-
-## Expected Outputs
-
-```text
-TASK 1 — Probability scores vs hard labels
- P(phishing)  predicted_label  actual
-    0.956627                1       1
-    0.149721                0       0
-    0.154532                0       0
-    0.080529                0       0
-    0.999860                1       1
-    0.994380                1       1
-    0.951161                1       1
-    0.893893                1       1
-    0.012315                0       0
-    0.034123                0       0
-
-Close calls (P between 0.4 and 0.6): 9
-
-TASK 2 — Threshold comparison table
- Threshold | Precision |  Recall |     F1 |  Flagged
--------------------------------------------------------
-      0.20 |     0.778 |   0.980 |  0.867 |      126
-      0.30 |     0.829 |   0.920 |  0.872 |      111
-      0.50 |     0.883 |   0.910 |  0.897 |      103
-      0.70 |     0.946 |   0.870 |  0.906 |       92
-      0.80 |     0.977 |   0.840 |  0.903 |       86
-
-TASK 3 — Find threshold for recall >= 0.95
-Highest threshold for recall>=0.95: 0.24
-  Actual recall:    0.960
-  Precision:        0.800
-  URLs flagged:     120 / 200
-```
-
----
-
-## Common Mistakes
-
-| Mistake                                     | Consequence                         | Fix                                                  |
-|:--------------------------------------------|:------------------------------------|:-----------------------------------------------------|
-| Using `predict_proba(X)[:, 0]`              | Gets P(legitimate), not P(phishing) | Use `[:, 1]` for the positive class                  |
-| Forgetting to re-scale X_test               | Wrong probabilities                 | Always pass `X_test_scaled` to the scaled model      |
-| Maximising accuracy when choosing threshold | Accuracy ignores cost asymmetry     | Optimise for recall or F1 depending on business need |
-| Choosing threshold on test data             | Data leakage                        | Ideally choose threshold on a validation set         |
-
----
-
-## Where next
-
-- **Do the lab:** [Lab 4: Threshold Tuning](handson.md)
-- **Solution script:** [solution_threshold_tuning.py](solution_threshold_tuning.py)
-- **Next lesson:** [Lesson 1.4: Decision Trees](../../04_decision_trees/README.md)
-- **Lesson index:** [Lesson 1.3: Logistic Regression](../README.md)
+> **Takeaway:** The model delivers a probability; the threshold is a business decision. Moving it does not make the model better, it chooses which mistakes you prefer.

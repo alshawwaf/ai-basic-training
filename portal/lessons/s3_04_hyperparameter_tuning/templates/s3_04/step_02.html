@@ -1,83 +1,160 @@
 {% extends "lesson_base.html" %}
 {% block content %}
-<div class="card">
-    <h3>What a batch is</h3>
-    <p>Instead of computing the gradient over the entire dataset (too slow) or one sample at a time (too noisy), we use a <strong>mini-batch</strong> -- a random subset of samples. Batch size controls the trade-off between gradient quality and computation speed.</p>
-
-    <table class="info-table">
-        <thead><tr><th>Batch size</th><th>Batches per epoch (1,600 samples)</th><th>Gradient updates per epoch</th></tr></thead>
-        <tbody>
-            <tr><td>32</td><td>50</td><td>50 (noisy but frequent)</td></tr>
-            <tr><td>256</td><td>7 (the last one holds 64 samples)</td><td>7 (stable but few)</td></tr>
-            <tr><td>1,600 (full batch)</td><td>1</td><td>1 (exact but expensive)</td></tr>
-        </tbody>
-    </table>
+<style>
+    /* settings and result on the left, the figure on the right, so both are on one screen */
+    .hy-lab { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.75fr); gap: 18px; align-items: start; }
+    .hy-side { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
+    .hy-side .lk-controls { gap: 14px; }
+    .hy-side .lk-ctl { flex: 1 1 100%; max-width: none; }
+    .hy-side .lk-ctl:has(.lk-seg) { grid-template-columns: minmax(0, 1fr); justify-items: start; gap: 6px; }
+    @media (max-width: 1100px) { .hy-lab { grid-template-columns: minmax(0, 1fr); } }
+    .lk-fig > .bs-svg { display: block; width: 100%; height: 300px; border: 1px solid var(--border); border-radius: 12px; background: var(--bg-card); }
+    .bs-svg text { font: 500 13px var(--font-ui); fill: var(--text-dim); }
+    .bs-ring { fill: color-mix(in srgb, var(--stage-accent) 5%, transparent); stroke: var(--border-strong); stroke-width: 1; }
+    .bs-goal { stroke: var(--good); stroke-width: 2.5; }
+    .bs-old { fill: none; stroke: var(--text-dim); stroke-width: 1.5; opacity: 0.45; stroke-linejoin: round; }
+    .bs-new { fill: none; stroke: var(--c1); stroke-width: 2.2; stroke-linejoin: round; }
+    .bs-dot { fill: var(--c1); } .bs-end { fill: var(--c1); stroke: var(--bg-card); stroke-width: 2; }
+    @media (max-width: 700px) { #bsSeg { flex-wrap: nowrap; } #bsSeg button { padding-inline: 9px; } }
+    .bs-buttons { display: flex; flex-wrap: wrap; gap: 10px; }
+</style>
+<div class="card lk">
+    <h3>One pass through 1,600 rows</h3>
+    <p>Training starts top left and looks for the lowest loss, marked with a cross. Choose how many rows it reads before each correction, then run one epoch. Compare 8 with 1,600.</p>
+    <div class="hy-lab"><div class="hy-side">
+    <div class="lk-controls">
+        <div class="lk-ctl"><span>Batch size</span><div class="lk-seg" id="bsSeg" role="group" aria-label="Batch size"><button type="button" aria-pressed="false" value="8">8</button><button type="button" aria-pressed="true" value="32">32</button><button type="button" aria-pressed="false" value="128">128</button><button type="button" aria-pressed="false" value="512">512</button><button type="button" aria-pressed="false" value="1600">1,600</button></div></div>
+        <div class="bs-buttons"><button class="btn btn-primary" type="button" id="bsOne">Run 1 epoch</button><button class="btn" type="button" id="bsTen">Run 10 epochs</button></div>
+    </div>
+    <div class="lk-result" id="bsSay" role="status" data-empty="No epoch yet. The loss at the start is 100%."></div>
+    </div>
+    <figure class="lk-fig">
+        <div class="lk-legend"><span style="--c:var(--c1)">This batch size</span><span style="--c:var(--text-dim)">The one you tried before</span></div>
+        <svg class="bs-svg" id="bsSvg" role="img" aria-label="Map of the loss for two weights with the path that training takes"></svg>
+        <figcaption>Computed in your browser: a model with two weights and generated rows. The rings are lines of equal loss, like height lines on a map.</figcaption>
+    </figure>
+    </div>
 </div>
 
-<div class="card">
-    <h3>Small vs large batches</h3>
-    <table class="info-table">
-        <thead><tr><th>Property</th><th>Small batch (32)</th><th>Large batch (1024)</th></tr></thead>
-        <tbody>
-            <tr><td>Gradient noise</td><td>High -- each batch is a different random subset</td><td>Low -- averages over many samples</td></tr>
-            <tr><td>Updates per epoch</td><td>Many (50 for 1,600 samples)</td><td>Few (2 for 1,600 samples)</td></tr>
-            <tr><td>Wall-clock time per epoch</td><td>Slower (more overhead per update)</td><td>Faster (fewer but larger operations)</td></tr>
-            <tr><td>Generalisation</td><td>Often better -- noise can help escape sharp minima</td><td>Needs more epochs; may converge to sharp minima that generalise poorly</td></tr>
-            <tr><td>Memory usage</td><td>Lower</td><td>Higher</td></tr>
-        </tbody>
-    </table>
-</div>
-
-<div class="card">
-    <h3>The experiment: three batch sizes</h3>
-    <pre><code class="language-python">import time
-from tensorflow import keras
-
-batch_sizes = [32, 512, 1600]   # 1600 = full batch
-results = {}
-
-for bs in batch_sizes:
-    keras.utils.set_random_seed(42)   # same start for every run
-    model = keras.Sequential([
-        keras.layers.Dense(64, activation='relu', input_shape=(20,)),
-        keras.layers.Dense(32, activation='relu'),
-        keras.layers.Dense(1, activation='sigmoid'),
-    ])
-    model.compile(optimizer='adam', loss='binary_crossentropy',
-                  metrics=['accuracy'])
-
-    start = time.time()
-    history = model.fit(
-        X_train, y_train,
-        validation_data=(X_val, y_val),
-        epochs=30, batch_size=bs, verbose=0,
-    )
-    elapsed = time.time() - start
-
-    val_acc = history.history['val_accuracy'][-1]
-    results[bs] = {'time': elapsed, 'val_acc': val_acc}
-    print(f"batch_size={bs:4d}  time={elapsed:.1f}s  val_accuracy={val_acc:.4f}")</code></pre>
-
-    <p style="margin-top:12px;">In the lab, the accuracy after 30 epochs is about 0.90 with 32 (1,500 updates), about 0.82 with 512 (120 updates) and about 0.73 with the full batch (30 updates). The large-batch models are not finished training yet.</p>
-</div>
-
-<div class="card">
-    <h3>Practical batch size guidelines</h3>
-    <table class="info-table">
-        <thead><tr><th>Dataset size</th><th>Recommended batch size</th><th>Reason</th></tr></thead>
-        <tbody>
-            <tr><td>Small (&lt; 5,000)</td><td>32</td><td>Need many updates per epoch to learn effectively</td></tr>
-            <tr><td>Medium (5,000 - 100,000)</td><td>32 - 128</td><td>Balance noise with speed</td></tr>
-            <tr><td>Large (&gt; 100,000)</td><td>128 - 512</td><td>Can afford larger batches without losing update frequency</td></tr>
-        </tbody>
-    </table>
-
-    <p style="margin-top:12px;"><strong>Rule of thumb:</strong> Start with batch_size=32. Only increase if training is too slow. If you increase batch size by N, consider raising the learning rate too: by N (the linear scaling rule) or, more carefully, by sqrt(N).</p>
+<div class="card lk">
+    <h3>Are large batches worse, or only unfinished?</h3>
+    <p>Real runs of the lab's network, six batch sizes. First each one gets 30 epochs. Then each one gets about 1,500 corrections.</p>
+    <div class="hy-lab"><div class="hy-side">
+    <div class="lk-controls">
+        <div class="lk-ctl"><span>Every run gets the same</span><div class="lk-seg" id="bsMode" role="group" aria-label="What every run gets"><button type="button" aria-pressed="true" value="epochs">30 epochs</button><button type="button" aria-pressed="false" value="updates">1,500 corrections</button></div></div>
+    </div>
+    <div class="lk-result" id="bsWhy" role="status"></div>
+    </div>
+    <figure class="lk-fig">
+        <div class="lk-plot"><canvas id="bsChart" role="img" aria-label="Validation accuracy for six batch sizes"></canvas></div>
+        <figcaption>Validation accuracy on 400 rows, one run each. Differences of a point or two are noise.</figcaption>
+    </figure>
+    </div>
 </div>
 {% endblock %}
 
 {% block security %}
-<div class="security-callout">
-    <strong>Cybersecurity tie-in:</strong> Security datasets are often <strong>heavily imbalanced</strong> (1% attacks, 99% benign). With a small batch size, many batches contain <strong>zero attack samples</strong> (about 72% of the batches of 32 at a 1% attack rate), and those gradients only teach "everything is benign." A larger batch, class weights or oversampling the attacks makes sure the model sees attacks in most updates -- critical for recall on rare attack classes.
-</div>
+<div class="lk-note lk-sec"><i></i><b>Security angle: batches without an attack</b><p>With 1% attacks, 72% of all batches of 32 contain none and teach only "everything is benign". A larger batch or a higher weight for attack rows helps. Check the result with recall.</p></div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+    const el = id => document.getElementById(id);
+    /* 1  Mini-batch gradient descent for a model with two weights (mean squared error) */
+    function rng(a) { return function () { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+    const r0 = rng(5), gauss = () => Math.sqrt(-2 * Math.log(1 - r0())) * Math.cos(2 * Math.PI * r0());
+    const N = 1600, LR = 0.09, START = [-2.2, 1.7], rows = [];
+    for (let i = 0; i < N; i++) { const c = gauss(), a = c, b = 0.35 * c + 0.72 * gauss(); rows.push([a, b, 1.2 * a - 0.6 * b + 1.6 * gauss()]); }
+    /* the loss is a quadratic form, so its minimum and its rings can be computed exactly */
+    let A = 0, B = 0, C = 0, D = 0, E = 0;
+    rows.forEach(([a, b, y]) => { A += a * a; B += a * b; C += b * b; D += a * y; E += b * y; });
+    [A, B, C, D, E] = [A, B, C, D, E].map(v => v / N);
+    const det = A * C - B * B, BEST = [(D * C - E * B) / det, (A * E - B * D) / det];
+    const extra = w => { const u = w[0] - BEST[0], v = w[1] - BEST[1]; return A * u * u + 2 * B * u * v + C * v * v; };
+    const FULL = extra(START);
+    let size = 32, w, path, epochs, updates, order, old = null;
+    function reset() { w = START.slice(); path = [w.slice()]; epochs = updates = 0; order = rng(11); }
+    function epoch() {
+        const idx = rows.map((_, i) => i);
+        for (let i = N - 1; i > 0; i--) { const k = Math.floor(order() * (i + 1)); [idx[i], idx[k]] = [idx[k], idx[i]]; }
+        for (let s = 0; s < N; s += size) {
+            const part = idx.slice(s, s + size); let ga = 0, gb = 0;
+            part.forEach(i => { const [a, b, y] = rows[i], d = w[0] * a + w[1] * b - y; ga += d * a; gb += d * b; });
+            w = [w[0] - LR * ga / part.length, w[1] - LR * gb / part.length];
+            path.push(w.slice()); updates++;
+        }
+        epochs++;
+    }
+    function draw(upto) {
+        const svg = el('bsSvg'), W = svg.clientWidth, H = 300, k = Math.min((W - 30) / 5.2, (H - 30) / 3.6);
+        const X = a => W / 2 + (a + 0.4) * k, Y = b => H / 2 - (b - 0.45) * k;
+        const half = (A + C) / 2, dif = Math.hypot((A - C) / 2, B), l1 = half + dif, l2 = half - dif, turn = Math.atan2(l1 - A, B);
+        let html = '';
+        [1.5, 1, 0.62, 0.34, 0.14, 0.03].forEach(f => {
+            const pts = []; for (let i = 0; i < 64; i++) { const t = i / 64 * 2 * Math.PI, p = Math.sqrt(FULL * f / l1) * Math.cos(t), q = Math.sqrt(FULL * f / l2) * Math.sin(t);
+                pts.push(X(BEST[0] + p * Math.cos(turn) - q * Math.sin(turn)).toFixed(1) + ' ' + Y(BEST[1] + p * Math.sin(turn) + q * Math.cos(turn)).toFixed(1)); }
+            html += '<path class="bs-ring" d="M' + pts.join('L') + 'Z"/>';
+        });
+        const lineOf = p => 'M' + p.map(q => X(q[0]).toFixed(1) + ' ' + Y(q[1]).toFixed(1)).join('L');
+        if (old) html += '<path class="bs-old" d="' + lineOf(old) + '"/>';
+        const now = path.slice(0, upto || path.length), z = now[now.length - 1];
+        html += '<path class="bs-new" d="' + lineOf(now) + '"/>';
+        if (now.length < 60) now.forEach(q => { html += '<circle class="bs-dot" cx="' + X(q[0]).toFixed(1) + '" cy="' + Y(q[1]).toFixed(1) + '" r="3"/>'; });
+        const gx = X(BEST[0]), gy = Y(BEST[1]);
+        html += '<path class="bs-goal" d="M' + (gx - 7) + ' ' + (gy - 7) + 'l14 14m0 -14l-14 14"/><circle class="bs-end" cx="' + X(z[0]) + '" cy="' + Y(z[1]) + '" r="7"/>';
+        html += '<text x="' + (X(START[0]) - 4) + '" y="' + (Y(START[1]) - 12) + '">Start</text>';
+        svg.innerHTML = html;
+    }
+    function say() {
+        const left = extra(w) / FULL * 100, one = updates === 1;
+        const txt = left < 2 ? (size <= 32 ? 'It is at the bottom and shakes around it, because each batch points in a slightly different direction.' : 'It arrived on a smooth path.')
+            : left < 5 ? 'Almost there. A few more epochs finish the job.'
+            : 'The direction is good, but there were too few corrections. Run more epochs.';
+        el('bsSay').className = 'lk-result ' + (left < 2 ? 'is-good' : 'is-warn');
+        el('bsSay').innerHTML = '<strong>' + (left < 1 ? 'under 1' : left < 10 ? left.toFixed(1) : Math.round(left)) + '%</strong><div><b>' + updates.toLocaleString('en-GB') + (one ? ' correction in ' : ' corrections in ') + epochs + (epochs === 1 ? ' epoch' : ' epochs') + '</b><p>That much of the avoidable loss is left. ' + txt + '</p></div>';
+    }
+    let timer = 0;
+    function run(n) {
+        clearTimeout(timer);
+        let shown = path.length; for (let i = 0; i < n; i++) epoch(); say();
+        const stride = Math.max(1, Math.ceil((path.length - shown) / 40));
+        (function tick() { shown = Math.min(path.length, shown + stride); draw(shown); if (shown < path.length) timer = setTimeout(tick, 22); })();
+    }
+    el('bsSeg').addEventListener('click', e => {
+        const b = e.target.closest('button'); if (!b) return;
+        clearTimeout(timer);
+        el('bsSeg').querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b));
+        if (path.length > 1) old = path;
+        size = Number(b.value); reset(); el('bsSay').className = 'lk-result'; el('bsSay').textContent = ''; draw();
+    });
+    el('bsOne').addEventListener('click', () => run(1)); el('bsTen').addEventListener('click', () => run(10));
+    window.addEventListener('resize', () => draw()); reset(); draw();
+
+    /* 2  Measured runs: TensorFlow 2.22, seed 42, the data and network of the lab */
+    const SIZES = ['32', '64', '128', '256', '512', '1,600'];
+    const SETS = {
+        epochs: { acc: [0.8975, 0.8875, 0.8775, 0.8525, 0.815, 0.7325], n: ['1,500', '750', '390', '210', '120', '30'],
+            head: '17 points', title: 'The full batch looks much worse', text: 'But look at the corrections under each bar: 32 got 1,500 of them, the full batch only 30.', tone: 'is-warn' },
+        updates: { acc: [0.8975, 0.885, 0.89, 0.89, 0.8775, 0.87], n: ['1,500', '1,500', '1,495', '1,498', '1,500', '1,500'],
+            head: '3 points', title: 'Most of the gap is gone', text: 'The large batches were not finished. The price is time: the full batch now reads the data 1,500 times.', tone: 'is-good' }
+    };
+    let mode = 'epochs';
+    const redraw = LK.chart(el('bsChart'), () => ({
+        type: 'bar',
+        data: { labels: SIZES.map((s, i) => [s, SETS[mode].n[i]]), datasets: [{ data: SETS[mode].acc, backgroundColor: LK.c('--c1', 0.8), hoverBackgroundColor: LK.c('--c1'), borderRadius: 5, maxBarThickness: 74 }] },
+        options: { responsive: true, animation: { duration: 350 },
+            plugins: { tooltip: { callbacks: { title: i => 'Batch size ' + SIZES[i[0].dataIndex], label: i => 'Accuracy ' + i.parsed.y.toFixed(4), afterLabel: i => SETS[mode].n[i.dataIndex] + ' corrections' } } },
+            scales: { y: { min: 0, max: 1, title: { display: true, text: 'Validation accuracy', font: { size: 13 } }, ticks: { font: { size: 13 } } },
+                      x: { title: { display: true, text: 'Batch size, and corrections it got', font: { size: 13 } }, ticks: { font: { size: 13 }, maxRotation: 0, autoSkip: false }, grid: { display: false } } } }
+    }));
+    function why() { const s = SETS[mode]; el('bsWhy').className = 'lk-result ' + s.tone; el('bsWhy').innerHTML = '<strong>' + s.head + '</strong><div><b>' + s.title + '</b><p>' + s.text + '</p></div>'; }
+    el('bsMode').addEventListener('click', e => {
+        const b = e.target.closest('button'); if (!b) return;
+        el('bsMode').querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b));
+        mode = b.value; why(); redraw();
+    });
+    why();
+})();
+</script>
 {% endblock %}

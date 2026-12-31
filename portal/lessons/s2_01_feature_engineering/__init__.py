@@ -1,7 +1,9 @@
 """
 Lesson 2.1 — Feature Engineering
-Flask Blueprint for the interactive firewall-log feature engineering explorer.
+Flask Blueprint: from a raw firewall log to a pipeline that predicts BLOCK.
 """
+
+from itertools import combinations
 
 import numpy as np
 import pandas as pd
@@ -95,12 +97,10 @@ raw_df['label'] = (raw_df['action'] == 'BLOCK').astype(int)
 
 le = LabelEncoder()
 raw_df['protocol_label'] = le.fit_transform(raw_df['protocol'])
-label_mapping = {cls: int(idx) for idx, cls in enumerate(le.classes_)}
 
 ohe = OneHotEncoder(sparse_output=False, drop='first')
-ohe_matrix = ohe.fit_transform(raw_df[['protocol']])
+ohe.fit(raw_df[['protocol']])
 ohe_names = list(ohe.get_feature_names_out(['protocol']))
-ohe_dropped = str(ohe.categories_[0][0])
 
 proto_dummies = pd.get_dummies(raw_df['protocol'], prefix='proto', drop_first=True)
 
@@ -133,12 +133,14 @@ scaling_comparison = {
         },
         "standard": {
             "mean": round(float(bps_standard.mean()), 3),
+            "median": round(float(np.median(bps_standard)), 3),
             "std": round(float(bps_standard.std()), 3),
             "min": round(float(bps_standard.min()), 2),
             "max": round(float(bps_standard.max()), 2),
         },
         "minmax": {
             "mean": round(float(bps_minmax.mean()), 3),
+            "median": round(float(np.median(bps_minmax)), 3),
             "std": round(float(bps_minmax.std()), 3),
             "min": round(float(bps_minmax.min()), 2),
             "max": round(float(bps_minmax.max()), 2),
@@ -206,139 +208,200 @@ for combo in [
 ]:
     train_with_features(combo)
 
-# ── Column metadata for templates ─────────────────────────────────────────
+# ── Data for the Explore pages ────────────────────────────────────────────
 
-COLUMN_META = [
-    {"name": "timestamp",    "dtype": "string",  "example": "2024-01-15 08:00:00", "usable": False,
-     "transform": "Extract: hour_of_day, is_business_hours"},
-    {"name": "src_ip",       "dtype": "string",  "example": "192.168.1.191",       "usable": False,
-     "transform": "Extract: is_private, subnet"},
-    {"name": "dst_ip",       "dtype": "string",  "example": "138.230.0.50",        "usable": False,
-     "transform": "Extract: is_private, known-bad lookup"},
-    {"name": "src_port",     "dtype": "int",     "example": "53815",               "usable": True,
-     "transform": "Use directly (or drop — ephemeral)"},
-    {"name": "dst_port",     "dtype": "int",     "example": "22",                  "usable": True,
-     "transform": "Map to port_risk_score"},
-    {"name": "protocol",     "dtype": "string",  "example": "TCP",                 "usable": False,
-     "transform": "One-hot encode (TCP/UDP/ICMP)"},
-    {"name": "bytes_sent",   "dtype": "int",     "example": "1758",                "usable": True,
-     "transform": "Use directly"},
-    {"name": "bytes_received", "dtype": "int",   "example": "615",                 "usable": True,
-     "transform": "Use directly"},
-    {"name": "packets",      "dtype": "int",     "example": "7",                   "usable": True,
-     "transform": "Use directly"},
-    {"name": "duration_str", "dtype": "string",  "example": "0.94s",               "usable": False,
-     "transform": "Strip 's' suffix → float"},
-    {"name": "action",       "dtype": "string",  "example": "ALLOW",               "usable": False,
-     "transform": "Drop — this is the label"},
+# 20% of 2,000 rows are the test data; 123 of these 400 connections were blocked.
+TEST_ROWS = 400
+TEST_BLOCKED = int(train_test_split(raw_df['label'], test_size=0.2, random_state=42)[1].sum())
+
+
+def counts(metrics):
+    """Accuracy, blocked connections found and false alarms for one trained model."""
+    found = round(metrics["rec"] * TEST_BLOCKED)
+    wrong = TEST_ROWS - round(metrics["acc"] * TEST_ROWS)
+    return {"acc": metrics["acc"], "found": found, "alarms": wrong - (TEST_BLOCKED - found)}
+
+
+LOG_COLUMNS = ['timestamp', 'src_ip', 'dst_ip', 'src_port', 'dst_port', 'protocol',
+               'bytes_sent', 'bytes_received', 'packets', 'duration_str', 'action']
+NUMBER_COLUMNS = ['src_port', 'dst_port', 'bytes_sent', 'bytes_received', 'packets']
+
+# The transformation plan: the accepted decisions, the best one first, and the reason.
+PLAN = [
+    {"name": "bytes_sent", "example": "1758", "ok": ["use"],
+     "why": "A number, and more means more. It can go in as it is."},
+    {"name": "duration_str", "example": "0.94s", "ok": ["parse"],
+     "why": "The number is there, but the letter s makes it text. Cut it off and convert."},
+    {"name": "protocol", "example": "TCP", "ok": ["translate"],
+     "why": "A name. It becomes one yes-or-no column for each protocol."},
+    {"name": "dst_port", "example": "22", "ok": ["translate"],
+     "why": "A name written in digits. Port 3389 is not more than port 80, so it becomes a risk score."},
+    {"name": "action", "example": "ALLOW", "ok": ["drop"],
+     "why": "This is the answer. With it in the table the model copies instead of learning."},
+    {"name": "timestamp", "example": "2024-01-15 08:00:00", "ok": ["parse"],
+     "why": "Hour and weekday are inside the text. Take them out and derive working hours."},
+    {"name": "packets", "example": "7", "ok": ["use"],
+     "why": "A count, and more means more. It can go in as it is."},
+    {"name": "src_ip", "example": "192.168.1.191", "ok": ["translate"],
+     "why": "A name. Its properties carry the meaning: private or public, which subnet."},
+    {"name": "src_port", "example": "53815", "ok": ["drop", "use"],
+     "why": "The client picks it almost at random, so it rarely says anything. Keeping it does little harm."},
+    {"name": "bytes_received", "example": "615", "ok": ["use"],
+     "why": "A number, and more means more. It also helps to build the ratio later."},
+    {"name": "dst_ip", "example": "138.230.0.50", "ok": ["translate"],
+     "why": "A name. Ask what is known about it: private, own network, on a list of bad hosts."},
 ]
+
+
+def log_histograms(names, n_bins=26):
+    """Share of allowed and blocked connections per value range, on a logarithmic scale."""
+    out = {}
+    for name in names:
+        values = np.log10(raw_df[name].values)
+        edges = np.linspace(values.min(), values.max(), n_bins + 1)
+        out[name] = {"lo": float(edges[0]), "hi": float(edges[-1]),
+                     "median": float(np.median(values))}
+        for key, label in (("allow", 0), ("block", 1)):
+            n, _ = np.histogram(values[raw_df['label'].values == label], bins=edges)
+            out[name][key] = [round(float(v), 4) for v in n / n.sum()]
+    return out
+
+
+def connection(i):
+    r = raw_df.iloc[i]
+    return {"row": i, "protocol": r["protocol"], "dst_port": int(r["dst_port"]),
+            "bytes_sent": int(r["bytes_sent"]), "bytes_received": int(r["bytes_received"]),
+            "packets": int(r["packets"]), "duration_str": r["duration_str"], "action": r["action"]}
+
+
+def pipeline_numbers():
+    """What the pipeline of lab 4 has learned: mean, spread, weights."""
+    X = pd.concat([raw_df[LAB_ENGINEERED], proto_dummies], axis=1)
+    X_tr, _, y_tr, _ = train_test_split(X, raw_df['label'], test_size=0.2, random_state=42)
+    scaler = StandardScaler().fit(X_tr)
+    model = LogisticRegression(max_iter=1000).fit(scaler.transform(X_tr), y_tr)
+    return {"names": list(X.columns),
+            "mean": [float(v) for v in scaler.mean_], "scale": [float(v) for v in scaler.scale_],
+            "weight": [float(v) for v in model.coef_[0]], "start": float(model.intercept_[0])}
+
 
 # ── Step metadata ─────────────────────────────────────────────────────────
 
 STEPS = [
-    {"id": 0, "title": "The Raw Log",           "sub": "What a firewall export looks like",       "icon": "raw-log"},
-    {"id": 1, "title": "Transformation Plan",    "sub": "Which columns need work?",                "icon": "transform-plan"},
-    {"id": 2, "title": "Parse Hidden Numbers",   "sub": "Strings that are actually numbers",       "icon": "string-to-number"},
-    {"id": 3, "title": "Security Knowledge",     "sub": "Port risk scores from domain expertise",  "icon": "port-shield"},
-    {"id": 4, "title": "Encode Categories",      "sub": "Label vs OneHot encoding",                "icon": "category-encode"},
-    {"id": 5, "title": "The Scaling Problem",    "sub": "StandardScaler vs MinMaxScaler",          "icon": "scaling-axis"},
-    {"id": 6, "title": "Feature Impact",         "sub": "Which features help the model?",          "icon": "bar-ranked"},
-    {"id": 7, "title": "The Full Pipeline",      "sub": "Raw log → ML-ready features",             "icon": "pipeline-flow"},
+    {"id": 0, "title": "The Raw Log",           "sub": "What a model can read, and where it stops", "icon": "raw-log"},
+    {"id": 1, "title": "Transformation Plan",    "sub": "Use, parse, translate or drop",             "icon": "transform-plan"},
+    {"id": 2, "title": "Parse Hidden Numbers",   "sub": "From text to speed, rate and direction",    "icon": "string-to-number"},
+    {"id": 3, "title": "Security Knowledge",     "sub": "Turn what you know into a column",          "icon": "port-shield"},
+    {"id": 4, "title": "Encode Categories",      "sub": "Names become numbers without a false order", "icon": "category-encode"},
+    {"id": 5, "title": "The Scaling Problem",    "sub": "When one column drowns out the rest",       "icon": "scaling-axis"},
+    {"id": 6, "title": "Feature Impact",         "sub": "Which features earn their place",           "icon": "bar-ranked"},
+    {"id": 7, "title": "The Full Pipeline",      "sub": "Send live traffic through the same steps",  "icon": "pipeline-flow"},
 ]
 
 # ── Quiz ────────────────────────────────────────────────────────────────────
 
 QUIZ = [
     {
-        "q": "A SOC analyst says <em>'just dump the firewall logs into the model.'</em> Why is this a bad idea?",
+        "q": "A customer says: <em>'We have all firewall logs in our SIEM, so we can add AI to it.'</em> What is still missing?",
         "options": [
-            "Models work fine with raw logs &mdash; the analyst is right",
-            "Models can't read IP addresses, protocol names, timestamps, or duration strings &mdash; you must engineer numeric features that encode security knowledge",
-            "Logs are too small for ML",
-            "It would violate compliance",
+            "Nothing. A model reads log lines the way an analyst does",
+            "Someone has to turn the fields into numbers that carry the right meaning",
+            "The logs must first be converted from text into pictures",
+            "At least one year of logs, whatever the fields look like",
         ],
         "answer": 1,
-        "explanation": "Models only understand numbers. Strings like <code>'TCP'</code>, <code>'0.94s'</code>, or <code>'192.168.1.5'</code> need to be parsed, encoded, or transformed into numeric features. <strong>Feature engineering is where the real intelligence lives</strong> &mdash; it's how you teach the model what 'suspicious' looks like.",
+        "explanation": "A model calculates, so <code>TCP</code>, <code>0.94s</code> and <code>192.168.1.191</code> stop it with an error. The digits are not safe either: port 3389 is a name, not a quantity. Turning fields into meaningful numbers is <strong>feature engineering</strong>.",
     },
     {
-        "q": "In a firewall log dataset where you're predicting <code>action = ALLOW/BLOCK</code>, which column should you <strong>never</strong> use as a feature?",
+        "q": "A first model on real logs predicts BLOCK or ALLOW with 99.9% accuracy on the test data. One feature is <code>matched_rule</code>, the firewall rule that decided. What is the most likely reason for the score?",
         "options": [
-            "bytes_sent",
-            "dst_port",
-            "action (the label itself)",
-            "duration",
+            "The algorithm suits the data very well",
+            "The test set is too large",
+            "The feature is only known after the verdict, so the model reads the answer",
+            "Rule names were not scaled",
         ],
         "answer": 2,
-        "explanation": "Using the label as a feature is called <strong>data leakage</strong> &mdash; the model gets the answer as input and gets 100% accuracy in training, then fails completely in production where the label is unknown. Always remove the target column from your feature set.",
+        "explanation": "This is <strong>data leakage</strong>. The test data holds the same field, so the test score looks perfect as well. On live traffic the field is still empty when the model has to decide. Ask of every column: would I know this value at that moment?",
     },
     {
-        "q": "Two connections both transferred 50,000 bytes. Connection A took 0.5 seconds, Connection B took 50 seconds. The raw <code>bytes_sent</code> is identical &mdash; what feature would expose the suspicious one?",
+        "q": "Two connections both sent 50,000 bytes. One client received 2 MB in return, the other received 300 bytes. Which feature tells them apart?",
         "options": [
-            "bytes_received",
-            "bytes_per_second (a derived feature)",
-            "dst_ip",
-            "protocol",
+            "<code>bytes_sent</code>",
+            "<code>bytes_ratio</code>, sent divided by received",
+            "<code>src_port</code>",
+            "<code>protocol</code>",
         ],
         "answer": 1,
-        "explanation": "Connection A is moving 100,000 B/s &mdash; possibly <strong>data exfiltration</strong>. Connection B is just 1,000 B/s &mdash; normal browsing. The raw byte count can't tell them apart, but the <em>derived feature</em> <code>bytes_per_second</code> immediately exposes the difference. This is why feature engineering matters.",
+        "explanation": "The ratio shows the <strong>direction</strong> of the data: far below 1 for the download, far above 100 for the one-way upload. The upload may still be a harmless backup, but it is the row to look at. In the lab the ratio follows BLOCK more closely than either byte count.",
     },
     {
-        "q": "You label-encode protocols as <code>ICMP=0, TCP=1, UDP=2</code>. What hidden problem does this create for a linear model?",
+        "q": "You encode protocols as <code>ICMP=0, TCP=1, UDP=2</code> for a linear model. The firewall blocks much ICMP, little TCP and much UDP. What goes wrong?",
         "options": [
-            "Nothing &mdash; it's a clean encoding",
-            "It implies UDP is 'twice' TCP and TCP sits 'between' ICMP and UDP &mdash; a meaningless ordering for nominal categories",
-            "It uses too much memory",
-            "It only works for two classes",
+            "The model needs numbers that start at 1",
+            "The script stops with an error",
+            "The model can only rise or fall evenly from 0 to 2, so it cannot learn high, low, high",
+            "Nothing, the numbers are only labels to the model",
         ],
-        "answer": 1,
-        "explanation": "A linear model multiplies features by weights, so it interprets <code>2</code> (UDP) as twice <code>1</code> (TCP). For nominal categories there is <strong>no real ordering</strong>. Use <strong>one-hot encoding</strong> instead, which gives each category its own independent column. In lab 3 that lifts logistic regression from 0.755 to 0.807.",
+        "answer": 2,
+        "explanation": "A linear model has one weight for the column and must place TCP halfway between the others. <strong>One-hot encoding</strong> gives each protocol its own column and weight. In the lab that lifts accuracy from 0.755 to 0.807, and the shortcut raises no warning.",
     },
     {
-        "q": "Your dataset has one extreme outlier: a single connection with bytes_per_second = 10,000,000 while everything else is under 5,000. What happens if you scale with <code>MinMaxScaler</code>?",
+        "q": "One connection in the training data is a hundred times faster than all others. What does <code>MinMaxScaler</code> do to <code>bytes_per_second</code>?",
         "options": [
-            "MinMax handles outliers gracefully",
-            "The outlier becomes 1.0 and all normal traffic gets compressed into 0.000&ndash;0.0005 &mdash; the model can barely distinguish normal points",
-            "MinMax will throw an error",
-            "The outlier is automatically removed",
+            "It removes the extreme row",
+            "It gives that row 1.0 and presses all others into about the lowest hundredth of the scale",
+            "It stops with an error",
+            "It leaves the other rows spread evenly from 0 to 1",
         ],
         "answer": 1,
-        "explanation": "MinMax maps min&rarr;0 and max&rarr;1 linearly. One huge outlier crushes the entire normal range to near-zero. <strong>StandardScaler</strong> (z-scores) squeezes the normal rows as well, because the outlier inflates the mean and the standard deviation, but it has no upper limit, so the outlier stays clearly visible. When outliers dominate, use <code>RobustScaler</code> or a log transform.",
+        "explanation": "The largest value sets the top of the scale, so the normal rows end up between 0 and about 0.01. <code>StandardScaler</code> squeezes them too, but has no upper limit. When a few giants rule a column, take the logarithm first or use <code>RobustScaler</code>.",
+    },
+    {
+        "q": "A model scores 0.868 in the lab. In production it answers BLOCK for every connection. No error appears. What should you check first?",
+        "options": [
+            "Whether the live rows pass through the scaler that was fitted in training",
+            "Whether the model file is large enough",
+            "Whether the firewall sends enough connections",
+            "Whether a random forest would do better",
+        ],
+        "answer": 0,
+        "explanation": "Without the scaler, a speed of 3,700 bytes per second looks gigantic to a model that learned on values around 0. In the lab accuracy falls to 0.308. A <strong>pipeline</strong> stores scaler and model as one object, so the step cannot be forgotten.",
     },
 ]
 
 
 CHALLENGES = {
     0: {
-        "q": "Look at the 'duration_str' column. What would happen if you divided bytes_sent by '0.94s'?",
-        "a": "You'd get a <strong>TypeError</strong> — Python can't divide a number by a string. The 's' suffix makes it a string, not a float. This is why <strong>parsing</strong> is the first step: strip the suffix, convert to float, then you can compute bytes_per_second.",
+        "q": "You drop every text column and train on the five number columns. The script runs without an error. Why is that not good enough?",
+        "a": "In this step such a model finds <strong>32 of 123</strong> blocked connections. The dropped columns held the protocol, the time and the duration. And one column that stayed misleads: <code>dst_port</code> has the right type and the wrong meaning, because a port number is a name written in digits. No error only means that the model could calculate.",
     },
     1: {
-        "q": "Which column should you NEVER use as a feature? Why?",
-        "a": "The <strong>action</strong> column (ALLOW/BLOCK). That's the label — what you're trying to predict. Using it as a feature is called <strong>data leakage</strong>: the model gets the answer as input. In production, you wouldn't know the action before the model decides.",
+        "q": "A customer's log has a field <code>threat_severity</code>. The firewall fills it in when it blocks a session. Would you use it to predict BLOCK?",
+        "a": "No. The value appears <strong>together with the verdict</strong>, so the model would read the answer. The test score would be close to perfect, because the test rows hold the field as well. On live traffic it is still empty at the moment of the decision. This is <strong>data leakage</strong>, and it hides in fields that look harmless.",
     },
     2: {
-        "q": "A connection sends 50,000 bytes in 0.5 seconds. Another sends 50,000 bytes in 50 seconds. Same bytes_sent — but which is suspicious?",
-        "a": "The first one: 100,000 bytes/sec is a rapid data transfer, possibly <strong>exfiltration</strong>. The second is 1,000 bytes/sec — normal browsing. Raw bytes_sent can't distinguish them, but <strong>bytes_per_second</strong> immediately flags the anomaly.",
+        "q": "The highest packet rate in the log is 200 packets per second. Would you open an incident for it?",
+        "a": "Not before reading the row: it is <strong>two packets in 0.01 seconds</strong>. The division is correct, but a tiny duration makes any rate look huge. Print the largest values of a new feature and look at the rows behind them. A flood shows a high rate <strong>and</strong> many packets.",
     },
     3: {
-        "q": "Why is port 3389 (RDP) scored as risk 5, while port 443 (HTTPS) is risk 1?",
-        "a": "RDP provides <strong>full remote desktop access</strong> — attackers who reach it can control the machine. HTTPS is standard encrypted web traffic. The risk score embeds <strong>domain expertise</strong> that the model doesn't need to learn from data.",
+        "q": "A company runs its own servers over SSH all day. Would you keep the score 3 for port 22?",
+        "a": "Probably not. The score says how unusual and risky a port is <strong>in this network</strong>, so 1 or 2 may fit better inside the company. SSH that arrives from the internet could still get a high score. Write down the reason next to each number, and do not copy the scores from the test labels: that would be leakage.",
     },
     4: {
-        "q": "If you label-encode protocols as ICMP=0, TCP=1, UDP=2 — what false relationship does a linear model learn?",
-        "a": "It learns that TCP is 'between' ICMP and UDP, and that UDP is 'twice as much as' TCP. A linear model multiplies the feature by a weight — so <code>weight × 2</code> (UDP) is always double <code>weight × 1</code> (TCP). This is <strong>meaningless</strong> for nominal categories.",
+        "q": "The encoder was fitted on TCP, UDP and ICMP and drops the ICMP column. A GRE packet arrives, and unknown values are ignored. What does the model see?",
+        "a": "It sees <strong>0 and 0</strong>, which is exactly the code for ICMP. The model therefore treats GRE like ICMP, and nothing warns you. If you keep all three columns, ICMP is 0, 0, 1 and GRE is 0, 0, 0, so the two stay apart. For live traffic, keep all columns.",
     },
     5: {
-        "q": "You have one connection that transferred 100,000 bytes/sec while all others are under 5,000. What happens with MinMaxScaler?",
-        "a": "MinMaxScaler maps min→0 and max→1. That one outlier becomes 1.0, and all normal traffic gets compressed into 0.00–0.05. The model can barely distinguish normal connections. <strong>StandardScaler</strong> squeezes the normal rows too, because the outlier inflates the mean and the standard deviation, but the outlier keeps a high z-score and stays visible. When outliers dominate, use RobustScaler or a log transform.",
+        "q": "Your training data holds one backup job that is far faster than everything else. Should you delete the row before you scale?",
+        "a": "Not by reflex. In network data the extreme rows are often the interesting ones, and the same backup will run again next week. Change the <strong>scale</strong> instead: take the logarithm of the speed, or use <code>RobustScaler</code>, which works with the median. Delete a row only when the measurement itself is wrong.",
     },
     6: {
-        "q": "Remove all engineered features and train with just raw columns. Then add bytes_per_second. What happens?",
-        "a": "The four raw columns (plus the protocol columns) give an accuracy of 0.820. Adding <strong>bytes_per_second</strong> helps a little: 0.828, and recall goes from 0.683 to 0.699. It captures transfer speed — a <strong>derived signal</strong> that neither bytes_sent nor duration alone express. Turn on all features and accuracy reaches 0.885: several derived features together make the difference.",
+        "q": "<code>bytes_per_second</code> has a clear link with BLOCK (correlation 0.32). Yet the full set of engineered features loses only 0.008 without it. How can both be true?",
+        "a": "A correlation looks at one column alone. Removing the column shows what it <strong>adds to the others</strong>. <code>packet_rate</code> and <code>bytes_ratio</code> already tell much of the same story, so little is lost. And 0.008 is three connections out of 400, which another split of the data could turn around.",
     },
     7: {
-        "q": "A SOC analyst says 'just dump the logs into the model.' What would you tell them?",
-        "a": "Models can't read IP addresses, protocol names, or timestamps. You need to <strong>engineer features</strong> that encode security knowledge: bytes_per_second for exfil speed, port_risk for attack surface, is_business_hours for anomaly timing. The transformation is where the real intelligence lives.",
+        "q": "The live system calls <code>fit_transform</code> on each new connection instead of <code>transform</code>. What does the model answer, and why?",
+        "a": "It answers <strong>ALLOW for every connection</strong>. The scaler learns its mean from one row, so the mean is the row itself and every feature becomes 0. All connections look the same, and the model falls back on its starting value. Fit once on the training data and save scaler and model as one pipeline.",
     },
 }
 
@@ -347,29 +410,30 @@ CHALLENGES = {
 
 _base = "curriculum/stage2_intermediate/01_feature_engineering"
 
+# One lecture per step. The four labs each serve one or two neighbouring steps.
 MATERIALS = {
-    0: [("lecture", "Why Raw Logs Fail", f"{_base}/1_why_raw_logs_fail/lecture.md"),
+    0: [("lecture", "The Raw Log", f"{_base}/1_why_raw_logs_fail/lecture.md"),
         ("lab", "Hands-on Lab", f"{_base}/1_why_raw_logs_fail/handson.md"),
         ("solution", "Solution", f"{_base}/1_why_raw_logs_fail/solution_why_raw_logs_fail.py")],
-    1: [("lecture", "Why Raw Logs Fail", f"{_base}/1_why_raw_logs_fail/lecture.md"),
+    1: [("lecture", "Transformation Plan", f"{_base}/1b_transformation_plan/lecture.md"),
         ("lab", "Hands-on Lab", f"{_base}/1_why_raw_logs_fail/handson.md"),
         ("solution", "Solution", f"{_base}/1_why_raw_logs_fail/solution_why_raw_logs_fail.py")],
-    2: [("lecture", "Numeric Feature Extraction", f"{_base}/2_numeric_feature_extraction/lecture.md"),
+    2: [("lecture", "Parse Hidden Numbers", f"{_base}/2_numeric_feature_extraction/lecture.md"),
         ("lab", "Hands-on Lab", f"{_base}/2_numeric_feature_extraction/handson.md"),
         ("solution", "Solution", f"{_base}/2_numeric_feature_extraction/solution_numeric_feature_extraction.py")],
-    3: [("lecture", "Numeric Feature Extraction", f"{_base}/2_numeric_feature_extraction/lecture.md"),
+    3: [("lecture", "Security Knowledge", f"{_base}/2b_security_knowledge/lecture.md"),
         ("lab", "Hands-on Lab", f"{_base}/2_numeric_feature_extraction/handson.md"),
         ("solution", "Solution", f"{_base}/2_numeric_feature_extraction/solution_numeric_feature_extraction.py")],
-    4: [("lecture", "Categorical Encoding", f"{_base}/3_categorical_encoding/lecture.md"),
+    4: [("lecture", "Encode Categories", f"{_base}/3_categorical_encoding/lecture.md"),
         ("lab", "Hands-on Lab", f"{_base}/3_categorical_encoding/handson.md"),
         ("solution", "Solution", f"{_base}/3_categorical_encoding/solution_categorical_encoding.py")],
-    5: [("lecture", "Scaling & Validation", f"{_base}/4_scaling_and_validation/lecture.md"),
+    5: [("lecture", "The Scaling Problem", f"{_base}/4_scaling_and_validation/lecture.md"),
         ("lab", "Hands-on Lab", f"{_base}/4_scaling_and_validation/handson.md"),
         ("solution", "Solution", f"{_base}/4_scaling_and_validation/solution_scaling_and_validation.py")],
-    6: [("lecture", "Scaling & Validation", f"{_base}/4_scaling_and_validation/lecture.md"),
+    6: [("lecture", "Feature Impact", f"{_base}/4b_feature_impact/lecture.md"),
         ("lab", "Hands-on Lab", f"{_base}/4_scaling_and_validation/handson.md"),
         ("solution", "Solution", f"{_base}/4_scaling_and_validation/solution_scaling_and_validation.py")],
-    7: [("lecture", "Feature Engineering Overview", f"{_base}/README.md")],
+    7: [("lecture", "The Full Pipeline", f"{_base}/5_full_pipeline/lecture.md")],
 }
 
 
@@ -422,96 +486,59 @@ def step(n):
     ctx = base_ctx(n)
 
     if n == 0:
-        # Raw log preview (first 10 rows)
-        preview_cols = ['timestamp', 'src_ip', 'dst_ip', 'src_port', 'dst_port',
-                        'protocol', 'bytes_sent', 'bytes_received', 'packets',
-                        'duration_str', 'action']
-        rows = []
-        for _, r in raw_df[preview_cols].head(10).iterrows():
-            rows.append({c: str(r[c]) for c in preview_cols})
-        ctx["log_rows"] = rows
-        ctx["columns"] = preview_cols
-        ctx["column_meta"] = COLUMN_META
+        ctx["columns"] = LOG_COLUMNS
+        ctx["number_columns"] = NUMBER_COLUMNS
+        ctx["log_rows"] = [{c: str(r[c]) for c in LOG_COLUMNS}
+                           for _, r in raw_df[LOG_COLUMNS].head(5).iterrows()]
+        # One trained model for every choice of number columns
+        ctx["fits"] = {",".join(c): counts(train_with_features(list(c), protocol=False))
+                       for size in range(1, len(NUMBER_COLUMNS) + 1)
+                       for c in combinations(NUMBER_COLUMNS, size)}
 
     elif n == 1:
-        ctx["column_meta"] = COLUMN_META
-        numeric_count = sum(1 for c in COLUMN_META if c["usable"])
-        string_count = sum(1 for c in COLUMN_META if not c["usable"])
-        ctx["numeric_count"] = numeric_count
-        ctx["string_count"] = string_count
+        ctx["plan"] = PLAN
 
     elif n == 2:
-        # Show duration parsing and bytes_per_second derivation
-        samples = []
-        for _, r in raw_df.head(20).iterrows():
-            samples.append({
-                "duration_str": r["duration_str"],
-                "duration": round(float(r["duration"]), 2),
-                "bytes_sent": int(r["bytes_sent"]),
-                "bytes_per_second": round(float(r["bytes_per_second"]), 1),
-                "packets": int(r["packets"]),
-                "packet_rate": round(float(r["packet_rate"]), 2),
-                "bytes_received": int(r["bytes_received"]),
-                "bytes_ratio": round(float(r["bytes_ratio"]), 3),
-            })
-        ctx["samples"] = samples
-        # Top 5 by bytes_per_second (suspicious)
-        top_bps = raw_df.nlargest(5, 'bytes_per_second')
-        ctx["top_bps"] = [
-            {"idx": int(i), "bps": round(float(r["bytes_per_second"]), 1),
-             "bytes_sent": int(r["bytes_sent"]), "duration": round(float(r["duration"]), 2)}
-            for i, r in top_bps.iterrows()
-        ]
+        fastest = int(raw_df['bytes_per_second'].idxmax())
+        ctx["picks"] = {"first": connection(0), "rdp": connection(6), "fastest": connection(fastest),
+                        "short": connection(16), "zero": connection(47)}
+        ctx["others"] = [connection(i) for i in range(100, 160)]
+        ctx["hist"] = log_histograms(['bytes_per_second', 'packet_rate', 'bytes_ratio'])
 
     elif n == 3:
-        # Port risk scores
-        port_dist = raw_df['dst_port'].value_counts().sort_index()
-        ctx["port_risk_map"] = PORT_RISK_MAP
-        ctx["port_dist"] = {int(k): int(v) for k, v in port_dist.items()}
-        risk_dist = raw_df['port_risk_score'].value_counts().sort_index()
-        ctx["risk_dist"] = {int(k): int(v) for k, v in risk_dist.items()}
-        risk_labels = {1: 'Standard (HTTP/HTTPS)', 2: 'Watch (DNS, 8080)',
-                       3: 'Targeted (SSH)', 4: 'Dangerous (FTP)', 5: 'Critical (RDP)'}
-        ctx["risk_labels"] = risk_labels
+        by_port = raw_df.groupby('dst_port')['label']
+        ctx["ports"] = [{"port": int(p), "score": PORT_RISK_MAP[p], "n": int(g.size), "blocked": int(g.sum())}
+                        for p, g in by_port]
+        ctx["raw_link"] = round(float(raw_df['dst_port'].corr(raw_df['label'])), 2)
+        # A week in blocks of three hours: [connections, blocked]
+        week = raw_df.groupby([timestamps.dayofweek, timestamps.hour // 3])['label'].agg(['size', 'sum'])
+        ctx["week"] = [[[int(v) for v in week.loc[(day, block)]] for block in range(8)] for day in range(7)]
 
     elif n == 4:
-        # Encoding comparison
-        ctx["label_mapping"] = label_mapping
-        ctx["ohe_names"] = ohe_names
-        ctx["ohe_dropped"] = ohe_dropped
-        # 8 rows for display: the first six, plus the first row of any protocol they miss
-        first_rows = raw_df['protocol'].drop_duplicates().index
-        enc_rows = []
-        for i in sorted(set(range(6)) | set(first_rows)):
-            enc_rows.append({
-                "protocol": raw_df.iloc[i]["protocol"],
-                "label_val": int(raw_df.iloc[i]["protocol_label"]),
-                "ohe_vals": [int(v) for v in ohe_matrix[i]],
-            })
-        ctx["enc_rows"] = enc_rows
+        shares = raw_df.groupby('protocol')['label'].mean()
+        names = [str(p) for p in shares.index]                      # ICMP, TCP, UDP: the order of the codes
+        by_code = LogisticRegression().fit(raw_df[['protocol_label']].values, raw_df['label'])
+        by_column = LogisticRegression().fit(proto_dummies.values.astype(float), raw_df['label'])
+        columns = np.array([[name == "TCP", name == "UDP"] for name in names], dtype=float)
+        ctx["enc"] = {
+            "names": names,
+            "blocked": [round(float(v) * 100, 1) for v in shares],
+            "by_code": [round(float(v) * 100, 1) for v in by_code.predict_proba([[0], [1], [2]])[:, 1]],
+            "by_column": [round(float(v) * 100, 1) for v in by_column.predict_proba(columns)[:, 1]],
+        }
 
     elif n == 5:
         ctx["scaling"] = scaling_comparison
+        ordered = np.sort(raw_df['bytes_per_second'].values)
+        ctx["speed"] = {"min": float(ordered[0]), "second": float(ordered[-2]), "max": float(ordered[-1])}
 
     elif n == 6:
         ctx["all_features"] = ALL_FEATURES
-        # Pre-compute some combos for instant display
-        combos = {
-            "raw_only": train_with_features(['bytes_sent', 'bytes_received', 'packets', 'duration']),
-            "plus_bps": train_with_features(['bytes_sent', 'bytes_received', 'packets', 'duration', 'bytes_per_second']),
-            "plus_risk": train_with_features(['bytes_sent', 'bytes_received', 'packets', 'duration', 'bytes_per_second', 'port_risk_score']),
-            "derived_only": train_with_features(LAB_ENGINEERED),
-            "all": train_with_features(ALL_FEATURES),
-        }
-        ctx["precomputed"] = combos
 
     elif n == 7:
-        ctx["n_raw_cols"] = len(COLUMN_META)
-        ctx["n_string_cols"] = sum(1 for c in COLUMN_META if not c["usable"])
-        ctx["n_final_features"] = len(LAB_ENGINEERED) + len(ohe_names)
-        ctx["n_raw_features"] = len(LAB_RAW)
-        ctx["final_metrics"] = train_with_features(LAB_ENGINEERED)
-        ctx["raw_metrics"] = train_with_features(LAB_RAW, protocol=False)
+        ctx["pipe"] = pipeline_numbers()
+        ctx["port_scores"] = PORT_RISK_MAP
+        ctx["rows"] = [connection(i) for i in (0, 6, 5)]
 
     return render_template(f"s2_01/step_{n:02d}.html", **ctx)
 

@@ -1,70 +1,118 @@
 {% extends "lesson_base.html" %}
 {% block content %}
-<div class="card">
-    <h3>n_estimators: More Trees, Diminishing Returns</h3>
-    <p>Adding trees always reduces variance, but the improvement shrinks quickly. The "elbow" is where accuracy starts to plateau. In this lesson it means the smallest forest within 0.5% of the best score: 50 trees.</p>
-    <table class="info-table">
-        <thead><tr><th>n_estimators</th><th>Accuracy gain in this lesson</th><th>Training time</th></tr></thead>
-        <tbody>
-            <tr><td>1 &rarr; 10</td><td>+8.4 points</td><td>Low</td></tr>
-            <tr><td>10 &rarr; 50</td><td>+2.5 points</td><td>Moderate</td></tr>
-            <tr><td>50 &rarr; 100</td><td>+0.2 points</td><td>Moderate</td></tr>
-            <tr><td>100 &rarr; 500</td><td>+0.1 points</td><td>High</td></tr>
-            <tr><td>500 &rarr; 1000</td><td>none (-0.1)</td><td>Very high</td></tr>
-        </tbody>
-    </table>
-    <p>Beyond the elbow, you are paying CPU time for tiny accuracy gains. Treat the elbow as the minimum and 100 trees, the scikit-learn default, as the normal choice: the score then depends less on the seed.</p>
+<div class="card lk">
+    <h3>How big is big enough?</h3>
+    <p>You have two dials: the number of trees, and how many of the seven features each cut may choose from. Find the smallest forest that is nearly as good as the largest.</p>
+
+    <div class="lk-controls">
+        <label class="lk-ctl"><span>Trees (<code>n_estimators</code>)</span><output id="nOut">10</output><input type="range" id="n" min="0" max="7" step="1" value="2"></label>
+        <div class="rf-choice"><span>Features per cut (<code>max_features</code>)</span>
+        <div class="lk-seg" id="mf" role="group" aria-label="Features per cut">
+            <button type="button" data-m="1" aria-pressed="false">1</button>
+            <button type="button" data-m="2" aria-pressed="true">2 (default)</button>
+            <button type="button" data-m="4" aria-pressed="false">4</button>
+            <button type="button" data-m="7" aria-pressed="false">All 7</button>
+        </div></div>
+    </div>
+
+    <div class="lk-split">
+        <figure class="lk-fig">
+            <div class="lk-legend"><span style="--c:var(--c1)">OOB score</span><span style="--c:var(--c2)">Test accuracy (dashed)</span></div>
+            <div class="lk-plot" style="--h:300px"><canvas id="curve" role="img" aria-label="Score against the number of trees"></canvas></div>
+            <figcaption>Recorded with the lab data and seed 42. The OOB score starts lower because only about a third of the trees may judge each file. Files with no judge are left out.</figcaption>
+        </figure>
+        <div class="lk">
+            <div class="lk-stats rf-four">
+                <div class="lk-stat"><span class="lk-label">One tree alone</span><b id="one"></b><span>average of 100 trees</span></div>
+                <div class="lk-stat"><span class="lk-label">OOB score</span><b id="oob"></b><span>of this forest</span></div>
+                <div class="lk-stat"><span class="lk-label">Test, 20 seeds</span><b id="luck" class="rf-range"></b><span>lowest to highest</span></div>
+                <div class="lk-stat"><span class="lk-label">Work per file</span><b id="work"></b><span>against 100 trees</span></div>
+            </div>
+            <div class="lk-result" id="say" role="status"></div>
+        </div>
+    </div>
 </div>
 
-<div class="card">
-    <h3>Sweep n_estimators</h3>
-    <pre><code class="language-python">import time
-
-n_trees = [1, 5, 10, 25, 50, 100, 200, 500]
-results = []
-
-for n in n_trees:
-    start = time.time()
-    rf = RandomForestClassifier(n_estimators=n, random_state=42)
-    rf.fit(X_train, y_train)
-    elapsed = time.time() - start
-    acc = rf.score(X_test, y_test)
-    results.append((n, acc, elapsed))
-    print(f"n={n:>4d}  acc={acc:.4f}  time={elapsed:.2f}s")</code></pre>
+<div class="card lk">
+    <h3>What each dial buys</h3>
+    <div class="lk-cols">
+        <div class="lk-side"><span class="lk-label">More trees</span>A steadier vote. The score climbs fast, then stays flat. It hardly ever falls, but every tree costs time for every file.</div>
+        <div class="lk-side"><span class="lk-label">Fewer features per cut</span>More variety between the trees, but each tree gets weaker. Here the choice moves the OOB score by half a point.</div>
+    </div>
 </div>
-
-<div class="card">
-    <h3>max_features: Diversity vs Quality</h3>
-    <p><code>max_features</code> controls how many features each split considers. Fewer features = more tree diversity = better ensemble effect, but weaker individual trees.</p>
-    <table class="info-table">
-        <thead><tr><th>max_features</th><th>Trees use</th><th>Effect</th></tr></thead>
-        <tbody>
-            <tr><td><code>None</code> (all)</td><td>All features at every split</td><td>Trees are similar &rarr; worse ensemble</td></tr>
-            <tr><td><code>'sqrt'</code> (default)</td><td>&radic;7 &asymp; 2.6 &rarr; 2 features</td><td>Good diversity; most common choice</td></tr>
-            <tr><td><code>'log2'</code></td><td>log&#8322;(7) &asymp; 2.8 &rarr; 2 features</td><td>The same as <code>'sqrt'</code> here; more aggressive diversity when there are many features</td></tr>
-            <tr><td><code>0.5</code></td><td>50% of features &rarr; 3</td><td>Less diversity than <code>'sqrt'</code></td></tr>
-        </tbody>
-    </table>
-    <p>For the PE file data (7 features), <code>max_features='sqrt'</code> means 2 features per split. The settings from 2 to 5 have the best OOB scores (0.837 to 0.839); 1 feature and all 7 features drop to 0.834.</p>
-</div>
-
-<div class="card">
-    <h3>Finding the Sweet Spot</h3>
-    <pre><code class="language-python"># Identify the elbow: the smallest forest within 0.5% of the best accuracy
-best = max(acc for n, acc, t in results)
-elbow = next(n for n, acc, t in results if best - acc < 0.005)
-for n, acc, t in results:
-    marker = " <-- elbow" if n == elbow else ""
-    print(f"n={n:>4d}  acc={acc:.4f}  below best={best - acc:.4f}{marker}")</code></pre>
-    <p>Never go below the elbow: 50 trees here. In a real-time malware scanning pipeline, inference speed matters as much as accuracy. A 500-tree forest takes 5x longer to predict than a 100-tree forest for a tiny accuracy gain.</p>
-</div>
+<style>
+    #say { --room: 150px; }
+    @media (max-width: 1400px) { #say { --room: 184px; } }
+    .rf-four { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .rf-choice { display: grid; gap: 7px; justify-items: start; font-size: 14.5px; font-weight: 500; color: var(--text-dim); }
+    .lk-stat > b.rf-range { font-size: 22px; line-height: 34px; letter-spacing: -0.02em; white-space: nowrap; }
+    @media (max-width: 700px) { .lk-stat > b.rf-range { font-size: 17px; line-height: 27px; } }
+</style>
 {% endblock %}
 
 {% block security %}
-<div class="security-callout">
-    <strong>Cybersecurity tie-in:</strong> In a production malware scanner processing thousands of files per hour,
-    <strong>inference latency</strong> directly impacts coverage. If your 500-tree model takes 50ms per file but the
-    100-tree model takes 10ms with nearly identical accuracy, the faster model can scan 5x more files in the same window.
-    Tune for the sweet spot: maximum detection at minimum cost.
-</div>
+<div class="lk-note lk-sec"><i></i><b>Security angle</b><p>A scanner in the traffic path runs every tree on every file. A forest of 500 trees does five times the work of 100 and gains about 0.1 points in the lab. A customer notices the delay, not the 0.1 points.</p></div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+    const $ = id => document.getElementById(id), N = [1, 5, 10, 25, 50, 100, 200, 500];
+    // Thousandths. oob and test: seed 42. lo and hi: test accuracy over the seeds 0 to 19. one: average of single trees
+    const DATA = {
+        1: { one: 708, oob: [706, 711, 758, 806, 823, 834, 837, 840], test: [698, 792, 821, 838, 842, 846, 846, 846],
+             lo: [691, 785, 810, 831, 839, 841, 842, 844], hi: [731, 810, 824, 845, 845, 846, 846, 847] },
+        2: { one: 721, oob: [732, 733, 766, 819, 831, 837, 840, 841], test: [733, 792, 817, 838, 842, 844, 844, 845],
+             lo: [707, 794, 817, 832, 837, 841, 841, 842], hi: [742, 814, 834, 841, 846, 846, 846, 845] },
+        4: { one: 724, oob: [718, 736, 760, 809, 828, 838, 841, 841], test: [722, 804, 824, 835, 838, 842, 842, 841],
+             lo: [706, 791, 814, 831, 836, 838, 839, 841], hi: [747, 815, 831, 842, 844, 844, 844, 844] },
+        7: { one: 722, oob: [706, 734, 768, 812, 828, 834, 837, 840], test: [722, 804, 821, 834, 838, 837, 836, 836],
+             lo: [700, 789, 810, 827, 829, 833, 833, 833], hi: [741, 809, 826, 838, 839, 839, 838, 838] }
+    };
+    let i = 2, m = 2;
+
+    const redraw = LK.chart($('curve'), () => {
+        const d = DATA[m], dot = () => p => p.dataIndex === i ? 7 : 3;
+        return {
+            type: 'line',
+            data: { labels: N, datasets: [
+                { label: 'OOB score', data: d.oob.map(v => v / 1000), borderColor: LK.c('--c1'), backgroundColor: LK.c('--c1'), borderWidth: 3, pointRadius: dot(), pointHoverRadius: 7, cubicInterpolationMode: 'monotone' },
+                { label: 'Test accuracy', data: d.test.map(v => v / 1000), borderColor: LK.c('--c2'), backgroundColor: LK.c('--c2'), borderWidth: 2.5, borderDash: [7, 5], pointRadius: dot(), pointHoverRadius: 7, cubicInterpolationMode: 'monotone' }
+            ] },
+            options: {
+                animation: false, responsive: true, interaction: { mode: 'index', intersect: false },
+                scales: {
+                    x: { title: { display: true, text: 'Trees', font: { size: 13 } }, grid: { color: g => g.index === i ? LK.c('--text-dim') : 'transparent' }, ticks: { font: { size: 13 } } },
+                    y: { min: 0.68, max: 0.88, grid: { color: LK.c('--c-grid') }, ticks: { font: { size: 13 }, stepSize: 0.04, callback: v => v.toFixed(2) } }
+                },
+                plugins: { tooltip: { callbacks: { label: t => t.dataset.label + ': ' + t.parsed.y.toFixed(3) } } }
+            }
+        };
+    });
+
+    function show() {
+        const d = DATA[m], s = v => (v / 1000).toFixed(3), best = Math.max(...d.oob), elbow = d.oob.findIndex(v => best - v < 5);
+        $('nOut').textContent = N[i];
+        $('one').textContent = s(d.one); $('oob').textContent = s(d.oob[i]);
+        $('luck').textContent = s(d.lo[i]) + ' \u2013 ' + s(d.hi[i]);
+        $('work').textContent = (N[i] / 100) + '\u00d7';
+        const gap = ((best - d.oob[i]) / 10).toFixed(1), el = $('say');
+        let head, text;
+        if (i < elbow) { head = 'Too small'; text = 'The OOB score is still ' + gap + ' points below its best. More trees buy real accuracy, and another seed could change the result.'; }
+        else if (i === elbow) { head = 'The elbow: stop here'; text = 'This is the first forest within half a point of the best OOB score. ' + (m === 2 ? 'It is also the default of scikit-learn.' : m === 4 ? 'Four features per cut do about as well as the default.' : 'The default of 2 features gets there with 100 trees.'); }
+        else { head = 'You pay for very little'; text = 'Past the elbow the score moves by ' + ((best - d.oob[elbow]) / 10).toFixed(1) + ' points at most. The work per file is ' + (N[i] / N[elbow]) + ' times that of the elbow.'; }
+        if (m === 1 && i < elbow) text += ' With one random feature per cut, each tree alone is weaker.';
+        if (m === 7 && i < elbow) text += ' With all features on offer, the trees look too much alike.';
+        el.className = 'lk-result ' + (i < elbow ? 'is-bad' : i === elbow ? 'is-good' : 'is-warn');
+        el.innerHTML = '<div><b>' + head + '</b><p>' + text + '</p></div>';
+        redraw();
+    }
+    $('n').addEventListener('input', () => { i = +$('n').value; show(); });
+    $('mf').addEventListener('click', e => {
+        const b = e.target.closest('button'); if (!b) return;
+        m = +b.dataset.m; $('mf').querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b)); show();
+    });
+    show();
+})();
+</script>
 {% endblock %}

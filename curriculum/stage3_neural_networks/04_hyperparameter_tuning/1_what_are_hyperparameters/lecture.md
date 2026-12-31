@@ -1,119 +1,57 @@
 # What Are Hyperparameters?
 
-> **How to use this page:** Read this page first, then open the [lab](handson.md). The finished script is [solution_what_are_hyperparameters.py](solution_what_are_hyperparameters.py).
+Two colleagues train a detector on the same data with the same script. One gets 91.5% accuracy, the other 94.3%. The difference is in the settings they chose before training started. You know their name from the lesson Cross-Validation & Overfitting: hyperparameters. Choosing them well is called tuning.
 
----
+## Who sets which number
 
-## What you will learn
+A network holds two kinds of numbers. The weights and biases are its parameters. They start as small random values, and training corrects them after every batch. You never type them in.
 
-- The distinction between model parameters (weights that change during training) and hyperparameters (settings that you control)
-- How to inspect actual weight values before and after training
-- What a complete hyperparameter inventory looks like for a Keras model
-- Why setting random seeds is important for reproducible experiments
+Hyperparameters are the settings around that process: how many layers, how big each correction is, how long to train. Training reads them and never changes them. A better value only arrives when you start a new run.
 
----
+The picture shows both kinds for one small network. You make a handful of decisions on the left. Training then fills in 3,457 numbers on the right.
 
-## Concept: Parameters vs hyperparameters
+<div class="lecture-visual">
+  <img src="/static/lecture_assets/hp_params_vs_hyperparams.png" alt="Two boxes side by side. Left: 'YOU set (hyperparameters), before model.fit()', with units=64, learning_rate=0.001, batch_size=32, epochs=20, activation='relu' and dropout_rate=0.3. Right: 'TRAINING learns (parameters), inside model.fit()', with W1 (20, 64) 1280 weights, b1 64 biases, W2 (64, 32) 2048 weights, b2 32 biases, W3 (32, 1) 32 weights and b3 1 bias.">
+  <div class="vis-caption">Your settings on the left, the learned numbers on the right. The network has 20 inputs and two hidden layers, like the one in the next two steps.</div>
+</div>
 
-**Parameters** (also called weights or model weights):
+You can watch the difference in the lab. It prints the first row of weights before and after ten epochs. The first value moves from 0.4136 to 0.548, and the weights of that layer move by 0.19 on average. The learning rate was 0.001 before the run and is still 0.001 after it.
 
-- Stored inside the model in `layer.weights`
-- Start as small random numbers
-- Updated every batch by the optimizer (gradient descent)
-- You do NOT set these — training adjusts them automatically
+<div class="lecture-visual">
+  <img src="/static/lecture_assets/hp_weights_before_after.png" alt="Three heat maps of the same 20 by 64 weight matrix. Left, before training: faint, small random values. Middle, after 20 epochs: many cells are clearly stronger. Right: the change of each weight.">
+  <div class="vis-caption">Real weights of a first layer with 1,280 values: the random start, the result after 20 epochs, and the change that training made.</div>
+</div>
 
-**Hyperparameters**:
+## Which settings matter first
 
-- Set by YOU before any training happens
-- Cannot be learned by gradient descent — they define the training process
-- Wrong choices → slow convergence, failure to train, or overfitting
+A Keras model has dozens of settings, and most of them have good defaults. These are the ones worth your time, in the order in which people usually tune them:
 
-```text
-You set (hyperparameters):
-  Dense(64)            64 units
-  activation='relu'    relu activation
-  lr = 0.001           learning rate
-  epochs = 20          how long to train
-  batch_size = 32      how many samples per gradient update
+| Setting | What it decides | Usual range |
+|:--|:--|:--|
+| Learning rate | How far each correction moves the weights | 0.0001 to 0.01 |
+| Batch size | How many rows are read before each correction | 32 to 512 |
+| Units per layer | How much one layer can represent | 8 to 512 |
+| Hidden layers | How many times the data is transformed | 1 to 5 |
+| Dropout rate | How strongly memorising is held back | 0.1 to 0.5 |
+| Epochs | How long training may run | Set it high, let early stopping decide |
 
-Training learns (parameters), with 10 input features:
-  Layer 1 weights: shape (10, 64) = 640 values
-  Layer 1 biases:  shape (64,)    = 64 values
-  Layer 2 weights: ...
+Change one setting at a time. The lab compares a small network with a larger one that also learns ten times faster. The larger one wins by 0.0275, but three things changed at once. You cannot tell which of them helped.
+
+## How big a difference is real?
+
+Weights start at random values, and the rows are shuffled at random. So the same settings can give different results. In the lab, two runs without a fixed seed score 0.9375 and 0.9275. Nothing was changed between them.
+
+This is the noise level of your experiment. A setting that "wins" by 0.01 here has shown nothing yet. Set the seed to make a run repeatable, and repeat a promising setting with several seeds before you believe it.
+
+```python
+keras.utils.set_random_seed(42)                  # Python, NumPy and TensorFlow
+tf.config.experimental.enable_op_determinism()   # same run, same numbers
 ```
 
-**Two clearly separated buckets**
+## Security angle: the settings are evidence
 
-| Owned by                       | Examples                                              | When set                 | How they change                               |
-|:-------------------------------|:------------------------------------------------------|:-------------------------|:----------------------------------------------|
-| **You** (hyperparameters)      | `units=64`, `lr=0.001`, `batch_size=32`, `epochs=20`  | **before** `model.fit()` | only when you re-run training with new values |
-| **Training loop** (parameters) | `W1`: 640 values, `b1`: 64 values, `W2`: 64 values, … | **inside** `model.fit()` | updated by gradient descent on every batch    |
+Picture a detector that is retrained every week. On Monday its recall is 78%, last week it was 92%. The first question is the one you know from firewall changes: what changed? Without a record of the settings, the seed and the data version, nobody can answer it or go back.
 
-You wire up the training process; the training process fills in the weights. Hyperparameter tuning means *systematically* trying different "you decide" combinations and measuring which one produces the best learned weights.
+So treat a training configuration like a rule base. Keep it under version control, review changes, and store it next to every model you release. Protect it too: whoever can edit the configuration can weaken the detector without touching its code.
 
-<div class="lecture-visual">
-  <img src="/static/lecture_assets/hp_params_vs_hyperparams.png" alt="Two boxes side by side. Left, orange: 'YOU set (hyperparameters), before model.fit()', with units=64, learning_rate=0.001, batch_size=32, epochs=20, activation='relu' and dropout_rate=0.3. Right, cyan: 'TRAINING learns (parameters), inside model.fit()', with W1 (20, 64) 1280 weights, b1 64 biases, W2 (64, 32) 2048 weights, b2 32 biases, W3 (32, 1) 32 weights and b3 1 bias.">
-  <div class="vis-caption">The two buckets in one picture. You set everything on the left. Gradient descent fills in everything on the right. This network has 20 inputs and two hidden layers, like the one in Exercises 2 and 3, so its numbers are larger than in the example above.</div>
-</div>
-
-<div class="lecture-visual">
-  <img src="/static/lecture_assets/hp_weights_before_after.png" alt="Three heatmaps of the same 20 × 64 weight matrix in red and blue. Left, 'Layer 1 weights — BEFORE training': pale, small random values. Middle, 'AFTER 20 epochs': many cells are clearly stronger red or blue. Right, 'Δ = AFTER − BEFORE': the change of each weight.">
-  <div class="vis-caption">Real weights of the first layer of the Exercise 2 network, before and after 20 epochs of training. The left grid is the random start, the middle grid is the result, and the right grid is the change that training made.</div>
-</div>
-
----
-
-## Concept: Complete hyperparameter inventory
-
-| Category       | Hyperparameter      | Typical range    |
-|:---------------|:--------------------|:-----------------|
-| Architecture   | n_hidden_layers     | 1-5              |
-| Architecture   | units per layer     | 8-512            |
-| Architecture   | activation (hidden) | relu, elu, tanh  |
-| Architecture   | activation (output) | sigmoid, softmax |
-| Regularisation | dropout_rate        | 0.1-0.5          |
-| Regularisation | L2 weight decay     | 0-0.01           |
-| Optimizer      | learning_rate       | 0.0001-0.1       |
-| Training       | batch_size          | 16-2048          |
-| Training       | epochs              | 10-500           |
-
-Hyperparameter tuning = choosing the best combination from this space.
-
-<div class="lecture-visual">
-  <img src="/static/lecture_assets/hp_inventory.png" alt="Three boxes side by side. Architecture: n_hidden_layers 1 to 5, units_per_layer 8 to 512, hidden activation relu, elu or tanh, output activation sigmoid or softmax. Regularisation: dropout_rate 0.1 to 0.5, L2 weight decay 0 to 0.01, early stopping patience 3 to 10, data augmentation yes or no. Optimiser and Training: optimizer Adam, SGD or RMSProp, learning_rate 1e-4 to 1e-1, batch_size 16 to 2048, epochs 10 to 500.">
-  <div class="vis-caption">The inventory in three groups. Architecture decides what the model looks like, regularisation decides how it resists overfitting, and optimiser and training settings decide how it learns.</div>
-</div>
-
-> **Want to go deeper?** [Hyperparameter optimisation (Wikipedia)](https://en.wikipedia.org/wiki/Hyperparameter_optimization)
-
----
-
-## What each task asks you to do
-
-### Task 1: Weights before and after training
-
-Build a tiny model. Print `model.layers[0].get_weights()[0]` — the first layer's weight matrix — before and after training. Confirm the values changed. A bigger change does not mean a better model: in Exercise 2, a learning rate of 0.1 moves the first layer's weights about 30 times as far as 0.001 and gives a much worse result.
-
-### Task 2: Hyperparameter inventory
-
-Print a formatted table categorising all hyperparameters for your model. This gives you a complete mental map of what you're in control of.
-
-### Task 3: Two different hyperparameter choices
-
-Train Model A (tiny, low lr) and Model B (larger, higher lr). Compare final test accuracy. Same data, different hyperparameters → different results.
-
-### Task 4: Reproducibility (bonus)
-
-Train the same model twice without a seed: results differ slightly (0.9375 and 0.9275 in the lab). Then train twice with a seed — identical. Random seeds are essential for honest hyperparameter comparison experiments.
-
----
-
-## Common mistakes
-
-- **Confusing "parameters" with "hyperparameters" in documentation**: Keras docs often use "params" to mean the learned weights. Hyperparameters are always specified by the user in the function call.
-- **Using `.weights` without calling `.get_weights()`**: `layer.weights` returns Keras `Variable` objects, not numpy arrays. Use `layer.get_weights()[0]` to get a numpy array you can print and manipulate.
-
-**Next step**
-
-- Do the [lab](handson.md)
-- Back to the [lesson index](../README.md)
+> **Takeaway:** Training learns the weights; you choose everything around them. Write those choices down, because they are the only way to explain or repeat a result.

@@ -1,112 +1,61 @@
-# Stage 4 — Generative AI
+# Stage 4: Generative AI
 
-You stop training models and start directing them. Four lessons take you from how a language model works to a retrieval-augmented assistant that answers from your own security documents.
+Until now your models sorted things: attack or benign, this digit or that one. A language model writes. In this stage you stop training models and start directing large ones that somebody else has trained. You end with an assistant that answers from security documents.
 
-You need one LLM API key for Lesson 4.3, the last exercise of Lesson 4.4 and the project, or a local Ollama model instead.
+It builds on stage 3: weights, loss and training explain where a language model comes from.
 
----
+## What you can do afterwards
 
-## Goal
+- Explain how a language model turns text into tokens and predicts the next one.
+- Run ready-made models on your own computer, without training them.
+- Call a language model from Python and get answers a program can read.
+- Build a system that finds the right passages first and then answers from them (RAG).
+- Give a model tools, run the agent loop yourself and write a small server for tools.
 
-Move from models that classify to models that *generate* — understand how LLMs work, use pre-trained models, call the Claude API, and build a RAG-based security assistant.
+## What changes from stages 1 to 3
 
----
+| | Stages 1 to 3 | Stage 4 |
+|:--|:--|:--|
+| Output | A label or a number | Text, code or structured data |
+| Training | You train on your own data | Somebody else has done it |
+| Test | Accuracy, recall, AUC | How well the task is done |
 
-## The shift in thinking
+## The five lessons
 
-Stages 1–3 were mostly about **discriminative models**: given input X, predict label Y.
+9 hours together.
 
-Stage 4 is about **generative models**: given a prompt/context, *produce* meaningful text, code, or structured output.
+| Lesson | What you do | Time | Slides |
+|:--|:--|:--|:--|
+| 4.1 [How LLMs Work](01_how_llms_work/README.md) | Follow a sentence through tokens, embeddings and attention | 90 min | [Light](01_how_llms_work/Lecture-14-How-LLMs-Work.pptx) · [Dark](01_how_llms_work/Lecture-14-How-LLMs-Work-dark.pptx) |
+| 4.2 [HuggingFace Pre-trained Models](02_huggingface/README.md) | Sort logs, search by meaning and check where a model file comes from | 105 min | [Light](02_huggingface/Lecture-15-HuggingFace.pptx) · [Dark](02_huggingface/Lecture-15-HuggingFace-dark.pptx) |
+| 4.3 [Working with LLM APIs](03_llm_api/README.md) | Write system prompts, get JSON, hold a conversation and choose a model | 105 min | [Light](03_llm_api/Lecture-16-LLM-API.pptx) · [Dark](03_llm_api/Lecture-16-LLM-API-dark.pptx) |
+| 4.4 [Retrieval-Augmented Generation](04_rag/README.md) | Let a model answer from your documents | 120 min | [Light](04_rag/Lecture-17-RAG.pptx) · [Dark](04_rag/Lecture-17-RAG-dark.pptx) |
+| 4.5 [Tool Calling and Agents](05_agents/README.md) | Write a tool, run the agent loop and build a small tool server | 120 min | No deck yet |
 
-| Stage 1–3 (Discriminative)      | Stage 4 (Generative)           |
-|:--------------------------------|:-------------------------------|
-| Input → label (0/1)             | Input → generated text         |
-| Train from scratch on your data | Use massive pre-trained models |
-| Evaluate with accuracy/AUC      | Evaluate with task performance |
-| Small models (KBs–MBs)          | Large models (GBs–TBs)         |
+## The project: a security analyst assistant
 
----
+[security_assistant.py](project/security_assistant.py) answers questions about vulnerabilities, attack techniques and incident response. It searches by meaning and by keyword, because meaning alone mixes up CVE numbers. Start it with `--interactive` to ask your own questions.
 
-## Lessons
+To extend it, take texts from the [31 security documents](data/README.md) of the course.
 
-| Lesson | Topic                                                      | What it covers                                                                      | Slides                                                 |
-|:-------|:-----------------------------------------------------------|:------------------------------------------------------------------------------------|:-------------------------------------------------------|
-| 4.1    | [How LLMs work](01_how_llms_work/README.md)                | Tokenisation, embeddings, attention and next-token prediction                       | [Light](01_how_llms_work/Lecture-14-How-LLMs-Work.pptx) · [Dark](01_how_llms_work/Lecture-14-How-LLMs-Work-dark.pptx) |
-| 4.2    | [HuggingFace pre-trained models](02_huggingface/README.md) | Text classification, named entities and semantic search with no training            | [Light](02_huggingface/Lecture-15-HuggingFace.pptx) · [Dark](02_huggingface/Lecture-15-HuggingFace-dark.pptx)     |
-| 4.3    | [Working with LLM APIs](03_llm_api/README.md)              | System prompts, JSON output and conversations with Claude, OpenAI, Gemini or Ollama | [Light](03_llm_api/Lecture-16-LLM-API.pptx) · [Dark](03_llm_api/Lecture-16-LLM-API-dark.pptx)             |
-| 4.4    | [Retrieval-augmented generation](04_rag/README.md)         | Ground the answers in your own security documents to reduce hallucination           | [Light](04_rag/Lecture-17-RAG.pptx) · [Dark](04_rag/Lecture-17-RAG-dark.pptx)                     |
-
-### Exercises of Lesson 4.1
-
-| Exercise                                  | Lecture                                            | Lab                                              |
-|:------------------------------------------|:---------------------------------------------------|:-------------------------------------------------|
-| 1. Tokenisation: Text as Token IDs        | [Read](01_how_llms_work/1_tokenisation/lecture.md) | [Do](01_how_llms_work/1_tokenisation/handson.md) |
-| 2. Embeddings: Tokens as Vectors          | [Read](01_how_llms_work/2_embeddings/lecture.md)   | [Do](01_how_llms_work/2_embeddings/handson.md)   |
-| 3. Attention: Which Words Matter to Which | [Read](01_how_llms_work/3_attention/lecture.md)    | [Do](01_how_llms_work/3_attention/handson.md)    |
-
-### Exercises of Lesson 4.2
-
-| Exercise                                          | Lecture                                                      | Lab                                                        |
-|:--------------------------------------------------|:-------------------------------------------------------------|:-----------------------------------------------------------|
-| 1. Zero-Shot Classification                       | [Read](02_huggingface/1_zero_shot_classification/lecture.md) | [Do](02_huggingface/1_zero_shot_classification/handson.md) |
-| 2. Sentence Embeddings                            | [Read](02_huggingface/2_sentence_embeddings/lecture.md)      | [Do](02_huggingface/2_sentence_embeddings/handson.md)      |
-| 3. Semantic Search over a Security Knowledge Base | [Read](02_huggingface/3_semantic_search/lecture.md)          | [Do](02_huggingface/3_semantic_search/handson.md)          |
-
-### Exercises of Lesson 4.3
-
-| Exercise                   | Lecture                                           | Lab                                             |
-|:---------------------------|:--------------------------------------------------|:------------------------------------------------|
-| 1. Your First LLM API Call | [Read](03_llm_api/1_first_api_call/lecture.md)    | [Do](03_llm_api/1_first_api_call/handson.md)    |
-| 2. System Prompt Design    | [Read](03_llm_api/2_system_prompts/lecture.md)    | [Do](03_llm_api/2_system_prompts/handson.md)    |
-| 3. Structured JSON Output  | [Read](03_llm_api/3_structured_output/lecture.md) | [Do](03_llm_api/3_structured_output/handson.md) |
-| 4. Multi-Turn Conversation | [Read](03_llm_api/4_conversation/lecture.md)      | [Do](03_llm_api/4_conversation/handson.md)      |
-
-### Exercises of Lesson 4.4
-
-| Exercise                              | Lecture                                  | Lab                                    |
-|:--------------------------------------|:-----------------------------------------|:---------------------------------------|
-| 1. Document Chunking                  | [Read](04_rag/1_chunking/lecture.md)     | [Do](04_rag/1_chunking/handson.md)     |
-| 2. Retrieval: Finding Relevant Chunks | [Read](04_rag/2_retrieval/lecture.md)    | [Do](04_rag/2_retrieval/handson.md)    |
-| 3. The Full RAG Pipeline              | [Read](04_rag/3_rag_pipeline/lecture.md) | [Do](04_rag/3_rag_pipeline/handson.md) |
-
-### Project and data
-
-- [security_assistant.py](project/security_assistant.py): a RAG-based assistant that answers questions about CVEs and threat intelligence.
-- [Security document corpus](data/README.md): 31 reference documents for search and RAG practice, listed one by one.
-
----
-
-## Setup
+## Set up
 
 ```bash
-pip install transformers anthropic openai google-genai ollama numpy pandas sentence-transformers
+pip install transformers sentence-transformers torch scikit-learn numpy pandas
+pip install anthropic openai google-genai ollama
 ```
 
-Lesson 4.3, the last exercise of Lesson 4.4 and the project use [llm_client.py](llm_client.py), which auto-detects whichever key you have set.
-You only need **one** of these. To work without a key, run a local model with Ollama, as shown in [Lesson 4.3](03_llm_api/README.md).
+Lesson 4.3, the last lab of lesson 4.4 and the project need one model provider. Choose one:
 
-| Provider           | Environment variable | Where to get a key                                                   |
-|:-------------------|:---------------------|:---------------------------------------------------------------------|
-| Claude (Anthropic) | `ANTHROPIC_API_KEY`  | [Claude Console](https://platform.claude.com)                        |
-| OpenAI             | `OPENAI_API_KEY`     | [OpenAI platform](https://platform.openai.com)                       |
-| Gemini (Google)    | `GOOGLE_API_KEY`     | [Google AI Studio](https://aistudio.google.com), free tier available |
+- **A cloud key** from [Claude](https://platform.claude.com), [OpenAI](https://platform.openai.com) or [Gemini](https://aistudio.google.com), which has a free tier.
+- **A local model** with Ollama, which needs no key.
 
-The model names are set in [llm_client.py](llm_client.py): `claude-sonnet-4-6`, `gpt-6-luna` and `gemini-3.5-flash-lite`. Vendors retire models regularly, so if a call says the model does not exist, take a current name from the vendor's list: [Claude](https://platform.claude.com/docs/en/models/overview), [OpenAI](https://developers.openai.com/api/docs/models), [Gemini](https://aistudio.google.com/docs/models).
+The lesson [Working with LLM APIs](03_llm_api/README.md) shows how to set up each of them. The **Run** button of the training site never passes a key on, so start these scripts in your own terminal.
 
-```bash
-# Windows (Command Prompt)
-set ANTHROPIC_API_KEY=your-key-here
+The model names stand in [llm_client.py](llm_client.py). If a call says that a model does not exist, take a current name from the list of [Claude](https://platform.claude.com/docs/en/models/overview), [OpenAI](https://developers.openai.com/api/docs/models) or [Gemini](https://aistudio.google.com/docs/models).
 
-# Windows (PowerShell)
-$env:ANTHROPIC_API_KEY = "your-key-here"
+## Where to go from here
 
-# macOS and Linux
-export ANTHROPIC_API_KEY=your-key-here
-```
-
-The **Run** button of the training site never passes a key on, so start these scripts in your own terminal.
-
-**Start here**
-
-- [Lesson 4.1: How LLMs work](01_how_llms_work/README.md)
-- After the project, go on to [Stage 5: Check Point AI security](../stage5_cp_ai_security/README.md)
+- **Start:** [How LLMs Work](01_how_llms_work/README.md)
+- **Next stage:** [Stage 5: AI Factories](../stage6_ai_factories/README.md), where such answers are made at scale
+- **Previous stage:** [Stage 3: Neural Networks](../stage3_neural_networks/README.md)

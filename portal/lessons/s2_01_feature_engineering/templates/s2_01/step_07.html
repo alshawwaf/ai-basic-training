@@ -1,119 +1,125 @@
 {% extends "lesson_base.html" %}
 {% block content %}
-<div class="card">
-    <h3>The full pipeline</h3>
-    <p>You've built a complete feature engineering pipeline. Here's the journey from raw log to trained model.</p>
+<style>
+    .lk-controls { align-items: center; }
+    .lk-bar.base > i::before { background: var(--text-dim); }
+    .fp-flow > button { font: 500 14px/1.45 var(--font-ui); text-align: left; cursor: pointer; }
+    .fp-flow > button:hover { border-color: var(--stage-accent); }
+    .fp-tray { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px; min-height: 92px; padding: 12px; border: 1px solid var(--border); border-radius: 18px; background: var(--panel); }
+    .fp-cell { display: grid; align-content: start; gap: 8px; min-width: 0; padding: 10px 14px; border: 1px solid var(--border); border-radius: 12px; background: var(--bg-card); animation: fp-in 0.35s var(--ease) backwards; }
+    .fp-cell code { padding: 0; border: 0; background: none; font-size: 13px; color: var(--text-dim); overflow-wrap: anywhere; }
+    .fp-cell b { font: 700 21px/1 var(--font-display); letter-spacing: -0.02em; font-variant-numeric: tabular-nums; color: var(--text); overflow-wrap: anywhere; }
+    .fp-cell.new { border-color: color-mix(in srgb, var(--stage-accent) 60%, transparent); background: color-mix(in srgb, var(--stage-accent) 13%, var(--bg-card)); }
+    .fp-cell.text { border-style: dashed; border-color: color-mix(in srgb, var(--bad) 60%, transparent); }
+    .fp-push { display: block; position: relative; height: 10px; border-radius: 4px; background: color-mix(in srgb, var(--text) 8%, transparent); }
+    .fp-push::before { content: ''; position: absolute; top: 0; bottom: 0; left: 50%; width: 1.5px; background: var(--text-dim); }
+    .fp-push::after { content: ''; position: absolute; top: 0; bottom: 0; width: var(--w); border-radius: 4px; background: var(--c); }
+    .fp-push.up::after { left: 50%; } .fp-push.down::after { right: 50%; }
+    @keyframes fp-in { from { opacity: 0; transform: translateX(-14px); } }
+    @media (prefers-reduced-motion: reduce) { .fp-cell { animation: none; } }
+    @media (max-width: 1100px) { .fp-tray { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+    @media (max-width: 700px) { .fp-tray { grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 12px; } .fp-flow { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; } .fp-flow > .lk-node::before { display: none; } .fp-flow > button { padding: 10px; font-size: 13px; } }
+</style>
 
-    <div class="pipeline-flow" id="pipeline">
-        <div class="pipe-stage" id="ps-raw">
-            <div class="pipe-icon">&#128196;</div>
-            <div class="pipe-title">Raw Log</div>
-            <div class="pipe-detail">{{ n_raw_cols }} columns<br>{{ n_string_cols }} are strings</div>
+<div class="card lk">
+    <h3>Follow one live connection to its verdict</h3>
+    <p>Pick a connection and send it through, one station at a time. Then break the scaler, and see how a good model gives bad answers without any error.</p>
+    <div class="lk-controls">
+        <div class="lk-seg" id="row" role="group" aria-label="Connection">
+            <button type="button" data-r="0" aria-pressed="true">SSH session</button>
+            <button type="button" data-r="1" aria-pressed="false">RDP over UDP</button>
+            <button type="button" data-r="2" aria-pressed="false">Web visit</button>
         </div>
-        <div class="pipe-arrow">&rarr;</div>
-        <div class="pipe-stage" id="ps-parse">
-            <div class="pipe-icon">&#9986;</div>
-            <div class="pipe-title">Parse</div>
-            <div class="pipe-detail">Strip suffixes<br>Parse timestamps</div>
+        <div class="lk-seg" id="mode" role="group" aria-label="Scaler">
+            <button type="button" data-m="ok" aria-pressed="true">Saved pipeline</button>
+            <button type="button" data-m="none" aria-pressed="false">Scaler forgotten</button>
+            <button type="button" data-m="again" aria-pressed="false">Scaler learns again</button>
         </div>
-        <div class="pipe-arrow">&rarr;</div>
-        <div class="pipe-stage" id="ps-derive">
-            <div class="pipe-icon">&#9881;</div>
-            <div class="pipe-title">Derive</div>
-            <div class="pipe-detail">bytes/sec, ratios<br>port risk scores</div>
-        </div>
-        <div class="pipe-arrow">&rarr;</div>
-        <div class="pipe-stage" id="ps-encode">
-            <div class="pipe-icon">&#127922;</div>
-            <div class="pipe-title">Encode</div>
-            <div class="pipe-detail">OneHot protocol<br>Drop label column</div>
-        </div>
-        <div class="pipe-arrow">&rarr;</div>
-        <div class="pipe-stage" id="ps-scale">
-            <div class="pipe-icon">&#9878;</div>
-            <div class="pipe-title">Scale</div>
-            <div class="pipe-detail">StandardScaler<br>Fit on train only</div>
-        </div>
-        <div class="pipe-arrow">&rarr;</div>
-        <div class="pipe-stage highlight" id="ps-model">
-            <div class="pipe-icon">&#129302;</div>
-            <div class="pipe-title">Model</div>
-            <div class="pipe-detail">{{ n_final_features }} features<br>All numeric</div>
-        </div>
+        <button class="btn btn-primary" type="button" id="go">Next station</button>
     </div>
-
-    <div style="display:grid; grid-template-columns:1fr 1fr; gap:16px; margin-top:24px;">
-        <div class="card" style="margin:0;">
-            <h3>Before engineering</h3>
-            <div class="metrics-row">
-                <div class="metric-card {{ 'ok' if raw_metrics.acc > 0.75 else 'warn' }}">
-                    <div class="name">Accuracy</div>
-                    <div class="val">{{ (raw_metrics.acc * 100) | round(1) }}%</div>
-                </div>
-                <div class="metric-card {{ 'ok' if raw_metrics.f1 > 0.5 else 'bad' }}">
-                    <div class="name">F1</div>
-                    <div class="val">{{ (raw_metrics.f1 * 100) | round(1) }}%</div>
-                </div>
-            </div>
-            <div style="font-size:13px;color:var(--text-dim);margin-top:8px;">
-                {{ n_raw_features }} raw numeric columns only
-            </div>
-        </div>
-        <div class="card" style="margin:0;">
-            <h3>After engineering</h3>
-            <div class="metrics-row">
-                <div class="metric-card {{ 'ok' if final_metrics.acc > 0.75 else 'warn' }}">
-                    <div class="name">Accuracy</div>
-                    <div class="val">{{ (final_metrics.acc * 100) | round(1) }}%</div>
-                </div>
-                <div class="metric-card {{ 'ok' if final_metrics.f1 > 0.5 else 'bad' }}">
-                    <div class="name">F1</div>
-                    <div class="val">{{ (final_metrics.f1 * 100) | round(1) }}%</div>
-                </div>
-            </div>
-            <div style="font-size:13px;color:var(--text-dim);margin-top:8px;">
-                {{ n_final_features }} engineered features
-            </div>
-        </div>
+    <div class="lk-flow fp-flow" id="flow">
+        <button type="button" class="lk-node"><b>Log row</b>as exported</button>
+        <button type="button" class="lk-node"><b>Parse</b>text to number</button>
+        <button type="button" class="lk-node"><b>Derive</b>rates, ratio, score</button>
+        <button type="button" class="lk-node"><b>Encode</b>one-hot protocol</button>
+        <button type="button" class="lk-node"><b>Scale</b>same range</button>
+        <button type="button" class="lk-node"><b>Model</b>weigh and decide</button>
     </div>
-
-    <div class="card" style="margin-top:16px;">
-        <h3>What you built</h3>
-        <table class="log-table" style="font-size:13px;">
-            <thead><tr><th>Step</th><th>What you learned</th><th>Key takeaway</th></tr></thead>
-            <tbody>
-                <tr><td>0-1</td><td>Raw logs fail</td><td>sklearn needs all-numeric input</td></tr>
-                <tr><td>2</td><td>Parse & derive</td><td>bytes_per_second captures transfer speed</td></tr>
-                <tr><td>3</td><td>Domain knowledge</td><td>Port risk scores encode security expertise</td></tr>
-                <tr><td>4</td><td>Encode categories</td><td>OneHot avoids false ordering</td></tr>
-                <tr><td>5</td><td>Scaling</td><td>Fit on train only; KNN needs scaling, trees do not</td></tr>
-                <tr><td>6</td><td>Feature impact</td><td>Engineered features lift accuracy from 0.760 to 0.868</td></tr>
-            </tbody>
-        </table>
+    <div class="fp-tray" id="tray"></div>
+    <div class="lk-result" id="out" role="status"></div>
+    <div class="lk-bars" id="score">
+        <div class="lk-bar" id="bScore"><span>This setup</span><i></i><output></output></div>
+        <div class="lk-bar base"><span>Always ALLOW</span><i style="--v:69.3%"></i><output>69.3%</output></div>
     </div>
+    <p class="lk-src">The page calculates with the mean, the spread and the weights that the pipeline of the lab has learned. The bars show accuracy on 400 test rows.</p>
 </div>
 {% endblock %}
 
 {% block security %}
-<div class="security-callout">
-    <strong>Cybersecurity tie-in:</strong> Every SOC ML project starts with raw logs and ends with a feature matrix.
-    The pipeline you built — parse, derive, encode, scale — is the same one used in production malware detectors,
-    intrusion detection systems, and UEBA platforms. <strong>Feature engineering is where security expertise becomes ML signal.</strong>
-</div>
+<div class="lk-note lk-sec"><i></i><b>Security angle</b><p>A detection that suddenly blocks everything, or nothing, may have a broken input rather than a new attack. Check the row that enters the model first.</p></div>
 {% endblock %}
 
 {% block scripts %}
 <script>
-    // Animate pipeline stages appearing one by one
-    const stages = document.querySelectorAll('.pipe-stage, .pipe-arrow');
-    stages.forEach((el, i) => {
-        el.style.opacity = '0';
-        el.style.transform = 'translateY(10px)';
-        el.style.transition = `opacity 0.4s ease ${i * 150}ms, transform 0.4s ease ${i * 150}ms`;
-        requestAnimationFrame(() => {
-            el.style.opacity = '1';
-            el.style.transform = 'translateY(0)';
-        });
-    });
+(function () {
+    const $ = id => document.getElementById(id), fmt = (v, d) => v.toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d });
+    const PIPE = {{ pipe | tojson }}, ROWS = {{ rows | tojson }}, PORT = {{ port_scores | tojson }};
+    // Measured on the 400 test rows of the lab
+    const SCORE = { ok: 86.8, none: 30.8, again: 69.3 };
+    let row = 0, mode = 'ok', at = 0;
+
+    function work() {
+        const r = ROWS[row], sec = Math.max(parseFloat(r.duration_str), 0.01);
+        const raw = [r.bytes_sent / sec, r.packets / sec, r.bytes_sent / (r.bytes_received + 1), PORT[r.dst_port], r.protocol === 'TCP' ? 1 : 0, r.protocol === 'UDP' ? 1 : 0];
+        const x = raw.map((v, i) => mode === 'none' ? v : mode === 'again' ? 0 : (v - PIPE.mean[i]) / PIPE.scale[i]);
+        const push = x.map((v, i) => v * PIPE.weight[i]), sum = push.reduce((a, b) => a + b, PIPE.start);
+        return { r, sec, raw, x, push, p: 1 / (1 + Math.exp(-sum)) };
+    }
+    const num = v => Math.abs(v) >= 100 ? fmt(v, 0) : Number.isInteger(v) ? String(v) : fmt(v, 2);
+    function show() {
+        const w = work(), r = w.r;
+        const base = [['protocol', r.protocol, 'text'], ['dst_port', r.dst_port], ['bytes_sent', fmt(r.bytes_sent, 0)], ['bytes_received', fmt(r.bytes_received, 0)], ['packets', r.packets]];
+        const four = PIPE.names.slice(0, 4).map((n, i) => [n, num(w.raw[i]), 'new']);
+        const cells = [
+            [...base, ['duration_str', r.duration_str, 'text']],
+            [...base, ['duration', w.sec, 'new']],
+            [base[0], ...four],
+            [...four.map(c => [c[0], c[1]]), ['proto_TCP', w.raw[4], 'new'], ['proto_UDP', w.raw[5], 'new']],
+            PIPE.names.map((n, i) => [n, num(w.x[i]), mode === 'none' ? '' : 'new']),
+            PIPE.names.map((n, i) => [n, (w.push[i] > 0 ? '+' : '') + num(w.push[i]), 'push', w.push[i]])
+        ][at];
+        const top = Math.max(...w.push.map(Math.abs), 0.001);
+        $('tray').innerHTML = cells.map(([n, v, kind, p]) => `<div class="fp-cell ${kind || ''}"><code>${n.replace(/_/g, '_<wbr>')}</code><b>${v}</b>${kind === 'push' ? `<span class="fp-push ${p > 0 ? 'up' : 'down'}" style="--c:var(${p > 0 ? '--c3' : '--c2'});--w:${Math.abs(p) / top * 50}%"></span>` : ''}</div>`).join('');
+        [...$('flow').children].forEach((b, i) => { b.className = 'lk-node' + (i === at ? ' is-here' : ''); b.setAttribute('aria-pressed', i === at); });
+        const SAY = [
+            ['', 'Two of the six values are text', 'The dashed cells would stop the model with an error.'],
+            ['', 'The duration is a number now', 'The protocol is the last text that is left.'],
+            ['', 'Four features describe the behaviour', 'Speed, packet rate and direction, plus your knowledge about the port.'],
+            ['', 'Every value is a number', 'If both protocol columns are 0, it was ICMP. But the speed is far larger than the rest.'],
+            mode === 'ok' ? ['is-good', 'All six now have a similar range', 'Mean and spread come from the training data. A minus means below the average of that data.']
+                : mode === 'none' ? ['is-bad', 'Nothing happened here', 'The live script skipped the scaler. The table still holds numbers only, so no error appears.']
+                : ['is-bad', 'Every feature is 0', 'The scaler learned its mean from this one row. The row minus itself leaves nothing.']
+        ][at];
+        const out = $('out');
+        if (SAY) { out.className = 'lk-result ' + SAY[0]; out.innerHTML = `<div><b>${SAY[1]}</b><p>${SAY[2]}</p></div>`; }
+        else {
+            const block = w.p > 0.5, pc = w.p > 0.995 ? 'over 99' : w.p < 0.005 ? 'under 1' : String(Math.round(w.p * 100));
+            const why = { ok: `Plus pushes towards BLOCK, minus towards ALLOW. The firewall itself decided ${r.action}.`,
+                none: 'The raw speed, multiplied by its weight, drowns everything else. This setup answers BLOCK for every connection.',
+                again: 'With six zeros only the starting value of the model is left. This setup answers ALLOW for every connection.' }[mode];
+            out.className = 'lk-result ' + (mode === 'ok' ? '' : 'is-bad');
+            out.innerHTML = `<strong>${block ? 'BLOCK' : 'ALLOW'}</strong><div><b>The model puts the chance of BLOCK at ${pc}%</b><p>${why}</p></div>`;
+        }
+        $('go').textContent = at === 5 ? 'Back to the log row' : 'Next station';
+        $('bScore').className = 'lk-bar ' + (mode === 'ok' ? '' : 'is-bad');
+        $('bScore').querySelector('i').style.setProperty('--v', SCORE[mode] + '%'); $('bScore').querySelector('output').textContent = SCORE[mode].toFixed(1) + '%';
+        [['row', 'r', row], ['mode', 'm', mode]].forEach(([id, k, v]) => document.querySelectorAll('#' + id + ' button').forEach(b => b.setAttribute('aria-pressed', b.dataset[k] === String(v))));
+    }
+    $('go').addEventListener('click', () => { at = (at + 1) % 6; show(); });
+    $('flow').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { at = [...$('flow').children].indexOf(b); show(); } });
+    $('row').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { row = Number(b.dataset.r); show(); } });
+    $('mode').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { mode = b.dataset.m; if (at < 4) at = 4; show(); } });
+    show();
+})();
 </script>
 {% endblock %}

@@ -1,5 +1,5 @@
 {% extends "portal_base.html" %}
-{% block title %}AI Ninja Program — Training Portal{% endblock %}
+{% block title %}AI Ninja Program: all stages{% endblock %}
 {% from "icons.html" import brand_logo, lesson_icon %}
 
 {% macro fmt_time(mins) %}{% if mins >= 60 %}~{{ (mins / 60) | round(1) }} hrs{% else %}~{{ mins }} min{% endif %}{% endmacro %}
@@ -22,7 +22,7 @@
             <span class="neuron-stage-num">Stage {{ stage.num }}</span>
             <span class="neuron-tier">{{ stage.tier }} &middot; {{ fmt_time(stage.lessons | sum(attribute='minutes')) }}</span>
         </div>
-        <h2>{{ stage.title }}</h2>
+        <h2><a class="nv-stage-link" href="/stage/{{ stage.id }}">{{ stage.title }}</a></h2>
         <p>{{ stage.desc }}</p>
     </header>
 
@@ -90,7 +90,7 @@
 
             <ul class="hm-stats" aria-label="Your progress">
                 <li><b><span id="hmStatSteps">0</span><small>/ <span id="hmStatStepsAll">0</span></small></b><span>Steps explored</span></li>
-                <li><b><span id="hmStatLessons">0</span><small>/ {{ n_lessons }}</small></b><span>Lessons completed</span></li>
+                <li><b><span id="hmStatLessons">0</span><small>/ {{ n_lessons }}</small></b><span>Lessons explored</span></li>
                 <li><b><span id="hmStatSeals">0</span><small>/ {{ stages | length }}</small></b><span>Stage seals earned</span></li>
             </ul>
             <button class="hm-reset hm-reset-all" id="hmResetAll" type="button" hidden
@@ -206,20 +206,18 @@
             setText('hmStatLessons', lessonsDone); setText('hmStatSeals', seals);
             if (allDone > 0) $('hmResetAll').hidden = false;
 
-            // 4. The next step: where you left off, or lesson 1.1.
-            const find = id => { for (const st of stages) for (const l of st.lessons) if (l.id === id) return { st, l }; return null; };
-            const hit = last && last.lessonId ? find(last.lessonId) : null;
-            if (hit) {
-                const onQuiz = !Number.isInteger(last.step);
-                $('hmContinue').href = '/lesson/' + hit.l.id + (onQuiz ? '/quiz' : '/step/' + last.step);
-                setText('hmNextLabel', 'Continue where you left off');
-                setText('hmNextNo', hit.l.no);
-                setText('hmNextTitle', hit.l.title);
-                setText('hmNextSub', hit.st.title + ' · ' + (onQuiz ? 'the quiz' : 'step ' + (last.step + 1) + (hit.l.steps ? ' of ' + hit.l.steps : '')));
-                setText('hmNextGo', 'Continue');
-                if (hit.l.a) hit.l.a.classList.add('is-current');
-                const flag = hit.l.a && hit.l.a.querySelector('[data-lesson-flag]');
-                if (flag && !hit.l.a.classList.contains('is-done')) { flag.textContent = 'You are here'; flag.hidden = false; }
+            // 4. What comes next: the rule all "Continue" buttons share (app.js).
+            if (Course.started()) {
+                const goal = Course.next(), w = Course.words(goal);
+                $('hmContinue').href = w.href;
+                setText('hmNextLabel', goal.resume ? 'Continue where you left off' : goal.kind === 'all' ? 'Program finished' : 'Up next');
+                setText('hmNextNo', w.no); setText('hmNextTitle', w.title); setText('hmNextSub', w.sub); setText('hmNextGo', w.go);
+                const hit = goal.kind !== 'all' && stages.flatMap(st => st.lessons).find(l => l.id === goal.lesson.id);
+                if (hit && hit.a) {
+                    hit.a.classList.add('is-current');
+                    const flag = hit.a.querySelector('[data-lesson-flag]');
+                    if (flag && !hit.a.classList.contains('is-done')) { flag.textContent = hit.seen.size ? 'You are here' : 'Up next'; flag.hidden = false; }
+                }
             }
 
             // 5. The ring: one mark per step, in the colour of its stage; one arc per stage.

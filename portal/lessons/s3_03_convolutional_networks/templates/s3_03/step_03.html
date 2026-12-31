@@ -1,78 +1,176 @@
 {% extends "lesson_base.html" %}
 {% block content %}
-<div class="card">
-    <h3>Malware visualisation: binaries as images</h3>
-    <p>In 2011, Nataraj et al. demonstrated that treating raw malware bytes as pixel values produces visually distinctive images per malware family. This technique converts a detection problem into an image classification problem -- exactly what CNNs excel at.</p>
+<style>
+    .by { display: block; width: 100%; max-width: 230px; aspect-ratio: 1; margin: 0 auto; border: 1px solid var(--border-strong); border-radius: 10px; background: var(--bg-card); image-rendering: pixelated; }
+    .by-key { display: flex; align-items: center; justify-content: center; gap: 12px; font-size: 13.5px; color: var(--text-dim); }
+    .by-key i { width: 140px; height: 10px; border: 1px solid var(--border-strong); border-radius: 5px; background: linear-gradient(90deg, var(--bg-card), var(--text)); }
+    .by-hash { font-family: var(--font-mono); font-size: 13px; line-height: 1.5; color: var(--text-dim); overflow-wrap: anywhere; }
+    .by-own { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); gap: 22px; align-items: start; }
+    #say { min-height: 114px; }
+    #ownSay { min-height: 118px; }
+    .by-frame { display: grid; place-items: center; height: 340px; border: 1px dashed var(--border-strong); border-radius: 14px; font-size: 13.5px; color: var(--text-dim); }
+    .by-own canvas { display: block; border: 1px solid var(--border-strong); border-radius: 6px; background: var(--bg-card); image-rendering: pixelated; }
+    .by-own canvas[hidden], .by-frame span[hidden] { display: none; }
+    .by-side { display: grid; gap: 14px; }
+    .by-file { position: relative; overflow: hidden; cursor: pointer; justify-self: start; }
+    .by-file input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+    .by-file:focus-within { outline: 2px solid var(--stage-accent); outline-offset: 3px; }
+    @media (max-width: 700px) { #tTex { grid-column: 1 / -1; } #say { min-height: 164px; } #ownSay { min-height: 176px; } }
+    @media (max-width: 860px) { .by-own { grid-template-columns: minmax(0, 1fr); } }
+</style>
 
-    <table class="info-table">
-        <thead><tr><th>Step</th><th>Operation</th><th>Example</th></tr></thead>
-        <tbody>
-            <tr><td>1</td><td>Read binary as raw bytes</td><td><code>4D 5A 90 00 03 00 ...</code></td></tr>
-            <tr><td>2</td><td>Interpret each byte as a greyscale pixel (0-255)</td><td><code>[77, 90, 144, 0, 3, 0, ...]</code></td></tr>
-            <tr><td>3</td><td>Reshape to a 2D grid</td><td>32x32, 64x64, or 128x128 depending on file size</td></tr>
-            <tr><td>4</td><td>Feed the image to a CNN</td><td>Same Conv-Pool-Dense architecture as MNIST</td></tr>
-        </tbody>
-    </table>
+<div class="card lk">
+    <h3>Change the file and compare the picture</h3>
+    <p>This invented program has 4,096 bytes, one pixel each. Choose what the attacker does to it. The hash is the usual way to recognise a file; the picture is another.</p>
+    <div class="lk-controls"><div class="lk-seg" id="act" role="group" aria-label="Change to the file">
+        <button type="button" data-a="byte" aria-pressed="true">Change one byte</button><button type="button" data-a="build" aria-pressed="false">Build a new version</button><button type="button" data-a="pack" aria-pressed="false">Pack the file</button>
+    </div></div>
+    <div class="lk-pair">
+        <div class="lk-side"><span class="lk-label">Known file</span><canvas class="by" id="cA" role="img" aria-label="Bytes of the known file as a picture"></canvas><span class="by-hash" id="hA"></span></div>
+        <div class="lk-side"><span class="lk-label" id="tB"></span><canvas class="by" id="cB" role="img" aria-label="Bytes of the changed file as a picture"></canvas><span class="by-hash" id="hB"></span></div>
+    </div>
+    <div class="by-key"><span>byte 0</span><i></i><span>byte 255</span></div>
+    <div class="lk-stats" aria-live="polite">
+        <div class="lk-stat is-bad"><span class="lk-label">Same hash</span><b>No</b><span>SHA-256, calculated here</span></div>
+        <div class="lk-stat"><span class="lk-label">Same byte, same place</span><b id="sPos"></b><span>of 4,096 positions</span></div>
+        <div class="lk-stat" id="tTex"><span class="lk-label">Same texture</span><b id="sTex"></b><span>similar byte values in 16 strips</span></div>
+    </div>
+    <div class="lk-result" id="say" role="status"></div>
+    <p class="lk-src">The texture figure compares how often each range of byte values occurs. It stands in for a trained CNN, which learns finer features.</p>
 </div>
 
-<div class="card">
-    <h3>The conversion code</h3>
-    <pre><code class="language-python">import numpy as np
-
-def binary_to_image(file_path, img_size=32):
-    """Convert a binary file to a greyscale image."""
-    with open(file_path, 'rb') as f:
-        raw_bytes = f.read()
-
-    # Convert bytes to numpy array of uint8 values (0-255)
-    byte_array = np.frombuffer(raw_bytes, dtype=np.uint8)
-
-    # Truncate or pad to fill a square image
-    total_pixels = img_size * img_size
-    if len(byte_array) >= total_pixels:
-        pixels = byte_array[:total_pixels]
-    else:
-        pixels = np.pad(byte_array, (0, total_pixels - len(byte_array)))
-
-    # Reshape to 2D image
-    image = pixels.reshape(img_size, img_size)
-    return image</code></pre>
-</div>
-
-<div class="card">
-    <h3>Why malware families look different</h3>
-    <p>Different binary sections produce characteristic visual patterns:</p>
-
-    <table class="info-table">
-        <thead><tr><th>Binary section</th><th>Visual pattern</th><th>Why</th></tr></thead>
-        <tbody>
-            <tr><td>.text (code)</td><td>Fine-grained texture with regular patterns</td><td>Compiled instructions have structured byte patterns</td></tr>
-            <tr><td>.data (initialised data)</td><td>Mixed grey textures</td><td>Strings, tables, constants, and configuration data</td></tr>
-            <tr><td>.rsrc (resources)</td><td>Distinct blocks, sometimes recognisable icons</td><td>Embedded images, dialogs, version info</td></tr>
-            <tr><td>Packed/encrypted</td><td>High-entropy noise (random-looking)</td><td>Packing destroys structure, producing uniform randomness</td></tr>
-        </tbody>
-    </table>
-
-    <p style="margin-top:12px;">Malware families share code and structure, so variants of the same family produce visually similar images even after minor modifications like changing C2 addresses or encryption keys.</p>
-</div>
-
-<div class="card">
-    <h3>CNN vs traditional detection</h3>
-    <table class="info-table">
-        <thead><tr><th>Method</th><th>Strengths</th><th>Weaknesses</th></tr></thead>
-        <tbody>
-            <tr><td>Hash-based (MD5/SHA256)</td><td>Fast, exact, zero false positives</td><td>One byte change = completely different hash; trivially evaded</td></tr>
-            <tr><td>Signature-based (YARA)</td><td>Pattern matching, expert-crafted, explainable</td><td>Manual effort to write rules; misses unknown variants</td></tr>
-            <tr><td>CNN on binary images</td><td>Learns family-level structure; detects unknown variants</td><td>Requires training data; less explainable; slower inference</td></tr>
-        </tbody>
-    </table>
-
-    <p style="margin-top:12px;">In practice, these methods are <strong>complementary</strong>. Hash lookup handles known samples in microseconds. YARA catches known patterns. The CNN catches <strong>novel variants</strong> that evade both by detecting structural similarity at the family level.</p>
+<div class="card lk">
+    <h3>Look at a file of your own</h3>
+    <p>Try a program, a PDF and a ZIP file. The file stays in your browser and is never run.</p>
+    <div class="by-own">
+        <div class="by-side">
+            <label class="btn btn-primary by-file">Choose a file<input type="file" id="own"></label>
+            <div class="lk-result" id="ownSay" role="status" data-empty="The picture and the entropy of your file appear here."></div>
+            <p><button type="button" class="lk-term" data-term="Entropy" data-def="How unpredictable the bytes are, from 0 to 8 bits for each byte. One repeated byte gives 0. Encrypted or compressed data comes close to 8.">Entropy</button> near 8 means packed, compressed or encrypted.</p>
+        </div>
+        <div class="by-frame" id="frame"><span id="noFile">No file chosen yet</span><canvas id="cO" role="img" aria-label="Bytes of your file as a picture" hidden></canvas></div>
+    </div>
 </div>
 {% endblock %}
 
 {% block security %}
-<div class="security-callout">
-    <strong>Cybersecurity tie-in:</strong> Malware visualisation has been tested at scale. In 2020 the research project STAMINA of Microsoft and Intel turned <strong>2.2 million Windows program files into images</strong> and classified them with a CNN. This approach can complement traditional signature-based detection by catching variants that change their hash but preserve their structural DNA.
-</div>
+<div class="lk-note lk-sec"><i></i><b>Security angle</b><p>Each method leaves a gap. A hash misses the changed byte, a picture misses the packed file, and a sandbox catches what only shows when the file runs. That is why gateways combine them.</p></div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+    const $ = id => document.getElementById(id), W = 64, SIZE = W * W;
+
+    // SHA-256 in plain JavaScript, so that it also works on pages without a secure connection.
+    const PR = []; for (let n = 2; PR.length < 64; n++) if (PR.every(p => n % p)) PR.push(n);
+    const frac = v => ((v - Math.floor(v)) * 4294967296) | 0, KK = PR.map(p => frac(Math.cbrt(p)));
+    function sha256(data) {
+        const h = PR.slice(0, 8).map(p => frac(Math.sqrt(p))), len = data.length, all = new Uint8Array((len + 72) & ~63), w = new Int32Array(64);
+        all.set(data); all[len] = 128; new DataView(all.buffer).setUint32(all.length - 4, len * 8);
+        const v = new DataView(all.buffer), r = (x, n) => (x >>> n) | (x << (32 - n));
+        for (let o = 0; o < all.length; o += 64) {
+            for (let i = 0; i < 64; i++) w[i] = i < 16 ? v.getInt32(o + i * 4) : (w[i - 16] + w[i - 7] + (r(w[i - 15], 7) ^ r(w[i - 15], 18) ^ (w[i - 15] >>> 3)) + (r(w[i - 2], 17) ^ r(w[i - 2], 19) ^ (w[i - 2] >>> 10))) | 0;
+            let [a, b, c, d, e, f, g, k] = h;
+            for (let i = 0; i < 64; i++) {
+                const t = (k + (r(e, 6) ^ r(e, 11) ^ r(e, 25)) + ((e & f) ^ (~e & g)) + KK[i] + w[i]) | 0, u = ((r(a, 2) ^ r(a, 13) ^ r(a, 22)) + ((a & b) ^ (a & c) ^ (b & c))) | 0;
+                k = g; g = f; f = e; e = (d + t) | 0; d = c; c = b; b = a; a = (t + u) | 0;
+            }
+            [a, b, c, d, e, f, g, k].forEach((x, i) => { h[i] = (h[i] + x) | 0; });
+        }
+        return h.map(x => (x >>> 0).toString(16).padStart(8, '0')).join('');
+    }
+
+    // An invented program: header, code, text, table of addresses, padding, icon. "build" gives a second version of it.
+    function program(build) {
+        let s = build ? 991 : 17; const rnd = n => { s = (s * 16807) % 2147483647; return s % n; };
+        const out = [], text = t => out.push(...[...t].map(c => c.charCodeAt(0))), fill = n => { while (out.length < n) out.push(0); };
+        out.push(0x4D, 0x5A, 0x90, 0, 3, 0, 0, 0, 4, 0, 0, 0, 0xFF, 0xFF, 0, 0, 0xB8); fill(64);
+        text('This program cannot be run in DOS mode.'); fill(128);
+        ['PE  L', '.text', '.rdata', '.data', '.rsrc'].forEach((t, i) => { text(t); fill(128 + (i + 1) * 40); }); fill(512);
+        const ops = [[0x55], [0x8B, 0xEC], [0x83, 0xEC, -1], [0xE8, -1, -1, 0, 0], [0x89, 0x45, 0xF8], [0x8B, 0x45, 0x08], [0xFF, 0x15, -1, 0x20, 0x40, 0], [0x85, 0xC0], [0x74, -1], [0x5D], [0xC3]];
+        const codeEnd = build ? 2160 : 2048;                       // the new version has 112 bytes more code
+        const put = op => op.forEach(o => out.push(o < 0 ? rnd(256) : o));
+        while (out.length < codeEnd) {                             // functions: the same start, a body, the same end, filled up to 16 bytes
+            put(ops[0]); put(ops[1]); put(ops[2]);
+            for (let n = 5 + rnd(9); n; n--) put(ops[3 + rnd(6)]);
+            put(ops[9]); put(ops[10]); while (out.length % 16) out.push(0xCC);
+        }
+        out.length = codeEnd;
+        const words = ['kernel32.dll', 'CreateFileW', 'WriteFile', 'InternetOpenA', build ? 'http://198.51.100.24/a' : 'http://192.0.2.10/gate', 'Software\\Run', 'user32.dll', 'GetTickCount', 'cmd.exe /c', 'Mozilla/5.0'];
+        for (let i = 0; i < 44; i++) { text(words[i % words.length]); out.push(0); }
+        fill(codeEnd + 640);
+        for (let i = 0; i < 40; i++) out.push((i * 24 + (build ? 80 : 0)) & 255, 0x30 + (i >> 3), 0x40, 0, 0, 0, 0, 0);
+        fill(3072);
+        for (let y = 0; y < 12; y++) for (let x = 0; x < W; x++) { const q = x % 32, d = Math.hypot(q - 15.5, (y - 5.5) * 2.4); out.push(d < 14 ? Math.round(235 - d * 11) : 24); }
+        fill(SIZE); return Uint8Array.from(out.slice(0, SIZE));
+    }
+    const known = program(false);
+    const made = {
+        byte: (() => { const a = known.slice(); a[a.indexOf(0x67, 2048) - 2] ^= 1; return a; })(),
+        build: program(true),
+        pack: (() => { const a = known.slice(); let s = 4711; for (let i = 512; i < SIZE; i++) { s = (s * 16807) % 2147483647; a[i] = i < 640 ? known[i] : i < 3400 ? (s >> 8) & 255 : 0; } return a; })()
+    };
+    const SAY = {
+        byte: ['Changed byte, new hash, same picture', 'One character of an address in the text is different. A hash list no longer knows the file. The picture is almost identical.'],
+        build: ['New version, familiar picture', 'New addresses and 112 more bytes of code push everything below out of place. Yet each part keeps its texture, and that is what a CNN learns.'],
+        pack: ['Packed file, no resemblance', 'Behind a short header there is noise. The picture of the known file no longer helps, but noise in a program is a warning sign of its own.']
+    };
+
+    function paint(cv, data, w, rows) {
+        cv.width = w; cv.height = rows;
+        const c = LK.c('--text').match(/[\d.]+/g).map(Number), g = cv.getContext('2d'), im = g.createImageData(w, rows);
+        for (let i = 0; i < w * rows; i++) { im.data[i * 4] = c[0]; im.data[i * 4 + 1] = c[1]; im.data[i * 4 + 2] = c[2]; im.data[i * 4 + 3] = data[i]; }
+        g.putImageData(im, 0, 0);
+    }
+    // For each of 16 strips: the overlap of the two histograms with 16 ranges of byte values.
+    function texture(a, b) {
+        let sum = 0; const n = SIZE / 16;
+        for (let k = 0; k < 16; k++) { const p = new Array(16).fill(0), q = p.slice(); for (let i = k * n; i < (k + 1) * n; i++) { p[a[i] >> 4]++; q[b[i] >> 4]++; } sum += p.reduce((s, v, i) => s + Math.min(v, q[i]), 0) / n; }
+        return sum / 16;
+    }
+    // Rounds down close to 100, so that one changed byte never reads as "all the same".
+    const pct = v => v === 1 ? '100' : v > 0.99 ? (Math.floor(v * 1e4) / 100).toFixed(2) : String(Math.round(v * 100));
+    let act = 'byte';
+    const short = h => 'SHA-256 ' + h.slice(0, 8) + ' ' + h.slice(8, 16) + ' ...';
+    function show() {
+        const b = made[act], tex = texture(known, b); let same = 0; for (let i = 0; i < SIZE; i++) same += known[i] === b[i];
+        paint($('cA'), known, W, W); paint($('cB'), b, W, W);
+        $('hA').textContent = short(sha256(known)); $('hB').textContent = short(sha256(b));
+        $('tB').textContent = { byte: 'One byte changed', build: 'New version', pack: 'Packed' }[act];
+        $('sPos').innerHTML = pct(same / SIZE) + '<small>%</small>'; $('sTex').innerHTML = pct(tex) + '<small>%</small>';
+        $('tTex').className = 'lk-stat ' + (tex > 0.8 ? 'is-good' : 'is-bad');
+        $('say').className = 'lk-result ' + (act === 'pack' ? 'is-warn' : '');
+        $('say').innerHTML = '<div><b>' + SAY[act][0] + '</b><p>' + SAY[act][1] + '</p></div>';
+        [...$('act').children].forEach(x => x.setAttribute('aria-pressed', x.dataset.a === act));
+    }
+    $('act').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { act = b.dataset.a; show(); } });
+
+    let own = null;
+    function showOwn() {
+        $('cO').hidden = !own; $('noFile').hidden = !!own; if (!own) return;
+        paint($('cO'), own.px, own.w, own.rows);
+        const k = Math.min(($('frame').clientWidth - 24) / own.w, 316 / own.rows);   // whole picture inside the frame
+        $('cO').style.width = own.w * k + 'px'; $('cO').style.height = own.rows * k + 'px';
+    }
+    // A power of two near the square root of the size, so that the picture comes out roughly square.
+    const width = n => Math.min(1024, Math.max(16, 2 ** Math.round(Math.log2(Math.sqrt(n)))));
+    async function load(file) {
+        const cut = file.size > 50 * 1048576, data = new Uint8Array(await (cut ? file.slice(0, 50 * 1048576) : file).arrayBuffer());
+        if (!data.length) { own = null; showOwn(); $('ownSay').className = 'lk-result'; $('ownSay').innerHTML = '<div><b>This file is empty</b><p>Choose another one.</p></div>'; return; }
+        const count = new Array(256).fill(0); data.forEach(v => count[v]++);
+        const ent = count.reduce((s, c) => c ? s - c / data.length * Math.log2(c / data.length) : s, 0);
+        const w = width(data.length), all = Math.ceil(data.length / w), rows = Math.min(all, Math.max(w, 256)), px = new Uint8Array(w * rows);
+        for (let y = 0; y < rows; y++) { const at = Math.floor(y * all / rows) * w; px.set(data.subarray(at, at + w), y * w); }   // long files: evenly spaced rows
+        own = { px, w, rows }; showOwn();
+        const m = ent > 7.5 ? ['is-warn', 'Mostly noise', 'Normal for ZIP, PDF, pictures and video, unusual for a plain program.'] : ent > 5 ? ['', 'A mix of textures', 'Typical of an ordinary program with code, text and data.'] : ['', 'Much repetition', 'Typical of text, tables or long runs of zeros.'];
+        const kb = data.length / 1024;
+        $('ownSay').className = 'lk-result ' + m[0];
+        $('ownSay').innerHTML = '<strong>' + ent.toFixed(2) + '</strong><div><b>' + m[1] + '</b><p>' + m[2] + ' ' + (kb < 1024 ? Math.max(1, Math.round(kb)) + ' KB' : (kb / 1024).toFixed(1) + ' MB') + ', ' + w + ' bytes in each row' + (rows < all ? ', ' + rows + ' of ' + all.toLocaleString('en-US') + ' rows shown' : '') + (cut ? ', first 50 MB only' : '') + '.</p></div>';
+    }
+    $('own').addEventListener('change', e => { if (e.target.files[0]) load(e.target.files[0]); });
+    LK.onTheme(() => { show(); showOwn(); }); new ResizeObserver(showOwn).observe($('frame'));
+    show();
+})();
+</script>
 {% endblock %}

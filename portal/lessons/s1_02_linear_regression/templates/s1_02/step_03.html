@@ -1,78 +1,124 @@
 {% extends "lesson_base.html" %}
 {% block content %}
-<div class="card">
-    <h3>What model.fit() Does</h3>
-    <p>When you call <code>LinearRegression().fit(X_train, y_train)</code>, sklearn finds the <strong>slope</strong> and <strong>intercept</strong> that minimise the total squared distance between each actual value and the model's prediction.</p>
-    <pre><code class="language-python">y_predicted = slope * x + intercept</code></pre>
-    <p>After <code>.fit()</code>, the model stores:</p>
-    <ul>
-        <li><code>model.coef_[0]</code> &mdash; the slope (weight)</li>
-        <li><code>model.intercept_</code> &mdash; the intercept (bias)</li>
-    </ul>
+{% include "s1_02/_lab.html" %}
+<div class="card lk">
+    <h3>fit() looks for the lowest point</h3>
+    <p>Every miss becomes a square: the further a point is from the line, the larger the square. Tilt the line and watch the average square. Then let <code>fit()</code> find the smallest one.</p>
+    <div class="lab-bench"><div class="lab-side">
+    <div class="lk-controls">
+        <label class="lk-ctl"><span>Slope of the line, in ms per request</span><output id="tiltOut"></output><input type="range" id="tilt" min="1" max="2.6" step="0.01" value="1.2"></label>
+        <button class="btn btn-primary" type="button" id="runFit">Run fit()</button>
+    </div>
+    <div class="lk-result" id="fitResult" role="status"></div>
+    </div>
+    <div class="lk-cols" style="--min:270px">
+        <figure class="lk-fig">
+            <div class="lk-plot" style="--h:290px"><canvas id="squares" role="img" aria-label="Fourteen training rows, the line, and a square for the miss of each row"></canvas></div>
+            <figcaption><b>The misses as squares.</b> 14 of the 400 training rows. For each slope the line keeps its best height.</figcaption>
+        </figure>
+        <figure class="lk-fig">
+            <div class="lk-plot" style="--h:290px"><canvas id="bowl" role="img" aria-label="The average squared miss for each slope: a bowl with one lowest point at 1.82"></canvas></div>
+            <figcaption><b>One lowest point.</b> The average squared miss of all 400 rows, for every slope.</figcaption>
+        </figure>
+    </div></div>
 </div>
 
-<div class="card">
-    <h3>Physical Meaning</h3>
-    <p>For our server model: <code>response_time_ms = slope &times; requests_per_second + intercept</code></p>
-    <table class="info-table">
-        <thead><tr><th>Parameter</th><th>Value</th><th>Physical meaning</th></tr></thead>
-        <tbody>
-            <tr><td>Intercept</td><td>~28.1 ms</td><td>Baseline response time at 0 rps (network stack overhead)</td></tr>
-            <tr><td>Slope</td><td>~1.82 ms/rps</td><td>Additional milliseconds per extra request per second</td></tr>
-        </tbody>
-    </table>
-    <p><strong>Example:</strong> At 100 rps: 1.82 &times; 100 + 28.1 = <strong>210.1 ms</strong> predicted. The script prints 209.9 ms, because it uses the unrounded slope.</p>
-    <p>This interpretability is why linear regression remains a valuable baseline &mdash; you can explain to a SOC analyst <em>why</em> an alert fired.</p>
-</div>
-
-<div class="card">
-    <h3>Key Code Pattern</h3>
-    <pre><code class="language-python">from sklearn.linear_model import LinearRegression
-import numpy as np
-
-model = LinearRegression()
-model.fit(X_train, y_train)
-
-print(f"Slope:     {model.coef_[0]:.2f} ms per rps")
-print(f"Intercept: {model.intercept_:.2f} ms")
-
-# Predict for specific loads
-new_loads = np.array([[50], [100], [150]])
-predictions = model.predict(new_loads)
-for load, pred in zip([50, 100, 150], predictions):
-    print(f"At {load} rps: {pred:.1f} ms")
-
-# Predict for the full test set
-y_pred = model.predict(X_test)
-
-# Slope:     1.82 ms per rps
-# Intercept: 28.07 ms
-# At 50 rps: 119.0 ms
-# At 100 rps: 209.9 ms
-# At 150 rps: 300.8 ms</code></pre>
-</div>
-
-<div class="card">
-    <h3>Visualising the Regression Line</h3>
-    <p>Overlay the model's predictions on the scatter plot to see the fit:</p>
-    <pre><code class="language-python">x_line = np.linspace(X.min(), X.max(), 200).reshape(-1, 1)
-y_line = model.predict(x_line)
-
-plt.scatter(X_test, y_test, alpha=0.4, label="Actual")
-plt.plot(x_line, y_line, color="red", label="Predicted")
-plt.xlabel("Requests per second")
-plt.ylabel("Response time (ms)")
-plt.legend()
-plt.show()</code></pre>
-    <p>Points <strong>above</strong> the line have longer-than-predicted response times &mdash; worth investigating.</p>
+<div class="card lk">
+    <h3>predict() reads the answer off the line</h3>
+    <p>The trained model is an equation with two numbers. Choose a load and see what it expects. Then go beyond 200 requests per second, where no measurement exists.</p>
+    <div class="lab-bench"><div class="lab-side">
+    <div class="lk-controls">
+        <label class="lk-ctl"><span>Load, in requests per second</span><output id="loadOut"></output><input type="range" id="load" min="0" max="400" step="5" value="100"></label>
+    </div>
+    <div class="lk-result" id="loadResult" role="status"></div>
+    </div>
+    <figure class="lk-fig">
+        <div class="lk-legend"><span style="--c:var(--c1)">Training rows</span><span style="--c:var(--c3)">The fitted line</span></div>
+        <div class="lk-plot" style="--h:300px;--w:1000px"><canvas id="loadPlot" role="img" aria-label="The fitted line with the prediction for the chosen load; beyond 200 requests per second the line is dashed"></canvas></div>
+        <figcaption>The line is dashed where the model has never seen a measurement. It answers there too, and it does not warn you.</figcaption>
+    </figure></div>
 </div>
 {% endblock %}
 
 {% block security %}
-<div class="security-callout">
-    <strong>Cybersecurity tie-in:</strong> The slope and intercept have physical meaning you can explain
-    to a non-technical stakeholder. "Each extra 10 rps adds 18 ms of latency" is actionable.
-    When the actual response time deviates from the prediction, something changed &mdash; and in security,
-    unexplained changes deserve investigation.
-</div>
+<div class="lk-note lk-sec"><i></i><b>Security angle</b><p>This model can explain its alarm: "Expected 210 ms at this load, measured 400 ms." An analyst can check that sentence. A bare score from a model nobody can read does not offer that.</p></div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(() => {
+    const $ = id => document.getElementById(id), tilt = $('tilt'), load = $('load');
+    const x = LAB.pick(LAB.x, LAB.train), y = LAB.pick(LAB.y, LAB.train), best = LAB.fit(x, y);
+    const mx = LAB.mean(x), my = LAB.mean(y);
+    const withSlope = s => ({ w: s, b: my - s * mx });
+    const cost = s => { const m = withSlope(s); return LAB.score(y, x.map(v => m.w * v + m.b)).mse; };
+    const lowest = cost(best.w), curve = Array.from({ length: 81 }, (_, i) => ({ x: 1 + i * 0.02, y: cost(1 + i * 0.02) }));
+    const some = LAB.train.slice().sort((a, b) => LAB.x[a] - LAB.x[b]).filter((_, i) => i % 29 === 9);
+    let slope = +tilt.value, timer;
+
+    /* one square for each miss, drawn on the side of the line where there is room */
+    const squares = { id: 'squares', beforeDatasetsDraw(chart) {
+        const { ctx, chartArea: a, scales: s } = chart, m = withSlope(slope);
+        ctx.save();
+        ctx.beginPath(); ctx.rect(a.left, a.top, a.width, a.height); ctx.clip();
+        ctx.fillStyle = LK.c('--c2', 0.2); ctx.strokeStyle = LK.c('--c2'); ctx.lineWidth = 1.5;
+        some.forEach(i => {
+            const px = s.x.getPixelForValue(LAB.x[i]), p = s.y.getPixelForValue(LAB.y[i]), q = s.y.getPixelForValue(m.w * LAB.x[i] + m.b);
+            const side = Math.abs(p - q), left = p < q ? px - side : px;
+            ctx.fillRect(left, Math.min(p, q), side, side); ctx.strokeRect(left, Math.min(p, q), side, side);
+        });
+        ctx.restore();
+    } };
+    const drawLine = LAB.chart('squares', () => ({ data: { datasets: [
+        LAB.points(LAB.dots(some), '--c1', { pointRadius: 5, backgroundColor: LK.c('--c1') }), LAB.line(LAB.straight(withSlope(slope)), '--c3')
+    ] }, options: LAB.options(), plugins: [squares] }));
+    const drawBowl = LAB.chart('bowl', () => ({ data: { datasets: [
+        LAB.points([{ x: slope, y: cost(slope) }], '--c3', { pointRadius: 9, backgroundColor: LK.c('--c3') }), LAB.line(curve, '--c1')
+    ] }, options: LAB.options({ x0: 1, x1: 2.6, y1: 2500, xStep: 0.4, yStep: 500, xTitle: 'Slope', yTitle: 'Average squared miss (ms²)' }) }));
+
+    function show() {
+        const c = cost(slope), done = Math.abs(slope - best.w) < 0.006, box = $('fitResult');
+        $('tiltOut').textContent = slope.toFixed(2);
+        box.className = 'lk-result ' + (done ? 'is-good' : '');
+        box.innerHTML = '<strong>' + Math.round(c).toLocaleString('en') + ' ms²</strong><div><b>' + (done ? 'The lowest point' : slope < best.w ? 'Too flat' : 'Too steep')
+            + '</b><p>' + (done ? 'Slope 1.82, intercept 28.07. Every other line has larger squares.' : 'The average square is ' + (c / lowest).toFixed(1) + ' times the smallest possible one.') + '</p></div>';
+        drawLine(); drawBowl();
+    }
+    tilt.addEventListener('input', () => { clearInterval(timer); slope = +tilt.value; show(); });
+    $('runFit').addEventListener('click', () => {
+        clearInterval(timer);
+        const from = slope, calm = matchMedia('(prefers-reduced-motion: reduce)').matches; let t = calm ? 1 : 0;
+        timer = setInterval(() => {
+            t = Math.min(1, t + 0.05);
+            slope = from + (best.w - from) * (1 - (1 - t) ** 3);
+            tilt.value = slope; LK.fill(tilt); show();
+            if (t === 1) clearInterval(timer);
+        }, 25);
+    });
+    show();
+
+    /* ── predict ── */
+    const guide = { id: 'guide', afterDatasetsDraw(chart) {
+        const { ctx, chartArea: a, scales: s } = chart, v = +load.value, px = s.x.getPixelForValue(v), py = s.y.getPixelForValue(best.w * v + best.b);
+        ctx.save(); ctx.strokeStyle = LK.c('--text'); ctx.lineWidth = 1.5; ctx.setLineDash([5, 5]);
+        ctx.beginPath(); ctx.moveTo(px, a.bottom); ctx.lineTo(px, py); ctx.lineTo(a.left, py); ctx.stroke(); ctx.setLineDash([]);
+        ctx.beginPath(); ctx.arc(px, py, 8, 0, 7); ctx.fillStyle = LK.c('--c3'); ctx.fill(); ctx.strokeStyle = LK.c('--bg-card'); ctx.lineWidth = 3; ctx.stroke();
+        ctx.restore();
+    } };
+    const drawLoad = LAB.chart('loadPlot', () => ({ data: { datasets: [
+        LAB.line(LAB.straight(best, 0, 200), '--c3'), LAB.line(LAB.straight(best, 200, 400), '--c3', { borderDash: [9, 8] }), LAB.points(LAB.dots(LAB.train), '--c1')
+    ] }, options: LAB.options({ x1: 400, y1: 800, xStep: 100, yStep: 200 }), plugins: [guide] }));
+    function read() {
+        const v = +load.value, p = best.w * v + best.b, out = v > 200, box = $('loadResult');
+        $('loadOut').textContent = v;
+        box.className = 'lk-result ' + (out ? 'is-warn' : '');
+        box.innerHTML = '<strong>' + p.toFixed(1) + ' ms</strong><div><b>1.818 × ' + v + ' + 28.07</b><p>' + (out
+            ? 'A guess without evidence. The measurements end at 200, and a real server may already be overloaded here.'
+            : v === 0 ? 'Only the intercept is left: the predicted time without traffic.' : 'Each request per second adds 1.82 ms to a base of 28 ms.') + '</p></div>';
+        drawLoad();
+    }
+    load.addEventListener('input', read);
+    read();
+})();
+</script>
 {% endblock %}

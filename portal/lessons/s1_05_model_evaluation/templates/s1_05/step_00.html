@@ -1,54 +1,88 @@
 {% extends "lesson_base.html" %}
 {% block content %}
-<div class="card">
-    <h3>Class Imbalance in Security</h3>
-    <p>In real-world security monitoring, attacks are rare. Four public datasets, counted:</p>
-    <table class="info-table">
-        <thead><tr><th>Public dataset</th><th>Share of fraud, spam or attacks</th></tr></thead>
-        <tbody>
-            <tr><td>Credit card payments</td><td>0.17%</td></tr>
-            <tr><td>SMS messages (spam)</td><td>13.4%</td></tr>
-            <tr><td>Network flows (CICIDS2017)</td><td>19.7%</td></tr>
-            <tr><td>URLs (PhiUSIIL, phishing)</td><td>42.8%</td></tr>
-        </tbody>
-    </table>
-    <p>Live traffic usually holds far fewer attacks than such a collection. The lab uses 5%.</p>
+{% include "s1_05/_lab.html" %}
+<style>
+    .bl-field svg { display: block; width: 100%; height: auto; }
+    .bl-field .off { fill: color-mix(in srgb, var(--c2) 38%, transparent); }
+    .bl-field .on { fill: var(--c3); }
+    .bl-duel { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; width: 100%; }
+    .bl-model { display: grid; gap: 10px; min-width: 0; padding: 14px 18px 12px; border: 1px solid var(--border); border-radius: 16px; background: var(--bg-card); }
+    .bl-model > b { font-family: var(--font-display); font-size: 17px; font-weight: 650; color: var(--text); }
+    .bl-model .lk-bar { grid-template-columns: 118px minmax(0, 1fr) 62px; }
+    @media (max-width: 700px) { .bl-duel { grid-template-columns: minmax(0, 1fr); } .bl-model { padding: 12px 14px; } .bl-model .lk-bar { grid-template-columns: 102px minmax(0, 1fr) 54px; gap: 10px; } }
+</style>
+<div class="card lk">
+    <h3>Can you beat a model that does nothing?</h3>
+    <p>One model answers "benign" to everything. The other is trained and catches 77 of 100 attacks. Make the attacks rarer and watch which of them wins on accuracy.</p>
+    <div class="ev-bench"><div class="ev-side">
+        <div class="lk-controls">
+            <label class="lk-ctl"><span>Share of attacks</span><output id="shareOut"></output><input id="share" type="range" min="0" max="100" step="0.1" value="50"></label>
+            <div class="lk-seg" id="sets" role="group" aria-label="Data set">
+                <button type="button" data-v="0.0017" aria-pressed="false">Card fraud</button>
+                <button type="button" data-v="0.05" aria-pressed="true">This lab</button>
+                <button type="button" data-v="0.134" aria-pressed="false">SMS spam</button>
+                <button type="button" data-v="0.197" aria-pressed="false">Network flows</button>
+                <button type="button" data-v="0.428" aria-pressed="false">Phishing URLs</button>
+            </div>
+        </div>
+        <div class="lk-result" id="who" role="status"></div>
+    </div>
+    <figure class="lk-fig">
+        <div class="bl-duel">
+            <div class="bl-model"><b>Always "benign"</b><div class="lk-bars">
+                <div class="lk-bar"><span>Accuracy</span><i id="a0"></i><output id="a0t"></output></div>
+                <div class="lk-bar is-bad"><span>Attacks caught</span><i></i><output>0 %</output></div></div></div>
+            <div class="bl-model"><b>Trained model</b><div class="lk-bars">
+                <div class="lk-bar"><span>Accuracy</span><i id="a1"></i><output id="a1t"></output></div>
+                <div class="lk-bar is-good"><span>Attacks caught</span><i style="--v:77%"></i><output>77 %</output></div></div></div>
+        </div>
+        <div class="lk-legend"><span style="--c:var(--c3)">Attack</span><span style="--c:var(--c2)">Benign</span></div>
+        <div class="bl-field lk-plot" id="field" style="--h:auto"></div>
+        <figcaption><b>Each square is one of 1,000 events.</b> The trained model keeps its habits from the lab: it catches 77% of the attacks and raises 6 false alarms per 1,900 benign events. Real models also change when the traffic does.</figcaption>
+    </figure></div>
 </div>
 
-<div class="card">
-    <h3>The Accuracy Trap</h3>
-    <p>If 95% of events are benign, a model that simply predicts <strong>"benign" for everything</strong> achieves 95% accuracy &mdash; without ever detecting a single attack.</p>
-    <pre><code class="language-python">from sklearn.dummy import DummyClassifier
-
-# A "model" that always predicts the majority class
-dummy = DummyClassifier(strategy='most_frequent')
+<div class="card lk">
+    <h3>The baseline in three lines</h3>
+    <figure class="lk-code"><figcaption>scikit-learn builds the model that does nothing. Train it before any other.</figcaption><pre class="language-python"><code class="language-python">dummy = DummyClassifier(strategy='most_frequent')
 dummy.fit(X_train, y_train)
-
-accuracy = dummy.score(X_test, y_test)
-print(f"Accuracy: {accuracy:.1%}")  # 95.0% but catches ZERO attacks</code></pre>
-    <p>This is the accuracy trap: high accuracy hiding zero detection.</p>
-</div>
-
-<div class="card">
-    <h3>How to Spot It</h3>
-    <p>Always check <strong>recall for the minority class</strong> (the class you actually care about detecting):</p>
-    <pre><code class="language-python">from sklearn.metrics import classification_report
-
-y_pred = model.predict(X_test)
-print(classification_report(y_test, y_pred,
-                            target_names=['benign', 'attack']))
-
-# Look at the "attack" row (here: DummyClassifier in the lab):
-#              precision  recall  f1-score  support
-# attack          0.00    0.00      0.00      100  ← ZERO recall!</code></pre>
-    <p>If recall on the attack class is 0.00, the model is useless regardless of overall accuracy. In the lab, LogisticRegression scores 0.986 accuracy, only 3.6 points more than the dummy, but its attack recall is 0.77 instead of 0.</p>
+print(dummy.score(X_test, y_test))   # 0.95 in the lab, with no attack found</code></pre></figure>
 </div>
 {% endblock %}
 
 {% block security %}
-<div class="security-callout">
-    <strong>Cybersecurity tie-in:</strong> When a vendor claims "99.9% accuracy" for their threat detection,
-    your first question should be: <em>"What's the class distribution, and what's the recall on threats?"</em>
-    A model with 99.9% accuracy and 0% recall is an expensive way to write <code>return "benign"</code>.
-</div>
+<div class="lk-note lk-sec"><i></i><b>Security angle</b><p>A vendor claims 99.9% accuracy? Ask how many of the test events were attacks. At one in 1,000, a tool that never alerts scores the same.</p></div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+    const $ = id => document.getElementById(id), slider = $('share'), LO = 0.0005, HI = 0.5, W = 50, H = 20;
+    // the slider is logarithmic: 0.05% at the left end, 50% at the right end
+    const toShare = v => LO * Math.pow(HI / LO, v / 100), toPos = s => Math.log(s / LO) / Math.log(HI / LO) * 100;
+    let share = 0.05;
+    // a fixed shuffled order, so that a rarer class only removes squares and never moves them
+    const order = Array.from({ length: W * H }, (_, i) => i); let s = 11;
+    for (let i = order.length - 1; i > 0; i--) { s = (s * 16807) % 2147483647; const j = s % (i + 1); [order[i], order[j]] = [order[j], order[i]]; }
+    const box = i => `M${i % W + 0.1} ${Math.floor(i / W) + 0.1}h.8v.8h-.8z`;
+    const pct = (x, d) => (x * 100).toFixed(d) + ' %';
+    function draw() {
+        const k = Math.max(1, Math.round(share * 1000)), d = share < 0.01 ? 2 : 1;
+        const idle = 1 - share, model = 1 - share * 0.23 - (1 - share) * 6 / 1900, gap = (model - idle) * 100;
+        $('shareOut').textContent = pct(share, share < 0.1 ? 2 : 1);
+        $('field').innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${k} of 1,000 events are attacks"><path class="off" d="${order.slice(k).map(box).join('')}"/><path class="on" d="${order.slice(0, k).map(box).join('')}"/></svg>`;
+        $('a0').style.setProperty('--v', idle * 100 + '%'); $('a1').style.setProperty('--v', model * 100 + '%');
+        $('a0t').textContent = pct(idle, d); $('a1t').textContent = pct(model, d);
+        const r = $('who'), tie = Math.abs(gap) < 0.005;
+        r.className = 'lk-result ' + (gap < 0.005 ? 'is-bad' : gap < 5 ? 'is-warn' : 'is-good');
+        r.innerHTML = `<strong>${tie ? '0' : (gap > 0 ? '+' : '\u2212') + Math.abs(gap).toFixed(d)}</strong><div><b>${tie ? 'A draw on accuracy' : gap < 0 ? 'Doing nothing wins on accuracy' : gap < 5 ? 'The trained model leads by a little' : 'Accuracy shows the difference'}</b><p>${
+            gap < 0.005 ? 'The only model that finds attacks looks worse. Its few false alarms cost more points than its catches earn.'
+            : gap < 5 ? 'So few points separate a detector from a model that finds nothing.'
+            : 'With this many attacks, ignoring them costs the idle model a lot of points.'}</p></div>`;
+    }
+    slider.addEventListener('input', () => { share = toShare(+slider.value); EV.press($('sets'), ''); draw(); });
+    EV.seg($('sets'), v => { share = +v; slider.value = toPos(share); LK.fill(slider); draw(); });
+    slider.value = toPos(share); LK.fill(slider); draw();
+})();
+</script>
 {% endblock %}

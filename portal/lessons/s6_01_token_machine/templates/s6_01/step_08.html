@@ -1,100 +1,124 @@
 {% extends "lesson_base.html" %}
+{% from "s6_01/_lab.html" import lab_style, lab_script %}
 {% block content %}
-<link rel="stylesheet" href="/static/lecture_assets/stage6.css">
-<div class="card">
-    <h3>Six shortcuts of the game</h3>
-    <p>The token machine is a picture, and a picture leaves things out. These are the six places where the game is simpler than a real model. Select one to see both sides.</p>
-    <div class="s6k-grid" id="s601Short" role="group" aria-label="The six shortcuts"></div>
-    <div class="s6k-grid s6k-gap">
-        <div class="card">
-            <div class="s6k-kicker">In the game</div>
-            <p class="s6k-gap" id="s601Game"></p>
-        </div>
-        <div class="card">
-            <div class="s6k-kicker">In a real model</div>
-            <p class="s6k-gap" id="s601RealSide"></p>
-        </div>
+{{ lab_style() }}
+<style>
+.s601-pair .s601-svg { height: 170px; }
+.s601-pair b { font: 650 17px/1.35 var(--font-display); letter-spacing: -0.015em; }
+.s601-lines { display: grid; gap: 8px; }
+.s601-lines button { width: 100%; padding: 12px 16px; border: 1px solid var(--border-strong); border-radius: 12px; background: var(--panel); color: var(--text); font: 500 15px/1.45 var(--font-ui); text-align: left; cursor: pointer; }
+.s601-lines button:hover { border-color: var(--stage-accent); background: var(--card-hover); }
+.s601-lines button.is-no { border-color: var(--bad); background: color-mix(in srgb, var(--bad) 9%, transparent); }
+.s601-told a { color: var(--text); text-decoration-color: var(--stage-accent); text-underline-offset: 3px; }
+.s601-told:empty { display: none; }
+</style>
+<div class="card lk">
+    <h3>Try it: put the picture next to the real thing</h3>
+    <p>The token machine leaves six things out. Go through them one by one. If you can name them, you can use the picture in front of any engineer.</p>
+    <div class="lk-controls"><div class="lk-seg" id="s601Short" role="group" aria-label="The six shortcuts"></div></div>
+    <div class="lk-pair s601-pair">
+        <div class="lk-side"><span class="lk-label">In the game</span><b id="s601Game"></b><svg class="s601-svg" id="s601GameArt" aria-hidden="true"></svg></div>
+        <div class="lk-side is-good"><span class="lk-label">In a real model</span><b id="s601Real"></b><svg class="s601-svg" id="s601RealArt" aria-hidden="true"></svg></div>
     </div>
-    <div class="s6k-out" id="s601ShortOut" aria-live="polite"></div>
+    <div class="lk-result" id="s601ShortOut" role="status"></div>
+    <p class="lk-src">The drawings show the idea. They are not measurements of a real model.</p>
 </div>
 
-<div class="card">
-    <h3>The story in six lines</h3>
-    <p>Put the lines in order in your head before you open them. Each one leads back to its step.</p>
-    <div class="s6k-grid" id="s601Story"></div>
+<div class="card lk">
+    <h3>Try it: tell the story in order</h3>
+    <p>These six lines are the whole lesson. Select them in the right order, from the first idea to the factory.</p>
+    <ol class="lk-steps s601-told" id="s601Told"></ol>
+    <div class="s601-lines" id="s601Lines"></div>
+    <div class="lk-result" id="s601StoryOut" role="status" data-empty="Which line comes first?"></div>
 </div>
-
-<div class="card">
-    <h3>Where the numbers come from</h3>
-    <p>Every number of a real system in this lesson has a public source. The numbers of the toy come from the small model that runs on these pages.</p>
-    <div class="s6k-scroll">
-        <table class="log-table s6k-stack">
-            <thead><tr><th>Number</th><th>Source</th></tr></thead>
-            <tbody>
-                <tr><td>175 billion knobs, 96 layers, 12,288 numbers per token, 50,257 word bins</td><td><a href="https://arxiv.org/abs/2005.14165" target="_blank" rel="noopener noreferrer">Language Models are Few-Shot Learners</a>, the GPT-3 paper (OpenAI, 2020). The word list is GPT-2's.</td></tr>
-                <tr><td>671 billion knobs stored, 37 billion used per token</td><td><a href="https://arxiv.org/abs/2412.19437" target="_blank" rel="noopener noreferrer">DeepSeek-V3 Technical Report</a> (DeepSeek-AI, 2024)</td></tr>
-                <tr><td>A model with 1.2 trillion knobs, in 2021</td><td><a href="https://arxiv.org/abs/2112.06905" target="_blank" rel="noopener noreferrer">GLaM: Efficient Scaling of Language Models with Mixture-of-Experts</a> (Google, 2021)</td></tr>
-                <tr><td>Trillions of words of training text</td><td><a href="https://arxiv.org/abs/2505.09388" target="_blank" rel="noopener noreferrer">Qwen3 Technical Report</a>: about 36 trillion tokens (Alibaba, 2025)</td></tr>
-                <tr><td>80 GB of memory on one GPU</td><td><a href="https://www.nvidia.com/en-us/data-center/h100/" target="_blank" rel="noopener noreferrer">NVIDIA H100 Tensor Core GPU</a>, datasheet</td></tr>
-                <tr><td>Layers sliced inside a server, blocks of layers across servers</td><td><a href="https://docs.vllm.ai/en/stable/serving/parallelism_scaling/" target="_blank" rel="noopener noreferrer">vLLM documentation: Parallelism and Scaling</a></td></tr>
-                <tr><td>8 GPUs, 8 SuperNICs and 1 DPU in every server</td><td><a href="https://docs.nvidia.com/enterprise-reference-architectures/hgx-ai-factory-h100-h200-b200/latest/components.html" target="_blank" rel="noopener noreferrer">NVIDIA Enterprise Reference Architecture: HGX AI Factory</a></td></tr>
-                <tr><td>The firewall on the DPU of every server</td><td><a href="https://www.checkpoint.com/ai/factory-firewall/" target="_blank" rel="noopener noreferrer">Check Point AI Factory Firewall</a></td></tr>
-            </tbody>
-        </table>
-    </div>
-</div>
+<p class="lk-src">Read lists the public source of every real figure in this lesson.</p>
 {% endblock %}
 
 {% block security %}
-<div class="security-callout">
-    <strong>Why a security engineer should care:</strong> a simple picture is the fastest way to explain an AI factory to a customer, and the fastest way to lose them if they catch you presenting the picture as the real thing. Know the six shortcuts and say them before you are asked.
-</div>
+<div class="lk-note lk-sec"><i></i><b>Security angle</b><p>A simple picture is the fastest way to explain an AI factory to a customer. It is also the fastest way to lose them, if you present the picture as the real thing. Name its limits before you are asked.</p></div>
 {% endblock %}
 
 {% block scripts %}
+<script src="/static/lecture_assets/token-machine.js"></script>
+{{ lab_script() }}
 <script>
 (function () {
-    var SHORT = [
-        { game: 'One number per token', real: 'Thousands of numbers per token', more: 'In GPT-3 it is 12,288 numbers for every token, in every layer. Step 6 shows the width of the real board.' },
-        { game: 'The newest token counts most', real: 'Each layer works out which tokens matter: attention', more: 'The game fixes the weight of each token by its place. A real model decides it again in every layer. Lesson 4.1 shows attention.' },
-        { game: 'A node adds up what arrives', real: 'It adds up, then bends the result', more: 'Without the bend, many layers could do no more than one layer. Lesson 3.1 shows these bends under the name activation functions.' },
-        { game: 'A knob lets through 0 to 100%', real: 'A weight can be any number, negative too', more: 'A tube in the game can only pass less or more. A real weight can also turn a number around.' },
-        { game: 'A trained row of knobs mostly opens one tube', real: 'What was learned is spread over billions of knobs', more: 'In the toy most rows have one tube wide open, as the tables of step 4 show. In a real model what was learned is not in one place.' },
-        { game: 'Six words to choose from', real: 'About 50,000 word pieces, or more', more: 'GPT-3 has 50,257 word bins. A token is a word piece: often a whole word, often part of one.' }
-    ];
-    var box = document.getElementById('s601Short'), sel = 0;
-    SHORT.forEach(function (s, i) {
-        var b = document.createElement('button');
-        b.type = 'button'; b.className = 's6k-tile';
-        b.innerHTML = '<span class="s6k-no">' + (i + 1) + ' of 6</span><b>' + s.game + '</b>';
-        b.onclick = function () { sel = i; show(); };
-        box.appendChild(b);
-    });
-    function show() {
-        var s = SHORT[sel];
-        box.querySelectorAll('button').forEach(function (b, i) { b.classList.toggle('active', i === sel); b.setAttribute('aria-pressed', i === sel ? 'true' : 'false'); });
-        document.getElementById('s601Game').textContent = s.game + '.';
-        document.getElementById('s601RealSide').textContent = s.real + '.';
-        var out = document.getElementById('s601ShortOut');
-        out.style.setProperty('--tone', 'var(--stage-accent)');
-        out.innerHTML = '<p>' + s.more + '</p>';
+    var S = S601, L = TMLab, rnd = TM.rng(7), noise = [];
+    for (var z = 0; z < 80; z++) noise.push(rnd());
+    function columns(add, w, h, vals, on, labels) {
+        var c = Math.min(74, w / vals.length), x0 = (w - c * vals.length) / 2, b = h - 24;
+        vals.forEach(function (v, i) {
+            var t = Math.max(3, (b - 20) * v), hit = i === on;
+            add('rect', { x: x0 + c * i + 5, y: b - t, width: c - 10, height: t, rx: 5, fill: hit ? 'var(--c1)' : 'color-mix(in srgb, var(--c1) 40%, var(--bg-card))' });
+            add('text', { x: x0 + c * (i + 0.5), y: h - 5, 'text-anchor': 'middle', 'class': hit ? 'on' : '' }, labels[i]);
+        });
     }
-    show();
+    function fan(add, w, h, widths) {
+        var cx = w / 2, sp = Math.min(76, (w - 30) / widths.length);
+        widths.forEach(function (v, i) { var x = cx + (i - (widths.length - 1) / 2) * sp; add('path', { d: 'M' + cx + ' 24C' + cx + ' ' + h / 2 + ' ' + x + ' ' + h / 2 + ' ' + x + ' ' + (h - 24), fill: 'none', stroke: 'var(--c1)', 'stroke-width': v, 'stroke-linecap': 'round', opacity: v > 5 ? 1 : 0.5 }); add('circle', { cx: x, cy: h - 18, r: Math.min(8, sp / 2.6), fill: 'var(--bg-card)', stroke: 'var(--c1)', 'stroke-width': 1.5 }); });
+        add('circle', { cx: cx, cy: 18, r: 12, fill: 'var(--c1)' });
+    }
+    function line(add, w, h, bend) {
+        var cx = w / 2, cy = bend ? h - 34 : h / 2, r = Math.min(w / 2 - 20, 150);
+        add('line', { x1: cx - r, x2: cx + r, y1: cy, y2: cy, 'class': 'axis' }); add('line', { x1: cx, x2: cx, y1: 10, y2: h - 10, 'class': 'axis' });
+        add('path', { d: bend ? 'M' + (cx - r) + ' ' + cy + 'H' + cx + 'L' + (cx + r * 0.8) + ' 18' : 'M' + (cx - r) + ' ' + (h - 16) + 'L' + (cx + r) + ' 16', fill: 'none', stroke: 'var(--c1)', 'stroke-width': 4, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' });
+    }
+    function scale(add, w, h, lo, zero, marks) {
+        var a = 26, b = w - 26, y = h / 2;
+        add('line', { x1: a, x2: b, y1: y, y2: y, stroke: 'var(--border-strong)', 'stroke-width': 8, 'stroke-linecap': 'round' });
+        marks.forEach(function (m) { var x = a + (b - a) * m[0]; add('circle', { cx: x, cy: y, r: 9, fill: m[2] ? 'var(--c3)' : 'var(--c1)', stroke: 'var(--bg-card)', 'stroke-width': 3 }); add('text', { x: x, y: y - 20, 'text-anchor': 'middle', 'class': 'on' }, m[1]); });
+        lo.forEach(function (t, i) { add('text', { x: i ? b : a, y: y + 34, 'text-anchor': i ? 'end' : 'start' }, t); });
+        if (zero) { add('line', { x1: (a + b) / 2, x2: (a + b) / 2, y1: y - 13, y2: y + 13, stroke: 'var(--text)', 'stroke-width': 2 }); add('text', { x: (a + b) / 2, y: y + 34, 'text-anchor': 'middle' }, '0'); }
+    }
+    var SHORT = [
+        { name: 'Token', game: 'A token is one number', real: 'A token is a long list of numbers', more: 'In GPT-3 it is 12,288 numbers for every token, in every layer. That leaves room for meaning and for the neighbours.',
+          a: function (add, w, h) { add('rect', { x: w / 2 - 24, y: h / 2 - 24, width: 48, height: 48, rx: 10, fill: 'var(--c1)' }); },
+          b: function (add, w, h) { var n = Math.floor((w - 10) / 19), rows = Math.floor(h / 19), i, k, x0 = (w - n * 19) / 2; for (k = 0; k < rows; k++) for (i = 0; i < n; i++) add('rect', { x: x0 + i * 19, y: k * 19 + 2, width: 16, height: 16, rx: 4, fill: 'color-mix(in srgb, var(--c1) ' + Math.round(12 + 82 * noise[(k * 13 + i * 7) % 80]) + '%, var(--bg-card))' }); } },
+        { name: 'Order', game: 'The newest token counts most', real: 'Every layer decides which tokens matter', more: 'This is attention, from the lesson "How LLMs Work". A word far back in the text can decide the answer.',
+          a: function (add, w, h) { columns(add, w, h, TM.weights(5).map(function (v) { return v * 1.45; }), 4, ['the', 'cat', 'sat', 'on', 'the']); },
+          b: function (add, w, h) { columns(add, w, h, [0.14, 0.82, 0.5, 0.2, 0.3], 1, ['the', 'cat', 'sat', 'on', 'the']); } },
+        { name: 'Node', game: 'A node adds up what arrives', real: 'It adds up, then bends the result', more: 'Without the bend, many layers could do no more than one. This bend is called an activation function.',
+          a: function (add, w, h) { line(add, w, h, false); }, b: function (add, w, h) { line(add, w, h, true); } },
+        { name: 'Knob', game: 'A knob goes from 0 to 100%', real: 'A weight can be any number, also below 0', more: 'A tube can only pass less or more. A negative weight counts against a word, which no tube can do.',
+          a: function (add, w, h) { scale(add, w, h, ['0%', '100%'], false, [[0.05, '5%'], [0.95, '95%']]); }, b: function (add, w, h) { scale(add, w, h, ['below 0', 'above 0'], true, [[0.18, '\u22120.8', 1], [0.36, '\u22120.3', 1], [0.78, '0.6']]); } },
+        { name: 'Knowledge', game: 'One open tube carries the answer', real: 'What was learned is spread over billions of knobs', more: 'In the toy you can follow a word with your finger. In a real model nobody can point to the knob that holds one fact.',
+          a: function (add, w, h) { fan(add, w, h, [1.2, 1.2, 1.2, 1.2, 13, 1.2]); }, b: function (add, w, h) { fan(add, w, h, noise.slice(0, 17).map(function (v) { return 1 + 3.2 * v; })); } },
+        { name: 'Words', game: 'Six words to choose from', real: 'Tens of thousands of word pieces', more: 'GPT-3 chooses from 50,257. Some are only parts of words, so a bill counts tokens and not words.',
+          a: function (add, w, h) { var c = Math.min(88, w / 3); L.WORDS.forEach(function (t, i) { var x = w / 2 + (i % 3 - 1) * c, y = h / 2 + (i < 3 ? -26 : 26); add('rect', { x: x - c / 2 + 4, y: y - 19, width: c - 8, height: 38, rx: 9, fill: 'color-mix(in srgb, var(--c1) 20%, var(--bg-card))', stroke: 'var(--c1)' }); add('text', { x: x, y: y + 5, 'text-anchor': 'middle', 'class': 'on' }, t); }); },
+          b: function (add, w, h) { var n = Math.floor(w / 9), rows = Math.floor(h / 9), i, k; for (k = 0; k < rows; k++) for (i = 0; i < n; i++) add('rect', { x: i * 9 + 1, y: k * 9 + 1, width: 7, height: 7, rx: 1.5, fill: 'color-mix(in srgb, var(--c1) ' + Math.round(22 + 60 * noise[(k * 11 + i * 17) % 80]) + '%, var(--bg-card))' }); } }
+    ], sel = 0;
+    var arts = [['s601GameArt', 'a'], ['s601RealArt', 'b']].map(function (p) { return S.plot(S.id(p[0]), 170, function (add, w, h) { SHORT[sel][p[1]](add, w, h); }); });
+    function show(i) {
+        sel = i; var s = SHORT[i];
+        S.id('s601Game').textContent = s.game; S.id('s601Real').textContent = s.real; arts.forEach(function (f) { f(); });
+        S.say(S.id('s601ShortOut'), '', (i + 1) + ' of 6', s.name, s.more);
+    }
+    S.seg(S.id('s601Short'), SHORT.map(function (s, i) { return [i, s.name]; }), 0, show);
+    show(0);
 
+    /* the story: six lines, to be put in order */
     var STORY = [
-        ['A language model is a machine of tubes and knobs. Tokens go in, a score for every word comes out.', 0],
-        ['Training sets the knobs: quiz, error, feedback, a small step, thousands of times.', 2],
-        ['The result is one file with the setting of every knob. Then the knobs are locked.', 3],
-        ['Inference is one pass and one pick for every token, in a loop, until "stop".', 4],
-        ['At real size the settings do not fit one GPU, so the model is cut across GPUs and servers.', 6],
-        ['An AI factory is that many times over, with east-west links between the GPUs and one north-south door on every server.', 7]
-    ];
-    var story = document.getElementById('s601Story');
-    STORY.forEach(function (s, i) {
-        var a = document.createElement('a');
-        a.className = 's6k-tile'; a.href = '{{ url_prefix }}/step/' + s[1];
-        a.innerHTML = '<span class="s6k-no">Step ' + (s[1] + 1) + '</span><b>' + (i + 1) + '</b><small>' + s[0] + '</small>';
-        story.appendChild(a);
+        ['The machine', 'Tokens go in, one calculation runs through all knobs, and every word gets a score.', 0, 'The Rules of the Game'],
+        ['Training', 'Quiz, error, feedback and one small nudge for every knob, over and over.', 2, 'Feedback and Training'],
+        ['The file', 'The settings are written down and the knobs are locked.', 3, 'Export'],
+        ['The loop', 'One pass and one pick for every token, until the machine picks "stop".', 4, 'Inference and the Loop'],
+        ['The cut', 'The settings are too big for one GPU, so the pieces talk for every token.', 6, 'Across GPUs'],
+        ['The factory', 'Many servers, fast links between the GPUs, and one door on each server for everything else.', 7, 'The AI Factory']
+    ], MIX = [3, 5, 1, 4, 0, 2], told = 0, misses = 0, lines = S.id('s601Lines');
+    MIX.forEach(function (i) {
+        var b = S.el('button', '', STORY[i][1]); b.type = 'button';
+        b.onclick = function () {
+            if (i !== told) {
+                misses++; b.classList.add('is-no');
+                S.say(S.id('s601StoryOut'), 'bad', '', 'Something has to happen before that', told ? 'What follows "' + STORY[told - 1][0].toLowerCase() + '"?' : 'Start with what the machine is.'); return;
+            }
+            var li = S.el('li'), a = S.el('a', '', 'Open "' + STORY[i][3] + '"'); a.href = '{{ url_prefix }}/step/' + STORY[i][2];
+            li.append(S.el('b', '', STORY[i][0]), STORY[i][1] + ' ', a); S.id('s601Told').appendChild(li);
+            b.remove(); told++; lines.querySelectorAll('.is-no').forEach(function (x) { x.classList.remove('is-no'); });
+            if (told === 6) S.say(S.id('s601StoryOut'), 'good', '', misses ? 'That is the story, with ' + misses + (misses === 1 ? ' wrong turn' : ' wrong turns') : 'That is the story, without a wrong turn', 'Say these six lines to a customer and draw the board while you talk.');
+            else S.say(S.id('s601StoryOut'), 'good', told + ' of 6', 'Right: ' + STORY[i][0].toLowerCase(), 'What comes next?');
+        };
+        lines.appendChild(b);
     });
 })();
 </script>

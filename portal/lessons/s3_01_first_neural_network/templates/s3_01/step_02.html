@@ -1,137 +1,77 @@
 {% extends "lesson_base.html" %}
 {% block content %}
-<div class="card">
-    <h3>Build a network</h3>
-    <p>Stack neurons into layers. Each layer's output feeds into the next. The total <strong>parameter count</strong> (weights + biases) determines model capacity.</p>
-
-    <div class="controls">
-        <div class="slider-group">
-            <label>Hidden layer 1</label>
-            <input type="range" id="l1" min="4" max="128" step="4" value="32" oninput="updateArch()">
-            <span class="slider-value" id="l1-val">32</span>
+<style>
+    .bn-lab { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr); gap: 18px; align-items: start; }
+    .bn-side { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
+    .bn-side .lk-ctl { flex: 1 1 100%; max-width: none; }
+    .bn-side .lk-controls { gap: 12px; }
+    .lk-fig > .bn-svg { width: 100%; height: 330px; }
+    .lk-fig > .lk-bars { width: 100%; }
+    .bn-svg text { font: 500 13.5px var(--font-ui); fill: var(--text-dim); }
+    .bn-svg .big { font: 700 20px var(--font-display); fill: var(--text); }
+    .bn-l { stroke: var(--stage-accent); }
+    .bn-n { fill: var(--stage-accent); stroke: var(--bg-card); stroke-width: 1.5; }
+    .bn-n.in { fill: var(--c2); } .bn-n.out { fill: var(--c3); }
+    .bn-gap { fill: var(--text-dim); }
+    @media (max-width: 1100px) { .bn-lab { grid-template-columns: minmax(0, 1fr); } }
+</style>
+<div class="card lk">
+    <h3>Every line is a number to learn</h3>
+    <p>Ten measurements enter on the left, one probability leaves on the right. You decide what sits in between. Make both hidden layers twice as wide and watch the count: does it double?</p>
+    <div class="bn-lab">
+        <div class="bn-side">
+            <div class="lk-controls">
+                <div class="lk-seg" role="group" aria-label="Example networks" id="bnSeg"><button type="button" value="8,0,0">Tiny</button><button type="button" value="64,32,0" aria-pressed="true">Lab</button><button type="button" value="256,128,64">Oversized</button></div>
+                <label class="lk-ctl"><span>Hidden layer 1</span><output id="bo0"></output><input type="range" id="b0" min="8" max="256" step="8"></label>
+                <label class="lk-ctl"><span>Hidden layer 2</span><output id="bo1"></output><input type="range" id="b1" min="0" max="128" step="8"></label>
+                <label class="lk-ctl"><span>Hidden layer 3</span><output id="bo2"></output><input type="range" id="b2" min="0" max="64" step="8"></label>
+            </div>
+            <div class="lk-result" id="bnSay" role="status" style="--room:140px"></div>
         </div>
-        <div class="slider-group">
-            <label>Hidden layer 2</label>
-            <input type="range" id="l2" min="0" max="64" step="4" value="16" oninput="updateArch()">
-            <span class="slider-value" id="l2-val">16</span>
-        </div>
-        <div class="slider-group">
-            <label>Hidden layer 3</label>
-            <input type="range" id="l3" min="0" max="32" step="4" value="0" oninput="updateArch()">
-            <span class="slider-value" id="l3-val">0 (off)</span>
-        </div>
-    </div>
-
-    <div class="derive-display" style="margin-top:16px;">
-        <div class="derive-step">
-            <div class="derive-label">Input</div>
-            <div class="derive-val">10</div>
-        </div>
-        <div class="derive-arrow">&rarr;</div>
-        <div class="derive-step" id="arch-l1"><div class="derive-label">Layer 1</div><div class="derive-val">32</div></div>
-        <div class="derive-arrow" id="arr-l2">&rarr;</div>
-        <div class="derive-step" id="arch-l2"><div class="derive-label">Layer 2</div><div class="derive-val">16</div></div>
-        <div class="derive-arrow hidden" id="arr-l3">&rarr;</div>
-        <div class="derive-step hidden" id="arch-l3"><div class="derive-label">Layer 3</div><div class="derive-val">0</div></div>
-        <div class="derive-arrow">&rarr;</div>
-        <div class="derive-step highlight">
-            <div class="derive-label">Output</div>
-            <div class="derive-val">1</div>
-        </div>
-    </div>
-
-    <div class="info-box blue" id="param-info" style="margin-top:16px; font-family:'JetBrains Mono',monospace; font-size:13px;"></div>
-
-    <div class="card" style="margin-top:16px;">
-        <h3>Parameter count examples</h3>
-        <table class="log-table" style="font-size:13px;">
-            <thead><tr><th>Name</th><th>Architecture</th><th>Parameters</th></tr></thead>
-            <tbody>
-                {% for p in param_examples %}
-                <tr>
-                    <td>{{ p.name }}</td>
-                    <td style="font-family:'JetBrains Mono',monospace;">{{ p.layers | join(' → ') }}</td>
-                    <td style="font-weight:700;">{{ "{:,}".format(p.params) }}</td>
-                </tr>
-                {% endfor %}
-            </tbody>
-        </table>
+        <figure class="lk-fig">
+            <svg class="bn-svg" id="bnSvg" role="img" aria-label="Drawing of the network with its layers and connections"></svg>
+            <div class="lk-bars" id="bnBars"></div>
+            <figcaption>At most 14 neurons are drawn for each layer. The bars count all weights and biases, layer by layer.</figcaption>
+        </figure>
     </div>
 </div>
 {% endblock %}
 
 {% block security %}
-<div class="security-callout">
-    <strong>Cybersecurity tie-in:</strong> Security datasets are often small (hundreds of labelled attacks, not millions).
-    A network with 50,000 parameters trained on 2,000 samples will memorise the training data.
-    Keep architectures <strong>small</strong> for tabular security data.
-</div>
+<div class="lk-note lk-sec"><i></i><b>Security angle: count the attacks, not the parameters</b><p>The lab has 1,280 training rows, and only about one in eight is an attack. A network with 34 parameters for each row has room to store every one of them, mistakes included.</p></div>
 {% endblock %}
 
 {% block scripts %}
 <script>
-    function updateArch() {
-        const l1 = parseInt(document.getElementById('l1').value);
-        const l2 = parseInt(document.getElementById('l2').value);
-        const l3 = parseInt(document.getElementById('l3').value);
-
-        document.getElementById('l1-val').textContent = l1;
-        document.getElementById('l2-val').textContent = l2 || '0 (off)';
-        document.getElementById('l3-val').textContent = l3 || '0 (off)';
-
-        // Update arch display
-        document.querySelector('#arch-l1 .derive-val').textContent = l1;
-
-        const showL2 = l2 > 0;
-        document.getElementById('arch-l2').classList.toggle('hidden', !showL2);
-        document.getElementById('arr-l2').classList.toggle('hidden', !showL2);
-        if (showL2) document.querySelector('#arch-l2 .derive-val').textContent = l2;
-
-        const showL3 = l3 > 0 && l2 > 0;
-        document.getElementById('arch-l3').classList.toggle('hidden', !showL3);
-        document.getElementById('arr-l3').classList.toggle('hidden', !showL3);
-        if (showL3) document.querySelector('#arch-l3 .derive-val').textContent = l3;
-
-        // Compute params
-        let total = 0;
-        let breakdown = [];
-        const input = 10;
-
-        // Layer 1
-        const p1 = (input * l1) + l1;
-        total += p1;
-        breakdown.push(`L1: (${input}×${l1})+${l1} = ${p1}`);
-
-        let prev = l1;
-        if (l2 > 0) {
-            const p2 = (prev * l2) + l2;
-            total += p2;
-            breakdown.push(`L2: (${prev}×${l2})+${l2} = ${p2}`);
-            prev = l2;
-        }
-        if (l3 > 0 && l2 > 0) {
-            const p3 = (prev * l3) + l3;
-            total += p3;
-            breakdown.push(`L3: (${prev}×${l3})+${l3} = ${p3}`);
-            prev = l3;
-        }
-
-        const pOut = (prev * 1) + 1;
-        total += pOut;
-        breakdown.push(`Out: (${prev}×1)+1 = ${pOut}`);
-
-        const info = document.getElementById('param-info');
-        info.innerHTML = breakdown.join('<br>') +
-            `<br><strong>Total: ${total.toLocaleString()} parameters</strong>`;
-
-        if (total > 5000) {
-            info.className = 'info-box red';
-            info.innerHTML += '<br><span style="color:var(--red);">Warning: too many parameters for 2,000 samples!</span>';
-        } else {
-            info.className = 'info-box blue';
-        }
+(function () {
+    const $ = id => document.getElementById(id), ROWS = 1280, svg = $('bnSvg'), ins = [0, 1, 2].map(i => $('b' + i));
+    function set(v) { v.forEach((n, i) => { ins[i].value = n; LK.fill(ins[i]); }); draw(); }
+    function draw() {
+        const v = ins.map(i => Number(i.value)), hid = v.filter(n => n > 0), S = [10, ...hid, 1];
+        v.forEach((n, i) => { $('bo' + i).textContent = n || 'off'; });
+        $('bnSeg').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.value === v.join(',')));
+        const part = S.slice(1).map((n, i) => S[i] * n + n), total = part.reduce((a, b) => a + b, 0), max = Math.max(...part), per = total / ROWS;
+        $('bnBars').innerHTML = part.map((p, i) => '<div class="lk-bar"><span>' + (i === part.length - 1 ? 'Output' : 'Hidden ' + (i + 1)) + '</span><i style="--v:' + (p / max * 100).toFixed(1) + '%"></i><output>' + p.toLocaleString('en-GB') + '</output></div>').join('');
+        const T = per < 1 ? ['is-good', 'Fewer parameters than rows', 'Little room to memorise. It may also be too small to learn the pattern.'] : per < 8 ? ['', 'More parameters than rows', 'Common and workable, if you watch the network on data it has not seen.'] : ['is-warn', 'Room to learn every row by heart', 'Nothing in the training score will tell you when it does.'];
+        $('bnSay').className = 'lk-result ' + T[0];
+        $('bnSay').innerHTML = '<strong>' + total.toLocaleString('en-GB') + '</strong><div><b>' + T[1] + '</b><p>' + (per < 10 ? per.toFixed(1) : Math.round(per)) + ' parameters for each of the 1,280 training rows of the lab. ' + T[2] + '</p></div>';
+        const W = svg.clientWidth; if (!W) return;
+        const top = 52, H = 330, X = i => 34 + i / (S.length - 1) * (W - 68), cols = S.map((n, i) => {
+            const k = Math.min(n, 14), cut = n > 14, gap = Math.min(19, (H - top - 20) / k), y0 = top + (H - top - 12) / 2 - (k - 1) * gap / 2;
+            return { n, x: X(i), ys: Array.from({ length: k }, (_, j) => y0 + j * gap), cut };
+        });
+        let h = '';
+        for (let i = 1; i < cols.length; i++) { const a = cols[i - 1], b = cols[i], op = Math.max(0.1, Math.min(0.55, 14 / (a.ys.length * b.ys.length))); let d = ''; a.ys.forEach((y, p) => b.ys.forEach((z, q) => { if (a.cut && p === 7 || b.cut && q === 7) return; d += 'M' + a.x.toFixed(1) + ' ' + y.toFixed(1) + 'L' + b.x.toFixed(1) + ' ' + z.toFixed(1); })); h += '<path class="bn-l" fill="none" stroke-width="1.1" opacity="' + op.toFixed(2) + '" d="' + d + '"/>'; }
+        cols.forEach((c, i) => {
+            c.ys.forEach((y, j) => { h += c.cut && j === 7 ? [-5, 0, 5].map(o => '<circle class="bn-gap" cx="' + c.x + '" cy="' + (y + o) + '" r="1.6"/>').join('') : '<circle class="bn-n' + (i === 0 ? ' in' : i === cols.length - 1 ? ' out' : '') + '" cx="' + c.x + '" cy="' + y.toFixed(1) + '" r="7"/>'; });
+            const end = i === 0 ? 'start' : i === cols.length - 1 ? 'end' : 'middle', x = i === 0 ? 4 : i === cols.length - 1 ? W - 4 : c.x;
+            h += '<text class="big" x="' + x + '" y="20" text-anchor="' + end + '">' + c.n + '</text><text x="' + x + '" y="38" text-anchor="' + end + '">' + (i === 0 ? 'Inputs' : i === cols.length - 1 ? 'Output' : W < 520 ? 'H' + i : 'Hidden ' + i) + '</text>';
+        });
+        svg.innerHTML = h;
     }
-
-    updateArch();
+    ins.forEach(i => i.addEventListener('input', draw));
+    $('bnSeg').addEventListener('click', e => { const b = e.target.closest('button'); if (b) set(b.value.split(',').map(Number)); });
+    set([64, 32, 0]); new ResizeObserver(draw).observe(svg);
+})();
 </script>
 {% endblock %}

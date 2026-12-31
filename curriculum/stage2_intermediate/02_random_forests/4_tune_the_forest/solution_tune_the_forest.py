@@ -1,4 +1,4 @@
-# Exercise 4 — Tune the Forest
+# Tune the Forest
 #
 # Goal: Understand how n_estimators and max_features affect accuracy
 #       and training time, find the elbow where more trees stop helping,
@@ -132,12 +132,12 @@ for mf, one_tree, oob, acc in mf_results:
     print(f"{str(mf):>12} | {one_tree:>8.3f} | {oob:>8.3f} | {acc:>8.3f}{marker}")
 
 # ============================================================
-# TASK 4 (BONUS) — Training time vs accuracy tradeoff
+# TASK 4 (BONUS) — Training time vs accuracy trade-off
 # ============================================================
 # Scatter plot: x=training time, y=accuracy, each point labelled with n_estimators.
 # The sweet spot is high accuracy with low training time.
 print("\n" + "=" * 60)
-print("TASK 4 (BONUS) — Training time vs accuracy tradeoff plot")
+print("TASK 4 (BONUS) — Training time vs accuracy trade-off plot")
 print("=" * 60)
 
 fig, axes = plt.subplots(1, 2, figsize=(14, 5))
@@ -169,4 +169,4 @@ print(f"\nSweet spot: n_estimators={tree_counts[elbow_idx]} "
       f"gives {accs[elbow_idx]:.3f} accuracy "
       f"in {times[elbow_idx]:.2f}s")
 
-print("\n--- Exercise 4 complete. Lesson 2.2 workshop done! ---")
+print("\nDone: you found how many trees are enough for this data.")

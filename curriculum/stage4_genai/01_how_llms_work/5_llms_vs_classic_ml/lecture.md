@@ -1,96 +1,53 @@
 # LLMs vs Classic ML
 
----
+You have 5,000 labelled firewall logs and a new LLM account. Should the LLM sort the logs? In most cases, no. A small classifier does this job faster, cheaper and usually better. This text shows where the difference comes from and how the two work together.
 
-## The Side-by-Side
+## Why a classifier answers in microseconds
 
-You spent Stages 1&ndash;3 building classic ML systems &mdash; logistic regression, random forests, gradient boosting. LLMs sit in a different part of the toolbox. Same goal (turn input into output), wildly different mechanics, and very different costs.
+A trained classifier is a small calculation. A logistic regression for the digit images of stage 1 multiplies 64 pixels with 10 rows of weights: 640 multiplications. A normal processor needs a few microseconds for that, less than the time to send a question over the network.
 
-| Classic ML (Stages 1&ndash;3) | LLMs (Stage 4) |
-|---|---|
-| Trained from scratch on your data | **Pre-trained on trillions of tokens** before you ever touch it |
-| Mostly needs labelled data | No labels needed for pre-training |
-| Solves one specific task | General purpose &mdash; one model, many tasks |
-| From a handful to a few hundred thousand parameters | **Billions** of parameters |
-| Inference: microseconds to milliseconds | **Inference: one model run per new token, so seconds per answer** |
-| Runs on a laptop | Usually needs a GPU or an API call. Only small models run on a laptop |
+Such a model has between a handful and a few hundred thousand parameters. It fits on a laptop, costs nothing for each call and gives the same answer every time. You can also ask it for reasons: a decision tree shows its path, and a random forest ranks its features.
 
-Two of those rows deserve unpacking &mdash; they are the rows that *change how you architect a system around an LLM*.
+## Why an LLM needs seconds
 
----
+Three things add up:
 
-## ① Pre-trained on trillions of tokens
+- **Size.** A model with 70 billion parameters takes about 140 GB of memory at two bytes for each. Practically all of it has to be read for every new token of a dense model.
+- **One token at a time.** An answer of 200 tokens needs 200 runs, and they cannot happen at the same time, because each run needs the token before it.
+- **Every run is deep.** The token passes through dozens of layers, and at the end the model scores 100,000 to 200,000 possible next tokens.
 
-**What "pre-trained" means.** The model has *already* learned general language patterns from a massive text corpus **before you ever touch it**. You don't train it from scratch like a logistic regression &mdash; you download the finished weights and just *use* them.
+At 50 tokens per second, a common order of size for hosted models, 200 tokens take four seconds. Compared with 10 microseconds for the classifier, this is about 400,000 times slower.
 
-**What "trillions of tokens" means.** Tokens, not words &mdash; recall ~1 token &asymp; 0.75 words from the tokenisation step. So 1 trillion tokens &asymp; **750 billion words**. To put that in scale (rounded numbers):
+## What this means for a stream of logs
 
-| Corpus | Approximate token count |
-|---|---|
-| [English Wikipedia](https://en.wikipedia.org/wiki/Wikipedia:Size_of_Wikipedia), all articles (5.3 billion words) | ~7 billion |
-| GPT-3 training run ([2020](https://arxiv.org/abs/2005.14165)) | 300 billion |
-| **1 trillion tokens** | **1,000 billion** |
-| Llama 3, largest model (2024) | [15.6 trillion](https://arxiv.org/abs/2407.21783) |
+Take a gateway that writes 10,000 log lines per second. With about 40 tokens for each line, an LLM would have to read 400,000 tokens every second, or 35 billion a day. No budget allows that, and each verdict would come seconds too late to block anything.
 
-At 250 words a minute, day and night, one person would need about 5,700 years to read 1 trillion tokens. *That* is where reasoning, world knowledge, and coding ability come from &mdash; emergent side-effects of compressing this much language into the weights.
+So the two are put in a row. A rule or a classifier looks at every line, and only the few that remain go to the LLM:
 
-<div class="md-callout md-callout-violet">
-  <strong>Why this matters for you.</strong> You will never reproduce this. Pre-training the largest Llama 3 model took about 90 days on up to 16,000 H100 GPUs and cost an estimated $170 million ([AI Index Report 2025](https://hai.stanford.edu/ai-index/2025-ai-index-report)). In practice, you consume pre-trained models via API (Claude, GPT, Gemini) or by downloading open-weight checkpoints (LLaMA, Mistral, Qwen).
-</div>
+| Stage | Lines per day | Work on each line |
+|:--|--:|:--|
+| Gateway writes logs | 864 million | none |
+| Classifier or rules | 864 million | Microseconds, on your own hardware |
+| LLM explains what is left, here 1 in 100,000 | 8,640 | Seconds, paid by token |
 
----
+The first stage decides fast. The second one reads, explains and writes: what happened, which hosts are involved, what to check next.
 
-## ② Inference: seconds
+## Which tool for which job
 
-**What "inference" means.** Running the model forward to get an answer &mdash; predicting the next token, then the next, then the next. This is what happens **every time** you send a prompt.
+The form of the input decides first, then the speed you need:
 
-**Why classic ML inference is so fast.** A logistic regression on the 64-pixel digit dataset is one matrix multiply: 64 pixels times 10 classes, 640 multiplications. A modern CPU does that in **under 10 microseconds**, faster than the network round-trip to even ask for it.
+| You have | Use | Why |
+|:--|:--|:--|
+| A table with labels, such as connection logs | Classic ML | Fast, cheap, explainable, usually more accurate |
+| Free text, such as reports and tickets | LLM | It can read language without your own training data |
+| Every packet or login, in real time | Rules or classic ML | A verdict must come in milliseconds |
+| Few cases that need an explanation | LLM | Seconds do not matter here |
+| Many events, a few worth a closer look | Both, in a row | The classifier filters, the LLM explains |
 
-**Why LLM inference is seconds.** Three compounding reasons:
+One point applies to both. An LLM works without training data of your own, but you still need labelled examples to check it. Without them you cannot say how many attacks it misses.
 
-| Reason | Impact |
-|---|---|
-| **Model size** | A 70B-parameter model holds ~140&nbsp;GB in memory. Every new token needs those weights again &mdash; many gigabytes of memory traffic per token. |
-| **Autoregressive generation** | The model produces **one token at a time**, then re-runs the whole forward pass to get the next one. A 200-token answer = 200 forward passes. |
-| **Full transformer stack per token** | Each forward pass walks through dozens of attention layers, then scores all 100,000 to 200,000 vocabulary tokens via softmax to pick the next one. |
+> **Security angle:** Customers will ask why their next product does not "use an LLM for everything". The false alarms give a good answer. A detector that is wrong in 0.1% of cases creates 864,000 false alarms a day on the stream above. An LLM behind it can explain alarms, but it cannot make up for a weak first stage. So ask first about the detection rate and the false alarms of the part that sees all the traffic.
 
-**What this looks like in practice** (rough values, they depend on the model and the hardware):
+<!-- keeps the two boxes apart -->
 
-| Model class | Tokens per second | A 200-token answer |
-|---|---|---|
-| Logistic regression (digits) | n/a &mdash; single shot | ~0.00001&nbsp;s |
-| Local 7B model on a good GPU | 30&ndash;80 | 3&ndash;7&nbsp;s |
-| Local 70B model on a good GPU | 5&ndash;15 | 13&ndash;40&nbsp;s |
-| Cloud model (Claude, GPT, Gemini) via API | 50&ndash;100 | 2&ndash;4&nbsp;s |
-
-<div class="md-callout md-callout-red">
-  <strong>Why this matters in practice.</strong> A ~10<sup>6</sup>&times; slowdown vs. classic ML changes how systems are architected around LLMs:
-  <ul>
-    <li>You <strong>cannot</strong> put an LLM in the hot path of every log line, every email, every packet. Too slow, too expensive.</li>
-    <li>LLMs belong on the <strong>triage / analysis / summarisation / report-writing</strong> side of a pipeline, not the real-time blocking side.</li>
-    <li>High-volume pipelines use a <strong>cheap classifier in front of an expensive LLM</strong> &mdash; the classifier filters 99% of traffic, the LLM only sees the suspicious 1%.</li>
-    <li>Latency budget is the single biggest constraint when wiring an LLM into a production workflow.</li>
-  </ul>
-</div>
-
----
-
-## Picking the Right Tool
-
-A simple rule of thumb that will keep you out of trouble:
-
-| You have | Reach for |
-|---|---|
-| Structured tabular data with labels (CSV of firewall logs, user records, transaction history) | **Classic ML** &mdash; faster, cheaper, more interpretable, usually more accurate |
-| Unstructured text where you need *understanding* (incident reports, threat intel articles, free-form Q&amp;A) | **LLM** &mdash; this is exactly what it was built for |
-| Real-time blocking / filtering at high volume (every packet, every log line) | **Classic ML or rules** &mdash; latency rules out LLMs in the hot path |
-| Triage, summarisation, report drafting on already-filtered events | **LLM** &mdash; the slow, expensive path is fine here |
-| A mix: high volume in, low volume needs deep analysis | **Both** &mdash; cheap classifier filters, LLM handles the survivors |
-
-The mistake to avoid is using a large LLM to classify CSV rows. It is technically possible, absurdly expensive, and with labelled data a Random Forest is usually more accurate. Right tool, right job.
-
----
-
-## End of Lesson 4.1
-
-You have now seen the entire next-token loop end to end: tokens &rarr; embeddings &rarr; attention &rarr; pretraining &rarr; the architectural consequences. The next lesson, **4.2 HuggingFace**, gets you running real pre-trained models locally without writing any training code.
+> **Takeaway:** Use classic ML to decide quickly over many structured events, and an LLM to read and explain the few that remain. The strongest designs use both, in that order.

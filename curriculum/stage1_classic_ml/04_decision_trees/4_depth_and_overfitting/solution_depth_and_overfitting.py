@@ -111,7 +111,7 @@ plt.show()
 print("\n" + "=" * 60)
 print("TASK 4 (BONUS) — Underfit vs good fit vs overfit")
 print("=" * 60)
-# Compare three regimes: too shallow (underfit), just right, too deep (overfit)
+# Compare three regimes: too shallow (underfit), a good depth, too deep (overfit)
 # classification_report shows precision/recall/f1 per class -- watch for drops at depth=15
 for depth, label in [(1, "Underfit"), (best_test_depth, "Good fit"), (15, "Overfit")]:
     m = DecisionTreeClassifier(max_depth=depth, random_state=42)

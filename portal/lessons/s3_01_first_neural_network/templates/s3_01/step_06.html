@@ -1,139 +1,79 @@
 {% extends "lesson_base.html" %}
 {% block content %}
-<div class="card">
-    <h3>Neural network vs logistic regression</h3>
-    <p>A neural network is more powerful — but is it better? Compare architectures against a simple LogisticRegression baseline on the same test set.</p>
-
-    <div class="controls">
-        <label>Neural network:
-            <select id="nn-select" onchange="compareModels()">
-                {% for name, arch in arch_strings.items() %}
-                <option value="{{ name }}" {{ 'selected' if name == 'medium' }}>{{ arch }} ({{ name }})</option>
-                {% endfor %}
-            </select>
-        </label>
+<style>
+    .vs-models { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+    .vs-m { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+    .vs-m .lk-fig { gap: 10px; }
+    .vs-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 4px 14px; width: 100%; font-size: 14px; color: var(--text-dim); }
+    .vs-head b { font-family: var(--font-display); font-size: 17px; color: var(--text); }
+    .vs-num { display: flex; flex-wrap: wrap; gap: 2px 26px; width: 100%; font-size: 14.5px; color: var(--text-dim); }
+    .vs-num b { font: 700 27px/1.1 var(--font-display); letter-spacing: -0.02em; font-variant-numeric: tabular-nums; color: var(--text); }
+    .lk-fig > .vs-svg { width: 100%; height: 232px; }
+    .vs-svg text { font: 500 13.5px var(--font-ui); fill: var(--text-dim); }
+    .vs-a, .vs-n { fill: var(--c3); fill-opacity: 0.25; stroke: var(--c3); stroke-width: 1; } .vs-n { fill: var(--c2); stroke: var(--c2); }
+    .vs-a.on, .vs-n.on { fill-opacity: 1; }
+    .vs-ax { stroke: var(--border-strong); }
+    .vs-t { stroke: var(--text); stroke-width: 2; }
+    .vs-zone { fill: color-mix(in srgb, var(--text) 6%, transparent); }
+    .vs-svg .vs-tl { fill: var(--text); font-weight: 600; }
+    @media (max-width: 900px) { .vs-models { grid-template-columns: minmax(0, 1fr); } }
+</style>
+<div class="card lk">
+    <h3>Give both models the same budget</h3>
+    <p>Each dot is one of the 400 test connections, placed by the score the model gives it. Everything right of the line raises an alert. Compare at one threshold first, then at the same number of false alarms.</p>
+    <div class="lk-controls">
+        <div class="lk-seg" role="group" aria-label="Compare at" id="vsSeg"><button type="button" value="t" aria-pressed="true">Same threshold</button><button type="button" value="k" aria-pressed="false">Same false alarms</button></div>
+        <label class="lk-ctl"><span id="vsLab"></span><output id="vsO"></output><input type="range" id="vsI"></label>
     </div>
-
-    <div style="display:grid; grid-template-columns:1fr 1fr; gap:16px; margin-top:16px;">
-        <div class="card" style="margin:0;">
-            <h3 id="nn-title">Neural Network</h3>
-            <div class="metrics-row" id="nn-metrics"></div>
-            <div style="margin-top:12px;">
-                <h4 style="font-size:12px;color:var(--text-dim);margin-bottom:8px;">Confusion Matrix</h4>
-                <div id="nn-cm"></div>
-            </div>
+    <div class="lk-result" id="vsSay" role="status"></div>
+    <div class="vs-models">
+        <div class="vs-m">
+            <figure class="lk-fig"><div class="vs-head"><b>Logistic regression</b><span>11 parameters, AUC 0.831</span></div><div class="vs-num"><span><b id="vsBc"></b> of 48 attacks caught</span><span><b id="vsBf"></b> false alarms</span></div><svg class="vs-svg" id="vsB" role="img" aria-label="Scores of the logistic regression for attacks and normal connections"></svg></figure>
         </div>
-        <div class="card" style="margin:0;">
-            <h3>Logistic Regression (baseline)</h3>
-            <div class="metrics-row" id="lr-metrics"></div>
-            <div style="margin-top:12px;">
-                <h4 style="font-size:12px;color:var(--text-dim);margin-bottom:8px;">Confusion Matrix</h4>
-                <div id="lr-cm"></div>
-            </div>
+        <div class="vs-m">
+            <figure class="lk-fig"><div class="vs-head"><b>Network 64-32</b><span>2,817 parameters, AUC 0.910</span></div><div class="vs-num"><span><b id="vsNc"></b> of 48 attacks caught</span><span><b id="vsNf"></b> false alarms</span></div><svg class="vs-svg" id="vsN" role="img" aria-label="Scores of the neural network for attacks and normal connections"></svg></figure>
         </div>
     </div>
-
-    <div class="card" style="margin-top:16px;">
-        <h3>AUC comparison</h3>
-        <div class="chart-wrap"><canvas id="auc-chart"></canvas></div>
-    </div>
-
-    <div class="info-box" id="compare-info" style="margin-top:16px;"></div>
 </div>
 {% endblock %}
 
 {% block security %}
-<div class="security-callout">
-    <strong>Cybersecurity tie-in:</strong> In real SOC deployments, <strong>simpler models win</strong> on tabular data.
-    LogisticRegression and Random Forest are fast, explainable, and easy to maintain.
-    Neural networks shine on unstructured data (images, text, raw bytes) — not CSV logs.
-</div>
+<div class="lk-note lk-sec"><i></i><b>Security angle: the analyst sets the budget</b><p>A team can work through a fixed number of alerts a day. Fix that number first and compare vendors there. A better AUC that arrives with twice the alerts is no gain for the night shift.</p></div>
 {% endblock %}
 
 {% block scripts %}
 <script>
-    const getCSS = v => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
-    const nnResults = {{ nn_results | tojson }};
-    const nnConfusion = {{ nn_confusion | tojson }};
-    const baseline = {{ baseline | tojson }};
-    const archStrings = {{ arch_strings | tojson }};
-    let aucChart = null;
-
-    function renderMetrics(containerId, m) {
-        const el = document.getElementById(containerId);
-        el.innerHTML = ['acc', 'prec', 'rec', 'f1', 'auc'].map(k => {
-            const val = m[k];
-            const cls = val < 0.5 ? 'bad' : val < 0.75 ? 'warn' : 'ok';
-            const label = k === 'acc' ? 'Accuracy' : k === 'prec' ? 'Precision' :
-                          k === 'rec' ? 'Recall' : k === 'f1' ? 'F1' : 'AUC';
-            return `<div class="metric-card ${cls}"><div class="name">${label}</div><div class="val">${(val*100).toFixed(0)}%</div></div>`;
-        }).join('');
+(function () {
+    const T = {{ test | tojson }}, $ = id => document.getElementById(id), inp = $('vsI'), y = T.labels;
+    let mode = 't';
+    const rank = s => s.filter((_, i) => !y[i]).sort((a, b) => b - a), RN = { N: rank(T.network), B: rank(T.baseline) };
+    const limit = (m, v) => mode === 't' ? v : RN[m][v];                      /* v false alarms: the line lies on the next normal row */
+    const count = (s, t) => { let c = 0, f = 0; s.forEach((p, i) => { if (p > t) y[i] ? c++ : f++; }); return [c, f]; };
+    function dots(id, s, t) {
+        const svg = $(id), W = svg.clientWidth; if (!W) return;
+        const X = v => 12 + v * (W - 24); let h = '<rect class="vs-zone" x="' + X(t) + '" y="22" width="' + Math.max(0, W - 12 - X(t)) + '" height="184"/>';
+        /* attacks in the upper lane, normal traffic in the lower one; the height only spreads the dots */
+        const n = [0, 0]; s.forEach((p, i) => { const up = y[i], g = (n[up]++ * 0.618034) % 1; h += '<circle class="' + (up ? 'vs-a' : 'vs-n') + (p > t ? ' on' : '') + '" cx="' + X(p).toFixed(1) + '" cy="' + (up ? 46 + g * 31 : 117 + g * 82).toFixed(1) + '" r="' + (up ? 4 : 3.4) + '"/>'; });
+        h += '<line class="vs-ax" x1="12" x2="' + (W - 12) + '" y1="84" y2="84"/><line class="vs-ax" x1="12" x2="' + (W - 12) + '" y1="206" y2="206"/><line class="vs-t" x1="' + X(t) + '" x2="' + X(t) + '" y1="22" y2="206"/>';
+        h += '<text class="vs-tl" x="' + X(t) + '" y="15" text-anchor="middle">' + t.toFixed(2) + '</text><text x="12" y="37">Attacks</text><text x="12" y="106">Normal traffic</text><text x="12" y="226">score 0</text><text x="' + (W - 12) + '" y="226" text-anchor="end">1</text>';
+        svg.innerHTML = h;
     }
-
-    function renderCM(containerId, cm) {
-        const el = document.getElementById(containerId);
-        el.innerHTML = `<table class="log-table" style="font-size:12px;width:auto;">
-            <thead><tr><th></th><th>Pred Benign</th><th>Pred Attack</th></tr></thead>
-            <tbody>
-                <tr><td><strong>True Benign</strong></td>
-                    <td style="background:rgba(16,185,129,0.15);font-weight:700;">${cm[0][0]}</td>
-                    <td style="background:rgba(244,63,94,0.1);">${cm[0][1]}</td></tr>
-                <tr><td><strong>True Attack</strong></td>
-                    <td style="background:rgba(244,63,94,0.1);">${cm[1][0]}</td>
-                    <td style="background:rgba(16,185,129,0.15);font-weight:700;">${cm[1][1]}</td></tr>
-            </tbody></table>`;
+    function draw() {
+        const v = Number(inp.value), tn = limit('N', v), tb = limit('B', v), n = count(T.network, tn), b = count(T.baseline, tb);
+        $('vsO').textContent = mode === 't' ? v.toFixed(2) : v; $('vsLab').textContent = mode === 't' ? 'Alert above a score of' : 'False alarms you accept';
+        dots('vsN', T.network, tn); dots('vsB', T.baseline, tb);
+        [['N', n], ['B', b]].forEach(([k, r]) => { $('vs' + k + 'c').textContent = r[0]; $('vs' + k + 'f').textContent = r[1]; });
+        const d = n[0] - b[0], more = n[1] - b[1], say = $('vsSay');
+        const att = Math.abs(d) + (Math.abs(d) === 1 ? ' more attack' : ' more attacks');
+        /* extra: false alarms of the model that finds more, compared with the other one */
+        const extra = d < 0 ? -more : more, al = Math.abs(more) + (extra < 0 && d ? ' fewer' : ' more') + ' false alarm' + (Math.abs(more) === 1 ? '' : 's');
+        say.innerHTML = '<strong>' + (d > 0 ? '+' : d < 0 ? '\u2212' : '') + Math.abs(d) + '</strong><div><b>' + (d > 0 ? 'The network finds ' + att : d < 0 ? 'The baseline finds ' + att : 'Both find the same number') + '</b><p>'
+            + (mode === 'k' ? 'Both raise ' + v + (v === 1 ? ' false alarm' : ' false alarms') + ', so this is a fair comparison. Each model needs its own threshold for it.' : more === 0 ? 'Both raise the same number of false alarms here, so the comparison is fair.' : (d === 0 ? 'But the ' + (more > 0 ? 'network' : 'baseline') + ' raises ' : extra > 0 ? 'But it also raises ' : 'It even raises ') + al + '. The same threshold means something different for each model.') + '</p></div>';
     }
-
-    function compareModels() {
-        const name = document.getElementById('nn-select').value;
-        document.getElementById('nn-title').textContent = 'Neural Network (' + name + ')';
-
-        renderMetrics('nn-metrics', nnResults[name]);
-        renderMetrics('lr-metrics', baseline);
-        renderCM('nn-cm', nnConfusion[name]);
-        renderCM('lr-cm', baseline.confusion);
-
-        // AUC comparison chart
-        const labels = Object.keys(nnResults).map(k => archStrings[k]);
-        const aucs = Object.keys(nnResults).map(k => nnResults[k].auc);
-
-        if (aucChart) aucChart.destroy();
-        aucChart = new Chart(document.getElementById('auc-chart'), {
-            type: 'bar',
-            data: {
-                labels: [...labels, 'LogReg (baseline)'],
-                datasets: [{
-                    label: 'AUC',
-                    data: [...aucs, baseline.auc],
-                    backgroundColor: [...aucs.map((a, i) =>
-                        Object.keys(nnResults)[i] === name ? '#06b6d4' : 'rgba(6,182,212,0.3)'
-                    ), '#10b981'],
-                }],
-            },
-            options: {
-                responsive: true,
-                scales: {
-                    y: {min: 0.5, max: 1.02, ticks: {color: getCSS('--text-dim')}, grid: {color: getCSS('--border')}},
-                    x: {ticks: {color: getCSS('--text-dim'), font: {size: 10}}, grid: {display: false}},
-                },
-                plugins: {legend: {display: false}},
-            },
-        });
-
-        const diff = nnResults[name].auc - baseline.auc;
-        const info = document.getElementById('compare-info');
-        if (Math.abs(diff) < 0.01) {
-            info.className = 'info-box blue';
-            info.innerHTML = `AUC difference: <strong>${(diff*100).toFixed(1)}%</strong> — nearly identical. The simpler model (LogReg) is the better choice: faster, more explainable, fewer failure modes.`;
-        } else if (diff > 0) {
-            info.className = 'info-box green';
-            info.innerHTML = `Neural network wins by <strong>${(diff*100).toFixed(1)}%</strong> AUC. But verify the margin justifies the extra complexity.`;
-        } else {
-            info.className = 'info-box orange';
-            info.innerHTML = `LogReg wins by <strong>${(-diff*100).toFixed(1)}%</strong> AUC. The neural network may be overfitting or the problem is too simple for deep learning.`;
-        }
-    }
-
-    compareModels();
+    function set(m) { mode = m; if (m === 't') { inp.min = 0.05; inp.max = 0.95; inp.step = 0.05; inp.value = 0.5; } else { inp.min = 0; inp.max = 40; inp.step = 1; inp.value = 9; } LK.fill(inp); draw(); }
+    inp.addEventListener('input', draw);
+    $('vsSeg').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; $('vsSeg').querySelectorAll('button').forEach(q => q.setAttribute('aria-pressed', q === b)); set(b.value); });
+    set('t'); new ResizeObserver(draw).observe($('vsN'));
+})();
 </script>
 {% endblock %}

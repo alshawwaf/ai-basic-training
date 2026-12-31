@@ -1,0 +1,180 @@
+{% extends "lesson_base.html" %}
+{% block content %}
+<div class="card lk">
+    <h3>Turn the temperature up</h3>
+    <p>A model has scored six words that could come next. Move the sliders: the chances change, and so do twenty answers drawn with the same dice.</p>
+    <div class="lk-controls">
+        <label class="lk-ctl"><span>Temperature</span><output id="tOut"></output><input id="temp" type="range" min="0.1" max="2" step="0.1" value="1"></label>
+        <label class="lk-ctl"><span>Top p</span><output id="pOut"></output><input id="top" type="range" min="0.1" max="1" step="0.05" value="1"></label>
+        <button class="btn btn-primary" type="button" id="roll">Roll new dice</button>
+    </div>
+    <div class="mc-two">
+        <section>
+            <span class="lk-label">Chance of each word</span>
+            <div class="lk-bars" id="bars"></div>
+        </section>
+        <section>
+            <span class="lk-label">Twenty answers</span>
+            <p class="mc-line">Port 443 is open on the <b>...</b></p>
+            <div class="mc-draws" id="draws"></div>
+        </section>
+    </div>
+    <div class="lk-result" id="said" role="status"></div>
+    <p class="lk-src">Invented scores, real arithmetic: the same as in the lab. Many current hosted models no longer accept these two settings.</p>
+</div>
+
+<div class="card lk">
+    <h3>Which model for this job?</h3>
+    <p>Describe a customer's job in four answers. The page rules options out and keeps one as the place to start.</p>
+    <div class="mc-asks" id="asks">
+        <div><span>The data</span><div class="lk-seg" role="group" aria-label="The data"><button type="button" aria-pressed="true">may go to a provider</button><button type="button" aria-pressed="false">must stay inside</button></div></div>
+        <div><span>The task</span><div class="lk-seg" role="group" aria-label="The task"><button type="button" aria-pressed="true">sort or extract</button><button type="button" aria-pressed="false">connect many clues</button></div></div>
+        <div><span>Volume</span><div class="lk-seg" role="group" aria-label="Volume"><button type="button" aria-pressed="true">hundreds a day</button><button type="button" aria-pressed="false">a million a day</button></div></div>
+        <div><span>Waiting time</span><div class="lk-seg" role="group" aria-label="Waiting time"><button type="button" aria-pressed="true">a person waits</button><button type="button" aria-pressed="false">overnight is fine</button></div></div>
+    </div>
+    <div class="mc-options" id="options">
+        <article><b>Hosted, large</b><span class="mc-state"></span><dl><dt>Hard tasks</dt><dd style="--v:5"></dd><dt>Low price</dt><dd style="--v:1"></dd><dt>Little work</dt><dd style="--v:5"></dd></dl></article>
+        <article><b>Hosted, small</b><span class="mc-state"></span><dl><dt>Hard tasks</dt><dd style="--v:2"></dd><dt>Low price</dt><dd style="--v:5"></dd><dt>Little work</dt><dd style="--v:5"></dd></dl></article>
+        <article><b>Your own</b><span class="mc-state"></span><dl><dt>Hard tasks</dt><dd style="--v:3"></dd><dt>Low price</dt><dd style="--v:3"></dd><dt>Little work</dt><dd style="--v:1"></dd></dl></article>
+    </div>
+    <div class="lk-result" id="advice" role="status"></div>
+    <p class="lk-src">The five marks are a rule of thumb, not a measurement. Your own test cases decide.</p>
+</div>
+
+<style>
+.mc-two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: 20px; }
+.mc-two section { min-width: 0; padding: 18px 20px; border: 1px solid var(--border); border-radius: 16px; background: var(--panel); }
+.mc-two .lk-bars { margin-top: 12px; gap: 8px; }
+.mc-two .lk-bar { grid-template-columns: 82px minmax(0, 1fr) 58px; }
+.mc-two .lk-bar > i::before, .mc-two .lk-bar > i::after { background: var(--c); }
+.mc-two .lk-bar.is-cut { color: var(--text-dim); }
+.mc-two .lk-bar.is-cut > span { text-decoration: line-through; }
+.mc-two .mc-line { margin: 10px 0 14px; font: 500 16px/1.5 var(--font-mono); color: var(--text); }
+.mc-draws { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 7px; }
+.mc-draws span { padding: 7px 4px; border: 1px solid color-mix(in srgb, var(--c) 50%, transparent); border-radius: 9px; background: color-mix(in srgb, var(--c) 16%, transparent); color: var(--text); font-size: 14px; font-weight: 600; line-height: 1.3; text-align: center; transition: background 0.25s, border-color 0.25s; }
+.mc-draws span.is-odd { border: 2px dashed var(--c); padding: 6px 3px; }
+.mc-asks { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 400px), 1fr)); gap: 14px 28px; padding: 16px 20px; border: 1px solid var(--border); border-radius: 16px; background: var(--panel); }
+.mc-asks > div { display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: 14px; align-items: center; font-size: 14.5px; font-weight: 600; color: var(--text-dim); }
+.mc-asks .lk-seg { justify-self: start; }
+.mc-options { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+.mc-options article { --tone: var(--border-strong); position: relative; padding: 18px 20px; border: 1px solid var(--border-strong); border-radius: 16px; background: var(--panel); transition: background 0.25s, border-color 0.25s; }
+.mc-options article > b { display: block; font-family: var(--font-display); font-size: 21px; font-weight: 700; letter-spacing: -0.02em; color: var(--text); }
+.mc-state { display: flex; align-items: center; gap: 7px; min-height: 24px; margin: 4px 0 14px; font-size: 14px; font-weight: 600; color: var(--text-dim); }
+.mc-state::before { content: ''; flex: none; width: 16px; height: 16px; background: currentColor; -webkit-mask: var(--glyph) center / contain no-repeat; mask: var(--glyph) center / contain no-repeat; }
+.mc-options .is-pick { border-color: var(--stage-accent); background: color-mix(in srgb, var(--stage-accent) 13%, transparent); box-shadow: inset 0 0 0 1px var(--stage-accent); }
+.mc-options .is-pick .mc-state { --glyph: var(--g-good); color: var(--stage-accent); }
+.mc-options .is-out { border-style: dashed; }
+.mc-options .is-out .mc-state { --glyph: var(--g-bad); color: var(--bad); }
+.mc-options .is-open .mc-state { --glyph: var(--g-arrow); }
+.mc-options dl { display: grid; grid-template-columns: 90px minmax(0, 1fr); gap: 8px 12px; align-items: center; margin: 0; font-size: 14px; color: var(--text-dim); }
+.mc-options dd { height: 10px; margin: 0; border-radius: 3px;
+    background: linear-gradient(90deg, var(--stage-accent) calc(var(--v) * 20%), color-mix(in srgb, var(--text) 13%, transparent) 0);
+    -webkit-mask: repeating-linear-gradient(90deg, black 0 calc(20% - 4px), transparent 0 20%); mask: repeating-linear-gradient(90deg, black 0 calc(20% - 4px), transparent 0 20%); }
+.mc-options .is-out dd { filter: grayscale(1); opacity: 0.6; }
+@media (max-width: 900px) { .mc-two, .mc-options { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 700px) {
+    .mc-asks > div { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+    .mc-asks .lk-seg button { padding: 0 11px; }
+    .mc-draws { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .mc-two section { padding: 16px 14px; }
+}
+</style>
+{% endblock %}
+
+{% block security %}
+<div class="lk-note lk-sec"><i></i><b>Security angle</b>
+    <p>The first question is about data, not about quality. If logs may not leave the company, no price and no benchmark makes a hosted model the right answer.</p>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+    const el = id => document.getElementById(id);
+
+    /* 1  softmax with a temperature, then top p, then twenty draws */
+    const WORDS = ['server', 'firewall', 'host', 'gateway', 'router', 'moon'];
+    const SCORES = [4.0, 3.4, 2.8, 2.2, 1.6, -0.5];
+    const TONE = ['--c1', '--c2', '--c3', '--c4', '--neutral', '--bad'];
+    let dice = [0.31, 0.62, 0.08, 0.77, 0.45, 0.93, 0.19, 0.55, 0.84, 0.02, 0.68, 0.39, 0.97, 0.26, 0.73, 0.12, 0.5, 0.88, 0.34, 0.985];
+    WORDS.forEach(function (w, i) {
+        const row = document.createElement('div');
+        row.className = 'lk-bar'; row.style.setProperty('--c', 'var(' + TONE[i] + ')');
+        row.innerHTML = '<span>' + w + '</span><i></i><output></output>';
+        el('bars').append(row);
+    });
+    dice.forEach(() => el('draws').append(document.createElement('span')));
+    function chances(t, topP) {
+        const e = SCORES.map(s => Math.exp((s - SCORES[0]) / t)), sum = e.reduce((a, b) => a + b);
+        let seen = 0;
+        const kept = e.map(function (x) { const p = x / sum, keep = topP === 1 || seen < topP - 1e-9; seen += p; return keep ? p : 0; });
+        const all = kept.reduce((a, b) => a + b);
+        return kept.map(p => p / all);
+    }
+    function show(p) { return p === 0 ? 'cut' : p < 0.001 ? '<0.1%' : p < 0.1 ? (p * 100).toFixed(1) + '%' : Math.round(p * 100) + '%'; }
+    function draw() {
+        const t = +el('temp').value, topP = +el('top').value, p = chances(t, topP), count = WORDS.map(() => 0);
+        el('tOut').textContent = t.toFixed(1); el('pOut').textContent = topP.toFixed(2);
+        [...el('bars').children].forEach(function (row, i) {
+            row.classList.toggle('is-cut', p[i] === 0);
+            row.children[1].style.setProperty('--v', (p[i] * 100).toFixed(2) + '%');
+            row.children[2].textContent = show(p[i]);
+        });
+        [...el('draws').children].forEach(function (s, n) {
+            let i = 0, sum = p[0];
+            while (dice[n] >= sum && i < 5) { i++; sum += p[i]; }
+            while (p[i] === 0) i--;
+            count[i]++;
+            s.textContent = WORDS[i]; s.className = i === 5 ? 'is-odd' : '';
+            s.style.setProperty('--c', 'var(' + TONE[i] + ')');
+        });
+        const kinds = count.filter(Boolean).length, moon = count[5], most = Math.max(...count);
+        let tone = '', head, say;
+        if (moon) { tone = 'is-bad'; head = 'Nonsense gets through'; say = '"moon" had a chance of ' + show(p[5]) + '. A long answer has hundreds of draws, so small chances add up. A lower top p cuts such words off.'; }
+        else if (kinds === 1) { head = 'Every answer is the same'; say = 'That is good for a report format or a test. It is not a sign that the word is right.'; }
+        else if (most >= 15) { head = 'Nearly always the same word'; say = 'The favourite wins, with a rare exception. The same question can still get two answers.'; }
+        else { head = 'Varied, and still sensible'; say = 'Good for ideas and natural text. A single test run proves little here, because the next one differs.'; }
+        el('said').className = 'lk-result ' + tone;
+        el('said').innerHTML = '<strong>' + kinds + ' of 6</strong><div><b>' + head + '</b><p>' + say + '</p></div>';
+    }
+    el('temp').addEventListener('input', draw); el('top').addEventListener('input', draw);
+    el('roll').onclick = function () { dice = dice.map(() => Math.random()); draw(); };
+
+    /* 2  the chooser */
+    const answer = [0, 0, 0, 0];
+    [...el('asks').children].forEach(function (q, n) {
+        const buttons = [...q.querySelectorAll('button')];
+        buttons.forEach((b, i) => { b.onclick = function () { answer[n] = i; buttons.forEach((x, k) => x.setAttribute('aria-pressed', k === i)); advise(); }; });
+    });
+    function advise() {
+        const [inside, hard, many, slow] = answer;
+        let pick, head, say, states;
+        if (inside) {
+            pick = 2; states = ['the data may not go there', 'the data may not go there', ''];
+            head = 'Start with an open model on your own servers';
+            say = (hard ? 'Test first whether an open model is good enough for this task. ' : 'A small open model is often enough for this task. ') +
+                (many ? 'The volume keeps the machines busy, which helps the price.' : 'With so few requests the machines are idle most of the day, and you still pay for them.');
+        } else if (hard && many) {
+            pick = 1; states = ['only for the hard cases', '', 'worth a comparison'];
+            head = 'Let a small model sort, and pass on the hard cases';
+            say = 'A large model for a million requests a day is the expensive way. Send it only the few that the small one marks as unclear.' + (slow ? ' Ask for the lower batch price as well.' : '');
+        } else if (hard) {
+            pick = 0; states = ['', 'try it, it may surprise you', 'much work for little use'];
+            head = 'Start with a large hosted model that can think';
+            say = slow ? 'Nobody waits, so give it more time to think and ask for the lower batch price.' : 'A person waits, so begin with a low or medium thinking level and raise it only if your tests fail.';
+        } else {
+            pick = 1; states = ['more than the task needs', '', many ? 'worth a comparison' : 'much work for little use'];
+            head = 'Start with a small hosted model';
+            say = 'Sorting and extracting rarely need more. ' + (many ? 'At this volume every token counts: keep the prompt short and switch thinking down.' : 'At this volume the price hardly matters, so test the quality first.') + (slow ? ' Batch requests are cheaper still.' : '');
+        }
+        [...el('options').children].forEach(function (a, i) {
+            const out = inside && i !== pick;
+            a.className = i === pick ? 'is-pick' : out ? 'is-out' : 'is-open';
+            a.querySelector('.mc-state').textContent = i === pick ? 'start here' : states[i];
+        });
+        el('advice').innerHTML = '<div><b>' + head + '</b><p>' + say + '</p></div>';
+    }
+    draw(); advise();
+})();
+</script>
+{% endblock %}

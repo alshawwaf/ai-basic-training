@@ -1,0 +1,104 @@
+{% extends "lesson_base.html" %}
+{% block content %}
+<style>
+    .iv-bench { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.12fr); gap: 20px; align-items: start; }
+    .iv-memo { position: relative; padding: 24px 26px 26px; border: 1px solid var(--border-strong); border-radius: 6px 26px 6px 6px; background: var(--panel); }
+    .iv-memo::after { content: ''; position: absolute; top: -1px; right: -1px; width: 26px; height: 26px; border-radius: 0 26px 0 6px; background: color-mix(in srgb, var(--text) 14%, var(--bg-card)); }
+    .iv-memo h4 { margin: 0 0 10px; font: 700 19px/1.25 var(--font-display); letter-spacing: -0.02em; color: var(--text); }
+    .iv-memo p { margin: 0 0 11px; font-size: 16.5px; line-height: 1.85; color: var(--text); }
+    .iv-memo p:last-child { margin: 0; }
+    .iv-memo [role="button"] { -webkit-box-decoration-break: clone; box-decoration-break: clone; padding: 1px 2px; border-radius: 5px; cursor: pointer; transition: background 0.2s; }
+    .iv-memo [role="button"]:hover { background: color-mix(in srgb, var(--stage-accent) 18%, transparent); }
+    .iv-memo .is-ai { background: color-mix(in srgb, var(--stage-accent) 24%, transparent); box-shadow: inset 0 -2px 0 var(--stage-accent); }
+    .iv-memo .is-no { color: var(--text-dim); text-decoration: line-through; text-decoration-color: var(--text-dim); }
+    .iv-list { display: grid; gap: 6px; }
+    .iv-slot { display: grid; grid-template-columns: 96px minmax(0, 1.15fr) minmax(0, 1fr); gap: 12px; align-items: center; width: 100%; min-height: 48px; padding: 6px 14px; border: 1px solid var(--border); border-radius: 12px; background: var(--panel); color: var(--text); font: 500 14.5px/1.3 var(--font-ui); text-align: left; cursor: pointer; transition: border-color 0.2s, background 0.2s; }
+    .iv-slot b { font-weight: 650; }
+    .iv-slot small { font-size: 13px; font-weight: 600; color: var(--text-dim); }
+    .iv-slot:not(:disabled):hover { border-color: var(--stage-accent); }
+    .iv-slot[aria-pressed="true"] { border-color: var(--stage-accent); background: color-mix(in srgb, var(--stage-accent) 11%, transparent); }
+    .iv-slot:disabled { cursor: default; border-style: dashed; background: none; }
+    .iv-slot .is-gap { color: var(--bad); font-weight: 650; }
+    .iv-card { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px 22px; padding: 18px 22px; border: 1px solid color-mix(in srgb, var(--stage-accent) 38%, transparent); border-radius: 16px; background: color-mix(in srgb, var(--stage-accent) 6%, transparent); min-height: 128px; }
+    .iv-card div { font-size: 14.5px; line-height: 1.45; color: var(--text); }
+    .iv-card .lk-label { display: block; }
+    .iv-card:empty { display: grid; place-items: center start; border-style: dashed; border-color: var(--border-strong); background: none; }
+    .iv-card:empty::before { content: attr(data-empty); grid-column: 1 / -1; font-size: 15px; color: var(--text-dim); }
+    #out { --room: 96px; }
+    @media (max-width: 900px) { .iv-bench { grid-template-columns: minmax(0, 1fr); } .iv-card { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    @media (max-width: 700px) { .iv-memo { padding: 20px 18px; } .iv-slot { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 2px 12px; } .iv-slot small { grid-column: 1 / -1; } .iv-card { grid-template-columns: minmax(0, 1fr); } #out { --room: 140px; } }
+</style>
+<div class="card lk">
+    <h3>Eight entries hide in this page</h3>
+    <p>The head of IT at Linden &amp; Rowe wrote this for you. Click each passage that belongs in an AI inventory. The entry joins the list.</p>
+    <div class="lk-result" id="out" role="status" data-empty="Nothing found yet. A model, a data set, an agent and a tool server all count."></div>
+    <div class="iv-bench">
+        <div class="iv-memo" id="memo"><h4>How we work, in short</h4></div>
+        <div class="iv-list" id="list"></div>
+    </div>
+    <div class="iv-card" id="card" data-empty="Click an entry to see what it touches, who could have found it and one attack to test."></div>
+    <div class="lk-controls"><button class="btn btn-primary" type="button" id="gaps" disabled>Who owns them?</button><button class="btn" type="button" id="show">Show me the rest</button><button class="btn" type="button" id="clear">Start again</button></div>
+    <p class="lk-src">The attacks are techniques of <a href="https://atlas.mitre.org/">MITRE ATLAS</a>, version 2026.12. The company is invented. Orientation, not legal advice.</p>
+</div>
+
+<dialog class="lk-dialog is-bad" id="verdict" aria-labelledby="vT">
+    <h2 id="vT">Four of eight have no owner</h2>
+    <p>The private chatbots, the life price model, its training data and the tool server. Two of them decide what a person pays for insurance.</p>
+    <div class="lk-body"><div class="lk-note is-bad"><b>Start here with the customer</b><p>No tool fills this gap. Ask for one name per entry before you talk about controls.</p></div></div>
+    <footer><button class="btn btn-primary" type="button" data-close autofocus>Look at the gaps</button></footer>
+</dialog>
+{% endblock %}
+
+{% block security %}
+<div class="lk-note lk-sec"><i></i><b>Security angle</b><p>Read the inventory as an attacker does. The entry without an owner is the one where nobody notices the change. Here that is a tool server on a laptop, one step away from the firewall.</p></div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+    const $ = id => document.getElementById(id);
+    /* kind, name, owner, data, who could have found it, class, ATLAS technique */
+    const AI = {
+        chat: ['Application', 'Chatbots with private accounts', '', 'Names and damage reports', 'Workforce AI Security, on managed devices', 'The rest, but personal data leaves', 'LLM Prompt Injection, AML.T0051'],
+        web: ['Application', 'Website chatbot', 'Marketing', 'Questions of customers', 'The purchase list, because a supplier runs it', 'Transparency duty', 'LLM Jailbreak, AML.T0054'],
+        cv: ['Application', 'Sorting of applications', 'HR', 'CVs', 'Only a question to HR: the function came with an update', 'High risk', 'LLM Prompt Injection, AML.T0051'],
+        life: ['Model', 'Price model for life insurance', '', 'Age, health, smoking', 'Only a person who knows the program', 'High risk', 'Evade AI Model, AML.T0015'],
+        data: ['Data set', 'Ten years of contracts', '', 'Health data of customers', 'Only a person who knows the program', 'Part of a high-risk system', 'Training Data Poisoning, AML.T0020'],
+        code: ['Application', 'Coding assistant', 'Head of development', 'Source code', 'Workforce AI Security, on managed devices', 'The rest', 'LLM Prompt Injection, AML.T0051'],
+        soc: ['Agent', 'Alert agent in n8n', 'Head of the SOC', 'Alerts, user accounts', 'AI Agent Security, once n8n is connected', 'The rest, as long as it judges events', 'AI Agent Tool Invocation, AML.T0053'],
+        mcp: ['Tool server', 'MCP server for the firewall', '', 'Rules of the firewall', 'AI Agent Security, as a tool of the agent', 'Part of the agent', 'AI Agent Tool Poisoning, AML.T0110']
+    };
+    /* text pieces: [text] plain, [text, key] an entry, [text, 0] no AI */
+    const MEMO = [
+        [['We moved to the new building in May.', 0], ['Claims staff write their letters with chatbots, each with a private account.', 'chat'], ['The chatbot on our website comes from a supplier, and marketing looks after it.', 'web']],
+        [['Our badge readers open the doors from six o\'clock.', 0], ['HR likes the last update of its software: it now sorts the applications.', 'cv'], ['Backups run every night.', 0]],
+        [['The price of a life policy comes from a model. Its author left in 2024.', 'life'], ['It learned from ten years of contracts.', 'data'], ['A spreadsheet macro prints the policy.', 0]],
+        [['Developers use a coding assistant with a company licence.', 'code'], ['In the SOC an agent built in n8n closes alerts and can lock accounts.', 'soc'], ['It reaches the firewall through a small server on an engineer\'s laptop.', 'mcp']]
+    ];
+    const ENTRIES = Object.keys(AI); let found, here, gaps;
+    MEMO.forEach(par => { const p = document.createElement('p'); par.forEach(([t, k]) => { const b = document.createElement('span'); b.tabIndex = 0; b.setAttribute('role', 'button'); b.textContent = t; b.dataset.k = k || ''; p.append(b, ' '); }); $('memo').append(p); });
+    const say = (tone, t, p, f) => { $('out').className = 'lk-result' + (tone ? ' is-' + tone : ''); $('out').innerHTML = (f ? `<strong>${f}</strong>` : '') + `<div><b>${t}</b><p>${p}</p></div>`; };
+    function draw() {
+        $('list').innerHTML = [...found, ...Array(ENTRIES.length - found.length).fill(null)].map(k => k === null ? '<button type="button" class="iv-slot" disabled><small>Not found yet</small></button>'
+            : `<button type="button" class="iv-slot" data-k="${k}" aria-pressed="${k === here}"><small>${AI[k][0]}</small><b>${AI[k][1]}</b><span class="${gaps && !AI[k][2] ? 'is-gap' : ''}">${gaps ? (AI[k][2] ? 'Owner: ' + AI[k][2] : 'Nobody owns this') : 'Owner: ?'}</span></button>`).join('');
+        $('memo').querySelectorAll('[role=button]').forEach(b => b.classList.toggle('is-ai', found.includes(b.dataset.k)));
+        $('gaps').disabled = found.length < ENTRIES.length || gaps; $('show').disabled = found.length === ENTRIES.length;
+        const a = AI[here];
+        $('card').innerHTML = a ? [['Data it touches', a[3]], ['Who could have found it', a[4]], ['EU AI Act, probably', a[5]], ['One attack to test', a[6]]].map(([l, t]) => `<div><span class="lk-label">${l}</span>${t}</div>`).join('') : '';
+    }
+    function full() { say('good', 'The list is complete. Now the harder question', 'A list says what exists. An inventory also says who answers for it.', '8/8'); }
+    $('memo').addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('[role=button]')) { e.preventDefault(); e.target.click(); } });
+    $('memo').addEventListener('click', e => {
+        const b = e.target.closest('[role=button]'); if (!b) return; const k = b.dataset.k;
+        if (!k) { b.classList.add('is-no'); return say('warn', 'No AI here', 'It follows fixed steps and learned nothing from data. It belongs in the IT inventory.', found.length + '/8'); }
+        here = k; if (!found.includes(k)) { found.push(k); if (found.length === ENTRIES.length) full(); else say('good', `${AI[k][0]}: ${AI[k][1]}`, `Could be found by: ${AI[k][4]}.`, found.length + '/8'); }
+        draw();
+    });
+    $('list').addEventListener('click', e => { const b = e.target.closest('button[data-k]'); if (b) { here = b.dataset.k; draw(); } });
+    $('show').onclick = () => { ENTRIES.forEach(k => { if (!found.includes(k)) found.push(k); }); here = here || ENTRIES[0]; full(); draw(); };
+    $('gaps').onclick = () => { gaps = true; draw(); say('bad', 'Four entries belong to nobody', 'Discovery could have found four of the eight. An owner comes from a conversation.', '4/8'); LK.open('verdict'); };
+    $('clear').onclick = () => { found = []; here = ''; gaps = false; $('out').className = 'lk-result'; $('out').innerHTML = ''; $('memo').querySelectorAll('[role=button]').forEach(b => b.classList.remove('is-no')); draw(); };
+    found = []; here = ''; gaps = false; draw();
+})();
+</script>
+{% endblock %}

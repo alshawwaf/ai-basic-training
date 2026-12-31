@@ -1,64 +1,108 @@
 {% extends "lesson_base.html" %}
 {% block content %}
-<div class="card">
-    <h3>What Is a Model, Really?</h3>
-    <p>You'll hear the word <em>model</em> in every ML course, blog post, and product spec — usually without anyone defining it. Here's the unflashy truth:</p>
-    <p style="font-size:1.05em;"><strong>A model is a small bag of numbers.</strong> Nothing more. Not an algorithm. Not code. Not a black box. Just numbers stored in memory that, together, describe a function from input to output.</p>
-    <p>For linear regression that bag has <strong>exactly two numbers</strong>: a <code>weight</code> and a <code>bias</code>. They define a single straight line:</p>
-    <pre><code class="language-python">response_time = (weight * requests_per_second) + bias</code></pre>
-    <p>That equation IS the model. When you save a trained linear regression to disk, those two numbers are what get saved.</p>
+{% include "s1_02/_lab.html" %}
+<div class="card lk">
+    <h3>Be the algorithm</h3>
+    <p>This model has only two numbers: a <strong>weight</strong> (how steep the line is) and a <strong>bias</strong> (where it starts). Move them until the line runs through the cloud and the error is as small as you can get it.</p>
+    <div class="lab-bench"><div class="lab-side">
+    <div class="lk-controls">
+        <label class="lk-ctl"><span>Weight: ms per extra request</span><output id="wOut"></output><input type="range" id="w" min="-1" max="4" step="0.01" value="0.5"></label>
+        <label class="lk-ctl"><span>Bias: ms without traffic</span><output id="bOut"></output><input type="range" id="b" min="-100" max="200" step="1" value="120"></label>
+        <button class="btn btn-primary" type="button" id="solve">Let the algorithm do it</button>
+    </div>
+    <div class="lk-result" id="knobResult" role="status"></div>
+    </div>
+    <figure class="lk-fig">
+        <div class="lk-legend"><span style="--c:var(--c1)">500 measurements</span><span style="--c:var(--c3)">Your model</span></div>
+        <div class="lk-plot" style="--h:300px;--w:1000px"><canvas id="knobPlot" role="img" aria-label="The measurements of the server and the line you set with the two sliders"></canvas></div>
+        <figcaption>The error is the RMSE: a typical distance between the line and the points, in milliseconds.</figcaption>
+    </figure></div>
 </div>
 
-<div class="card">
-    <h3>Algorithm vs Model</h3>
-    <p>The two words get used interchangeably and they shouldn't be. Here's the split:</p>
-    <table class="info-table">
-        <thead><tr><th></th><th>Algorithm</th><th>Model</th></tr></thead>
-        <tbody>
-            <tr><td>What it is</td><td>A procedure (a recipe)</td><td>A bag of tuned numbers (the cake)</td></tr>
-            <tr><td>When it runs</td><td>Once, during training</td><td>Every time you call <code>.predict()</code></td></tr>
-            <tr><td>Linear regression example</td><td>"Find <code>w</code> and <code>b</code> that minimise squared error"</td><td><code>w = 1.82</code>, <code>b = 28.1</code></td></tr>
-            <tr><td>What you ship to prod</td><td>Nothing</td><td>The numbers</td></tr>
-        </tbody>
-    </table>
-    <p>The algorithm runs once, looks at all your data, picks the best numbers, and then it is done. The model — those numbers — is the thing you actually use in production.</p>
+<style>.size-bars .lk-bar { grid-template-columns: minmax(74px, 150px) minmax(0, 1fr) 96px; }
+    @media (max-width: 700px) { .size-bars .lk-bar { grid-template-columns: 96px minmax(0, 1fr) 82px; gap: 8px; } }</style>
+<div class="card lk">
+    <h3>From two numbers to 175 billion</h3>
+    <p>You were the <strong>algorithm</strong>: the procedure that looks for good numbers. The two numbers are the <strong>model</strong>: the part you save, ship and protect. Larger models hold more of them.</p>
+    <figure class="lk-fig">
+        <div class="lk-plot" style="--h:auto;--w:900px">
+            <div class="lk-bars size-bars">
+                <div class="lk-bar"><span>This lesson</span><i style="--v:2.7%"></i><output>2</output></div>
+                <div class="lk-bar"><span>Digit classifier</span><i style="--v:25%"></i><output>650</output></div>
+                <div class="lk-bar"><span>ResNet-50</span><i style="--v:66%"></i><output>25.6 million</output></div>
+                <div class="lk-bar"><span>GPT-3</span><i style="--v:100%"></i><output>175 billion</output></div>
+            </div>
+        </div>
+        <figcaption><b>Numbers in each model.</b> The bars count digits, not size: at true scale, the bar of GPT-3 would be about 87 billion times as long as the first one.</figcaption>
+    </figure>
 </div>
 
-<div class="card">
-    <h3>How Big Is a "Model"?</h3>
-    <p>The number of parameters in the bag depends on what kind of model it is. The mental model is the same at every scale:</p>
-    <table class="info-table">
-        <thead><tr><th>Model</th><th>Parameter count</th><th>What they represent</th></tr></thead>
-        <tbody>
-            <tr><td>Linear regression (this lesson)</td><td><strong>2</strong></td><td>1 weight + 1 bias</td></tr>
-            <tr><td>Digits classifier (Lesson 1.1)</td><td><strong>650</strong></td><td>64 pixels &times; 10 digit classes + 10 biases</td></tr>
-            <tr><td>ResNet-50 (image classifier)</td><td><strong>~25 million</strong></td><td>Convolutional filter weights</td></tr>
-            <tr><td>GPT-3 (LLM)</td><td><strong>175 billion</strong></td><td>Transformer attention + feed-forward weights</td></tr>
-        </tbody>
-    </table>
-    <p>Same idea, almost eleven orders of magnitude apart. The bag of numbers gets bigger; what it <em>is</em> doesn't change.</p>
-</div>
-
-<div class="card">
-    <h3>Be the Algorithm — Drag Two Knobs</h3>
-    <p>Reading about this is the wrong way to learn it. Run the explore script and physically tune the model by hand: drag two sliders, watch the red line move across the data cloud, watch the error metric (RMSE) climb and fall. Then click <strong>"Let the algorithm do it"</strong> and watch sklearn snap the knobs to the optimal values in one shot.</p>
-    <p style="margin-top:14px;">After you've tuned the model by hand, the next step in this lesson — <code>model.fit()</code> — stops being magic. <code>.fit()</code> is doing exactly what you just did, just analytically and instantly.</p>
-    <pre><code class="language-bash">python curriculum/stage1_classic_ml/02_linear_regression/0_interactive_intro/explore_model_knobs.py</code></pre>
-    <p style="margin-top:10px;"><strong>Challenges to attempt before clicking "Let the algorithm do it":</strong></p>
-    <ol>
-        <li>What is the RMSE of a totally random model (the starting position)?</li>
-        <li>How low can <em>you</em> push the RMSE by hand? Write your best score down.</li>
-        <li>By how much does the algorithm beat your best score?</li>
-        <li>The optimal values are roughly <code>w &approx; 1.8</code> and <code>b &approx; 30</code>. Translate them into plain English for a SOC analyst monitoring the server.</li>
-    </ol>
-</div>
+<dialog class="lk-dialog is-good" id="knobDone" aria-labelledby="knobDoneT">
+    <h2 id="knobDoneT"></h2>
+    <p id="knobDoneP"></p>
+    <div class="lk-body"><div class="lk-stats">
+        <div class="lk-stat"><span class="lk-label">Your best line</span><b><span id="mineE"></span><small>ms</small></b><span id="mineN"></span></div>
+        <div class="lk-stat is-good"><span class="lk-label">The algorithm</span><b><span id="algoE"></span><small>ms</small></b><span id="algoN"></span></div>
+    </div></div>
+    <footer><button class="btn" type="button" id="knobAgain" data-close>Try again</button><button class="btn btn-primary" type="button" data-close autofocus>See its line</button></footer>
+</dialog>
 {% endblock %}
 
 {% block security %}
-<div class="security-callout">
-    <strong>Cybersecurity tie-in:</strong> When a vendor says "we shipped a new model to production," they mean
-    they updated a file containing tuned parameters. That file is an <em>asset</em> &mdash; it can be stolen
-    (model exfiltration), tampered with (model poisoning), or backdoored before deployment. You cannot
-    defend the model if you do not know what the model physically <em>is</em>. It is a file with numbers in it.
-</div>
+<div class="lk-note lk-sec"><i></i><b>Security angle</b><p>"We shipped a new model" means that a file with numbers was replaced. That file can be stolen, changed or backdoored. Ask who can write to it, and whether anyone checks its hash before it is loaded.</p></div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(() => {
+    const $ = id => document.getElementById(id), w = $('w'), b = $('b');
+    const best = LAB.fit(LAB.x, LAB.y);
+    const error = m => LAB.score(LAB.y, LAB.x.map(x => m.w * x + m.b)).rmse;
+    const floor = error(best), START = { w: 0.5, b: 120 };
+    let model = { ...START }, mine = null;
+
+    const draw = LAB.chart('knobPlot', () => ({ data: { datasets: [
+        LAB.line(LAB.straight(model), '--c3', { borderWidth: 4 }), LAB.points(LAB.dots(LAB.all), '--c1')
+    ] }, options: LAB.options() }));
+
+    function show(byAlgorithm) {
+        const e = error(model);
+        $('wOut').textContent = model.w.toFixed(2);
+        $('bOut').textContent = Math.round(model.b) + ' ms';
+        const box = $('knobResult'), record = mine ? ' Your best so far: ' + mine.e.toFixed(1) + ' ms.' : '';
+        const [tone, title, text] = byAlgorithm ? ['is-good', 'This is the best line there is', 'Move a slider by a hair and the error can only grow.']
+            : e > 60 ? ['is-bad', 'Far off', 'Match the steepness of the cloud first, then its height.' + record]
+            : e > 20 ? ['is-warn', 'Getting closer', 'Each slider shifts the best place of the other, so go back and forth.' + record]
+            : e > 15.5 ? ['is-good', 'A good line', 'Now try small steps.' + record]
+            : ['is-good', 'As good as a line can get', 'What is left is the noise in the measurements.' + record];
+        box.className = 'lk-result ' + tone;
+        box.innerHTML = '<strong>' + e.toFixed(1) + ' ms</strong><div><b>' + title + '</b><p>' + text + '</p></div>';
+        draw();
+    }
+    function place(m) {
+        model = { ...m }; w.value = m.w; b.value = m.b; LK.fill(w); LK.fill(b);
+    }
+    [w, b].forEach(r => r.addEventListener('input', () => {
+        model = { w: +w.value, b: +b.value };
+        const e = error(model);
+        if (!mine || e < mine.e) mine = { e, ...model };
+        show();
+    }));
+    $('solve').addEventListener('click', () => {
+        const you = mine || { e: error(START), ...START }, gap = you.e - floor;
+        place(best); show(true);
+        $('knobDoneT').textContent = !mine ? 'The algorithm needs no search' : gap < 0.05 ? 'A draw' : 'The algorithm wins by ' + gap.toFixed(1) + ' ms';
+        $('knobDoneP').textContent = !mine ? 'A formula gives it both numbers at once. Choose "Try again" and see how close you get by hand.'
+            : gap < 0.05 ? 'Your line is as good as its line. The algorithm gets there with one formula, and no straight line can do better.'
+            : 'You searched by eye. It used a formula that gives the best pair directly. No straight line can do better on this data.';
+        $('mineE').textContent = you.e.toFixed(1);
+        $('mineN').textContent = (mine ? '' : 'not moved yet: ') + 'weight ' + you.w.toFixed(2) + ', bias ' + Math.round(you.b);
+        $('algoE').textContent = floor.toFixed(1);
+        $('algoN').textContent = 'weight ' + best.w.toFixed(2) + ', bias ' + Math.round(best.b);
+        LK.open('knobDone');
+    });
+    $('knobAgain').addEventListener('click', () => { mine = null; place(START); show(); });
+    show();
+})();
+</script>
 {% endblock %}

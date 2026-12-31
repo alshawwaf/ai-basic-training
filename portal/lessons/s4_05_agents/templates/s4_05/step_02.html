@@ -1,0 +1,122 @@
+{% extends "lesson_base.html" %}
+{% block content %}
+<style>
+    .ag-net text { font: 600 13px var(--font-ui); fill: var(--text); }
+    .ag-net rect { stroke-width: 1.5; }
+    .ag-net .app { fill: color-mix(in srgb, var(--c1) 22%, var(--bg-card)); stroke: var(--c1); }
+    .ag-net .tool { fill: color-mix(in srgb, var(--c2) 22%, var(--bg-card)); stroke: var(--c2); }
+    .ag-net .bus { fill: color-mix(in srgb, var(--good) 20%, var(--bg-card)); stroke: var(--good); }
+    .ag-net line { stroke: var(--text-dim); stroke-width: 1.4; opacity: 0.55; }
+    .ag-net line.one { stroke: var(--good); stroke-width: 2.4; opacity: 1; }
+    .ag-talk { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px 20px; align-items: stretch; }
+    .ag-side { display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 8px; min-width: 0; }
+    .ag-json { box-sizing: border-box; width: 100%; height: 318px; margin: 0; padding: 14px 16px; border: 1px solid var(--code-border); border-radius: 14px; background: var(--code-bg); color: var(--code-text); font: 400 13px/1.5 var(--font-mono); white-space: pre-wrap; overflow-wrap: anywhere; overflow: auto; resize: none; }
+    .ag-row { display: flex; flex-wrap: wrap; gap: 12px 18px; align-items: center; justify-content: space-between; }
+    @media (max-width: 800px) { .ag-talk { grid-template-columns: minmax(0, 1fr); } }
+</style>
+<div class="card lk">
+    <h3>Count the connections somebody has to write</h3>
+    <p>Every AI application at a customer wants every tool. Each line is code that somebody writes, tests and repairs. Then switch to one common protocol.</p>
+    <div class="lk-controls">
+        <div class="lk-seg" id="how" role="group" aria-label="Way of connecting"><button type="button" data-h="0" aria-pressed="true">Each pair on its own</button><button type="button" data-h="1" aria-pressed="false">One protocol</button></div>
+        <label class="lk-ctl"><span>AI applications</span><output id="aOut"></output><input id="apps" type="range" min="1" max="8" value="4"></label>
+        <label class="lk-ctl"><span>Tools</span><output id="tOut"></output><input id="tls" type="range" min="1" max="8" value="6"></label>
+    </div>
+    <div class="lk-result" id="say" role="status"></div>
+    <figure class="lk-fig"><svg class="ag-net" id="net" viewBox="0 0 560 300" style="--w:640px" role="img" aria-label="Applications on the left, tools on the right, one line for each connection"></svg></figure>
+</div>
+
+<div class="card lk">
+    <h3>Talk to a small tool server</h3>
+    <p>This server runs in your browser and follows the <button type="button" class="lk-term" data-term="MCP" data-def="Model Context Protocol: a standard for how AI applications find and call tools. This page follows the version of 28 July 2026.">MCP</button> rules for three messages. Choose a message, change it if you like, and send it. Then take a tool away and call it.</p>
+    <div class="lk-controls">
+        <div class="lk-seg" id="msg" role="group" aria-label="Message"><button type="button" data-m="discover" aria-pressed="true">Who are you?</button><button type="button" data-m="list" aria-pressed="false">What can you do?</button><button type="button" data-m="call" aria-pressed="false">Do it</button><button type="button" data-m="wrong" aria-pressed="false">With a wrong value</button><button type="button" data-m="old" aria-pressed="false">Old greeting</button></div>
+    </div>
+    <div class="ag-row"><div class="lk-seg" id="offer" role="group" aria-label="Tools the server offers"><button type="button" data-t="open_tickets" aria-pressed="true">offers open_tickets</button><button type="button" data-t="ip_reputation" aria-pressed="true">offers ip_reputation</button></div><button type="button" class="btn btn-primary" id="send">Send the message</button></div>
+    <div class="lk-result" id="mean" role="status"></div>
+    <div class="ag-talk">
+        <div class="ag-side"><label class="lk-label" for="req">Client sends</label><textarea class="ag-json" id="req" spellcheck="false"></textarea></div>
+        <div class="ag-side"><span class="lk-label">Server answers</span><pre class="ag-json" id="rep" tabindex="0"></pre></div>
+    </div>
+</div>
+{% endblock %}
+
+{% block security %}
+<div class="lk-note lk-sec"><i></i><b>Security angle</b><p>The list of tools goes straight into the prompt of the model. Adding a server means trusting its code and its words, so read the list before you connect it.</p></div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+    const $ = id => document.getElementById(id);
+    let one = false;
+    const press = (box, b) => box.querySelectorAll('button').forEach(o => o.setAttribute('aria-pressed', o === b));
+    function net() {
+        const a = +$('apps').value, t = +$('tls').value, n = one ? a + t : a * t;
+        const W = matchMedia('(max-width: 700px)').matches ? 330 : 560, R = W - 80, m = W / 2;        // narrower on a phone, so that the text stays readable
+        const y = (i, k) => 150 + (i - (k - 1) / 2) * 36;
+        let s = '';
+        for (let i = 0; i < a; i++) { if (one) s += `<line class="one" x1="80" y1="${y(i, a)}" x2="${m - 28}" y2="${y(i, a)}"/>`; else for (let j = 0; j < t; j++) s += `<line x1="80" y1="${y(i, a)}" x2="${R}" y2="${y(j, t)}"/>`; }
+        if (one) { for (let j = 0; j < t; j++) s += `<line class="one" x1="${m + 28}" y1="${y(j, t)}" x2="${R}" y2="${y(j, t)}"/>`; s += `<rect class="bus" x="${m - 28}" y="6" width="56" height="288" rx="10"/><text x="${m}" y="154" text-anchor="middle">MCP</text>`; }
+        for (let i = 0; i < a; i++) s += `<rect class="app" x="1" y="${y(i, a) - 14}" width="80" height="28" rx="8"/><text x="41" y="${y(i, a) + 4.5}" text-anchor="middle">App ${i + 1}</text>`;
+        for (let j = 0; j < t; j++) s += `<rect class="tool" x="${R - 1}" y="${y(j, t) - 14}" width="80" height="28" rx="8"/><text x="${R + 39}" y="${y(j, t) + 4.5}" text-anchor="middle">Tool ${j + 1}</text>`;
+        $('net').setAttribute('viewBox', `0 0 ${W} 300`); $('net').innerHTML = s; $('aOut').textContent = a; $('tOut').textContent = t;
+        const more = a + t < a * t;
+        $('say').className = 'lk-result ' + (one ? (more ? 'is-good' : 'is-info') : (more ? 'is-warn' : 'is-info'));
+        $('say').innerHTML = `<strong>${n}</strong><div><b>${one ? `${a} + ${t}: each side learns the protocol once` : `${a} × ${t}: one piece of code for each pair`}</b><p>${!more ? 'With so few parts a protocol saves nothing yet.' : one ? `Without it you would need ${a * t}. The next tool adds one piece, not ${a}.` : `The next tool adds ${a} more. With one protocol the total would be ${a + t}.`}</p></div>`;
+    }
+    $('how').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; press($('how'), b); one = b.dataset.h === '1'; net(); });
+    ['apps', 'tls'].forEach(i => $(i).addEventListener('input', net));
+    addEventListener('resize', net);
+    net();
+
+    // ── the server: the same rules as the Python server of the lab ──
+    const V = '2026-07-28', M = 'io.modelcontextprotocol/', offers = { open_tickets: true, ip_reputation: true };
+    const schema = (f, d) => ({ type: 'object', properties: { [f]: { type: 'string', description: d } }, required: [f] });
+    const TOOLS = { open_tickets: { name: 'open_tickets', description: 'Lists the open tickets of one team.', inputSchema: schema('team', 'Name of the team, for example soc') }, ip_reputation: { name: 'ip_reputation', description: 'Is a public IP address known to be malicious?', inputSchema: schema('ip', 'One IPv4 address') } };
+    const RUN = {
+        open_tickets: a => { const t = { soc: '2291 failed logins on vpn-gw; 2294 new admin account', network: '2288 slow link' }; if (!Object.hasOwn(t, a.team)) throw `no team '${a.team}'. Teams: soc, network`; return t[a.team]; },
+        ip_reputation: a => { if (typeof a.ip !== 'string') throw 'ip is missing'; return { '198.51.100.23': 'malicious, high confidence', '192.0.2.80': 'clean' }[a.ip] || 'unknown, no record'; }
+    };
+    const own = k => Object.hasOwn(offers, k) && offers[k];
+    function serve(text) {
+        let r; try { r = JSON.parse(text); } catch (e) { return { jsonrpc: '2.0', error: { code: -32700, message: 'Parse error' } }; }
+        const err = (code, message, data) => ({ jsonrpc: '2.0', id: r && r.id, error: Object.assign({ code, message }, data && { data }) }), ok = x => ({ jsonrpc: '2.0', id: r.id, result: Object.assign({ resultType: 'complete' }, x) });
+        if (!r || typeof r !== 'object' || typeof r.method !== 'string' || !['string', 'number'].includes(typeof r.id)) return err(-32600, 'Invalid request');
+        const p = r.params || {}, meta = p._meta || {}, v = meta[M + 'protocolVersion'];
+        if (r.method === 'initialize') return err(-32601, 'No handshake, I speak ' + V);
+        if (v === undefined || !meta[M + 'clientCapabilities']) return err(-32602, 'Version or capabilities missing');
+        if (v !== V) return err(-32022, 'Unsupported protocol version', { supported: [V], requested: v });
+        if (r.method === 'server/discover') return ok({ supportedVersions: [V], capabilities: { tools: {} }, ttlMs: 3600000, cacheScope: 'public', _meta: { [M + 'serverInfo']: { name: 'soc-tools', version: '1.0' } } });
+        if (r.method === 'tools/list') return ok({ tools: Object.keys(TOOLS).filter(own).map(k => TOOLS[k]), ttlMs: 300000, cacheScope: 'public' });
+        if (r.method !== 'tools/call') return err(-32601, 'Method not found: ' + r.method);
+        if (!own(p.name)) return err(-32602, 'Unknown tool: ' + p.name);
+        let out, bad = false; try { out = RUN[p.name](p.arguments || {}); } catch (e) { out = String(e); bad = true; }
+        return ok({ content: [{ type: 'text', text: out }], isError: bad });
+    }
+    const meta = { [M + 'protocolVersion']: V, [M + 'clientCapabilities']: {} };
+    const MSG = {
+        discover: ['server/discover', { _meta: meta }], list: ['tools/list', { _meta: meta }],
+        call: ['tools/call', { name: 'open_tickets', arguments: { team: 'soc' }, _meta: meta }], wrong: ['tools/call', { name: 'open_tickets', arguments: { team: 'sales' }, _meta: meta }],
+        old: ['initialize', { protocolVersion: '2025-11-25', capabilities: {}, clientInfo: { name: 'old-client', version: '1.0' } }]
+    };
+    let id = 0;
+    const fill = m => { $('req').value = JSON.stringify({ jsonrpc: '2.0', id: ++id, method: MSG[m][0], params: MSG[m][1] }, null, 2); };
+    function send() {
+        const a = serve($('req').value), e = a.error, x = a.result; $('rep').textContent = JSON.stringify(a, null, 2);
+        const say = e ? ({
+            '-32601': $('req').value.includes('"initialize"') ? ['is-warn', 'Older clients begin like this', 'Versions up to November 2025 opened with a greeting. This server names the version it speaks instead.'] : ['is-bad', 'The server does not know this method', 'That is an error for the program, not for the model.'],
+            '-32602': e.message.startsWith('Unknown') ? ['is-bad', 'The server does not offer this tool', 'That is an error for the program. Ask for the list again.'] : ['is-bad', 'The request does not say who is asking', 'Every request carries its version and abilities in _meta.'],
+            '-32022': ['is-warn', 'The versions do not match', 'The server says which one it supports, and the client can try again.'], '-32700': ['is-bad', 'This is not valid JSON', 'Look for a missing quote or comma.'] }[e.code] || ['is-bad', 'This is not a valid request', 'It needs a number and a method.'])
+            : x.supportedVersions ? ['is-good', 'The server introduces itself', 'A client may skip this message. The two that follow do the work.']
+            : x.tools ? !x.tools.length ? ['is-warn', 'The server offers nothing now', 'The model learns that it has no tools, and nobody changed the client.'] : ['is-good', x.tools.length === 1 ? 'One tool, described for the model' : x.tools.length + ' tools, described for the model', 'Name, description and schema: the program passes them on in the prompt.']
+            : x.isError ? ['is-warn', 'The tool ran and failed, and the model should read why', 'isError is true, and the text names the valid teams. The model can try again.'] : ['is-good', 'The result, as text for the model', 'Your program puts it into the next call of the loop.'];
+        $('mean').className = 'lk-result ' + say[0]; $('mean').innerHTML = `<div><b>${say[1]}</b><p>${say[2]}</p></div>`;
+    }
+    $('msg').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; press($('msg'), b); fill(b.dataset.m); send(); });
+    $('offer').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; const on = !(offers[b.dataset.t] = !offers[b.dataset.t]); b.setAttribute('aria-pressed', !on); b.textContent = (on ? 'without ' : 'offers ') + b.dataset.t; send(); });
+    $('send').addEventListener('click', send);
+    fill('discover'); send();
+})();
+</script>
+{% endblock %}

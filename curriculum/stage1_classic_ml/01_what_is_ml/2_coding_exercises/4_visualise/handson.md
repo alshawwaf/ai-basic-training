@@ -1,35 +1,28 @@
-# Lab — Visualising Your Data
+# Lab: Spot the Difference
 
-> Follow each step in order. Write the code into your script file as you go. By the final step you will have a complete, runnable Python script.
+You draw the digits, look at how much two examples of one digit differ, and calculate the ten average images. Then you check which pairs are hard to tell apart.
 
----
+## 1. Load the digits
 
-## Step 1: Create your script file
-
-Create a new file called `04_visualise.py` in this folder.
-
----
-
-## Step 2: Add the imports and setup
-
-Add these imports to the top of your file:
+Create a file `visualise.py`:
 
 ```python
-import numpy as np
-import pandas as pd
 import matplotlib.pyplot as plt
 from sklearn.datasets import load_digits
 
 digits = load_digits()
-df = pd.DataFrame(digits.data, columns=[f"pixel_{i}" for i in range(64)])
-df["target"] = digits.target
 ```
 
----
+matplotlib is the drawing library. `plt.subplots(2, 3)` gives you a figure with empty panels, and you reach each panel through its row and column.
 
-## Step 3: Plot one sample image per class
+<div class="lecture-visual">
+  <img src="/static/lecture_assets/subplots_grid.png" alt="A grid of two rows and three columns of empty panels, labelled axes[0][0] to axes[1][2]">
+  <div class="vis-caption">The empty panels of <code>plt.subplots(2, 3)</code>. With only one row, a single number is enough: <code>axes[0]</code>, <code>axes[1]</code> and so on.</div>
+</div>
 
-`plt.subplots(rows, cols)` creates a grid of panels. `ax.imshow()` renders a 2D array as an image. Add this to your file:
+## 2. Draw one example of each digit
+
+`imshow` paints a grid of numbers as an image. `gray_r` makes high values dark, like ink on paper. `axis("off")` hides the rulers.
 
 ```python
 fig, axes = plt.subplots(1, 10, figsize=(18, 2))
@@ -44,13 +37,11 @@ plt.tight_layout()
 plt.show()
 ```
 
-Run your file. You should see a row of 10 digit images, one per class. All should be clearly recognisable.
+Run the file. A window opens with ten digits in a row. Close it to let the script go on.
 
----
+## 3. Draw two examples of each digit
 
-## Step 4: Plot two examples per class
-
-Two examples side by side shows how much variation exists within one class. Add this to your file:
+Now `axes` has two rows. `zip` pairs each row of panels with one of the two samples.
 
 ```python
 fig, axes = plt.subplots(2, 10, figsize=(18, 4))
@@ -67,11 +58,11 @@ plt.savefig("sample_digits.png")
 plt.show()
 ```
 
----
+Look down each column. The two writers rarely agree, and the model has to cope with both. An `IndexError` here usually means `axes[digit]` was used where `row_idx[digit]` belongs.
 
-## Step 5: Compute and plot average images
+## 4. Calculate the average images
 
-Averaging all images of a class produces a prototype. Similar prototypes predict which digits the model will confuse. Add this to your file:
+`mean(axis=0)` averages over all images of a digit and keeps the 8 by 8 grid.
 
 ```python
 fig, axes = plt.subplots(1, 10, figsize=(18, 2))
@@ -85,29 +76,33 @@ for digit, ax in enumerate(axes):
 plt.tight_layout()
 plt.savefig("average_digits.png")
 plt.show()
+
+print("\nDone: you drew every digit, a second example of each and the average images.")
 ```
 
-Run your file and look at which digit pairs have the most similar prototypes. Measured as the mean difference per pixel, the closest pairs are 3 and 9 (1.59), 1 and 8 (1.70) and 8 and 9 (1.77). Pairs that look alike to a person are not always close: 1 and 7 differ by 2.66 and rank 17th of the 45 pairs.
+Compare the ten averages. The 0 stays sharp, because people write it in much the same way. The blurred ones, such as the 9, have more variety behind them. Which two would you find hardest to tell apart with half-closed eyes?
 
----
+Save before you show. After the window has closed, the saved picture can be empty.
 
-## Step 6: Add the completion message
+## 5. Optional: rank the pairs
+
+This part is not in the solution file. It measures what your eye guessed:
 
 ```python
-print("\n--- Visualising Your Data — complete ---")
+from itertools import combinations
+
+means = [digits.images[digits.target == d].mean(axis=0) for d in range(10)]
+pairs = [(abs(means[a] - means[b]).mean(), a, b) for a, b in combinations(range(10), 2)]
+for diff, a, b in sorted(pairs)[:3]:
+    print(f"{a} and {b}: {diff:.2f}")
 ```
 
----
+```text
+3 and 9: 1.59
+1 and 8: 1.70
+8 and 9: 1.77
+```
 
-## Your completed script
+## Compare with the solution
 
-At this point your file contains all the working code. Compare it against the matching solution file ([solution_visualise.py](solution_visualise.py)) if anything looks different. It draws the same three figures and saves the same two PNG files. The solution also prints lines that start with `##SECTION:`. They are markers for the training portal.
-
----
-
-## Where next
-
-- **Read the lecture:** [Visualising Your Data](lecture.md)
-- **Solution script:** [solution_visualise.py](solution_visualise.py)
-- **Next exercise:** [What the Model Actually Sees](../5_what_model_sees/lecture.md)
-- **Lesson index:** [Lesson 1.1: What is Machine Learning?](../../README.md)
+The solution draws the same three figures and saves the same two files in the folder you run it from. Its pandas import and its DataFrame are not needed for the drawings.

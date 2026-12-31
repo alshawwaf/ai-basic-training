@@ -1,9 +1,9 @@
-# Exercise 1 — What Are Hyperparameters? Parameters vs Hyperparameters
+# What Are Hyperparameters?
 #
 # Parameters (weights/biases) are learned by the optimiser during training.
 # Hyperparameters (learning rate, batch size, layer widths, dropout rate)
 # are chosen by the engineer BEFORE training begins. Different hyperparameter
-# choices can produce dramatically different model performance.
+# choices can give a clearly better or worse model.
 #
 # Prerequisite: pip install tensorflow scikit-learn pandas
 
@@ -11,7 +11,6 @@ import os
 os.environ['TF_ENABLE_ONEDNN_OPTS'] = '0'   # set before importing tensorflow: fewer differences between PCs
 
 import numpy as np
-import pandas as pd
 from sklearn.datasets import make_classification
 from sklearn.model_selection import train_test_split
 from sklearn.preprocessing import StandardScaler
@@ -19,14 +18,14 @@ import tensorflow as tf
 from tensorflow import keras
 
 print("=" * 60)
-print("EXERCISE 1 — What Are Hyperparameters?")
+print("What Are Hyperparameters?")
 print("=" * 60)
 
 keras.utils.set_random_seed(42)                  # Python, NumPy and TensorFlow seeds
 tf.config.experimental.enable_op_determinism()   # same run, same numbers
 
 # ── Dataset setup ─────────────────────────────────────────────────────────────
-# Imbalanced binary classification (90/10 split) — common in security
+# Imbalanced binary classification (88% to 12%) — common in security
 # scenarios like malware detection where malicious samples are rare.
 X, y = make_classification(n_samples=2000, n_features=10, n_informative=6,
                             weights=[0.9, 0.1], flip_y=0.05, random_state=42)
@@ -144,8 +143,8 @@ print(f"Difference:                       {abs(acc_b - acc_a):.4f}")
 
 # ── TASK 4 (BONUS) — Reproducibility with random seeds ──────────────────────
 # Without seeds, weight initialisation and data shuffling vary between runs,
-# producing slightly different results. Setting both np and tf seeds locks
-# down the randomness so results are identical across runs.
+# producing slightly different results. set_random_seed() sets all of them
+# (Python, NumPy, TensorFlow) so results are identical across runs.
 print("\n" + "=" * 60)
 print("TASK 4 (BONUS) — Reproducibility with random seeds")
 print("=" * 60)
@@ -172,4 +171,4 @@ keras.utils.set_random_seed(99)
 acc4 = make_model_and_train()
 print(f"With seed:    {acc3:.4f}, {acc4:.4f} — same? {abs(acc3-acc4) < 0.001}")
 
-print("\n--- Exercise 1 complete. Move to ../2_learning_rate_sensitivity/solution_learning_rate_sensitivity.py ---")
+print("\nDone: you saw what a model learns and what you choose for it.")

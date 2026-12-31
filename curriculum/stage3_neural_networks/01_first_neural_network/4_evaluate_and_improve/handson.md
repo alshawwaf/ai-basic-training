@@ -1,75 +1,39 @@
-# Lab — Exercise 4: Evaluate and Improve
+# Neural Net vs Baseline
 
-> Follow each step in order. Write the code into your script file as you go. By the final step you will have a complete, runnable Python script.
+You test the trained network on 400 rows it has never seen and compare it with logistic regression. Plan about 20 minutes.
 
----
+## Set up the script
 
-## Step 1: Create your script file
-
-Create a new file called `04_evaluate_and_improve.py` in this folder.
-
----
-
-## Step 2: Add the imports, dataset, model, and training setup
-
-This exercise evaluates an already-trained model. Add these imports to the top of your file:
+Create a file called `04_evaluate_and_improve.py`. Copy the imports, the data set and the network with its `compile` line from `03_compile_and_train.py`. Then add these two imports at the top:
 
 ```python
-import os
-os.environ['TF_ENABLE_ONEDNN_OPTS'] = '0'   # set before importing tensorflow: fewer differences between PCs
-
-import numpy as np
-from sklearn.datasets import make_classification
-from sklearn.model_selection import train_test_split
-from sklearn.preprocessing import StandardScaler
 from sklearn.metrics import classification_report, roc_auc_score
 from sklearn.linear_model import LogisticRegression
-import tensorflow as tf
-from tensorflow import keras
-
-keras.utils.set_random_seed(42)                  # Python, NumPy and TensorFlow seeds
-tf.config.experimental.enable_op_determinism()   # same run, same numbers
-
-X, y = make_classification(n_samples=2000, n_features=10, n_informative=6,
-                            weights=[0.9, 0.1], flip_y=0.05, random_state=42)
-X_train, X_test, y_train, y_test = train_test_split(
-    X, y, test_size=0.2, random_state=42, stratify=y)
-scaler = StandardScaler()
-X_train = scaler.fit_transform(X_train)
-X_test = scaler.transform(X_test)
-
-keras.utils.set_random_seed(42)
-model = keras.Sequential([
-    keras.layers.Dense(64, activation='relu', input_shape=(10,)),
-    keras.layers.Dense(32, activation='relu'),
-    keras.layers.Dense(1,  activation='sigmoid')
-])
-model.compile(optimizer='adam', loss='binary_crossentropy', metrics=['accuracy'])
-model.fit(X_train, y_train, validation_split=0.2, epochs=20,
-          batch_size=32, verbose=0)
-print("Model trained. Beginning evaluation...")
 ```
 
-Run your file. You should see:
+Below `compile`, train for 20 epochs without output:
 
-```text
-Model trained. Beginning evaluation...
+```python
+history = model.fit(
+    X_train_s, y_train, epochs=20, batch_size=32,
+    validation_split=0.2, verbose=0
+)
+print(f"Attack rate: {y.mean()*100:.1f}%")
+print(f"Trained for {len(history.history['loss'])} epochs.")
 ```
 
----
+## Task 1: evaluate on the test set
 
-## Step 3: Evaluate on the test set (Task 1)
-
-`model.evaluate()` runs a forward pass on labelled data and returns loss and accuracy without updating weights. Add this to your file:
+`evaluate` runs a forward pass on labelled rows and returns loss and accuracy. No weight changes. Take the test rows: the training rows would flatter the model.
 
 ```python
 print("\n" + "=" * 60)
-print("TASK 1 — Evaluate on test set")
+print("TASK 1 — model.evaluate() on the Test Set")
 print("=" * 60)
 
-test_loss, test_accuracy = model.evaluate(X_test, y_test, verbose=0)
+test_loss, test_acc = model.evaluate(X_test_s, y_test, verbose=0)
 print(f"Test loss:     {test_loss:.4f}")
-print(f"Test accuracy: {test_accuracy:.4f}")
+print(f"Test accuracy: {test_acc:.4f}")
 ```
 
 ```text
@@ -77,118 +41,95 @@ Test loss:     0.1727
 Test accuracy: 0.9400
 ```
 
----
+## Task 2: print the classification report
 
-## Step 4: Print the classification report (Task 2)
-
-The sigmoid output is a probability. Apply a 0.5 threshold to get class labels, then use sklearn's `classification_report` to see precision, recall, and F1 per class. Add this to your file:
+`predict` returns the shape `(400, 1)`. `flatten()` turns it into a plain list, so that it fits the labels.
 
 ```python
 print("\n" + "=" * 60)
-print("TASK 2 — Classification report")
+print("TASK 2 — Classification Report")
 print("=" * 60)
 
-y_pred_proba = model.predict(X_test, verbose=0).flatten()
-y_pred = (y_pred_proba > 0.5).astype(int)
-print(classification_report(y_test, y_pred, target_names=['benign','attack']))
+y_proba = model.predict(X_test_s, verbose=0).flatten()
+y_pred = (y_proba > 0.5).astype(int)
+print(classification_report(y_test, y_pred, target_names=['benign', 'attack']))
+
+nn_auc = roc_auc_score(y_test, y_proba)
+print(f"Neural Network ROC AUC: {nn_auc:.4f}")
 ```
 
 ```text
               precision    recall  f1-score   support
-
       benign       0.96      0.97      0.97       352
       attack       0.79      0.69      0.73        48
-
-    accuracy                           0.94       400
-   macro avg       0.87      0.83      0.85       400
-weighted avg       0.94      0.94      0.94       400
+Neural Network ROC AUC: 0.9099
 ```
 
----
+Read the line `attack`. The network finds 69% of the attacks, and 79% of its alerts are right. The overall accuracy of 0.94 hides both figures, because 352 of the 400 rows are benign.
 
-## Step 5: Compare AUC with logistic regression baseline (Task 3)
+**Try it:** lower the threshold from 0.5 to 0.3. The network then finds 37 attacks instead of 33 and raises 15 false alarms instead of 9. The AUC stays the same, because it does not depend on the threshold. Set the value back to 0.5 afterwards.
 
-AUC is more informative than accuracy on imbalanced data. A simple logistic regression baseline shows whether the neural network is genuinely adding value. Add this to your file:
+## Task 3: compare with logistic regression
+
+Train the baseline on the same scaled rows, so that both models start from the same information. Both hand their probabilities, not their labels, to `roc_auc_score`.
 
 ```python
 print("\n" + "=" * 60)
-print("TASK 3 — Neural network vs Logistic Regression AUC")
+print("TASK 3 — AUC Comparison with Logistic Regression")
 print("=" * 60)
 
-lr = LogisticRegression(max_iter=1000, random_state=42)
-lr.fit(X_train, y_train)
-lr_proba = lr.predict_proba(X_test)[:, 1]
-nn_proba = model.predict(X_test, verbose=0).flatten()
-lr_auc   = roc_auc_score(y_test, lr_proba)
-nn_auc = roc_auc_score(y_test, nn_proba)
+lr_model = LogisticRegression(max_iter=1000, random_state=42)
+lr_model.fit(X_train_s, y_train)
+lr_proba = lr_model.predict_proba(X_test_s)[:, 1]
+lr_auc = roc_auc_score(y_test, lr_proba)
+
 print(f"Logistic Regression AUC: {lr_auc:.4f}")
 print(f"Neural Network AUC:      {nn_auc:.4f}")
-winner = "Neural Network" if nn_auc > lr_auc else "Logistic Regression"
-print(f"Winner: {winner} (by {abs(nn_auc - lr_auc):.4f})")
+print(f"Difference:              {nn_auc - lr_auc:+.4f}")
 ```
-
-Run your file. You should see:
 
 ```text
 Logistic Regression AUC: 0.8308
 Neural Network AUC:      0.9099
-Winner: Neural Network (by 0.0791)
+Difference:              +0.0791
 ```
 
----
+Below a difference of 0.01, take the simpler model. Here the network earns its place.
 
-## Step 6: Test a deeper architecture (Task 4: Bonus)
-
-Adding a third hidden layer tests whether more depth helps on this dataset. Add this to your file:
+## Task 4 (bonus): add a third hidden layer
 
 ```python
 print("\n" + "=" * 60)
-print("TASK 4 (BONUS) — Deeper model comparison")
+print("TASK 4 (BONUS) — Deeper Network")
 print("=" * 60)
 
 keras.utils.set_random_seed(42)
 model_deep = keras.Sequential([
-    keras.layers.Dense(64, activation='relu', input_shape=(10,)),
+    keras.layers.Dense(64, activation='relu', input_shape=(X_train_s.shape[1],)),
     keras.layers.Dense(64, activation='relu'),
     keras.layers.Dense(32, activation='relu'),
-    keras.layers.Dense(1,  activation='sigmoid')
+    keras.layers.Dense(1, activation='sigmoid')
 ])
 model_deep.compile(optimizer='adam', loss='binary_crossentropy',
                    metrics=['accuracy'])
-model_deep.fit(X_train, y_train, validation_split=0.2, epochs=20,
-               batch_size=32, verbose=0)
-deep_proba = model_deep.predict(X_test, verbose=0).flatten()
-deep_auc = roc_auc_score(y_test, deep_proba)
-print(f"Original (2 hidden layers) AUC: {nn_auc:.4f}")
-print(f"Deeper (3 hidden layers) AUC: {deep_auc:.4f}")
-print("Note: more depth doesn't always help on simple datasets.")
+model_deep.fit(X_train_s, y_train, epochs=20, batch_size=32,
+               validation_split=0.2, verbose=0)
 
-print("\n--- Workshop complete. Open solution_evaluate_and_improve.py to compare. ---")
+y_proba_deep = model_deep.predict(X_test_s, verbose=0).flatten()
+deep_auc = roc_auc_score(y_test, y_proba_deep)
+print(f"2-layer NN AUC: {nn_auc:.4f}")
+print(f"3-layer NN AUC: {deep_auc:.4f}")
+print(f"Difference:     {deep_auc - nn_auc:+.4f}")
 ```
 
 ```text
-Original (2 hidden layers) AUC: 0.9099
-Deeper (3 hidden layers) AUC: 0.9148
-Note: more depth doesn't always help on simple datasets.
+2-layer NN AUC: 0.9099
+3-layer NN AUC: 0.9148
+Difference:     +0.0049
 ```
 
-The third hidden layer adds 0.005 AUC. Repeat the test on data made with another `random_state` and it can just as well lose: on six more datasets the difference was between -0.012 and +0.010. The extra layer buys nothing you can rely on here.
+A gain of 0.005 is noise. On six other data sets of the same kind the third layer changed the AUC by between -0.012 and +0.010.
 
----
+## Check your work
 
-## Your completed script
-
-At this point your file contains all the working code. Compare it against [solution_evaluate_and_improve.py](solution_evaluate_and_improve.py) if anything looks different.
-
-The solution uses the same data, models and seed and prints the same numbers. A few message lines are worded differently.
-
-The sample outputs in this lab come from a real run of the lab code with TensorFlow 2.22 on a CPU. The seeds make your own runs repeat exactly, but another TensorFlow version or processor can change the last digits.
-
----
-
-## Where next
-
-- **Read the lecture:** [Exercise 4: Evaluate and Improve](lecture.md)
-- **Solution script:** [solution_evaluate_and_improve.py](solution_evaluate_and_improve.py)
-- **Next lesson:** [Lesson 3.2: Deeper Networks, Dropout & Batch Normalisation](../../02_dropout_regularisation/README.md)
-- **Lesson index:** [Lesson 3.1: Your First Neural Network in Keras](../README.md)
+Compare your file with `solution_evaluate_and_improve.py` in the Compare tab. It prints the same numbers and also draws the loss curves and the gap between them. The outputs come from a run with TensorFlow 2.22 on a processor; another version can change the last digits.

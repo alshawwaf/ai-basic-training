@@ -1,71 +1,142 @@
 {% extends "lesson_base.html" %}
 {% block content %}
-<div class="card">
-    <h3>Depth Controls Complexity</h3>
-    <p>Every additional level lets the tree create finer distinctions:</p>
-    <table class="info-table">
-        <thead><tr><th>Depth</th><th>Behaviour</th><th>Risk</th></tr></thead>
+<style>
+    .dp-map { position: relative; width: 100%; height: 290px; }
+    .dp-map canvas { display: block; width: 100%; height: 100%; border-radius: 8px; }
+    .lk-stat b.dp-wait { color: var(--text-dim); }
+    .lk-fig { align-content: start; }
+    .lk-legend [hidden] { display: none; }
+</style>
+
+<div class="card lk">
+    <h3>Decide when the tree should stop growing</h3>
+    <p>Each level of depth cuts the map into smaller fields. You see only the training score, as the tree does. <b>Your task:</b> stop where you expect the best result on new traffic.</p>
+    <div class="lk-controls">
+        <label class="lk-ctl"><span>Depth</span><output id="dOut"></output><input id="d" type="range" min="1" max="15" step="1" value="3"></label>
+        <button class="btn btn-primary" type="button" id="stop">Stop here</button>
+    </div>
+    <div class="lk-stats">
+        <div class="lk-stat"><span class="lk-label">Training accuracy</span><b id="tr"></b><span>1,600 known rows</span></div>
+        <div class="lk-stat" id="teBox"><span class="lk-label">Test accuracy</span><b id="te"></b><span>400 new rows</span></div>
+        <div class="lk-stat"><span class="lk-label">Gap</span><b id="gap"></b><span>training minus test</span></div>
+        <div class="lk-stat"><span class="lk-label">Leaves</span><b id="lv"></b><span>separate verdicts</span></div>
+    </div>
+    <div class="lk-cols" style="--min:420px">
+        <figure class="lk-fig">
+            <div class="lk-legend"><span style="--c:var(--c2)">benign</span><span style="--c:var(--c1)">port_scan</span><span style="--c:var(--c4)">exfil</span><span style="--c:var(--c3)">DoS</span></div>
+            <div class="dp-map"><canvas id="map" role="img" aria-label="Map of the fields the tree cuts at the chosen depth"></canvas></div>
+            <figcaption><b>Connections per second to the right, bytes sent upwards, both on a log scale.</b> The map's tree uses these two features only; the scores come from the lab's tree with all six.</figcaption>
+        </figure>
+        <figure class="lk-fig">
+            <div class="lk-legend"><span style="--c:var(--c2)">Training</span><span style="--c:var(--c3)" id="teKey" hidden>Test</span></div>
+            <div class="lk-plot" style="--h:290px"><canvas id="curve"></canvas></div>
+            <figcaption id="cap">The training score only goes up. The test curve appears after your decision.</figcaption>
+        </figure>
+    </div>
+</div>
+
+<div class="card lk">
+    <h3>Other brakes work too</h3>
+    <p>Without a limit the tree reaches depth 21 and scores 100% in training. Three settings hold it back.</p>
+    <div class="lk-table"><table>
+        <thead><tr><th>Setting</th><th>What it does</th><th class="num">Leaves</th><th class="num">Test accuracy</th></tr></thead>
         <tbody>
-            <tr><td>1</td><td>Single yes/no question</td><td>Underfit &mdash; too simple</td></tr>
-            <tr><td>4&ndash;6</td><td>Captures major patterns</td><td>Good generalisation</td></tr>
-            <tr><td>10+</td><td>Tiny leaves for individual samples</td><td>Overfit &mdash; memorises data</td></tr>
-            <tr><td>None</td><td>Grows until all leaves are pure</td><td>Severe overfitting</td></tr>
+            <tr><td>No limit</td><td data-label="Effect">Splits until every leaf is pure</td><td class="num" data-label="Leaves">240</td><td class="num" data-label="Test accuracy">78.5%</td></tr>
+            <tr><td>max_depth=6</td><td data-label="Effect">At most six questions in a row</td><td class="num" data-label="Leaves">29</td><td class="num" data-label="Test accuracy">87.8%</td></tr>
+            <tr><td>min_samples_leaf=20</td><td data-label="Effect">Each leaf needs 20 connections</td><td class="num" data-label="Leaves">45</td><td class="num" data-label="Test accuracy">86.8%</td></tr>
+            <tr><td>min_samples_split=100</td><td data-label="Effect">Groups below 100 are not split</td><td class="num" data-label="Leaves">42</td><td class="num" data-label="Test accuracy">87.3%</td></tr>
         </tbody>
-    </table>
+    </table></div>
 </div>
 
-<div class="card">
-    <h3>The Overfitting Signal</h3>
-    <p>An unlimited tree achieves ~100% training accuracy but does worse on new data (in the lab 78.5%). The <strong>gap</strong> between training and test accuracy is the overfitting indicator:</p>
-    <table class="info-table">
-        <thead><tr><th></th><th>Underfit (depth=1)</th><th>Good (depth=6)</th><th>Overfit (depth=15)</th></tr></thead>
-        <tbody>
-            <tr><td>Train accuracy</td><td>47%</td><td>88%</td><td>98%</td></tr>
-            <tr><td>Test accuracy</td><td>48%</td><td>88%</td><td>81%</td></tr>
-            <tr><td>Gap</td><td>-1 pp</td><td>1 pp</td><td style="color:var(--red);">17 pp</td></tr>
-        </tbody>
-    </table>
-    <p>Pick the depth just before the gap starts widening &mdash; that's where generalisation is best.</p>
-</div>
-
-<div class="card">
-    <h3>Finding the Sweet Spot</h3>
-    <pre><code class="language-python">train_scores, test_scores = [], []
-
-for depth in range(1, 21):
-    model = DecisionTreeClassifier(max_depth=depth, random_state=42)
-    model.fit(X_train, y_train)
-    train_scores.append(model.score(X_train, y_train))
-    test_scores.append(model.score(X_test, y_test))
-
-plt.plot(range(1, 21), train_scores, label='Train', marker='o')
-plt.plot(range(1, 21), test_scores, label='Test', marker='s')
-plt.xlabel('max_depth')
-plt.ylabel('Accuracy')
-plt.legend()
-plt.title('Depth vs Accuracy — find the sweet spot')
-plt.show()</code></pre>
-    <p>The test curve typically rises, plateaus, then declines. The start of the plateau is your target depth: in the lab test accuracy peaks at 0.877 at depth 6 and falls after depth 9.</p>
-</div>
-
-<div class="card">
-    <h3>Other Ways to Control Overfitting</h3>
-    <table class="info-table">
-        <thead><tr><th>Parameter</th><th>Effect</th></tr></thead>
-        <tbody>
-            <tr><td><code>min_samples_split=10</code></td><td>Nodes with fewer than 10 samples won't split further</td></tr>
-            <tr><td><code>min_samples_leaf=5</code></td><td>Every leaf must have at least 5 samples</td></tr>
-            <tr><td><code>max_features='sqrt'</code></td><td>Only consider &radic;n features at each split (adds randomness)</td></tr>
-        </tbody>
-    </table>
-    <p>These are <strong>regularisation</strong> techniques &mdash; they constrain the model to prevent memorisation.</p>
-</div>
+<dialog class="lk-dialog" id="verdict" aria-labelledby="vHead">
+    <h2 id="vHead"></h2><p id="vSay"></p>
+    <div class="lk-body"><div class="lk-stats">
+        <div class="lk-stat"><span class="lk-label">Your depth</span><b id="vD"></b></div>
+        <div class="lk-stat"><span class="lk-label">Training</span><b id="vR"></b></div>
+        <div class="lk-stat"><span class="lk-label">New traffic</span><b id="vE"></b></div>
+    </div></div>
+    <footer><button class="btn btn-primary" type="button" data-close autofocus>Show both curves</button></footer>
+</dialog>
 {% endblock %}
 
 {% block security %}
-<div class="security-callout">
-    <strong>Cybersecurity tie-in:</strong> An overfit model memorises your training traffic patterns.
-    When an attacker uses a slightly different technique, the model fails because it learned noise, not signal.
-    <strong>Generalisation is the goal</strong> &mdash; a model that works on traffic it has never seen before.
-</div>
+<div class="lk-note lk-sec"><i></i><b>Security angle</b><p>An overfitted detector looks perfect in the demo and fails when the attacker changes a detail. Ask for the score on traffic it has never seen.</p></div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+    const $ = id => document.getElementById(id);
+    // Depth sweep of the lab, depth 1 to 15: right in training (of 1,600), right in the test (of 400), leaves.
+    const SW = [[754,192,2],[1051,264,4],[1313,336,7],[1350,343,12],[1394,348,19],[1415,351,29],[1426,350,40],[1452,350,56],[1467,351,76],[1489,342,98],[1511,335,121],[1530,338,143],[1545,327,162],[1560,324,183],[1572,325,201]];
+    // The 1,600 training rows for the map: rate and bytes on a log scale (0 to 1295, two base-36 digits each), then the class.
+    const RAW = 'i6r60grxj2imtg2m2me1u7kz3jxvk2olk23jftw2hytt2m3md0hrtu2o3hd1jnn50xo513k0rb0ot171n3g71ftmv2jl4y0yi0034xqi2qtih1gsq31x1li3miqh1m7ej1ihqz0igre0iwwt2u0h53fzss2j9lm0vskk3o0oy1lrjt1evtr2gksu2gjsf0mkii1jqbb2w6lx3mtjt1rmjv3jzq20iltw2wwk13pimr1ocon1i7rx2nziz1j0pf0m4gm0djmw1kjt92jhe80jijj0hpvq2h1ur2zckb3fyom0n3sd0grx02itzz2ouji1afo91vofs3v5j63ccr70eot92ocmp1kvm81kcwc2q1if3g9tl0grus2jbno073xo2mo171oqkw1itor0veh42evvu2tugs3eih10jhhh1kop61i3y12uolo3mjov1h5w12hpyk2nm171osk73mqp81jmod0o2003w6ir3k3vk2btje2g8qf2kro91ifsg0idru0wmjf3ncmu2osle1nqnd1ual33jail3nvlp1jjpx0kbqs0cyuf2nfjr3j2qa0gfhf2vql63fsxe2kjq12m0p61hdr42igm53nsor1mnq60b4wf2sqjh3jbz12impf0pv003h6wc2juqe0lqpz0fkxm2rpko1m6o80hxuy2wwmb3j5s82izt70z9ei3gnte0j6vj2iyqu0v3mh3lnkl1wqkw3m5rk0l8t90rvhe3ifh42irvz2tcml3kyk10ioj01nvpb1gqtf2c7qr0kcou3iqvn2i3om0v1lm3npjw1lmrb0tgka3hly32buoe1rgat3kmqp0wdm10m3rh0ffwe2fnqe0jsmq2j0x42jmgz1tb003fcrl0gcz027ssk0gxon0f4xl284y12izny3lhor0bhu22j3qm0ixr52kxq00jlxm2lpka1l4mc0lvtq0pbl41eirk2ukgb3u6es3hap10v99n3fdni1xplo3f0y42iciz1lfnl1mop20x3og3i1sl0m3ni1wpkt3brr10x5ne3exjz0nkmm1k3l31g1of0sjhs3h7vm2husm2goom1xbj33irk30dkzh2izqm0p2ep1n5jo1e5q90jclm1dbhf2i5t20gfnd0h0rv0m3ev3cxvr2gmtk2yfk03mo171fyua2vzhw3cvoc0mang1kk171xeml3ilt52chx42i8vy2krlg1cryh2tc8r3kqqn0dpve2mkmi1enqp0bmqa2wck83vwip3hgo30l1nr07bpy2kfk60kjp83jujk0fvnv0jttl0hpun2gptu2igxa2get42gxqt0t1ec3j6tu0k5sr0m6j61juuo2ulhi3i4rf0pzlt1ngcb1p8fq1ndnj1j4wv2qkjb3jnua2yxbm3o9n12j3mo2ghqm0glni0mlng1wcl53vkau3yul23bpwz2kvxa2krt20ycig3n5j51p3pa19rwe2timk3kepq0g3y52wz003x7lf3kzmf1hmwy2ozl61kive2ikp40uwdg3mroo1huqb0grl81j2qb0uyhp3dpvu2to003l6sf0iwo11ippz0iqod1kaml1nw171u5m03jaqp0rql43fpmt0nllo1ifrx0mymb1cytv2jasx2nwol1rvn33imqg0onk11xvc83sai00tjnr3wndk0twmh3ekpl0mnmb1jori3buwe2wkj73gnm61l0v02o3qo1i24y0vejs3k4o21vvfr3j3ql0wuhq3g0rm3tjiv3lyrr0jxn30ypfo3mwkg1wlh23ecyk3vpmw3pso91n4fl1ggqa0qogy1ktsc0q0oe1tqlv3efrt2cbj01l2q10l1og1mhm80pgj31l2ou0udmx3tclo3krns2llly3nok61mmhg3woni3vdks3jelr0i3r20d6wk2mym51gvwy2wsk33gqxw2kmsi0ino61feod3o5mh1m6h41jep50mait1lfrm0wveu3jop00uqmz3t59j3jdse2imx22hmpp0kjwr2t1lm3ohof1mdm01vneg3il4y0uqme3wdl23adpy0gqwp2sqjw3gxum2lapm0eypo0u6003ieyi2jpoh0wcgk1l2on0pbk41evyg2iqn80ochn0uumt3itrq1gotp2oqk51lnta0xhmk3vchj3iupm0mdq81itxx2d1q71blur2fcwl2m7r23fdob0p0k91gira2htw20g3wc2mgjm1fqvy2jmqc0qho41xnll3fmvx2gmmo1j3p80i6y12p7j72k5n80la171mjnm1mdph1h7q00sihe3miso2khk22u3jv3njln0krpe0mvn21jdw92hlph1d8hz0qzky1ixst0ryh93vfey3ww003kcrs0bxxz2k0x62knrr0kj4y0hrz92mqis1x7n93zwcq3l0171fcs22ncqw0kqq70tlk33fwx92fvlm0icsn0h0rf1yrk83jkpc0man71g1v12hcqk0eiq51k8of1d1ug0lrhd1gqvi2wjmj0k3tj0v3lk3f3r80lyjs0m6l91kdso0jwvo3jcvs2v6hf3xilf3oamb1k6251vqn33t7id3m5xu2ddwb2lera0jdrr0wphk3m04y0mxdp1eqve2hvlh1hwt20dlyn2r7qa1i5l00i5jl1i8t42j1iv0hbqv0iayx2namj1byxc2xym73dxms0mpoy1h6w52hdri0krd43k3l51oime1kfky1csz92twi53w1kt3lbj61kxvz2kdx92j4xb2p5j51igfb1fjrk0fkoa0luoq1nn171x4h239pu42n6ov1j2oi2u0eg3fcw62g3sn0lwmi1x0jr3gvv82fkxo2fsob0lsoe1fuxi2wxoj3pnmq1hbqm0m9nq1tog23eswr2lgwn3m5n32i5we2gux82mfp31hrs30hwvk2lpsd0itq70gjwi2oinq1suk53lcct1xtm63fqsr0vtl33jqu22sejv3cypl1i0j60hemj1ykkb3jlxh2j4rn0itv02lyke1kr4y0mhoa1itlr0nf171kflz0tce63sdi73iyq60nyax1goj42kez42fxrf2e9rd0o4oc3uzc63k4m21dhxh2lbos0vvmf3h1ug2lxk51gjuk2lcz82i5xo2jkqh0i6og0cl4y0k8oq0eitx2oqmz1bmxc2nk171l0rj0wml23nwss0u6ek1pnpv1gfo20e0rl0tsfm3stmf3v3mh3hxip3kqso0gwoy0tnl93estp2jvxf2h7r20obj21spif3lxle1wcnv3epz22v5mj3n9nj1loj11famf0m0od3oqdm1ijxr2mxgs0sqlo3ij171i7bb1gaq41nsn51kcra0h7x52k1nd0vyez3h9ui2g3ql0foyp2e8wk2tulo3rr003gbqu0ukkq37tjv1dlsg0rwez1h5q00gwz82gow92k1rc3vmlb3o4pj0itpa1nckj1i9yz2jrq90noq51a2qp1d1r42jswn2eap62ftw62lxlw1gaqm2vjj73irwe2izok0hwmd1lqm13bnmk0splj3wrcp3dsyg2g0t80nxii1olk61jplx0ltom1h7tx2kqkb1hpm61skkx3lklq1kejm0e1rk0stm53tjbh3wja53ilvx2llxw2l2hl1tsiz3njmh1vcnb3obl11klqe2y1l83lcu12m4tf0n1lo1m5nq3jgp31rsjb0oqlq1gfwf2lfta3hdvu200mm1kuo20xwnd3fbxj2d8rr0j5tm0vmjh0hxww2g3xa2kynv1oq171qwja1sl003v2gj3izx62fyvn2hvym2uem03mwo51lfq13s4003oek91h2ux2kioh1l2hf2dix02e3kh0hume0hvwt2csqv0srlu3lfh11w3lo3irpy0okp91jxjn117nv0tskr3nbnl1ics00j0md0x1k83jisj2ko171f9jw1ifwr2o2lu1v6n63ptkx3jvvh2vaiq3kcy92i2sw2hmjw1own51l8pf1fxxn2wxgf35nom09xw82i6pk1khr20bnpd0j1u92qodx3iwyg2avqr0kzwe2i9tz0w4j53h6u83s4nm3eaqn3ilp00enuz2kso61jatj2wx003gvwn2gmya2jgmn1n3no1vklq3ozov1h5pw08oro1njqr1kkwd2hhsm2q1lv3f8ob0hdpz0oki51lptf0ijpu0k3zf2xtmi3jrpl1f7yw2kqgu3irqo089sh0q3lw1has72jmui2wrla3nq171ipqf0owl41joza2n2rg0kzov2h2rh0lupd1oio21ejn41jlo40cwtk0gnnz1dak71vejw3i2ag0kuq70wh003pxni1arpn0itqi1kbnw0jsvc2oskz1gayh2c2g00kcq90d3sx0ijoz1k2t20huyy2hpy42v8003pfm21n1m71gssn2fbst2jyv42i8rn0ffxg2lklh0xxjv3o0q72sij83eahf2fzub2wvg83jkjf1fgr60d0rv0gqp30iht80camn0lauu2wcj0000ul0f4pv0j0hf2l8jj0mziq1hlse0vhiq3x5m23i8ut2whim3kq991stmi3nrqr1non11nhn91hcq90ht171g3sx0iqot0t8jt3fzvd2nyit1nnlx1ktkm0bjqm2fwuh2isvc2mmmn1k1xw2v4ib1u5003ug003kzxm2qxop1d5xl2fyuj0wb003ebvj2j9rj0p9tg0iov23dbke0klwf2ntmt1tkg93d1wu2wmkj3iixi2n7df1j1zk2ltve2ut003k3mk1hvv42gpft0bra41tpgg372tq0xzi43jusa0n1i11f6rc095vk257wx2lspn0o4kj1m8la1f0w02e24y0volj3wrm83j4jy1fdtu2ps9i1lzge2v8kk3jbwk2i1un2sajh3unlp3txkz384le2ptod1i5v02jqic0wzaz3qild1ognk1hsnp0y7iy3rmkh3xdj73v6mm3g1u90vtfr3yuky3finu3djsc0rckn3npdw1vlhb3jllp1wmh71ibx72fwqw2ltid0p5mq1vmgu3r5e53wg003vwjo3g8tw0i7o02g2rr2h6ua2llk91ngfc3jtiu0x7n93hvs40ewoh0hnuu2e6t30ljnc1ralm3ltfi1mjpb1pvlt1kpq01hkgl1yvm23p99l1k34y0cjxi2itsa0h3nj0esv42x2m23innw1jzwe2i8xi200vu2t87y3klnc2hzqg0o8dh3kxqe2xumb3wf003tyl02ucnq3kyoq07uxo2i5qz0tqj33wgkh3ikso2mxht1pkg93tpdy3qr000dnw92xr003kgqt0minp1xhgr3uikp3o9oc1kbop0g14y0cbs10jjmq1jgq03velj3b6h43vpm43u51t3u0im3iiwc1mkkd1k3pg2z8js3kooe0j9kv3fprz1l6nc1y9ge3m9at1h9v42nsjy1gqyx2eayq2ips30jmqd0k0px1svid3monh0iqv42jflo0fxx12vi003hvlo3majq1jnr30lcma1hmrl0k0nx1o7jy1x77f3fbsx2rnn23i7mx0drx81hfuj2rxjp1bjwk2orgz1glsm0vvmv1hlxq2jnxu2g0wd0i3xo2mboi1q3mg1njq51g7td2r5dc3g4vl2k1s70ujnt3eqx12fbkt0i9yk2lcju1jnwm2h1qa1n5q30o8q71wplm3ml171g4js2wqls3ob171inp51xen83w1mo3imoc0r9h03oe1f1qzl41lqjs1gdw12doya2n1mi1iqt10m3ig0t9603cpws2heol1nxfi3gmx82ye003mupm1v32o3fsu72hvrm2w1jn390xb2pvmh3heqm0g7hf3uei63w6nu28yx52jzou0igso0vjkx3kvq70wwnr3m2r70h3ue2lcrv0vqo73l1nv100s03v2le3g1xv2jfws2hhvg2k9r90lvse2nunb1k8pm1j0pz0ybls3ukfk3ybaq3fzs70hfvc2twdn3vbj13tejo3kvoi0qbix3t0nd3kbwr2o4n81vlos3ndnl1ryke3kcq70ocmi3c9pd1tt003lzjx1xkh73m1nd1uvd139wt6294xg2wzfu3d9tj2i7oc1giub2owkh1pdma3rdj53gash0mmgi0yln63w0l03hrwd2rpm81mdpi0htqy0pdjv100v02eka01w4g23jhvw2ker40pmfi1wsh43mrf01kgh11jdqu0yiai392wq2vtnj3gwpf1tojy3lzp30lhsz0w0dk3m5mz1xij03uih93nhlr1jvw42gzjc0ggof0lkna0hgx72w8jh0tule3mgkz1d0rv0lnqp0tol01ujks38sxb2yjlz3lem91igni1x6n13g0ku18zyt2nlm11m5pi0h9qo0stf33s0dt3etxj29sjy1t8n6399fo0kenm1tcp63siiv3jcq00nxii1vzn63fpwf2lvn21t0jj3ks8s1l2ns0ifop1hysa2tdld3qtls19mku1g2u52mco41vikz3nomw1jqpv2j4xi2nfhm1wumg2nlq61lqo91a1i01pakc1r9fs3t9n7300o21vair3rhq21tcj13f5v92hsyp2n3q10k7xc2wykj3jnvw2irxa2krlm1jfi41kpne0nglr3fnxp2vzl63flwf2nz171j3dj0lnmb1jgto1jqq60isx82h5s00ojjc1gnsc2wjlt3dgws1xhlm3g4tl2ivtb2r4kv3w2j53o0171xul93k0wj2k9ta0m2w62iwtd0ljo51tym83mtrn0wult2hkoy0kdws2solk3d6vc2uehz3xqlq3l1r00w2lp3hauo0kyou1upkt3e9r80maot1h1oi0h3vm2w1j33j4v82r7nh1v9003hxmv0kguf2kvvi2uhdo3bewe2j5en1jdlx0fcv42ihpv0ietr0fkn01hixv2q2kr1jkrr2fdt92l6qz0upk73o4fa1olm71kqkj0j5w82psmo3fov02k9t00l3pm1u5i53jyht0gfwk2fxrs08lx72zzj53gpt62vykn3i0s70fgvp2lytj0mzln1brtn2usj83iwrg1l7171f0rj2h0ps0lans0hdtc2i8qr2eixg2evr02gvy22awud2j1qq2yg003idqq0hvot0g6ls1wv003wins3n8nk1l6u82fuxi2l1oe0htql1gkso2jrx32kpoh1hfpf1i5yz2v5md3sln43s9o53b7ye2uame3fmwb2omne1kro00mep01f0wf2rvlh3veio3e4s82lwob1ikyi2jasa1l2jr1ptf31mkq31gttc2kyl53mpoz1o91719zxa2ujis3jlrp0gcun2vcjk3ljq12x5h23hnur2xzkw3h5uz2jqwi2k3kl0ivxl2m0kz1l1171jzpf07ihf2j2ro0wnm73znig3rwfl3dhvz2g0q00u6bt3obla3gonk0pkmf1wcjw3swcg3meoa1ftxq2glpc0or003gnwv2aooa0hlqb242ku1fjty3n5oj0h8sh0blru0t4lk3v9eq3tmkq3us5h3i1p81p7lr1vajd3vxj13dhwk2rhny3qbmo3lsqi0josj0t86f3u3nz3jfpg0kjmp1jsp80irl01j6v32yyih3lmlg1j7x12ewy32ejsr2lfss2jyk91h0pi0kuo62kho50arua2jiwn2kopc0i2zk2wmfd3oqlm1hbw42ltnz0eevk2wdks3lwpj1teec3k7qo0wek63f2tl0fmmb0unmv3k1lh17uxd2fxs22wml73hcvl2o8ki1i5pl0ipkw1cxzk2w2li3cylg0w8mg3u9ik3h5xl2k0vz2o8og1j7kt0l4np1i3yf2vr003iys60xaeh3glul2m9m90haj01xvhk3vqlx3hcrn0uqoi3';
+    const PT = []; for (let i = 0; i < RAW.length; i += 5) PT.push([parseInt(RAW.substr(i, 2), 36), parseInt(RAW.substr(i + 2, 2), 36), +RAW[i + 4]]);
+    const TR = SW.map(s => s[0] / 16), TE = SW.map(s => s[1] / 4);
+    const slider = $('d'), map = $('map'); let open = false;
+
+    // Grow the tree for the map once, in the browser: best Gini cut over both features, down to depth 15.
+    function grow(rows, depth) {
+        const n = rows.length, c = [0, 0, 0, 0]; rows.forEach(p => c[p[2]]++);
+        const node = { k: c.indexOf(Math.max(...c)) };
+        if (depth === 15 || c[node.k] === n) return node;
+        let best = c.reduce((s, v) => s + v * v, 0) / n + 1e-9;
+        [0, 1].forEach(f => {
+            const o = [...rows].sort((a, b) => a[f] - b[f]), l = [0, 0, 0, 0], r = [...c]; let L = 0, Q = c.reduce((s, v) => s + v * v, 0);
+            for (let i = 0; i < n - 1; i++) { const k = o[i][2]; L += 2 * l[k] + 1; Q -= 2 * r[k] - 1; l[k]++; r[k]--;
+                if (o[i][f] === o[i + 1][f]) continue;
+                const s = L / (i + 1) + Q / (n - i - 1); if (s > best) { best = s; node.f = f; node.t = (o[i][f] + o[i + 1][f]) / 2; } }
+        });
+        if (node.f === undefined) return node;
+        node.a = grow(rows.filter(p => p[node.f] <= node.t), depth + 1); node.b = grow(rows.filter(p => p[node.f] > node.t), depth + 1);
+        return node;
+    }
+    const TREE = grow(PT, 0);
+    function paint() {
+        const W = map.clientWidth, H = map.clientHeight; if (!W) return;
+        const r = Math.min(2, devicePixelRatio || 1), g = map.getContext('2d'), M = 1296;
+        map.width = W * r; map.height = H * r; g.scale(r, r); g.clearRect(0, 0, W, H);
+        const soft = [2, 1, 4, 3].map(i => LK.c('--c' + i, 0.26)), full = [2, 1, 4, 3].map(i => LK.c('--c' + i)), edge = LK.c('--text', 0.28);
+        const X = v => v / M * W, Y = v => H - v / M * H;
+        (function field(n, x0, x1, y0, y1, d) {
+            if (n.f === undefined || d === 0) { g.fillStyle = soft[n.k]; g.fillRect(X(x0), Y(y1), X(x1) - X(x0), Y(y0) - Y(y1)); return; }
+            if (n.f === 0) { field(n.a, x0, n.t, y0, y1, d - 1); field(n.b, n.t, x1, y0, y1, d - 1); } else { field(n.a, x0, x1, y0, n.t, d - 1); field(n.b, x0, x1, n.t, y1, d - 1); }
+            g.strokeStyle = edge; g.lineWidth = 0.8; g.beginPath();
+            if (n.f === 0) { g.moveTo(X(n.t), Y(y0)); g.lineTo(X(n.t), Y(y1)); } else { g.moveTo(X(x0), Y(n.t)); g.lineTo(X(x1), Y(n.t)); } g.stroke();
+        })(TREE, 0, M, 0, M, +slider.value);
+        PT.forEach(p => { g.fillStyle = full[p[2]]; g.beginPath(); g.arc(Math.min(W - 2, Math.max(2, X(p[0]))), Math.min(H - 2, Math.max(2, Y(p[1]))), 1.7, 0, 7); g.fill(); });
+    }
+    const labels = SW.map((s, i) => i + 1);
+    const curve = LK.chart($('curve'), () => {
+        const at = +slider.value - 1, dot = i => i === at ? 7 : 0;
+        const line = (data, c) => ({ data, borderColor: LK.c(c), backgroundColor: LK.c(c), borderWidth: 2.5, tension: 0.2, pointRadius: labels.map((_, i) => dot(i)), pointHoverRadius: 7, pointBorderColor: LK.c('--bg-card'), pointBorderWidth: 2 });
+        const axis = (text, more) => Object.assign({ title: { display: true, text }, border: { display: false } }, more);
+        return { type: 'line', data: { labels, datasets: open ? [line(TR, '--c2'), line(TE, '--c3')] : [line(TR, '--c2')] },
+            options: { animation: false, interaction: { mode: 'index', intersect: false },
+                plugins: { tooltip: { callbacks: { title: t => 'Depth ' + t[0].label, label: t => (t.datasetIndex ? 'Test ' : 'Training ') + t.parsed.y.toFixed(1) + '%' } } },
+                scales: { x: axis('Depth of the tree', { grid: { display: false }, ticks: { maxRotation: 0 } }), y: axis('Accuracy', { min: 40, max: 100, ticks: { stepSize: 20, callback: v => v + '%' } }) } } };
+    });
+    LK.onTheme(paint);
+    function update() {
+        const i = +slider.value - 1, pc = v => v.toFixed(1) + '<small>%</small>';
+        $('dOut').textContent = i + 1; $('tr').innerHTML = pc(TR[i]); $('lv').textContent = SW[i][2];
+        $('te').innerHTML = open ? pc(TE[i]) : 'hidden'; $('gap').innerHTML = open ? (TR[i] - TE[i]).toFixed(1) + '<small>points</small>' : 'hidden';
+        $('te').className = $('gap').className = open ? '' : 'dp-wait';
+        paint(); curve();
+    }
+    $('stop').addEventListener('click', () => {
+        const n = +slider.value, tr = TR[n - 1], te = TE[n - 1], v = n < 4 ? ['is-warn', 'Too early', 'The tree is still learning real patterns. More questions help on known and on new traffic. This is underfitting.']
+            : n < 10 ? ['is-good', 'A good place to stop', 'Depths 5 to 9 are within one point of each other. Depth 6 has the best test score, 87.8%, and is a smaller tree than 7, 8 or 9.'] : ['is-bad', 'Too late: it memorised', 'In training it still improves. On new traffic it does worse than at depth 6. This is overfitting.'];
+        if (n === 4) v[2] = 'Depth 4 is close to the best and easy to read. Depth 6 gains two more points: 87.8% on new traffic.';
+        $('verdict').className = 'lk-dialog ' + v[0]; $('vHead').textContent = v[1]; $('vSay').textContent = v[2];
+        $('vD').textContent = n; $('vR').innerHTML = tr.toFixed(1) + '<small>%</small>'; $('vE').innerHTML = te.toFixed(1) + '<small>%</small>';
+        open = true; $('teKey').hidden = false; $('cap').innerHTML = '<b>Up to depth 6 the curves rise together, then they part.</b> The widening gap is overfitting.';
+        update(); LK.open('verdict');
+    });
+    slider.addEventListener('input', update);
+    new ResizeObserver(paint).observe(map);
+    update();
+})();
+</script>
 {% endblock %}

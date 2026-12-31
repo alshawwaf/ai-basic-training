@@ -1,80 +1,189 @@
 {% extends "lesson_base.html" %}
 {% block content %}
-<div class="card">
-    <h3>Why Forest Importances Are More Stable</h3>
-    <p>A single tree's feature importance depends heavily on which training sample it saw. Train two trees on different samples of the same data and you can get very different importance rankings.</p>
-    <p>A Random Forest averages importances over hundreds of trees, each trained on a different bootstrap sample. The result is a <strong>stable ranking</strong> &mdash; retrain on a fresh sample and the top features remain roughly the same.</p>
-    <pre><code class="language-python">import numpy as np
+<div class="card lk">
+    <h3>Ask one tree, then ask a forest</h3>
+    <p>Which file features give malware away? A model can answer with a share per feature, its importance. Play 20 runs, each on a fresh sample of the same training files, and watch which answer holds still.</p>
 
-# Measure stability: train 20 times, each on a fresh bootstrap sample
-importances_runs = []
-for seed in range(20):
-    idx = np.random.choice(len(X_train), len(X_train), replace=True)
-    rf = RandomForestClassifier(n_estimators=100, random_state=seed)
-    rf.fit(X_train.iloc[idx], y_train.iloc[idx])
-    importances_runs.append(rf.feature_importances_)
+    <div class="lk-controls">
+        <label class="lk-ctl"><span>Run</span><output id="runOut">1</output><input type="range" id="run" min="1" max="20" step="1" value="1"></label>
+        <button class="btn btn-primary" type="button" id="play">Play 20 runs</button>
+    </div>
 
-# Low std = stable, trustworthy importance
-stds = np.std(importances_runs, axis=0)
-for name, std in zip(feature_names, stds):
-    print(f"{name}: std = {std:.4f}")</code></pre>
+    <div class="lk-split">
+        <figure class="lk-fig">
+            <div class="lk-legend"><span style="--c:var(--c1)">One tree</span><span style="--c:var(--c2)">Forest of 100 trees</span></div>
+            <canvas id="dots" class="rf-dots" role="img" aria-label="Importance of the seven features in every run, for one tree and for a forest"></canvas>
+            <figcaption>Recorded from the 20 runs of the lab. The full dot is the current run, pale dots are the runs before. A narrow cloud is an answer you can trust.</figcaption>
+        </figure>
+        <div class="lk">
+            <div class="lk-cols" style="--min:180px">
+                <div class="lk-side"><span class="lk-label">One tree, top three</span><span id="topTree"></span></div>
+                <div class="lk-side"><span class="lk-label">Forest, top three</span><span id="topForest"></span></div>
+            </div>
+            <div class="lk-result" id="stable" role="status"></div>
+        </div>
+    </div>
 </div>
 
-<div class="card">
-    <h3>PE File Feature Interpretation</h3>
-    <p>In a malware-vs-benign classifier, the forest reveals which static analysis features matter most:</p>
-    <table class="info-table">
-        <thead><tr><th>Feature</th><th>High value in malware</th><th>Security reason</th></tr></thead>
-        <tbody>
-            <tr><td><code>code_section_size</code></td><td>Lower &mdash; ~38,000 vs ~48,000 bytes benign</td><td>Packed or minimal code leaves a small code section</td></tr>
-            <tr><td><code>file_entropy</code></td><td>~6.5 vs ~5.8 benign</td><td>Packed/encrypted malware has high entropy</td></tr>
-            <tr><td><code>virtual_size_ratio</code></td><td>~2.2 vs ~1.7 benign</td><td>Malware unpacks itself in memory</td></tr>
-            <tr><td><code>import_entropy</code></td><td>Lower &mdash; ~3.7 vs ~4.1 benign</td><td>Malware uses targeted API calls (e.g., CreateRemoteThread)</td></tr>
-            <tr><td><code>num_imports</code></td><td>Lower &mdash; ~58 vs ~76 benign</td><td>Minimal import table to evade static analysis</td></tr>
-            <tr><td><code>has_packer_sig</code></td><td>58% vs 15% benign</td><td>Packers evade antivirus static analysis</td></tr>
-        </tbody>
-    </table>
-    <p>The rows are in order of importance. <code>has_packer_sig</code> separates the classes well, yet it ranks sixth of seven: it is a yes/no feature, so a tree can use it only once along a path, while a number can be split again and again. A low score means "used less by the trees", not "useless".</p>
+<div class="card lk">
+    <h3>Now you are the attacker</h3>
+    <p>You know the ranking. Pick the features you can dress up until they look like a typical benign file, and see how much of your malware the forest still catches.</p>
+    <div class="lk-controls">
+        <div class="lk-seg" id="fakes" role="group" aria-label="Features the attacker fakes"></div>
+    </div>
+    <div class="lk-result" id="caught" role="status"></div>
+    <p class="lk-src">Measured with the lab forest on the 778 real malware files among the test files. A faked feature gets the median of the training files with a benign verdict. The model assumes that the malware still runs after the change.</p>
 </div>
-
-<div class="card">
-    <h3>Extracting and Plotting Importances</h3>
-    <pre><code class="language-python">import matplotlib.pyplot as plt
-
-rf = RandomForestClassifier(n_estimators=200, random_state=42)
-rf.fit(X_train, y_train)
-
-# Sort features by importance
-indices = np.argsort(rf.feature_importances_)[::-1]
-sorted_names = [feature_names[i] for i in indices]
-sorted_imps = rf.feature_importances_[indices]
-
-plt.figure(figsize=(10, 5))
-plt.barh(sorted_names[::-1], sorted_imps[::-1])
-plt.xlabel("Importance")
-plt.title("Random Forest Feature Importances")
-plt.tight_layout()
-plt.show()</code></pre>
-</div>
-
-<div class="card">
-    <h3>Single Tree vs Forest Stability</h3>
-    <table class="info-table">
-        <thead><tr><th>Aspect</th><th>Single tree</th><th>Random Forest</th></tr></thead>
-        <tbody>
-            <tr><td>Top 3 features</td><td>Change with the training sample</td><td>The same three in all 20 runs</td></tr>
-            <tr><td>Importance std (20 runs)</td><td>High: 0.014 on average (0.005&ndash;0.028)</td><td>Low: 0.005 on average (0.002&ndash;0.008)</td></tr>
-            <tr><td>Trustworthiness</td><td>Questionable</td><td>Reliable for feature selection</td></tr>
-        </tbody>
-    </table>
-    <p>Stable importances tell you which features you can try to drop to speed up your pipeline. Check the accuracy afterwards: in this lesson, keeping only the top 4 of the 7 features costs less than 1 point (0.844 to 0.836).</p>
-</div>
+<style>
+    .rf-dots { display: block; width: 100%; height: 400px; }
+    #caught > strong { min-width: 96px; }
+    #stable { --room: 190px; }
+    #caught { --room: 112px; }
+    @media (max-width: 1400px) { #stable { --room: 232px; } }
+    @media (max-width: 700px) { .rf-dots { height: 480px; } #stable { --room: 200px; } #caught { --room: 180px; } }
+</style>
 {% endblock %}
 
 {% block security %}
-<div class="security-callout">
-    <strong>Cybersecurity tie-in:</strong> Feature importances tell defenders which file properties are most indicative of malware.
-    But beware: if attackers learn your top features, they can craft evasion samples. Treat your model's feature importances
-    as <strong>sensitive intelligence</strong> &mdash; share them within the team, not publicly.
-</div>
+<div class="lk-note lk-sec"><i></i><b>Security angle</b><p>An importance list helps your analysts and helps the attacker even more. Share it inside the team, keep it out of public reports, and never rest a verdict on features that are cheap to fake.</p></div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+    const $ = id => document.getElementById(id);
+    const NAMES = ['file_entropy', 'num_sections', 'num_imports', 'has_packer_sig', 'virtual_size_ratio', 'code_section_size', 'import_entropy'];
+    const ORDER = [5, 0, 4, 6, 2, 3, 1];                 // by the average importance in the forests
+    // Importance in ten-thousandths, one row per run (lab Feature Importance, Task 2)
+    const TREE = [
+        [1697,389,740,1911,1756,2527,981],
+        [1995,416,825,2000,1583,2362,819],
+        [2264,393,833,1944,1052,2344,1171],
+        [2215,441,916,1920,1032,2327,1149],
+        [2334,479,767,1719,1172,2435,1093],
+        [2390,441,736,1919,1203,2301,1010],
+        [2136,376,806,1750,1416,2380,1137],
+        [2228,430,954,1923,1575,2036,855],
+        [2335,316,938,2006,1092,2306,1006],
+        [1848,472,1001,1729,1726,2377,848],
+        [2355,489,759,2032,1044,2229,1092],
+        [1925,404,979,1860,1532,2503,796],
+        [1955,402,882,1848,1707,2264,942],
+        [2059,435,972,1896,1146,2456,1036],
+        [1741,397,754,1892,1647,2493,1076],
+        [2400,314,857,1807,1138,2363,1121],
+        [1754,361,804,1729,1834,2465,1053],
+        [1847,415,765,1982,1719,2250,1021],
+        [2017,364,881,1902,1377,2351,1107],
+        [2357,461,773,1917,1099,2307,1087]];
+    const FOREST = [
+        [1846,518,1193,1139,1742,2408,1154],
+        [1766,488,1161,1063,1851,2491,1182],
+        [1856,490,1178,1087,1812,2335,1242],
+        [1874,547,1141,1135,1757,2304,1243],
+        [1865,528,1174,1005,1728,2433,1266],
+        [2021,505,1143,1008,1738,2354,1232],
+        [1992,527,1176,911,1735,2450,1209],
+        [1805,513,1173,1155,1796,2328,1232],
+        [1944,504,1117,1126,1675,2416,1218],
+        [1871,534,1223,949,1733,2464,1225],
+        [1828,493,1081,1254,1746,2386,1213],
+        [1936,540,1195,977,1740,2460,1151],
+        [1955,539,1104,1019,1689,2483,1211],
+        [2019,501,1185,1058,1659,2369,1210],
+        [1950,519,1100,1016,1721,2483,1212],
+        [1890,546,1215,1074,1776,2287,1212],
+        [1929,523,1113,1011,1746,2443,1236],
+        [1869,503,1132,1065,1738,2454,1239],
+        [1908,507,1108,1050,1737,2445,1246],
+        [1963,496,1174,1082,1676,2364,1247]];
+    // Share of malware caught, in thousandths. The index is a bit mask: bit 0 = file_entropy ... bit 6 = import_entropy
+    const CAUGHT = [
+        992,713,992,702,992,657,991,659,987,603,985,589,991,591,986,573,
+        834,461,837,450,785,437,792,438,733,418,725,418,771,416,761,404,
+        697,316,704,297,670,246,674,224,602,86,589,24,607,57,602,15,
+        472,15,491,4,407,0,429,0,272,0,265,0,402,0,405,0,
+        992,665,990,656,986,539,981,512,985,531,985,517,978,446,979,429,
+        683,427,695,419,680,400,692,388,677,400,659,396,790,391,784,379,
+        662,195,686,194,634,37,658,9,594,18,598,0,581,0,598,0,
+        238,0,281,0,315,0,373,0,233,0,228,0,465,0,488,0];
+
+    const top3 = r => r.map((v, i) => [v, i]).sort((a, b) => b[0] - a[0]).slice(0, 3).map(p => NAMES[p[1]]);
+    const spread = (runs, j) => { const m = runs.reduce((a, r) => a + r[j], 0) / runs.length; return Math.sqrt(runs.reduce((a, r) => a + (r[j] - m) * (r[j] - m), 0) / runs.length); };
+    const list = a => a.map((n, i) => (i + 1) + '. ' + n).join('<br>');
+    let run = 1, timer = null;
+
+    function draw() {
+        const cv = $('dots'), w = cv.clientWidth, h = cv.clientHeight, d = window.devicePixelRatio || 1;
+        if (!w) return;
+        cv.width = Math.round(w * d); cv.height = Math.round(h * d);
+        const g = cv.getContext('2d'); g.setTransform(d, 0, 0, d, 0, 0);
+        g.font = '13px ' + getComputedStyle(document.body).fontFamily;
+        const small = w < 560, L = small ? 8 : 150, R = 14, B = 42, max = 2700, step = (h - B) / 7;
+        const px = v => L + v / max * (w - L - R), text = LK.c('--text'), dim = LK.c('--text-dim'), grid = LK.c('--c-grid');
+        const col = [LK.c('--c1'), LK.c('--c2')], card = LK.c('--bg-card');
+        g.textAlign = 'center';
+        for (let v = 0; v <= 2500; v += 500) { g.strokeStyle = grid; g.lineWidth = 1; g.beginPath(); g.moveTo(px(v), 0); g.lineTo(px(v), h - B); g.stroke(); g.fillStyle = dim; g.fillText((v / 10000).toFixed(2), Math.max(px(v), 15), h - 25); }
+        g.fillText('Importance (all seven add up to 1)', L + (w - L - R) / 2, h - 5);
+        ORDER.forEach((j, k) => {
+            const y0 = k * step, line = Math.round(y0 + step) - 0.5;
+            g.strokeStyle = grid; g.beginPath(); g.moveTo(0, line); g.lineTo(w, line); g.stroke();
+            g.fillStyle = text; g.textAlign = 'left'; g.fillText(NAMES[j], small ? 4 : 0, small ? y0 + 15 : y0 + step / 2 + 4);
+            [TREE, FOREST].forEach((runs, m) => {
+                const y = small ? y0 + 29 + m * 17 : y0 + step * (m ? 0.7 : 0.3);
+                for (let r = 0; r < run; r++) {
+                    const now = r === run - 1;
+                    g.globalAlpha = now ? 1 : 0.32; g.fillStyle = col[m]; g.beginPath(); g.arc(px(runs[r][j]), y, now ? 7 : 5, 0, 7); g.fill();
+                    if (now) { g.lineWidth = 2; g.strokeStyle = card; g.stroke(); }
+                }
+                g.globalAlpha = 1;
+            });
+        });
+    }
+
+    function show() {
+        $('run').value = run; LK.fill($('run')); $('runOut').textContent = run;
+        const t = TREE.slice(0, run), f = FOREST.slice(0, run);
+        $('topTree').innerHTML = list(top3(TREE[run - 1])); $('topForest').innerHTML = list(top3(FOREST[run - 1]));
+        const orders = a => new Set(a.map(r => top3(r).join())).size, avg = a => NAMES.reduce((s, n, j) => s + spread(a, j), 0) / 7;
+        const say = $('stable');
+        if (run === 1) { say.className = 'lk-result'; say.innerHTML = '<div><b>One run cannot tell you which list to trust</b><p>Both look equally sure of themselves. Play the other runs.</p></div>'; }
+        else {
+            const a = orders(t), b = orders(f);
+            say.className = 'lk-result' + (run === 20 ? ' is-good' : '');
+            say.innerHTML = '<strong>' + (avg(t) / avg(f)).toFixed(1) + '\u00d7</strong><div><b>The forest is that much steadier</b><p>After ' + run + ' runs the tree has named ' + a + ' different top-three ' + (a === 1 ? 'list' : 'lists') + ', the forest ' + b + '.' + (run === 20 ? ' The same three features lead every forest; only their order changes.' : '') + '</p></div>';
+        }
+        draw();
+    }
+    const stop = () => { clearInterval(timer); timer = null; $('play').textContent = 'Play 20 runs'; };
+    $('run').addEventListener('input', () => { stop(); run = +$('run').value; show(); });
+    $('play').addEventListener('click', () => {
+        if (timer) return stop();
+        run = 1; show(); $('play').textContent = 'Pause';
+        timer = setInterval(() => { run++; show(); if (run >= 20) stop(); }, 320);
+    });
+
+    let mask = 0;
+    $('fakes').innerHTML = ORDER.map(j => '<button type="button" aria-pressed="false" data-j="' + j + '">' + NAMES[j] + '</button>').join('');
+    function attack() {
+        const v = CAUGHT[mask] / 10, n = ORDER.filter(j => mask >> j & 1).length, el = $('caught');
+        el.className = 'lk-result ' + (v >= 90 ? 'is-good' : v >= 50 ? 'is-warn' : 'is-bad');
+        const top = (mask & 49) === 49;
+        const head = !n ? 'Caught, as long as you hide nothing' : v >= 90 ? 'Still caught' : v >= 50 ? 'Some of it slips through' : v >= 5 ? 'Most of it slips through' : 'The forest is almost blind';
+        const why = !n ? 'Fake one feature first. Does the strongest one hurt the forest most?'
+            : mask === 8 ? 'Hiding the packer signature alone hardly helps you. The other six features still give the file away.'
+            : top ? 'The three features at the top of the list carry the forest. Whoever controls them controls the verdict.'
+            : n === 1 ? 'One faked feature out of seven. The others still disagree with it.'
+            : n + ' of 7 features look benign now.';
+        el.innerHTML = '<strong>' + (v < 10 ? v.toFixed(1) : Math.round(v)) + '%</strong><div><b>' + head + '</b><p>' + why + '</p></div>';
+    }
+    $('fakes').addEventListener('click', e => {
+        const b = e.target.closest('button'); if (!b) return;
+        mask ^= 1 << +b.dataset.j; b.setAttribute('aria-pressed', !!(mask >> +b.dataset.j & 1)); attack();
+    });
+
+    show(); attack();
+    LK.onTheme(draw); new ResizeObserver(draw).observe($('dots'));
+})();
+</script>
 {% endblock %}

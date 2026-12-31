@@ -1,4 +1,4 @@
-# Exercise 4 — Early Stopping
+# Early Stopping
 #
 # EarlyStopping monitors val_loss each epoch and halts training when
 # it stops improving. With restore_best_weights=True, the model
@@ -17,16 +17,15 @@ from tensorflow import keras
 from sklearn.datasets import make_classification
 from sklearn.model_selection import train_test_split
 from sklearn.preprocessing import StandardScaler
-from sklearn.metrics import roc_auc_score
 
 print("=" * 60)
-print("EXERCISE 4 — Early Stopping")
+print("Early Stopping")
 print("=" * 60)
 
 keras.utils.set_random_seed(42)                  # Python, NumPy and TensorFlow seeds
 tf.config.experimental.enable_op_determinism()   # same run, same numbers
 
-# ── Dataset setup (same as exercises 1-3) ────────────────────────────────────────
+# ── Dataset setup (same as in the lab Demonstrate Overfitting) ───────────────────
 X, y = make_classification(
     n_samples=2000, n_features=10, n_informative=6,
     weights=[0.9, 0.1], flip_y=0.05, random_state=42
@@ -39,7 +38,7 @@ X_train_s = scaler.fit_transform(X_train)
 X_test_s  = scaler.transform(X_test)
 input_dim = X_train_s.shape[1]
 
-# ── Helper: build the Dropout(0.3) model (from exercise 2) ─────────────────────
+# ── Helper: build the Dropout(0.3) model (from the lab Add Dropout) ────────────
 def build_model():
     """Returns a fresh 3x256 model with Dropout(0.3)."""
     return keras.Sequential([
@@ -189,4 +188,4 @@ print("patience=5 is the standard balanced choice.")
 print("patience=20 searches longest and costs the most epochs. The best epoch is")
 print("restored, so the extra epochs do not make the final model worse.")
 
-print("\n--- Lesson 3.2 done. All exercises complete! ---")
+print("\nDone: you let training stop by itself and compared three patience values.")

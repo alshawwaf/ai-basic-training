@@ -1,162 +1,52 @@
 # Feature Importance
 
-> Back to [Lesson 1.4: Decision Trees](../README.md)
+Your sensor collects six values for every connection. Which ones does the detector really need? Each field costs bandwidth, storage and processing time. A trained tree can tell you which features did the work, and a second training run tells you what happens without the others.
 
----
+## Where the number comes from
 
-## What You Will Learn
-
-- How `feature_importances_` is calculated
-- Why `connection_rate`, `unique_dest_ports` and `bytes_sent` dominate for network classification
-- How to create a feature importance bar chart
-- How to use importance scores to guide feature selection
-
----
-
-## Concept: What feature_importances_ Measures
-
-> **Want to go deeper?** [Decision tree learning — Wikipedia](https://en.wikipedia.org/wiki/Decision_tree_learning)
-
-After training, `model.feature_importances_` is an array with one value per feature. Each value represents the total **information gain** contributed by that feature across all splits in the tree, normalised so all values sum to 1.0.
+Every question in a tree lowers the impurity of the group it splits. Add up these drops for each feature, weighted by the number of connections that passed through the box. Then scale the sums so that all features together give 1. The result is stored in the trained model:
 
 ```python
-feature_importances_ = [0.37, 0.31, 0.25, 0.06, 0.00, 0.00]  # sorted, rounded
-
-# ^ ^
-# most important least important
+importances = model.feature_importances_   # one value per feature, sum 1.0
 ```
 
-**Feature importance — which features drive predictions**
+The technical name is **mean decrease in impurity** (MDI). A question near the root moves many connections, so its feature usually collects a high value. For the lab's tree the ranking is clear:
 
-| Feature              | Importance | Share of total                                     |
-|:---------------------|:-----------|:---------------------------------------------------|
-| `connection_rate`    | **0.373**  | strongest: it is the root split and isolates DoS   |
-| `unique_dest_ports`  | 0.314      | strong: separates port scans                       |
-| `bytes_sent`         | 0.251      | strong: separates exfil from benign                |
-| `duration_seconds`   | 0.062      | minor                                              |
-| `bytes_received`     | 0.000      | not used by this tree                              |
-| `failed_connections` | 0.000      | not used by this tree                              |
-| **Sum**              | **1.000**  | importances are normalised                         |
+<div class="lecture-visual"><img src="/static/lecture_assets/dt_feature_importance.png" alt="Bar chart of feature importance in the lab tree: connection_rate 0.373, unique_dest_ports 0.314, bytes_sent 0.251, duration_seconds 0.062, the other two 0."><div class="vis-caption">The importances of the lab tree with depth 4. Three features account for 94% of the total; two were never used for a question.</div></div>
 
-<div class="lecture-visual">
-  <img src="/static/lecture_assets/dt_feature_importance.png" alt="Horizontal bar chart of decision tree feature_importances_. Three red bars at the top: connection_rate 0.373, unique_dest_ports 0.314, bytes_sent 0.251. Below them a short cyan bar for duration_seconds 0.062, and 0.000 for failed_connections and bytes_received">
-  <div class="vis-caption">Real <code>model.feature_importances_</code> from the trained lab tree. Three features account for 94% of the tree's gain; two are never used.</div>
-</div>
+## Does the ranking make sense?
 
-This is also called the **Mean Decrease in Impurity (MDI)**. A feature that appears near the root (where it improves the split most) accumulates more importance.
+Always hold the ranking against what you know about networks. Here it fits:
 
-**What it does NOT tell you:**
+| Feature | Importance | What it separates |
+|:--|--:|:--|
+| `connection_rate` | 0.373 | floods; about 85 connections per second on average, the others 13 to 26 |
+| `unique_dest_ports` | 0.314 | port scans; about 14 ports, the others 3 to 4 |
+| `bytes_sent` | 0.251 | data theft; nearly three times the bytes of benign traffic |
+| `duration_seconds` | 0.062 | long transfers; rate and bytes already show most of this |
+| `failed_connections` | 0.000 | nothing in this tree |
+| `bytes_received` | 0.000 | nothing in this tree |
 
-- Whether the relationship is positive or negative
-- Whether a feature's effect is linear or non-linear
-- Whether the feature would be important in a different model
+If a ranking surprises you, find out why before you trust the model. A feature that is far too good is often a leak: a field that already contains the answer, such as the name of the rule that raised the alert.
 
----
+## Zero does not mean useless
 
-## Concept: Why These Features Matter for Network Security
+Port scans in the lab average 4.0 failed connections, benign traffic only 1.1. That is a real signal, and yet the importance is zero. The tree asks about ports first, and after that question failed connections add nothing. The feature is **redundant**, not empty.
 
-| Feature              | Importance in the lab | Reason                                                                                     |
-|:---------------------|:----------------------|:-------------------------------------------------------------------------------------------|
-| `connection_rate`    | High                  | DoS has an extreme rate; benign, scans and exfil are much lower                            |
-| `unique_dest_ports`  | High                  | Port scanning contacts many ports; the other three classes use few                         |
-| `bytes_sent`         | High                  | Exfiltration sends nearly three times as much as benign traffic                             |
-| `duration_seconds`   | Low                   | Exfil lasts longest and DoS is brief, but rate and bytes already show most of that         |
-| `failed_connections` | Zero                  | Port scans produce more failures, but `unique_dest_ports` separates scans better           |
-| `bytes_received`     | Zero                  | Benign traffic receives more, but the ranges overlap too much to win a split at this depth |
+The same effect works at the top. Remove `connection_rate`, the strongest feature, and train again. Test accuracy stays at 86%, because `bytes_sent` and `duration_seconds` take over. So importance answers "what did this tree use?" and not "what would I lose without it?" The second question needs a second training run.
 
-The last two rows carry a lesson. A feature can differ between classes and still score zero, because a stronger feature already did its job. Importance describes this tree, not the feature alone.
+Three more things the number does not tell you: whether high or low values are suspicious, whether another model would rank the same way, and whether the feature causes anything. It also tends to favour features with many different values, because they offer more places to cut.
 
----
+## Fewer features, almost the same result
 
-## Concept: Using Importance for Feature Selection
+So try it. The lab keeps the three strongest features, trains again and compares:
 
-If you are building a production sensor that needs to run on limited hardware, you might keep only the top-3 features and retrain:
+<div class="lecture-visual"><img src="/static/lecture_assets/dt_top3_comparison.png" alt="Two bars of test accuracy: 85.8% for the model with six features, 85.3% for the model with the three strongest."><div class="vis-caption">Same training and test rows, two trees. Half of the features cost 0.5 percentage points, which is 2 of the 400 test connections.</div></div>
 
-```python
-top3 = imp_df.nlargest(3, 'importance')['feature'].tolist()
-X_train_small = X_train[top3]
-X_test_small = X_test[top3]
-model_small = DecisionTreeClassifier(max_depth=4).fit(X_train_small, y_train)
-```
+Halving the number of fields for half a point is a good trade on a small sensor. In a large data centre it may not be. There is no fixed limit; decide with the cost of a missed attack in mind, and measure on data the model has not seen.
 
-If the accuracy drop is small (< 2%), the simpler model is often preferred in production.
+> **Security angle:** A customer asks: "Which logs do we have to send you?" Importance gives a first answer from their own data, and a smaller set is also less personal data to store. But a detector that leans on one field has a single point of failure. A scanner that slows down (nmap has timing modes for this) changes `connection_rate` at once. Keep at least one second signal for each attack.
 
-**Feature selection — keep top-3, retrain**
+<!-- -->
 
-| Model | Features kept                                        | Accuracy  | Notes             |
-|:------|:-----------------------------------------------------|:----------|:------------------|
-| Full  | all 6                                                | **85.8%** | baseline          |
-| Top-3 | `connection_rate`, `unique_dest_ports`, `bytes_sent` | 85.3%     | only 0.5 pp lower |
-
-For a production sensor running on limited hardware, the simpler model is a good trade: it loses half a percentage point of accuracy and halves the feature pipeline.
-
-<div class="lecture-visual">
-  <img src="/static/lecture_assets/dt_top3_comparison.png" alt="Two-bar comparison of test accuracy. Cyan bar for the full model with 6 features at 0.858 and red bar for the top-3 model (connection_rate, unique_dest_ports, bytes_sent) at 0.853">
-  <div class="vis-caption">Same train/test split, two models. Dropping the three least important features costs 0.5 percentage points of test accuracy.</div>
-</div>
-
----
-
-## What Each Task Asks You to Do
-
-### Task 1: Print Feature Importances
-
-Extract `model.feature_importances_` and create a DataFrame of (feature, importance) pairs, sorted descending. Print it. Verify that importances sum to 1.0.
-
-### Task 2: Plot the Importance Bar Chart
-
-Create a horizontal bar chart of feature importances (most important at top). Add value labels on each bar.
-
-### Task 3: Retrain with Top-3 Features Only
-
-Keep only the 3 most important features. Retrain the tree. Compare accuracy to the full-feature model. Is the accuracy drop acceptable?
-
-### Task 4 (BONUS) — Importance vs Security Knowledge
-
-Look at the importances and the feature descriptions. Write a comment for each feature explaining whether the importance ranking makes intuitive sense from a network security standpoint.
-
----
-
-## Expected Outputs
-
-```text
-TASK 1 — Feature importances (sorted)
-           feature  importance
-   connection_rate    0.372692
- unique_dest_ports    0.314235
-        bytes_sent    0.250803
-  duration_seconds    0.062270
-    bytes_received    0.000000
-failed_connections    0.000000
-
-Sum of importances: 1.000 ✓
-
-TASK 2 — Feature importance bar chart
-Bar chart created.
-
-TASK 3 — Top-3 feature model vs full model
-Top-3 features: ['connection_rate', 'unique_dest_ports', 'bytes_sent']
-Full model accuracy:  0.858
-Top-3 model accuracy: 0.853
-Accuracy drop:        0.005
-```
-
----
-
-## Common Mistakes
-
-| Mistake                               | Consequence                                       | Fix                                                                |
-|:--------------------------------------|:--------------------------------------------------|:-------------------------------------------------------------------|
-| Confusing importance with correlation | High importance ≠ linear correlation              | They measure different things                                      |
-| Fitting on test data when retraining  | Data leakage                                      | Always fit on X_train only                                         |
-| Assuming importance = causation       | Can lead to misleading conclusions                | Feature importance shows what the model uses, not real-world cause |
-| Ignoring features with low importance | Some low-importance features interact with others | Check accuracy with/without them before discarding                 |
-
----
-
-## Where next
-
-- **Do the lab:** [Lab 3: Feature Importance](handson.md)
-- **Solution script:** [solution_feature_importance.py](solution_feature_importance.py)
-- **Next exercise:** [Depth and Overfitting](../4_depth_and_overfitting/lecture.md)
-- **Lesson index:** [Lesson 1.4: Decision Trees](../README.md)
+> **Takeaway:** Importance shows what one tree relied on, not what the data is worth. Before you drop a feature, train without it and compare.

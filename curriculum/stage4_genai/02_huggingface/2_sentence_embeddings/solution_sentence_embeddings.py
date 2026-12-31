@@ -1,8 +1,8 @@
-# Exercise 2 — Sentence Embeddings
+# Sentence Embeddings
 #
 # Encodes entire sentences as dense vectors using sentence-transformers.
 # Demonstrates cosine similarity for semantic comparison -- the search step
-# of the RAG system you build in Lesson 4.4.
+# of the RAG system you build in the lesson Retrieval-Augmented Generation.
 #
 # pip install sentence-transformers
 
@@ -133,4 +133,4 @@ print(f"    Sequential (bs=1):   {sequential_time:.3f}s")
 print(f"    Speedup:             {speedup:.1f}x")
 print(f"\n  Takeaway: always encode in batches when processing large corpora.")
 
-print("\n--- Exercise 2 complete. Move to ../3_semantic_search/solution_semantic_search.py ---")
+print("\nDone: you compared sentences by topic and found the closest match for a query.")

@@ -1,133 +1,69 @@
 # The Full RAG Pipeline
 
-> **How to use this page:** Read this page first, then open the [lab](handson.md). The finished script is [solution_rag_pipeline.py](solution_rag_pipeline.py).
+Ask a language model for your company's ransomware procedure, and it will write one. It will be fluent and general, and it will not be yours. The model has never seen your runbook. **Retrieval-augmented generation**, or RAG, finds the right pages first and puts them into the prompt. The model then answers from what it can read.
 
----
+## Three stages, two of them built already
 
-## What you will learn
+| Stage | What goes in | What happens | What comes out |
+|:--|:--|:--|:--|
+| Retrieve | The question | The search finds the nearest chunks | The top 3 chunks |
+| Augment | Chunks and question | Code writes both into one prompt | A longer prompt |
+| Generate | The prompt | The model reads it and writes | An answer with sources |
 
-- How to combine retrieval and generation into a complete RAG pipeline
-- How to inject retrieved context into the LLM prompt
-- How RAG lowers the risk of hallucination by grounding answers in real documents
-- The difference between RAG answers and pure LLM answers
-
----
-
-## Concept: RAG architecture
-
-You have already built two of the three pieces: [exercise 1](../1_chunking/lecture.md) turned each document into chunks, and [exercise 2](../2_retrieval/lecture.md) returned the top-k chunks for a query. This exercise adds the third piece: it hands those chunks to an LLM, the one you called in Lesson 4.3, which writes a grounded answer.
-
-The key insight: the LLM does not memorise your security knowledge. It reads it at inference time, injected as context. This means:
-
-- The knowledge base can be updated without retraining
-- The model can cite the chunks it was given
-- You can check every answer against the retrieved text
-
-**Full RAG pipeline — three stages**
-
-|   # | Stage        | Input                                         | Operation                                                          | Output                  |
-|----:|:-------------|:----------------------------------------------|:-------------------------------------------------------------------|:------------------------|
-|   1 | **Retrieve** | user question (`"How do I detect Mimikatz?"`) | `model.encode(query)` → cosine similarity against the vector index | top-k chunk texts       |
-|   2 | **Augment**  | retrieved chunks                              | inject them into the system prompt under a `CONTEXT:` heading      | augmented system prompt |
-|   3 | **Generate** | augmented prompt + user question              | LLM reads the context and answers                                  | grounded answer         |
-
-When a document changes, encode its chunks again so that the index is current. The next call then uses the new content. The LLM itself needs no retraining.
+You know the first stage from the step Retrieval and the last one from the lesson Working with LLM APIs. Only the middle is new, and it is a few lines of code. Follow the question through the picture:
 
 <div class="lecture-visual">
-  <img src="/static/lecture_assets/gn_rag_pipeline.png" alt="A pipeline diagram. A grey box with the user question 'How do I detect Mimikatz?' leads to a cyan box '1. RETRIEVE: encode(query), cosine vs index'. Below it a grey box 'Vector index' lists three chunks with their vectors. An arrow leads on to an orange box '2. AUGMENT: inject top-k chunks into system prompt CONTEXT:', and from there down to a green box '3. GENERATE: LLM answers using ONLY the injected context, grounded answer'. A dashed box at the bottom shows an example answer: 'To detect Mimikatz, monitor LSASS memory access via Sysmon Event ID 10...'.">
-  <div class="vis-caption">The full RAG pipeline as a single diagram. Retrieval pulls the relevant chunks, augmentation injects them into the system prompt, and generation produces an answer from those chunks. The model itself is never retrained — the knowledge lives entirely in the vector index.</div>
+  <img src="/static/lecture_assets/gn_rag_pipeline.png" alt="The path of the question 'How do I detect Mimikatz?'. Stage 1, retrieve, compares it with the vector index. Stage 2, augment, puts the best chunks into the system prompt. Stage 3, generate, lets the model answer from them: 'To detect Mimikatz, monitor LSASS memory access via Sysmon Event ID 10'.">
+  <div class="vis-caption">One question on its way through the pipeline. The knowledge is in the index, not in the model, so the model never has to be trained on your documents.</div>
 </div>
 
----
+This gives you a practical advantage. When a runbook changes, you encode its chunks again, and the next answer uses the new text.
 
-## Concept: The augmented prompt
+## The prompt carries the evidence and the rules
+
+Here is the core of the prompt from the lab. Look at the order: first the rules, then the evidence with a source name on every chunk.
 
 ```python
-context = "\n\n".join([f"[Source: {doc_id}]\n{chunk}" for score, doc_id, chunk in results])
-
-system = f"""You are a security analyst assistant.
-Answer the user's question using ONLY the information in the context below.
-If the answer is not in the context, say 'I don't have that information in my knowledge base.'
-Always cite which [Source: ...] you used.
-Keep the answer under 150 words.
-
-CONTEXT:
-{context}"""
+return (
+    "You are a security analyst assistant.\n"
+    "Answer the user's question using ONLY the information in the context below.\n"
+    "If the answer is not in the context, say "
+    "'I don't have that information in my knowledge base.'\n"
+    "Always cite which [Source: ...] you used.\n"
+    "Keep the answer under 150 words.\n\n"
+    f"CONTEXT:\n{context}"
+)
 ```
 
-The context section is the retrieved chunks. The LLM sees both the original question and the retrieved knowledge.
+Each rule has a purpose. "ONLY" keeps the model from mixing in half-remembered facts. The sentence for "I don't have that" gives it a way out, so it need not guess. The source names let a reader check the answer.
 
-**The augmented prompt — what the LLM actually sees**
+These are instructions, not guarantees. They [make invented answers rarer, but not impossible](https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/reduce-hallucinations).
 
-```text
-SYSTEM
-  You are a security analyst assistant.
-  Answer the user's question using ONLY the information in the context below.
-  If the answer is not in the context, say 'I don't have that information in my knowledge base.'
-  Always cite which [Source: ...] you used.
-  Keep the answer under 150 words.
+## The answer is only as good as the chunks
 
-  CONTEXT:
-  [Source: mimikatz]
-  Mimikatz extracts plaintext passwords and NTLM hashes from Windows LSASS memory. ...
-  Detection: monitor LSASS memory access by non-system processes using Sysmon Event ID 10. ...
+The lab asks: "What Sysmon event ID should I monitor for credential dumping attacks?" This is what the search returns:
 
-  [Source: lateral_movement]
-  Lateral movement detection: SMB anomalies (Event 4624 type 3), unusual RDP, PsExec/WMI execution. ...
+| Rank | Score | Chunk from | Holds the answer? |
+|--:|--:|:--|:--|
+| 1 | 0.48 | lateral_movement | no |
+| 2 | 0.45 | mimikatz, second part | no |
+| 3 | 0.43 | mimikatz, first part | yes, Event ID 10 |
 
-  [Source: ransomware]
-  Ransomware incident response phases: Phase 1 (0-30 min): confirm indicators, find Patient Zero, ...
+With only the best chunk, the model has two choices: admit that it does not know, or guess. With three chunks it can answer. So when an answer is wrong, read the retrieved chunks before you change the prompt or the model.
 
-USER
-  How do I detect Mimikatz?
+More chunks are not always better. Every chunk costs tokens on every question, and unrelated text can distract the model. In the lab, three chunks add 80 to 120 words to each question.
 
-ASSISTANT
-  (the model's answer, drawn from the chunks above)
-```
+## What RAG changes, and what it does not
 
-These are the three chunks that lab 3 retrieves for this question, shortened here. They live inside the system prompt, and the user question is unchanged. This is how the model can answer questions about your private data, although it was never trained on any of it. The answer can only be as good as the retrieved chunks.
+| | Model alone | With RAG |
+|:--|:--|:--|
+| Knows your internal documents | no | yes, if they are indexed |
+| Knows last week's advisory | no | yes, once it is indexed |
+| Can name its source | not one of yours | yes, chunk by chunk |
+| Can still be wrong | yes | yes, but you can check it |
 
----
+RAG brings facts to the model. It does not teach the model a new skill, a tone or a file format. For these you change the prompt first, and fine-tuning is the last resort.
 
-## Concept: RAG vs pure LLM
+> **Security angle:** Whoever can write into the knowledge base can write into the prompt. In a [2024 study](https://arxiv.org/abs/2402.07867), five planted texts per question were enough to steer 90% of the attacked questions, in a store with millions of texts. An open wiki is such a door, and so is an indexed mailbox. Ask a customer who may add documents, and what inspects the retrieved text before the model reads it.
 
-|                             | Pure LLM               | RAG                                                     |
-|:----------------------------|:-----------------------|:--------------------------------------------------------|
-| Knowledge source            | Training data (fixed)  | Your documents (updateable)                             |
-| Hallucination risk          | Higher                 | Lower, not zero                                         |
-| Cites sources               | None of your documents | Can be instructed to                                    |
-| Domain specificity          | General                | As specific as your KB                                  |
-| Answers about recent events | No (cutoff date)       | Yes (if KB is current)                                  |
-| Text sent per question      | The question           | The question plus the chunks (80 to 120 words in lab 3) |
-
-RAG is a common design for AI assistants over private or changing knowledge.
-
-<div class="lecture-visual">
-  <img src="/static/lecture_assets/gn_rag_vs_llm.png" alt="A comparison table with the columns 'Pure LLM' and 'RAG'. Knowledge source: training data (frozen) against your KB (updateable). Hallucination risk: higher against lower (grounded). Cites sources: no against can be instructed to. Answers about new events: no (cutoff date) against yes (if KB current). Domain specificity: general against as specific as KB.">
-  <div class="vis-caption">Why teams reach for RAG. The pure LLM only knows what was in its training data — anything newer or anything private is invisible to it. RAG closes that gap by handing the model the relevant document chunks at inference time, so the answer can come from your own, current documentation.</div>
-</div>
-
----
-
-## What each task asks you to do
-
-### Task 1: Build the augmented prompt
-
-For a query, retrieve top-3 chunks and format them as context. Print the full system prompt that would be sent to the LLM.
-
-### Task 2: Full RAG call
-
-Send the augmented prompt + user query to the LLM. Print the response. Compare it to a no-context call (pure LLM).
-
-### Task 3: 3 question Q&A session
-
-Ask 3 security questions through the full RAG pipeline. For each, show which chunks were retrieved and the final answer.
-
-### Task 4: Out-of-scope question (bonus)
-
-Ask a question whose answer is NOT in the knowledge base. Observe whether the model says that it does not have that information, or invents an answer.
-
-**Next step**
-
-- Do the [lab](handson.md)
-- Back to the [lesson index](../README.md)
+> **Takeaway:** RAG gives the model your pages to read, so it can answer from them and name the source. The quality of the search and the trust in the documents decide what the answer is worth.

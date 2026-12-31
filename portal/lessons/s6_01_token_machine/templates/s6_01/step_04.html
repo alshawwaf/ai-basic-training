@@ -1,138 +1,156 @@
 {% extends "lesson_base.html" %}
 {% from "s6_01/_player.html" import tm_player, tm_scripts %}
+{% from "s6_01/_lab.html" import lab_style, lab_script %}
 {% block content %}
+{{ lab_style() }}
 <style>
-.s601-context { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; min-height: 34px; }
-.s601-context span { padding: 4px 11px; border: 1px solid var(--border-strong); border-radius: var(--radius-xs, 7px); font-family: var(--font-mono); font-size: 13.5px; color: var(--text-dim); }
-.s601-context span.new { border-color: var(--stage-accent); color: var(--text); background: color-mix(in srgb, var(--stage-accent) 12%, transparent); }
-.s601-context span.stop { border-style: dashed; }
+.s601-odds { position: relative; padding-top: 46px; }
+.s601-odds > .strip { display: flex; gap: 2px; height: 54px; }
+.s601-odds > .strip span { display: grid; place-items: center; width: var(--w); min-width: 0; overflow: hidden; border-radius: 7px; background: color-mix(in srgb, var(--c1) 22%, var(--bg-card)); font: 600 14px/1.2 var(--font-ui); color: var(--text); white-space: nowrap; }
+.s601-odds > .strip .is-hit { background: color-mix(in srgb, var(--stage-accent) 38%, var(--bg-card)); box-shadow: inset 0 0 0 2px var(--stage-accent); }
+.s601-odds > .rug { position: relative; height: 16px; margin-top: 5px; }
+.s601-odds > .rug i { position: absolute; left: var(--w); top: 0; width: 2px; height: 14px; border-radius: 1px; background: var(--c1); opacity: 0.55; }
+.s601-odds > .ball { position: absolute; left: var(--w); top: 26px; width: 18px; height: 18px; margin-left: -9px; border-radius: 50%; background: var(--stage-accent); box-shadow: 0 0 0 3px var(--bg-card); }
+.s601-odds > .ball.is-drop { animation: s601-drop 0.45s cubic-bezier(0.5, 0, 0.8, 0.6); }
+@keyframes s601-drop { from { top: -14px; opacity: 0.2; } }
+@media (prefers-reduced-motion: reduce) { .s601-odds > .ball.is-drop { animation: none; } }
 </style>
 {{ tm_player(
-    "Stages 6 and 7: inference, then the loop",
-    "A prompt comes in. The knobs are locked, so the machine can only calculate. One pass gives a score for every word, and then one word is picked. That word joins the prompt and the whole thing runs again. Stage 6 shows one pass and one pick. Stage 7 shows the loop.",
-    "Animation, stages 6 and 7 of 10. In stage 6 the prompt the cat sat on the runs through the locked machine, a ball falls on a bar of odds and lands on mat with 53 percent, mat joins the prompt, and the next pass picks stop. In stage 7 the prompt the cat grows by one word per pass until it reads the cat sat on the mat: four words out, five passes."
+    "Scenes 6 and 7: inference, then the loop",
+    "The knobs are locked and a prompt comes in. One pass scores every word, then one word is picked. Scene 6 shows one pass and one pick, scene 7 the loop that turns them into an answer.",
+    "Animation, scenes 6 and 7 of 10. In scene 6 the prompt the cat sat on the runs through the locked machine, a ball falls on a bar of odds and lands on mat with 53 percent, mat joins the prompt, and the next pass picks stop. In scene 7 the prompt the cat grows by one word per pass until it reads the cat sat on the mat: four words out, five passes."
 ) }}
 
-<div class="card">
+<div class="card lk">
     <h3>Try it: drop the ball</h3>
-    <p>The prompt is "the cat sat on the" and the knobs are locked. The pass always gives the same six scores. The pick is a draw: the scores are the odds, and the ball lands on a word. Drop some balls and count where they land.</p>
-    <div class="s6k-row">
-        <button type="button" class="btn btn-primary" data-drop="1">Drop 1 ball</button>
-        <button type="button" class="btn" data-drop="100">Drop 100 balls</button>
-        <button type="button" class="btn" data-drop="0">Clear</button>
-        <span class="s6k-note" id="s601DropNote" aria-live="polite"></span>
+    <p>For "the cat sat on the", the pass always gives the same six scores. They are the widths of this bar. The pick is a ball that falls somewhere on it.</p>
+    <div class="lk-controls">
+        <button type="button" class="btn btn-primary" id="s601Drop">Drop one ball</button>
+        <button type="button" class="btn" id="s601Drop100">Drop 100</button>
+        <button type="button" class="btn" id="s601Clear">Clear</button>
     </div>
-    <div class="s6k-grid s6k-gap">
-        <div>
-            <div class="s6k-kicker">The odds: the same on every run</div>
-            <div class="s6k-gap" id="s601Odds"></div>
-        </div>
-        <div>
-            <div class="s6k-kicker">Where the balls landed</div>
-            <div class="s6k-gap" id="s601Tally"></div>
-        </div>
-    </div>
-    <div class="s6k-out" id="s601DropOut" aria-live="polite"></div>
+    <div class="s601-odds" id="s601Odds" role="img" aria-label="A bar divided by the scores: mat 53 percent, the 23, on 11, sat 6, cat 4, stop 3."></div>
+    <div id="s601Tally"></div>
+    <div class="lk-result" id="s601DropOut" role="status" data-empty="Drop a ball to pick a word."></div>
 </div>
 
-<div class="card">
+<div class="card lk">
     <h3>Try it: run the loop</h3>
-    <p>The prompt is the two tokens "the cat". Run one pass at a time. Here the machine always takes the top word, as in the film, so you can check every pass.</p>
-    <div class="s6k-row">
+    <p>The prompt is "the cat". Each picked word joins it, and the next pass runs with the longer text. Finish one answer, then let the machine write 100.</p>
+    <div class="lk-controls">
+        <div class="lk-seg" id="s601Pick" role="group" aria-label="How the word is picked"></div>
         <button type="button" class="btn btn-primary" id="s601Pass">Run one pass</button>
         <button type="button" class="btn" id="s601LoopReset">Start again</button>
+        <button type="button" class="btn" id="s601Many">Write 100 answers</button>
     </div>
-    <div class="s6k-kicker s6k-gap">The context</div>
-    <div class="s601-context s6k-gap" id="s601Context" aria-live="polite"></div>
-    <div class="s6k-grid s6k-tight s6k-gap">
-        <div class="metric-card"><div class="name">Passes</div><div class="val" id="s601Passes">0</div></div>
-        <div class="metric-card"><div class="name">Words in the answer</div><div class="val" id="s601Words">0</div></div>
+    <div class="s601-tokens" id="s601Context" aria-live="polite"></div>
+    <div class="lk-result" id="s601LoopOut" role="status"></div>
+    <div class="lk-cols s601-two" style="--min: 330px">
+        <div class="s601-part"><span class="lk-label">Scores of the last pass</span><div id="s601LoopBars"></div></div>
+        <div class="s601-part"><span class="lk-label">The most common of 100 answers</span><div id="s601Answers"></div></div>
     </div>
-    <div class="s6k-gap" id="s601LoopBars"></div>
-    <div class="s6k-out" id="s601LoopOut" aria-live="polite"></div>
-    <p class="s6k-src">The toy knows one sentence only, so its loop is short. The film adds two things about real answers: each pass only has to work out the newest token, because what was calculated before is kept, and an answer of 500 words is 500 passes or more. Its counter stops at 650.</p>
+    <p class="lk-src">The toy treats each "the" it writes as the second "the" of its sentence. An answer without "stop" ends after 12 words.</p>
 </div>
 {% endblock %}
 
 {% block security %}
-<div class="security-callout">
-    <strong>Why a security engineer should care:</strong> an answer is not one request and one reply. It is hundreds of passes. Every pass builds on the whole context so far, and the context grows with every token. Anything that reaches the context, a document, a tool result, a hidden instruction, is part of every pass that follows.
-</div>
+<div class="lk-note lk-sec"><i></i><b>Security angle</b><p>Each pass builds on the whole context so far. A document, a tool result or a hidden instruction that gets in is part of every pass that follows, so check it before it enters.</p></div>
 {% endblock %}
 
 {% block scripts %}
 {{ tm_scripts([5, 6]) }}
+{{ lab_script() }}
 <script>
 (function () {
-    var L = TMLab, F = L.trained();
+    var S = S601, L = TMLab, F = L.trained(), P = TM.probs(F);
 
     /* the pick: a draw from the scores */
-    var q = L.scores(F, 5), tally = [0, 0, 0, 0, 0, 0], total = 0, last = -1;
-    var tb = document.getElementById('s601Tally'), dn = document.getElementById('s601DropNote'), dout = document.getElementById('s601DropOut');
-    L.bars(document.getElementById('s601Odds'), q, { right: L.target(5), pick: L.top(q) });
-    function draw() { var u = Math.random(), i; for (i = 0; i < q.length; i++) { u -= q[i]; if (u < 0) return i; } return q.length - 1; }
-    function dropView() {
-        tb.innerHTML = ''; tb.classList.add('s6k-bars');
-        var max = Math.max.apply(null, tally) || 1;
-        L.WORDS.forEach(function (w, i) {
-            var row = document.createElement('div'), name = document.createElement('span'), track = document.createElement('span'), fill = document.createElement('i'), val = document.createElement('span');
-            row.className = 's6k-bar' + (i === last ? ' active' : ''); name.textContent = w + (i === last ? ' (last ball)' : '');
-            track.className = 's6k-track'; fill.className = 's6k-fill';
-            fill.style.setProperty('--w', (tally[i] / max * 100).toFixed(1) + '%'); fill.style.setProperty('--tone', i === L.target(5) ? 'var(--green)' : 'var(--text-faint)');
-            val.className = 's6k-val'; val.textContent = tally[i];
-            track.appendChild(fill); row.appendChild(name); row.appendChild(track); row.appendChild(val); tb.appendChild(row);
-        });
-        dn.textContent = total + (total === 1 ? ' ball' : ' balls');
-        if (!total) { dout.innerHTML = ''; return; }
-        var mat = tally[L.target(5)];
-        dout.style.setProperty('--tone', 'var(--stage-accent)');
-        dout.innerHTML = '<h4>' + mat + ' of ' + total + ' landed on "mat"</h4>' +
-            '<p>' + (total - mat) + ' landed on another word. The scores did not change once. Most often the ball lands on the top word, sometimes on another: that is why the same prompt can give different answers.</p>';
+    var q = L.scores(F, 5), order = [0, 1, 2, 3, 4, 5].sort(function (a, b) { return q[b] - q[a]; }), MAT = L.target(5), tally, total, last, spots;
+    var odds = S.id('s601Odds'), ball = S.el('i', 'ball'), strip = S.el('div', 'strip'), rug = S.el('div', 'rug');
+    odds.append(ball, strip, rug); ball.hidden = true;
+    order.forEach(function (i) { var s = S.el('span', '', q[i] > 0.09 ? L.WORDS[i] : ''); s.title = L.WORDS[i] + ' ' + L.pct(q[i]); s.style.setProperty('--w', (q[i] * 100).toFixed(2) + '%'); strip.appendChild(s); });
+    function drop(k) {
+        while (k--) {
+            var u = Math.random(), left = u, j = 0;
+            while (j < 5 && (left -= q[order[j]]) >= 0) j++;
+            last = order[j]; tally[last]++; total++; spots.push(u);
+        }
+        view(true);
     }
-    document.querySelectorAll('[data-drop]').forEach(function (b) {
-        b.onclick = function () {
-            var k = +b.getAttribute('data-drop'), i;
-            if (!k) { tally = [0, 0, 0, 0, 0, 0]; total = 0; last = -1; }
-            for (i = 0; i < k; i++) { last = draw(); tally[last]++; total++; }
-            dropView();
-        };
-    });
-    dropView();
+    function view(fell) {
+        var most = Math.max(1, Math.max.apply(null, tally));
+        S.bars(S.id('s601Tally'), order.map(function (i) { return { label: L.WORDS[i] + ' (' + L.pct(q[i]) + ')', v: tally[i] / most * 100, text: String(tally[i]), tone: i === last ? '' : 'dim' }; }));
+        Array.prototype.forEach.call(strip.children, function (s, j) { s.classList.toggle('is-hit', order[j] === last); });
+        rug.textContent = '';
+        spots.slice(-300).forEach(function (u) { var i = S.el('i'); i.style.setProperty('--w', (u * 100).toFixed(2) + '%'); rug.appendChild(i); });
+        ball.hidden = !total; ball.classList.remove('is-drop');
+        if (fell) { ball.style.setProperty('--w', (spots[spots.length - 1] * 100).toFixed(2) + '%'); void ball.offsetWidth; ball.classList.add('is-drop'); }
+        var out = S.id('s601DropOut');
+        if (!total) { out.className = 'lk-result'; out.textContent = ''; return; }
+        S.say(out, '', tally[MAT] + ' of ' + total, 'landed on "mat", the last ball on "' + L.WORDS[last] + '"', 'The pass did not change, only the draw did. That is why the same prompt can give two different answers.');
+    }
+    function clear() { tally = [0, 0, 0, 0, 0, 0]; total = 0; last = -1; spots = []; view(false); }
+    S.id('s601Drop').onclick = function () { drop(1); };
+    S.id('s601Drop100').onclick = function () { drop(100); };
+    S.id('s601Clear').onclick = clear;
+    clear();
 
-    /* the loop: one pass and one pick for every token */
-    var n, passes, ctxBox = document.getElementById('s601Context'), lb = document.getElementById('s601LoopBars'), lout = document.getElementById('s601LoopOut'), btn = document.getElementById('s601Pass');
-    function loopView(scores, pick) {
-        ctxBox.innerHTML = '';
-        L.TEXT.slice(0, n).forEach(function (w, i) {
-            var s = document.createElement('span'); s.textContent = w.toLowerCase();
-            if (i >= 2 && i === n - 1 && passes) s.className = 'new';
-            ctxBox.appendChild(s);
-        });
-        if (pick != null && L.WORDS[pick] === 'stop') { var e = document.createElement('span'); e.className = 'new stop'; e.textContent = 'stop'; ctxBox.appendChild(e); }
-        document.getElementById('s601Passes').textContent = passes;
-        document.getElementById('s601Words').textContent = n - 2;
-        if (scores) L.bars(lb, scores, { right: pick, pick: pick, rightLabel: ' (top word)' }); else lb.innerHTML = '';
+    /* the loop, for any text the machine writes itself. A token is its place in the sentence: the, cat, sat, on, the, mat */
+    var TOKEN = { cat: 1, sat: 2, on: 3, the: 4, mat: 5 }, LIMIT = 12, mode = 'top', ids, passes;
+    function pass(list) {
+        var v = [0, 0, 0, 0, 0, 0], w = TM.weights(list.length);
+        list.forEach(function (t, i) { v[t] += w[i]; });
+        P.forEach(function (M) { var o = [0, 0, 0, 0, 0, 0]; v.forEach(function (x, i) { for (var j = 0; j < 6; j++) o[j] += x * M[i][j]; }); v = o; });
+        return v;
+    }
+    function pick(s) { if (mode === 'top') return L.top(s); var u = Math.random(), i = 0; while (i < 5 && (u -= s[i]) >= 0) i++; return i; }
+    var btn = S.id('s601Pass'), out = S.id('s601LoopOut');
+    function word(t) { return L.TEXT[t].toLowerCase(); }
+    function context(stop) {
+        var box = S.id('s601Context'); box.textContent = '';
+        ids.forEach(function (t, i) { box.appendChild(S.el('span', i === ids.length - 1 && passes && !stop ? 'is-new' : '', word(t))); });
+        box.appendChild(S.el('span', stop ? 'is-new' : 'is-ask', stop ? 'stop' : '?'));
     }
     function reset() {
-        n = 2; passes = 0; btn.disabled = false; loopView(null, null);
-        lout.style.setProperty('--tone', 'var(--stage-accent)');
-        lout.innerHTML = '<h4>Ready</h4><p>Two tokens are in the context. No pass has run yet.</p>';
+        ids = [0, 1]; passes = 0; btn.disabled = false; context(false);
+        S.bars(S.id('s601LoopBars'), L.WORDS.map(function (w) { return { label: w, v: 0, text: '\u2013', tone: 'dim' }; }));
+        S.say(out, '', '0 passes', 'Two tokens are in the context', 'Run a pass to get the first word.');
     }
     btn.onclick = function () {
-        var s = L.scores(F, n), pick = L.top(s), word = L.WORDS[pick];
-        passes++;
-        if (word === 'stop') {
-            loopView(s, pick); btn.disabled = true;
-            lout.style.setProperty('--tone', 'var(--green)');
-            lout.innerHTML = '<h4>Pass ' + passes + ': "stop" wins with ' + L.pct(s[pick]) + '</h4><p>The answer is finished: "sat on the mat". Four words out, five passes in total. The last pass produced no word, and it still had to run.</p>';
-        } else {
-            n++; loopView(s, pick);
-            lout.style.setProperty('--tone', 'var(--stage-accent)');
-            lout.innerHTML = '<h4>Pass ' + passes + ': "' + word + '" wins with ' + L.pct(s[pick]) + '</h4><p>The picked token joins the context, which is now ' + n + ' tokens long. The next pass runs with it.</p>';
+        var s = pass(ids), i = pick(s), w = L.WORDS[i]; passes++;
+        S.bars(S.id('s601LoopBars'), L.WORDS.map(function (x, k) { return { label: x + (k === i ? ' (picked)' : ''), v: s[k] * 100, text: L.pct(s[k]), tone: k === i ? '' : 'dim' }; }));
+        var fig = passes + (passes === 1 ? ' pass' : ' passes'), said = ids.slice(2).map(word).join(' ');
+        if (w === 'stop') {
+            btn.disabled = true; context(true);
+            S.say(out, said === 'sat on the mat' ? 'good' : '', fig, 'The answer is ' + (said ? '"' + said + '"' : 'empty: the machine stopped at once'), 'Words in the answer: ' + (ids.length - 2) + '. The pass that picks "stop" gives no word, and it still has to run.');
+            return;
         }
+        ids.push(TOKEN[w]); context(false);
+        if (ids.length - 2 >= LIMIT) {
+            btn.disabled = true;
+            S.say(out, 'warn', fig, 'Cut off after ' + LIMIT + ' words', 'The machine never picked "stop". Real services set such a limit too, because every pass costs money.');
+            return;
+        }
+        S.say(out, '', fig, '"' + w + '" is picked with a score of ' + L.pct(s[i]), 'It joins the context, which is now ' + ids.length + ' tokens long. The next pass runs with it.');
     };
-    document.getElementById('s601LoopReset').onclick = reset;
+    S.id('s601LoopReset').onclick = reset;
+    S.id('s601Many').onclick = function () {
+        var count = {}, exact = 0, k, i, w;
+        for (k = 0; k < 100; k++) {
+            var list = [0, 1], said = [];
+            while (said.length < LIMIT) { w = L.WORDS[pick(pass(list))]; if (w === 'stop') break; said.push(w); list.push(TOKEN[w]); }
+            w = said.join(' '); if (w === 'sat on the mat') exact++;
+            count[w] = (count[w] || 0) + 1;
+        }
+        var all = Object.keys(count).sort(function (a, b) { return count[b] - count[a]; }), max = count[all[0]];
+        S.bars(S.id('s601Answers'), all.slice(0, 6).map(function (a) { return { label: a || '(empty)', v: count[a] / max * 100, text: String(count[a]), tone: a === 'sat on the mat' ? 'good' : 'dim' }; }));
+        S.say(out, exact === 100 ? 'good' : '', exact + ' of 100', 'answers are exactly "sat on the mat"', mode === 'top'
+            ? 'Always taking the top word gives the same answer every time. Now switch to the draw.'
+            : 'The machine wrote ' + all.length + ' different answers. Each word must win its own draw, so the expected share is about 5%.');
+    };
+    S.seg(S.id('s601Pick'), [['top', 'Take the top word'], ['draw', 'Drop the ball']], mode, function (v) { mode = v; reset(); });
     reset();
+    S.bars(S.id('s601Answers'), [{ label: 'none yet', v: 0, text: '\u2013', tone: 'dim' }]);
 })();
 </script>
 {% endblock %}

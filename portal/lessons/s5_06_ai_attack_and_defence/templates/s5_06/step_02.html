@@ -1,0 +1,153 @@
+{% extends "lesson_base.html" %}
+{% block content %}
+<style>
+.aq-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
+.aq-side { display: grid; gap: 14px; padding: 18px 20px; border: 1px solid var(--border); border-radius: 18px; background: var(--panel); }
+.aq-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 14px; }
+.aq-head b { font: 650 17px/1.3 var(--font-display); letter-spacing: -0.015em; color: var(--text); }
+.aq-head span { font-size: 14px; color: var(--text-dim); }
+.aq-side canvas { display: block; width: 100%; aspect-ratio: 5 / 2; }
+.aq-nums { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.aq-nums div { font-size: 13.5px; line-height: 1.4; color: var(--text-dim); }
+.aq-nums b { display: block; font: 700 28px/1.1 var(--font-display); letter-spacing: -0.03em; font-variant-numeric: tabular-nums; color: var(--text); }
+.aq-nums .is-bad b { color: var(--bad); }
+.aq-nums .is-good b { color: var(--good); }
+.aq-legend { display: flex; flex-wrap: wrap; gap: 6px 20px; font-size: 13.5px; color: var(--text-dim); }
+.aq-legend span { display: inline-flex; align-items: center; gap: 8px; }
+.aq-legend i { width: 9px; height: 9px; border-radius: 50%; background: var(--c); }
+.aq-legend .is-attack i { width: 10px; height: 10px; border-radius: 2px; transform: rotate(45deg); }
+.au-scale { position: relative; height: 92px; margin: 0 10px; }
+.au-track { position: absolute; left: 0; right: 0; top: 42px; height: 14px; border-radius: 7px; overflow: hidden; display: flex; }
+.au-track i { display: block; height: 100%; }
+.au-ask { width: var(--v); background: color-mix(in srgb, var(--warn) 55%, transparent); transition: width 0.3s var(--ease); }
+.au-act { flex: 1; background: color-mix(in srgb, var(--good) 60%, transparent); }
+.au-line, .au-dot { position: absolute; left: var(--v); transition: left 0.3s var(--ease); }
+.au-line { top: 34px; width: 2px; height: 30px; margin-left: -1px; background: var(--text); }
+.au-dot { top: 39px; width: 20px; height: 20px; margin-left: -10px; border-radius: 6px; background: var(--stage-accent); box-shadow: 0 0 0 3px var(--bg-card); transform: rotate(45deg) scale(0.8); transition: none; }
+.au-tag { position: absolute; font-size: 13.5px; font-weight: 600; color: var(--text-dim); white-space: nowrap; }
+.au-tag.is-left { left: 0; top: 68px; }
+.au-tag.is-right { right: 0; top: 68px; }
+.au-tag.is-line { left: clamp(70px, var(--v), calc(100% - 70px)); top: 8px; transform: translateX(-50%); color: var(--text); }
+@media (max-width: 900px) { .aq-two { grid-template-columns: minmax(0, 1fr); } }
+</style>
+
+<div class="card lk">
+    <h3>One day, 1,000 alerts, 20 real attacks</h3>
+    <p>The same five analysts, with and without an assistant. Set how often it judges right, and how many of the alerts it closes a person looks at again.</p>
+    <div class="lk-controls">
+        <label class="lk-ctl"><span>The assistant is right</span><output id="aqRv"></output><input type="range" id="aqR" min="50" max="100" step="1" value="90"></label>
+        <label class="lk-ctl"><span>Closed alerts a person checks</span><output id="aqSv"></output><input type="range" id="aqS" min="0" max="100" step="1" value="0"></label>
+    </div>
+    <div class="aq-two">
+        <div class="aq-side"><div class="aq-head"><b>Analysts alone</b><span>10 minutes an alert</span></div>
+            <canvas id="aqA" role="img" aria-label="1,000 alerts, most of them never opened"></canvas><div class="aq-nums" id="aqAn"></div></div>
+        <div class="aq-side"><div class="aq-head"><b>With an assistant</b><span>6 minutes an alert, 4 a check</span></div>
+            <canvas id="aqB" role="img" aria-label="The same 1,000 alerts, sorted by an assistant"></canvas><div class="aq-nums" id="aqBn"></div></div>
+    </div>
+    <div class="aq-legend">
+        <span class="is-attack" style="--c:var(--good)"><i></i>attack found</span><span class="is-attack" style="--c:var(--bad)"><i></i>attack missed</span>
+        <span style="--c:var(--c1)"><i></i>false alarm, a person looked</span><span style="--c:var(--text-faint)"><i></i>false alarm, no person looked</span></div>
+    <div class="lk-result" id="aqOut" role="status"></div>
+    <p class="lk-src">A simplified model with invented times. A person who opens an alert always judges it right, and the day has 40 working hours.</p>
+</div>
+
+<div class="card lk">
+    <h3>May it act without asking?</h3>
+    <p>The assistant wants to act on an alert. Waiting for a person costs something, and so does a wrong action. Move its confidence across the line.</p>
+    <div class="lk-controls">
+        <div class="lk-seg" id="auPick" role="group" aria-label="Action"></div>
+        <label class="lk-ctl"><span>It is an attack, says the assistant</span><output id="auV"></output><input type="range" id="auP" min="1" max="99" step="1" value="80"></label>
+    </div>
+    <div class="au-scale" aria-hidden="true"><div class="au-track"><i class="au-ask" id="auAsk"></i><i class="au-act"></i></div>
+        <span class="au-tag is-left">ask first</span><span class="au-tag is-right">act, then report</span>
+        <span class="au-line" id="auLine"></span><span class="au-dot" id="auDot"></span><span class="au-tag is-line" id="auTag"></span></div>
+    <div class="lk-result" id="auOut" role="status"></div>
+</div>
+{% endblock %}
+
+{% block security %}
+<div class="lk-note lk-sec"><i></i><b>Security angle</b><p>Attackers write part of your logs: file names, mail subjects, user agents. An assistant that reads them can be given orders there, so its right to close alerts is a target.</p></div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+    const el = id => document.getElementById(id);
+    const make = (tag, text, cls) => { const e = document.createElement(tag); if (text != null) e.textContent = text; if (cls) e.className = cls; return e; };
+
+    /* ── 1,000 alerts with fixed random numbers, so a slider only moves what it should ── */
+    const N = 1000, ATTACKS = 20, HOURS = 40, COLS = 50;
+    let seed = 11; const rnd = () => (seed = (seed * 48271) % 2147483647) / 2147483647;
+    const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+    /* evenly spread ranks: at 90 % right, the judgement fits 18 of the 20 attacks */
+    const ranks = n => shuffle(Array.from({ length: n }, (_, i) => (i + 0.5) / n));
+    const alerts = shuffle(Array.from({ length: N }, (_, i) => ({ bad: i < ATTACKS })));
+    [true, false].forEach(kind => { const part = alerts.filter(a => a.bad === kind), u = ranks(part.length), v = ranks(part.length); part.forEach((a, i) => { a.u = u[i]; a.v = v[i]; }); });
+
+    function alone() {
+        const opened = HOURS * 60 / 10;                      /* 240 alerts, in the order they came in */
+        return { seen: alerts.map((_, i) => i < opened), hours: HOURS, short: 0 };
+    }
+    function assisted(right, check) {
+        let left = HOURS * 60, short = 0, used = 0; const seen = alerts.map(() => false);
+        const take = (i, min) => { if (left >= min) { left -= min; used += min; seen[i] = true; } else short++; };
+        const raised = alerts.map(a => a.bad === (a.u < right));   /* right about an attack or wrong about a false alarm */
+        alerts.forEach((a, i) => { if (raised[i]) take(i, 6); });
+        alerts.forEach((a, i) => { if (!raised[i] && a.v < check) take(i, 4); });
+        return { seen, raised, hours: used / 60, short };
+    }
+    function paint(canvas, seen) {
+        const w = canvas.clientWidth, h = canvas.clientHeight, k = window.devicePixelRatio || 1;
+        if (!w) return;
+        canvas.width = w * k; canvas.height = h * k;
+        const g = canvas.getContext('2d'); g.scale(k, k);
+        const sx = w / COLS, sy = h / (N / COLS), r = Math.min(sx, sy) * 0.27;
+        const look = LK.c('--c1'), idle = LK.c('--text-faint', 0.42), good = LK.c('--good'), bad = LK.c('--bad');
+        const spot = i => [(i % COLS + 0.5) * sx, (Math.floor(i / COLS) + 0.5) * sy];
+        alerts.forEach((a, i) => { if (a.bad) return; const [x, y] = spot(i); g.fillStyle = seen[i] ? look : idle; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); });
+        const d = Math.max(r * 2.3, 5);
+        alerts.forEach((a, i) => { if (!a.bad) return; const [x, y] = spot(i); g.fillStyle = seen[i] ? good : bad; g.beginPath(); g.moveTo(x, y - d); g.lineTo(x + d, y); g.lineTo(x, y + d); g.lineTo(x - d, y); g.fill(); });
+    }
+    function numbers(box, day) {
+        const found = alerts.filter((a, i) => a.bad && day.seen[i]).length; box.textContent = '';
+        [[found, 'attacks found', 'is-good'], [ATTACKS - found, 'attacks missed', found < ATTACKS ? 'is-bad' : ''], [day.hours.toFixed(0) + ' h', 'of 40 hours used', '']]
+            .forEach(([n, t, cls]) => { const d = make('div', null, cls); d.append(make('b', n), t); box.append(d); });
+        return found;
+    }
+    function queue() {
+        const right = +el('aqR').value / 100, check = +el('aqS').value / 100, a = alone(), b = assisted(right, check);
+        el('aqRv').textContent = Math.round(right * 100) + ' %'; el('aqSv').textContent = Math.round(check * 100) + ' %';
+        paint(el('aqA'), a.seen); paint(el('aqB'), b.seen);
+        numbers(el('aqAn'), a); const found = numbers(el('aqBn'), b), missed = ATTACKS - found;
+        let tone, title, text;
+        if (b.short) { tone = missed ? 'bad' : 'warn'; title = 'The day is too short'; text = b.short + ' alerts that should reach a person stay unread. ' + (right < 0.7 ? 'An assistant that raises too much only moves the pile.' : 'Check fewer of the closed alerts.'); }
+        else if (!missed) { tone = 'good'; title = 'All 20 attacks reach a person'; text = right === 1 ? 'A perfect assistant. Nobody has one, so set it to 90 % and see.' : 'Your second look caught what the assistant closed by mistake. That is what the hours are for.'; }
+        else { tone = 'warn'; title = missed + (missed === 1 ? ' attack was' : ' attacks were') + ' closed and nobody looked'; text = 'No alarm is left to remind you. Use the free hours: raise the second slider.'; }
+        const out = el('aqOut'), d = make('div'); out.className = 'lk-result is-' + tone; out.textContent = '';
+        d.append(make('b', title), make('p', text)); out.append(d);
+    }
+    ['aqR', 'aqS'].forEach(i => el(i).addEventListener('input', queue));
+    LK.onTheme(queue); new ResizeObserver(queue).observe(el('aqA')); queue();
+
+    /* ── act or ask: [action, hours lost by a wrong action, hours lost by waiting although it is an attack] ── */
+    const ACTS = [['Block one domain', 1, 4], ['Isolate a laptop', 4, 12], ['Lock a director\'s account', 16, 12], ['Isolate a domain controller', 400, 40]];
+    let act = 1;
+    ACTS.forEach((a, i) => { const b = make('button', a[0]); b.type = 'button'; b.onclick = () => { act = i; decide(); }; el('auPick').append(b); });
+    function decide() {
+        const [name, wrong, wait] = ACTS[act], p = +el('auP').value / 100, line = wrong / (wrong + wait);
+        [...el('auPick').children].forEach((b, i) => b.setAttribute('aria-pressed', String(i === act)));
+        el('auV').textContent = Math.round(p * 100) + ' %';
+        const at = (line * 100).toFixed(1) + '%';
+        ['auAsk', 'auLine', 'auTag'].forEach(i => el(i).style.setProperty('--v', at));
+        el('auDot').style.setProperty('--v', p * 100 + '%');
+        el('auTag').textContent = 'line at ' + Math.round(line * 100) + ' %';
+        const now = (1 - p) * wrong, later = p * wait, go = now < later, fmt = x => x.toFixed(1) + ' h';
+        const out = el('auOut'), d = make('div'); out.className = 'lk-result is-' + (go ? 'good' : 'warn'); out.textContent = '';
+        d.append(make('b', go ? 'Let it act, then tell a person' : 'Ask a person first'),
+            make('p', 'Expected loss: ' + fmt(now) + ' if it acts now, ' + fmt(later) + ' if it waits. A wrong action costs ' + wrong + ' h here, waiting during an attack ' + wait + ' h (invented figures).'));
+        out.append(d);
+    }
+    el('auP').addEventListener('input', decide); decide();
+})();
+</script>
+{% endblock %}

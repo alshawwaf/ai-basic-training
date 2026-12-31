@@ -1,4 +1,4 @@
-# Exercise 2 — Conv2D and MaxPooling2D: Filters, Sliding Windows, Downsampling
+# Conv2D and MaxPooling
 #
 # Conv2D slides small filters (e.g. 3x3) across the image detecting local
 # patterns like edges and corners. MaxPooling2D then halves the spatial
@@ -10,13 +10,12 @@
 import os
 os.environ['TF_ENABLE_ONEDNN_OPTS'] = '0'   # set before importing tensorflow: fewer differences between PCs
 
-import numpy as np
 import matplotlib.pyplot as plt
 import tensorflow as tf
 from tensorflow import keras
 
 print("=" * 60)
-print("EXERCISE 2 — Conv2D and MaxPooling2D")
+print("Conv2D and MaxPooling")
 print("=" * 60)
 
 keras.utils.set_random_seed(42)                  # Python, NumPy and TensorFlow seeds
@@ -59,7 +58,7 @@ dense_params = 784 * 32 + 32           # flat_input x units + biases
 
 print(f"Conv2D(32,(3,3)) parameters: {conv_params}")
 print(f"Dense(32) parameters:        {dense_params}")
-print(f"Dense uses {dense_params/conv_params:.0f}x more parameters!")
+print(f"Dense uses {dense_params/conv_params:.0f}x more parameters")
 print(f"Conv2D model count_params(): {model.count_params()}")
 
 # ── TASK 3 — Visualise image and describe filter purpose ──────────────────────
@@ -109,4 +108,4 @@ print(f"\n3x3 kernel: output={out_3x3}x{out_3x3}, params={params_3x3}")
 print(f"5x5 kernel: output={out_5x5}x{out_5x5}, params={params_5x5}")
 print(f"Larger kernel -> fewer output positions, more parameters per filter")
 
-print("\n--- Exercise 2 complete. Move to ../3_build_and_train_cnn/solution_build_and_train_cnn.py ---")
+print("\nDone: you traced the shapes and counted the parameters of a convolution.")

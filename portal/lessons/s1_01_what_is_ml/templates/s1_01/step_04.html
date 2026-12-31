@@ -1,100 +1,92 @@
 {% extends "lesson_base.html" %}
 {% block content %}
-<div class="card">
-    <h3>Find the useless pixels</h3>
-    <p>Three pixels never change across all 1,797 samples — they carry zero information. Others hardly ever change.
-       Drag the slider to set a minimum standard deviation threshold and watch the quietest pixels disappear.</p>
-
-    <div class="controls">
-        <div class="slider-group">
-            <label>Minimum standard deviation</label>
-            <input type="range" id="threshold" min="0" max="6" step="0.1" value="1.0"
-                   oninput="updateMask()">
-        </div>
-        <div class="slider-value" id="threshold-val">1.0</div>
-        <button class="btn" onclick="showMaskedDigit()">Show on real digit</button>
+{% include "s1_01/_digits_css.html" %}
+<div class="card lk">
+    <h3>Drop the quiet pixels</h3>
+    <p>Each square shows how much a pixel varies over all 1,797 images. Raise the limit, and the pixels below it are thrown away. How many can go before a model suffers?</p>
+    <div class="lk-controls">
+        <label class="lk-ctl"><span>Keep pixels with a <button type="button" class="lk-term" data-term="Standard deviation" data-def="How far the values of a column usually lie from their average. 0 means that the value never changes.">standard deviation</button> of at least</span><output id="threshold-val">0.0</output><input type="range" id="threshold" min="0" max="6" step="0.5" value="0" aria-label="Lowest standard deviation to keep"></label>
+        <button class="btn" type="button" onclick="showMaskedDigit()">Another digit</button>
     </div>
-
-    <div class="grids-row">
-        <div class="grid-container">
-            <div class="label">Pixel standard deviation</div>
-            <div class="digit-grid medium" id="grid-std"></div>
+    <div class="dg-bench">
+        <div class="dg-row">
+            <figure class="dg-fig"><div class="dg" id="grid-std" style="--w:264px" role="img" aria-label="Standard deviation of each pixel"></div><figcaption>How much each pixel varies</figcaption></figure>
+            <figure class="dg-fig"><div class="dg" id="grid-masked" style="--w:264px" role="img" aria-label="A digit with only the kept pixels"></div><figcaption id="masked-label">What the model still sees</figcaption></figure>
         </div>
-        <div class="grid-container">
-            <div class="label">Pixels you keep</div>
-            <div class="digit-grid medium" id="grid-mask"></div>
-        </div>
-        <div class="grid-container hidden" id="masked-digit-area">
-            <div class="label" id="masked-digit-label">Masked digit</div>
-            <div class="digit-grid medium" id="grid-masked"></div>
+        <div class="dg-side">
+            <div class="lk-stats">
+                <div class="lk-stat"><span class="lk-label">Pixels kept</span><b id="kept"></b><span>of 64</span></div>
+                <div class="lk-stat" id="acc-tile"><span class="lk-label">Correct</span><b id="acc"></b><span>on images not seen before</span></div>
+            </div>
+            <div class="lk-result" id="mask-info" role="status" style="--room:112px"></div>
         </div>
     </div>
+</div>
 
-    <div class="info-box blue" id="mask-info" style="text-align:center; font-size:16px;"></div>
+<div class="card lk">
+    <figure class="lk-fig">
+        <div class="lk-plot" style="--h:230px"><canvas id="curve" role="img" aria-label="Share of correct answers for each limit"></canvas></div>
+        <figcaption><b>Correct answers in percent, for each limit.</b> The lower line of numbers says how many pixels are left. Recorded beforehand: the average of 20 rounds of training for each point.</figcaption>
+    </figure>
 </div>
 {% endblock %}
 
 {% block security %}
-<div class="security-callout">
-    <strong>Cybersecurity tie-in:</strong> In security logs, this is equivalent to a field that's always
-    empty — like a TTL column that's always 64, or a protocol field that's always TCP. Removing useless
-    features makes models faster, at no cost in accuracy.
-</div>
+<div class="lk-note lk-sec"><i></i><b>Security angle</b><p>A log field that always says "TCP" can go. A field that says "new country" once in a thousand logins varies just as little, and that one line may be the attack. Ask what a quiet field means before you drop it.</p></div>
 {% endblock %}
 
 {% block scripts %}
+{% include "s1_01/_digits_js.html" %}
 <script>
-    const pixelStd = {{ pixel_std | tojson }};
-    const maxStd = Math.max(...pixelStd.flat());
+    const pixelStd = {{ pixel_std | tojson }}.flat(), maxStd = Math.max(...pixelStd);
+    // Logistic regression on the kept pixels, 20 stratified splits of 80 to 20, limits 0.0 to 6.0 in steps of 0.5
+    const limits = Array.from({ length: 13 }, (_, i) => i / 2);
+    const recorded = [96.3, 96.3, 96.3, 96.3, 96.2, 96.2, 96.2, 95.8, 94.9, 94.0, 93.4, 92.1, 85.3];
+    const keptAt = t => pixelStd.filter(v => v >= t).length;
+    let digit = null, limit = 0;
 
-    renderGrid('grid-std', pixelStd, {colorFn: hotColor, maxVal: maxStd, showVals: true, textFn: hotText});
+    const redraw = LK.chart($('curve'), () => ({
+        type: 'line',
+        data: {
+            labels: limits.map(t => [t.toFixed(1), String(keptAt(t))]),
+            datasets: [{
+                data: recorded, borderColor: LK.c('--c1'), borderWidth: 2.5, tension: 0.25,
+                pointRadius: limits.map(t => t === limit ? 8 : 3), pointBackgroundColor: limits.map(t => LK.c(t === limit ? '--text' : '--c1')), pointBorderWidth: 0,
+            }],
+        },
+        options: {
+            animation: false,
+            scales: { y: { min: 80, max: 100, ticks: { stepSize: 5, callback: v => v + '%' } }, x: { grid: { display: false } } },
+            plugins: { tooltip: { callbacks: { title: i => `Limit ${i[0].label.split(',')[0]}`, label: i => `${i.raw}% correct` } } },
+        },
+    }));
 
     function updateMask() {
-        const threshold = parseFloat(document.getElementById('threshold').value);
-        document.getElementById('threshold-val').textContent = threshold.toFixed(1);
-
-        const mask = pixelStd.map(row => row.map(v => v >= threshold ? 1 : 0));
-        const count = mask.flat().reduce((a, b) => a + b, 0);
-
-        renderGrid('grid-mask', mask, {colorFn: maskColor, maxVal: 1});
-
-        document.getElementById('mask-info').innerHTML =
-            `Keeping <strong>${count}</strong> of 64 pixels (${Math.round(count / 64 * 100)}% of features)`;
-
-        // Update masked digit if visible
-        const area = document.getElementById('masked-digit-area');
-        if (!area.classList.contains('hidden')) {
-            applyMaskToCurrentDigit(mask);
+        limit = +$('threshold').value;
+        const n = keptAt(limit), acc = recorded[limits.indexOf(limit)], lost = recorded[0] - acc, tone = lost < 1 ? 'good' : lost < 5 ? 'warn' : 'bad';
+        const out = (_, k) => pixelStd[k] < limit ? 'is-out' : '';
+        $('threshold-val').textContent = limit.toFixed(1);
+        drawDigit('grid-std', pixelStd, { max: maxStd, vals: true, cls: out });
+        if (digit) {
+            drawDigit('grid-masked', digit.image, { cls: out });
+            $('masked-label').textContent = `What the model still sees of ${aDigit(digit.label)}`;
         }
+        $('kept').textContent = n;
+        $('acc').innerHTML = `${acc}<small>%</small>`;
+        $('acc-tile').className = 'lk-stat is-' + tone;
+        const text = limit === 0 ? ['Nothing dropped yet', 'Three squares show a plain 0: they are empty in every image. Raise the limit by one notch.']
+            : lost < 1 ? [`${64 - n} pixels gone, the model hardly notices`, 'The dropped squares held nearly the same value for every digit.']
+            : lost < 5 ? [`${64 - n} pixels gone, and it starts to cost`, `The model names ${lost.toFixed(1)} fewer digits in 100 correctly.`]
+            : [`Only ${n} pixels left, and it hurts`, `The model names ${lost.toFixed(1)} fewer digits in 100 correctly. These pixels did carry something.`];
+        setResult('mask-info', limit ? tone : '', '', text[0], text[1]);
+        redraw();
     }
-
-    let currentDigitImage = null;
-    let currentDigitLabel = null;
-
     async function showMaskedDigit() {
-        const data = await fetchJSON(urlPrefix + '/api/random-digit');
-        currentDigitImage = data.image;
-        currentDigitLabel = data.label;
-
-        const threshold = parseFloat(document.getElementById('threshold').value);
-        const mask = pixelStd.map(row => row.map(v => v >= threshold ? 1 : 0));
-
-        document.getElementById('masked-digit-area').classList.remove('hidden');
-        document.getElementById('masked-digit-label').textContent = `Digit ${data.label} (masked)`;
-        applyMaskToCurrentDigit(mask);
+        digit = await fetchJSON(urlPrefix + '/api/random-digit');
+        updateMask();
     }
-
-    function applyMaskToCurrentDigit(mask) {
-        if (!currentDigitImage) return;
-        const masked = currentDigitImage.map((row, i) =>
-            row.map((v, j) => mask[i][j] ? v : -1)
-        );
-        renderGrid('grid-masked', masked, {
-            colorFn: (v, max) => v < 0 ? '#1a1a2e' : tealColor(v, max),
-            textFn:  (v, max) => v < 0 ? 'transparent' : tealText(v, max),
-        });
-    }
-
+    $('threshold').addEventListener('input', updateMask);
     updateMask();
+    showMaskedDigit();
 </script>
 {% endblock %}

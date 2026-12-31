@@ -1,156 +1,93 @@
 {% extends "lesson_base.html" %}
 {% block content %}
-<div class="card">
-    <h3>Overfitting: train vs validation</h3>
-    <p>Select an architecture and watch how training accuracy and validation accuracy diverge. The gap between them is the <strong>overfitting signal</strong>.</p>
-
-    <div class="controls">
-        <label>Architecture:
-            <select id="arch-select" onchange="drawOverfit()">
-                {% for name, data in architectures.items() %}
-                <option value="{{ name }}" {{ 'selected' if name == 'medium' }}>{{ data.arch_str }} ({{ name }})</option>
-                {% endfor %}
-            </select>
-        </label>
-    </div>
-
-    <div style="display:grid; grid-template-columns:1fr 1fr; gap:16px; margin-top:16px;">
-        <div class="card" style="margin:0;">
-            <h3>Accuracy curves</h3>
-            <div class="chart-wrap"><canvas id="acc-chart"></canvas></div>
+<style>
+    .ov-lab { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.9fr); gap: 18px; align-items: start; }
+    .ov-side { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
+    @media (max-width: 1000px) { .ov-lab { grid-template-columns: minmax(0, 1fr); } }
+    /* three figures in two columns on a phone: the last one takes the whole row */
+    @media (max-width: 600px) { .lk-dialog .lk-stat:last-child { grid-column: 1 / -1; } }
+</style>
+<div class="card lk">
+    <h3>Stop it at the right moment</h3>
+    <p>This is the network of the lab. It keeps training until you stop it, for up to 100 epochs. Only the validation line shows how it does on rows it never learned from. Stop when it no longer helps.</p>
+    <div class="ov-lab">
+        <div class="ov-side">
+            <div class="lk-controls"><button class="btn btn-primary" type="button" id="ovGo">Continue training</button></div>
+            <div class="lk-result" id="ovSay" role="status" style="--room:150px"></div>
         </div>
-        <div class="card" style="margin:0;">
-            <h3>Overfit gap (train - val)</h3>
-            <div class="chart-wrap"><canvas id="gap-chart"></canvas></div>
-        </div>
-    </div>
-
-    <div class="info-box" id="overfit-info" style="margin-top:16px;"></div>
-
-    <div class="card" style="margin-top:16px;">
-        <h3>How to fight overfitting</h3>
-        <table class="log-table" style="font-size:13px;">
-            <thead><tr><th>Technique</th><th>How it works</th><th>When to use</th></tr></thead>
-            <tbody>
-                <tr><td><strong>Early stopping</strong></td><td>Stop training when val accuracy peaks</td><td>Always — cheapest fix</td></tr>
-                <tr><td><strong>Dropout</strong></td><td>Randomly zero out neurons during training</td><td>Large networks</td></tr>
-                <tr><td><strong>Reduce capacity</strong></td><td>Fewer neurons/layers</td><td>When params >> samples</td></tr>
-                <tr><td><strong>More data</strong></td><td>Collect more training examples</td><td>Best long-term solution</td></tr>
-            </tbody>
-        </table>
+        <figure class="lk-fig">
+            <div class="lk-legend"><span style="--c:var(--c1)">Training loss</span><span style="--c:var(--c2)">Validation loss</span></div>
+            <div class="lk-plot" style="--h:270px"><canvas id="ovMain" role="img" aria-label="Training and validation loss of the lab network over the epochs"></canvas></div>
+            <figcaption>Recorded in the lab: 1,280 rows for training, 320 for validation. Lower is better.</figcaption>
+        </figure>
     </div>
 </div>
+
+<div class="card lk">
+    <h3>The same rows, two other sizes</h3>
+    <p>Both networks ran the same 100 epochs. The marked epoch has the lowest validation loss.</p>
+    <div class="lk-cols" style="--min:320px">
+        <figure class="lk-fig"><div class="lk-legend"><span style="--c:var(--c1)">Training loss</span><span style="--c:var(--c2)">Validation loss</span></div><div class="lk-plot" style="--h:220px"><canvas id="ovS" role="img" aria-label="Tiny network: both losses fall and stay close together"></canvas></div><figcaption><b>8 neurons, 97 parameters.</b> It learns slowly, and the two lines stay close. The best epoch is 81.</figcaption></figure>
+        <figure class="lk-fig"><div class="lk-legend"><span style="--c:var(--c1)">Training loss</span><span style="--c:var(--c2)">Validation loss</span></div><div class="lk-plot" style="--h:220px"><canvas id="ovB" role="img" aria-label="Oversized network: training loss reaches zero, validation loss climbs steeply"></canvas></div><figcaption><b>256, 128 and 64 neurons, 44,033 parameters.</b> It turns after epoch 3. Then the training loss reaches 0 and the validation loss triples.</figcaption></figure>
+    </div>
+</div>
+
+<dialog class="lk-dialog" id="ovDlg" aria-labelledby="ovDlgT">
+    <h2 id="ovDlgT"></h2>
+    <p id="ovDlgP"></p>
+    <div class="lk-body"><div class="lk-stats">
+        <div class="lk-stat"><span class="lk-label">Your stop</span><b id="ovD1"></b><span id="ovD1s"></span></div>
+        <div class="lk-stat is-good"><span class="lk-label">Best epoch</span><b>8</b><span>validation loss 0.239</span></div>
+        <div class="lk-stat"><span class="lk-label">Left alone</span><b>100</b><span>validation loss 0.321</span></div>
+    </div></div>
+    <footer><button class="btn" type="button" id="ovAgain">Try again</button><button class="btn btn-primary" type="button" data-close autofocus>See the whole run</button></footer>
+</dialog>
 {% endblock %}
 
 {% block security %}
-<div class="security-callout">
-    <strong>Cybersecurity tie-in:</strong> An overfit intrusion detector memorises specific attack patterns from training
-    instead of learning general attack behaviour. It catches known attacks perfectly but misses <strong>new variants</strong>.
-    Early stopping and validation are essential in security ML.
-</div>
+<div class="lk-note lk-sec"><i></i><b>Security angle: perfect on last year's campaign</b><p>A training loss of 0 means that the detector knows every old sample by heart. The next build of the same malware is a validation row. Ask to see that curve, not the first one.</p></div>
 {% endblock %}
 
 {% block scripts %}
 <script>
-    const getCSS = v => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
-    const architectures = {{ architectures | tojson }};
-    let accChart, gapChart;
-
-    function drawOverfit() {
-        const name = document.getElementById('arch-select').value;
-        const data = architectures[name];
-        const epochs = Array.from({length: data.train_accs.length}, (_, i) => i + 1);
-
-        const gap = data.train_accs.map((t, i) => Math.round((t - data.val_accs[i]) * 1000) / 1000);
-        const maxGap = Math.max(...gap);
-        const peakValEpoch = data.val_accs.indexOf(Math.max(...data.val_accs)) + 1;
-
-        // Dashed line at the epoch with the best validation accuracy
-        const bestValPlugin = {
-            id: 'bestVal',
-            afterDatasetsDraw(chart) {
-                const x = chart.scales.x.getPixelForValue(peakValEpoch - 1);
-                const y = chart.scales.y;
-                const ctx = chart.ctx;
-                ctx.save();
-                ctx.strokeStyle = '#f59e0b';
-                ctx.fillStyle = '#f59e0b';
-                ctx.lineWidth = 2;
-                ctx.setLineDash([4, 4]);
-                ctx.beginPath();
-                ctx.moveTo(x, y.top);
-                ctx.lineTo(x, y.bottom);
-                ctx.stroke();
-                ctx.font = "12px 'Instrument Sans', 'Segoe UI', sans-serif";
-                const right = x > (chart.chartArea.left + chart.chartArea.right) / 2;
-                ctx.textAlign = right ? 'right' : 'left';
-                ctx.fillText('Best val', x + (right ? -6 : 6), y.bottom - 8);
-                ctx.restore();
-            }
-        };
-
-        if (accChart) accChart.destroy();
-        accChart = new Chart(document.getElementById('acc-chart'), {
-            type: 'line',
-            data: {
-                labels: epochs,
-                datasets: [
-                    {label: 'Train accuracy', data: data.train_accs, borderColor: '#10b981', tension: 0.3, pointRadius: 0, borderWidth: 2},
-                    {label: 'Val accuracy', data: data.val_accs, borderColor: '#06b6d4', tension: 0.3, pointRadius: 0, borderWidth: 2, borderDash: [4,4]},
-                ],
-            },
-            options: {
-                responsive: true,
-                scales: {
-                    y: {min: 0.6, max: 1.02, ticks: {color: getCSS('--text-dim')}, grid: {color: getCSS('--border')}},
-                    x: {ticks: {color: getCSS('--text-dim')}, grid: {display: false}},
-                },
-                plugins: {
-                    legend: {labels: {color: getCSS('--text'), font: {family: "'Instrument Sans', 'Segoe UI', sans-serif"}}},
-                },
-            },
-            plugins: [bestValPlugin],
-        });
-
-        if (gapChart) gapChart.destroy();
-        gapChart = new Chart(document.getElementById('gap-chart'), {
-            type: 'line',
-            data: {
-                labels: epochs,
-                datasets: [{
-                    label: 'Overfit gap',
-                    data: gap,
-                    borderColor: '#f43f5e',
-                    backgroundColor: 'rgba(244,63,94,0.1)',
-                    fill: true,
-                    tension: 0.3,
-                    pointRadius: 0,
-                    borderWidth: 2,
-                }],
-            },
-            options: {
-                responsive: true,
-                scales: {
-                    y: {ticks: {color: getCSS('--text-dim')}, grid: {color: getCSS('--border')}},
-                    x: {ticks: {color: getCSS('--text-dim')}, grid: {display: false}},
-                },
-                plugins: {legend: {display: false}},
-            },
-        });
-
-        const info = document.getElementById('overfit-info');
-        if (maxGap < 0.02) {
-            info.className = 'info-box green';
-            info.innerHTML = `<strong>${data.arch_str}</strong> — Minimal overfitting. Gap stays under 2%. Good generalisation.`;
-        } else if (maxGap < 0.05) {
-            info.className = 'info-box orange';
-            info.innerHTML = `<strong>${data.arch_str}</strong> — Moderate overfitting (max gap: ${(maxGap*100).toFixed(1)}%). Best val accuracy at epoch ${peakValEpoch}. Consider early stopping.`;
-        } else {
-            info.className = 'info-box red';
-            info.innerHTML = `<strong>${data.arch_str}</strong> — Significant overfitting (max gap: ${(maxGap*100).toFixed(1)}%). The model memorises training data. Reduce capacity or add dropout.`;
-        }
+(function () {
+    const runs = {{ runs | tojson }}, lab = runs['64-32'], $ = id => document.getElementById(id), go = $('ovGo'), say = $('ovSay'), FIRST = 4, BEST = 8, END = 100;
+    const labels = Array.from({ length: END }, (_, i) => i + 1);
+    let ep = FIRST, timer = 0, stopped = 0;
+    /* a dashed line with a label at an epoch */
+    const marks = list => ({ id: 'marks', afterDatasetsDraw(ch) {
+        const c = ch.ctx, y = ch.scales.y; c.save(); c.font = "600 13px 'Instrument Sans', 'Segoe UI', sans-serif";
+        list().forEach((m, i) => { const x = ch.scales.x.getPixelForValue(m[0] - 1), w = c.measureText(m[1]).width, right = x + w + 12 > ch.chartArea.right; c.strokeStyle = c.fillStyle = LK.c(m[2]); c.lineWidth = 2; c.setLineDash([5, 4]); c.beginPath(); c.moveTo(x, y.top); c.lineTo(x, y.bottom); c.stroke(); c.textAlign = right ? 'right' : 'left'; c.fillText(m[1], x + (right ? -7 : 7), y.top + 13 + i * 19); });
+        c.restore(); } });
+    const plot = (id, run, last, max, list, span) => LK.chart($(id), () => {
+        const cut = a => a.slice(0, span ? span() : END).map((v, i) => i < last() ? v : null), line = (a, t) => ({ data: cut(a), borderColor: LK.c(t), backgroundColor: LK.c(t), borderWidth: 3, tension: 0.2, pointRadius: c => last() < END && c.dataIndex === last() - 1 ? 5 : 0, pointHoverRadius: 5 });
+        const n = span ? span() : END, every = n <= 20 ? 5 : 20;
+        return { type: 'line', data: { labels: labels.slice(0, n), datasets: [{ label: 'Training', ...line(run.loss, '--c1') }, { label: 'Validation', ...line(run.val_loss, '--c2') }] }, plugins: [marks(list)],
+            options: { animation: false, interaction: { mode: 'index', intersect: false }, plugins: { tooltip: { callbacks: { title: t => 'Epoch ' + t[0].label, label: t => t.dataset.label + ' ' + t.parsed.y.toFixed(3) } } },
+                scales: { x: { title: { display: true, text: 'Epoch', font: { size: 13 } }, grid: { display: false }, ticks: { font: { size: 13 }, autoSkip: false, maxRotation: 0, callback: (v, i) => i === 0 || (i + 1) % every === 0 ? i + 1 : '' } }, y: { min: 0, max, ticks: { font: { size: 13 }, stepSize: max > 0.5 ? 0.2 : 0.1 } } } } };
+    });
+    const main = plot('ovMain', lab, () => stopped ? END : ep, 0.5, () => stopped ? [[BEST, 'Best: epoch 8', '--good'], ...(stopped === BEST ? [] : [[stopped, 'Your stop: ' + stopped, '--text']])] : [], () => stopped ? END : Math.min(END, Math.max(20, Math.ceil(ep / 20) * 20)));
+    plot('ovS', runs['8'], () => END, 1.2, () => [[81, 'Epoch 81', '--good']]);
+    plot('ovB', runs['256-128-64'], () => END, 1.2, () => [[3, 'Epoch 3', '--good']]);
+    function tell() {
+        const v = lab.val_loss, d = v[ep - 1] - v[ep - 2];
+        say.className = 'lk-result';
+        if (stopped) { say.innerHTML = '<div><b>Read the gap after epoch 8</b><p>The training line keeps falling, the validation line turns up. The network now learns rows and not attacks. Early stopping automates your click. A second cure, dropout, comes in the lesson Deeper Networks &amp; Dropout.</p></div>'; return; }
+        say.innerHTML = '<strong>' + ep + '</strong><div><b>Epoch ' + ep + (timer ? ', running' : ', paused') + '</b><p>Validation loss ' + v[ep - 1].toFixed(3) + ', ' + (d < -0.0002 ? 'still falling.' : d > 0.0002 ? 'higher than one epoch ago.' : 'no change.') + '<br>Validation accuracy ' + (lab.val_accuracy[ep - 1] * 100).toFixed(1) + '%.</p></div>';
     }
-
-    drawOverfit();
+    function halt() {
+        clearInterval(timer); timer = 0; stopped = ep; go.textContent = 'Train again';
+        const v = lab.val_loss[ep - 1], good = ep >= 5 && ep <= 20;
+        $('ovDlg').className = 'lk-dialog ' + (good ? 'is-good' : 'is-warn');
+        $('ovDlgT').textContent = ep === BEST ? 'Exactly the best epoch' : good ? 'Good stop' : ep < 5 ? 'Too early' : ep >= END ? 'Nobody stopped it' : 'Too late';
+        $('ovDlgP').textContent = good ? 'Between epochs 5 and 20 the validation loss hardly changes, so any stop in this range would do.' : ep < 5 ? 'The network was still learning the pattern. The validation loss had further to fall.' : 'The accuracy on the validation rows still looks fine at ' + (lab.val_accuracy[ep - 1] * 100).toFixed(1) + '%. But the network has become surer of its mistakes, and only the loss shows that.';
+        $('ovD1').textContent = ep; $('ovD1s').textContent = 'validation loss ' + v.toFixed(3);
+        main(); tell(); LK.open('ovDlg');
+    }
+    function start() { stopped = 0; ep = FIRST; go.textContent = 'Stop here'; timer = setInterval(() => { ep++; main(); tell(); if (ep >= END) halt(); }, 260); main(); tell(); }
+    go.addEventListener('click', () => { if (timer) halt(); else start(); });
+    $('ovAgain').addEventListener('click', () => { $('ovDlg').close(); start(); });
+    tell();
+})();
 </script>
 {% endblock %}

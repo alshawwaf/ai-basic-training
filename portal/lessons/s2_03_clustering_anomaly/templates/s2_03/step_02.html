@@ -1,98 +1,112 @@
 {% extends "lesson_base.html" %}
 {% block content %}
-<div class="card">
-    <h3>The Elbow Method (Inertia)</h3>
-    <p>Inertia is the sum of squared distances from each sample to its nearest centroid. Lower inertia = tighter clusters, but K=N (every point is its own cluster) trivially gives inertia=0.</p>
-    <p>Plot inertia vs K. The "elbow" &mdash; where the curve bends from steep to flat &mdash; suggests the right K.</p>
-    <pre><code class="language-python">inertias = []
-K_range = range(2, 11)
+<style>
+    .bench { display: grid; grid-template-columns: minmax(300px, 1fr) minmax(0, 1.35fr); gap: 18px; align-items: start; }
+    .bench > div { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; min-width: 0; }
+    .bench .lk-fig { gap: 8px; padding: 14px 16px 10px; }
+    .bench .curve { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; width: 100%; font-size: 14.5px; color: var(--text-dim); }
+    .bench .curve b { font-family: var(--font-display); font-size: 21px; color: var(--text); font-variant-numeric: tabular-nums; }
+    .bench .mix-fig { gap: 14px; padding: 20px 22px 18px; }
+    .mix { display: grid; align-content: start; gap: 10px; width: 100%; min-height: 350px; }
+    .bench .mix-fig > figcaption { min-height: 42px; }
+    .mix div { display: grid; grid-template-columns: 78px minmax(0, 1fr); gap: 12px; align-items: center; height: var(--h); font-size: 14px; color: var(--text-dim); }
+    .mix i { display: flex; gap: 2px; height: 100%; width: var(--w); min-width: 6px; border-radius: 6px; overflow: hidden; }
+    .mix i u { flex: var(--v) 0 0; min-width: 0; background: var(--c); }
+    @media (max-width: 1100px) { .bench { grid-template-columns: minmax(0, 1fr); } .mix { min-height: 0; } }
+</style>
 
-for k in K_range:
-    km = KMeans(n_clusters=k, random_state=42, n_init=10)
-    km.fit(X_scaled)
-    inertias.append(km.inertia_)
-
-plt.plot(K_range, inertias, 'bo-')
-plt.xlabel('K')
-plt.ylabel('Inertia')
-plt.title('Elbow Method')
-plt.show()</code></pre>
+<div class="card lk">
+    <h3>How many groups are there?</h3>
+    <p>You must tell K-Means the number of groups, K, before it starts. Two curves help. <b>Your task:</b> move the slider, read both curves, look into the groups, and commit to a K.</p>
+    <div class="bench"><div>
+        <div class="lk-controls">
+            <label class="lk-ctl"><span>Number of groups, K</span><output id="kOut">2</output><input id="k" type="range" min="2" max="10" step="1" value="2"></label>
+            <button class="btn btn-primary" type="button" id="commit">This is my K</button>
+        </div>
+        <figure class="lk-fig"><div class="curve"><span><button type="button" class="lk-term" data-term="Inertia" data-def="All squared distances from a connection to its centre, added up. Smaller means tighter groups.">Inertia</button>: look for the bend</span><b id="inOut"></b></div><div class="lk-plot" style="--h:112px"><canvas id="cIn" role="img" aria-label="Inertia for K from 2 to 10"></canvas></div></figure>
+        <figure class="lk-fig"><div class="curve"><span><button type="button" class="lk-term" data-term="Silhouette score" data-def="Compares the distance to your own group with the distance to the next group. 1 is clearly separated, 0 is on the border, below 0 is the wrong group.">Silhouette</button>: look for the peak</span><b id="siOut"></b></div><div class="lk-plot" style="--h:112px"><canvas id="cSi" role="img" aria-label="Silhouette score for K from 2 to 10"></canvas></div></figure>
+    </div>
+    <figure class="lk-fig mix-fig">
+        <figcaption id="cap" aria-live="polite"></figcaption>
+        <div class="lk-legend"><span style="--c:var(--c1)">Web</span><span style="--c:var(--c2)">DNS</span><span style="--c:var(--c3)">Remote admin</span><span style="--c:var(--c4)">File transfer</span><span style="--c:var(--bad)">Attack</span></div>
+        <div class="mix" id="mix"></div>
+    </figure></div>
 </div>
 
-<div class="card">
-    <h3>Silhouette Score</h3>
-    <p>For each sample, the silhouette score measures how well it fits its own cluster vs the nearest other cluster:</p>
-    <table class="info-table">
-        <thead><tr><th>Component</th><th>Definition</th></tr></thead>
-        <tbody>
-            <tr><td><strong>a</strong></td><td>Mean distance to other samples in the <em>same</em> cluster</td></tr>
-            <tr><td><strong>b</strong></td><td>Mean distance to samples in the <em>nearest other</em> cluster</td></tr>
-            <tr><td><strong>s</strong></td><td>(b - a) / max(a, b)</td></tr>
-        </tbody>
-    </table>
-    <table class="info-table">
-        <thead><tr><th>Score range</th><th>Meaning</th></tr></thead>
-        <tbody>
-            <tr><td>+1</td><td>Perfect &mdash; sample is far from other clusters, close to its own</td></tr>
-            <tr><td>0</td><td>On the boundary between two clusters</td></tr>
-            <tr><td>-1</td><td>Wrong cluster &mdash; closer to another cluster than its own</td></tr>
-        </tbody>
-    </table>
-    <pre><code class="language-python">from sklearn.metrics import silhouette_score
-
-scores = []
-for k in K_range:
-    km = KMeans(n_clusters=k, random_state=42, n_init=10)
-    labels = km.fit_predict(X_scaled)
-    scores.append(silhouette_score(X_scaled, labels))
-
-# Pick K with the highest silhouette score
-best_k = K_range[np.argmax(scores)]
-print(f"Best K = {best_k}, silhouette = {max(scores):.3f}")</code></pre>
-    <p>In the lab the score is measured on a sample of 1,000 connections (<code>sample_size=1000</code>), which is much faster.</p>
-</div>
-
-<div class="card">
-    <h3>Combining Both Methods</h3>
-    <table class="info-table">
-        <thead><tr><th>Method</th><th>Measures</th><th>Pick K where...</th></tr></thead>
-        <tbody>
-            <tr><td>Elbow (inertia)</td><td>Total cluster compactness</td><td>Curve bends from steep to flat</td></tr>
-            <tr><td>Silhouette</td><td>Cluster separation quality</td><td>Score is highest</td></tr>
-        </tbody>
-    </table>
-    <p>When both methods agree, you have strong evidence for that K. When they disagree, prefer the silhouette score &mdash; it measures <strong>both</strong> compactness and separation, while inertia only measures compactness. When two scores are nearly tied, let your knowledge of the traffic decide.</p>
-    <table class="info-table">
-        <thead><tr><th>K</th><th>Inertia</th><th>Silhouette</th><th>Reading (lab data)</th></tr></thead>
-        <tbody>
-            <tr><td>2</td><td>12,980</td><td>0.302</td><td>Too few clusters</td></tr>
-            <tr><td>3</td><td>8,776</td><td>0.421</td><td>Still merges real groups</td></tr>
-            <tr><td><strong>4</strong></td><td><strong>6,773</strong></td><td><strong>0.466</strong></td><td>Elbow and highest silhouette</td></tr>
-            <tr><td>5</td><td>6,021</td><td>0.461</td><td>Close second; the fifth cluster only collects connections with two or more failures</td></tr>
-            <tr><td>6</td><td>5,299</td><td>0.415</td><td>Past the elbow</td></tr>
-        </tbody>
-    </table>
-    <p>K=4 also matches the four normal behaviours in the traffic: web, DNS, remote admin and file transfer.</p>
-</div>
-
-<div class="card">
-    <h3>Why K Depends on Your Security Goals</h3>
-    <p>The "right" K is not purely a statistical question:</p>
-    <table class="info-table">
-        <thead><tr><th>Scenario</th><th>K choice</th><th>Rationale</th></tr></thead>
-        <tbody>
-            <tr><td>Broad anomaly detection</td><td>Fewer clusters (3&ndash;4)</td><td>Coarse baseline; anything unusual is flagged</td></tr>
-            <tr><td>Fine-grained profiling</td><td>More clusters (6&ndash;8)</td><td>Separate DNS, HTTP, SSH, IoT, etc.</td></tr>
-            <tr><td>Specific threat hunting</td><td>Domain-informed K</td><td>K matches known traffic categories</td></tr>
-        </tbody>
-    </table>
-</div>
+<dialog class="lk-dialog" id="verdict" aria-labelledby="vHead">
+    <h2 id="vHead"></h2><p id="vSay"></p>
+    <div class="lk-body"><div class="lk-stats">
+        <div class="lk-stat"><span class="lk-label">Inertia</span><b id="vIn"></b><span id="vDrop"></span></div>
+        <div class="lk-stat"><span class="lk-label">Silhouette</span><b id="vSi"></b><span>best value 0.466</span></div>
+        <div class="lk-stat"><span class="lk-label">Attacks found</span><b id="vAt"></b><span>when the 150 most distant connections are checked</span></div>
+    </div></div>
+    <footer><button class="btn btn-primary" type="button" data-close autofocus>Back to the curves</button></footer>
+</dialog>
 {% endblock %}
 
 {% block security %}
-<div class="security-callout">
-    <strong>Cybersecurity tie-in:</strong> Choosing K is a <strong>security architecture decision</strong>. Too few clusters
-    merge distinct traffic types (DNS + web) into one, making anomalies harder to detect within each type. Too many clusters
-    create noise and false positives. The right K reflects the actual behavioural diversity of your network.
-</div>
+<div class="lk-note lk-sec"><i></i><b>Security angle</b><p>More groups are not safer. At K = 9 the loud exfiltrations get a group of their own. They now sit close to a centre, so they look normal to a distance check.</p></div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+    const $ = id => document.getElementById(id);
+    // Results of the lab on all 3,000 connections. Position 0 is K = 2.
+    const INERTIA = [12980, 8776, 6773, 6021, 5299, 4765, 4432, 4021, 3714];
+    const SIL = [0.302, 0.421, 0.466, 0.461, 0.415, 0.393, 0.378, 0.403, 0.376];
+    const FOUND = [62, 62, 63, 63, 65, 64, 60, 52, 49];   // attacks among the 150 largest distances, of 90
+    // One row per group: web, DNS, remote admin, file transfer, attack
+    const MIX = [
+        [[900,0,650,560,59],[0,800,0,0,31]],
+        [[0,0,646,559,30],[900,0,4,1,28],[0,800,0,0,32]],
+        [[900,0,2,1,28],[0,800,0,0,32],[0,0,648,3,0],[0,0,0,556,30]],
+        [[863,0,2,1,20],[0,785,0,0,29],[0,0,0,547,30],[0,0,538,1,0],[37,15,110,11,11]],
+        [[0,784,0,0,29],[0,0,0,545,29],[542,0,1,0,3],[0,0,535,1,0],[330,1,4,2,20],[28,15,110,12,9]],
+        [[0,0,0,546,28],[551,0,1,0,3],[0,0,535,1,0],[0,480,0,0,8],[330,1,4,2,20],[0,318,0,0,22],[19,1,110,11,9]],
+        [[0,0,0,550,29],[523,0,1,0,3],[0,480,0,0,8],[0,317,0,0,22],[307,1,4,1,16],[0,0,318,6,1],[0,0,315,0,0],[70,2,12,3,11]],
+        [[0,0,0,548,4],[0,0,532,1,0],[0,480,0,0,8],[353,0,1,0,2],[0,318,0,0,22],[266,1,7,1,17],[280,0,0,0,7],[1,1,110,10,6],[0,0,0,0,24]],
+        [[523,0,1,0,3],[0,480,0,0,8],[0,0,0,362,3],[0,318,0,0,22],[306,1,4,1,16],[0,0,318,1,0],[0,0,315,0,0],[0,0,0,195,3],[71,1,12,1,11],[0,0,0,0,24]]
+    ];
+    const CAP = {
+        2: ['DNS stands alone, the rest is one heap.', 'Web, remote admin and file transfer share a centre that describes none of them.'],
+        3: ['Two behaviours still share a group.', 'Remote admin and file transfer look like one kind of traffic.'],
+        4: ['One group for each behaviour.', 'The rare attacks join the behaviour they imitate.'],
+        5: ['The fifth group is not a behaviour.', 'It collects connections with two or more failed attempts from all four.'],
+        6: ['Web is cut in two.', 'Two groups now describe one behaviour.'],
+        7: ['Web and DNS are both cut in two.', 'You would have to explain groups that mean the same.'],
+        8: ['Remote admin is cut in two as well.', 'The groups are smaller, not clearer.'],
+        9: ['The smallest group holds 24 attacks and nothing else.', 'An attack with its own centre no longer looks distant.'],
+        10: ['Even file transfer is split now.', 'The group of 24 attacks is still there.']
+    };
+    const slider = $('k'), ks = INERTIA.map((_, i) => i + 2);
+    const curve = (id, data, tone) => LK.chart($(id), () => {
+        const at = +slider.value - 2, c = LK.c(tone);
+        return { type: 'line', data: { labels: ks, datasets: [{ data, borderColor: c, borderWidth: 2.5, tension: 0, pointRadius: data.map((_, i) => i === at ? 7 : 3), pointHoverRadius: 7, pointBackgroundColor: data.map((_, i) => i === at ? LK.c('--text') : c), pointBorderColor: c, pointBorderWidth: data.map((_, i) => i === at ? 3 : 0) }] },
+            options: { animation: false, layout: { padding: { top: 8, right: 8 } }, scales: { x: { grid: { display: false }, ticks: { font: { size: 13 } } }, y: { ticks: { maxTicksLimit: 4, font: { size: 13 } }, afterFit: a => { a.width = 52; } } }, plugins: { tooltip: { displayColors: false, callbacks: { title: t => 'K = ' + t[0].label } } } } };
+    });
+    const dIn = curve('cIn', INERTIA, '--c2'), dSi = curve('cSi', SIL, '--c1');
+    function update() {
+        const k = +slider.value, rows = MIX[k - 2], size = r => r.reduce((a, b) => a + b, 0), top = Math.max(...rows.map(size));
+        $('kOut').textContent = k; $('inOut').textContent = INERTIA[k - 2].toLocaleString('en-GB'); $('siOut').textContent = SIL[k - 2].toFixed(3);
+        dIn(); dSi();
+        $('mix').innerHTML = rows.map((r, i) => `<div style="--h:${Math.min(80, (350 - 10 * (k - 1)) / k)}px"><span>Group ${i + 1}</span><i style="--w:${size(r) / top * 100}%">${r.map((v, c) => v ? `<u style="--v:${v};--c:var(${['--c1', '--c2', '--c3', '--c4', '--bad'][c]})"></u>` : '').join('')}</i></div>`).join('');
+        $('cap').innerHTML = `<b>${CAP[k][0]}</b> ${CAP[k][1]}`;
+    }
+    $('commit').addEventListener('click', () => {
+        const k = +slider.value;
+        $('verdict').className = 'lk-dialog ' + (k === 4 ? 'is-good' : 'is-warn');
+        $('vHead').textContent = k === 4 ? 'K = 4 is the choice of the lab' : k === 5 ? 'K = 5 is close, but harder to explain' : k < 4 ? `K = ${k} is too coarse` : `K = ${k} is too fine`;
+        $('vSay').textContent = k === 4 ? 'The curve bends here, the silhouette peaks here, and each group is a behaviour you can name.'
+            : k === 5 ? 'The silhouette is almost as high as at 4. The extra group has no meaning on this network, so the lab stays with 4.'
+            : k < 4 ? 'Different behaviours share a centre. Inertia still falls steeply with the next group, so you have stopped too early.'
+            : 'Inertia always falls, so it never tells you to stop. The silhouette is lower than at 4, and real behaviours are cut into pieces.';
+        $('vIn').textContent = INERTIA[k - 2].toLocaleString('en-GB'); $('vDrop').textContent = k === 2 ? 'the start of the curve' : `${(INERTIA[k - 3] - INERTIA[k - 2]).toLocaleString('en-GB')} less than at K = ${k - 1}`;
+        $('vSi').textContent = SIL[k - 2].toFixed(3); $('vAt').innerHTML = FOUND[k - 2] + '<small>of 90</small>';
+        LK.open('verdict');
+    });
+    slider.addEventListener('input', update);
+    update();
+})();
+</script>
 {% endblock %}

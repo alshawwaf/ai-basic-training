@@ -1,155 +1,134 @@
 {% extends "lesson_base.html" %}
 {% block content %}
-<div class="card">
-    <h3>Encode security knowledge as features</h3>
-    <p>Not all ports are equal. Port 443 (HTTPS) is routine traffic. Port 3389 (RDP) is frequently exploited.
-       A <strong>port risk score</strong> encodes your security expertise directly into the model.</p>
+<style>
+    .lk-controls { align-items: center; }
+    .pk { display: grid; grid-template-columns: minmax(300px, 1fr) minmax(0, 1.25fr); gap: 18px; align-items: start; }
+    .pk > * { min-width: 0; }
+    .pk-rows { display: grid; gap: 2px; }
+    .pk-row { display: grid; grid-template-columns: 54px minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 14px 0; border-bottom: 1px solid var(--border); }
+    .pk-row:last-child { border-bottom: 0; }
+    .pk-row b { font: 700 18px/1 var(--font-display); font-variant-numeric: tabular-nums; color: var(--text); }
+    .pk-row > span { font-size: 14px; color: var(--text-dim); }
+    .pk-set { display: flex; gap: 5px; }
+    .pk-set button { width: 32px; height: 32px; padding: 0; border: 1px solid var(--border-strong); border-radius: 9px; background: none; color: var(--text-dim); font: 600 14px/1 var(--font-ui); cursor: pointer; transition: background 0.2s, color 0.2s; }
+    .pk-set button:hover { background: var(--card-hover); color: var(--text); }
+    .pk-set .full { border-color: color-mix(in srgb, var(--stage-accent) 45%, transparent); background: color-mix(in srgb, var(--stage-accent) 24%, transparent); color: var(--text); }
+    .pk-set [aria-pressed="true"] { border-color: var(--stage-accent); box-shadow: inset 0 0 0 1px var(--stage-accent); }
+    .pk-side { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
+    .pk-side .lk-result { min-height: 112px; }
+    .pk.is-week { grid-template-columns: minmax(0, 1.7fr) minmax(280px, 1fr); }
+    .is-week .lk-result { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+    .is-week .lk-result > div { grid-column: 1; }
+    .wk { display: grid; grid-template-columns: 40px repeat(8, minmax(0, 1fr)); gap: 4px; width: min(100%, 760px); }
+    .wk > span { display: grid; place-items: center; font-size: 13px; color: var(--text-dim); font-variant-numeric: tabular-nums; }
+    .wk > i { display: grid; place-items: center; min-height: 32px; border: 1.5px solid transparent; border-radius: 8px; background: color-mix(in srgb, var(--c3) calc(var(--v) * 1%), var(--bg-card)); font: 600 13px/1 var(--font-ui); font-variant-numeric: tabular-nums; color: var(--text); transition: opacity 0.3s; }
+    .wk.flag > i.work { border-color: var(--stage-accent); }
+    .wk.flag > i:not(.work) { opacity: 0.72; }
+    @media (max-width: 1100px) { .pk, .pk.is-week { grid-template-columns: minmax(0, 1fr); } }
+    @media (max-width: 700px) { .wk { gap: 3px; grid-template-columns: 34px repeat(8, minmax(0, 1fr)); } }
+</style>
 
-    <div class="controls">
-        <label>Edit risk scores:</label>
-    </div>
-
-    <div class="risk-editor" id="risk-editor">
-        {% for port, risk in port_risk_map.items() | sort %}
-        <div class="risk-row">
-            <span class="risk-port">Port {{ port }}</span>
-            <span class="risk-service" id="svc-{{ port }}"></span>
-            <select class="risk-select" id="risk-{{ port }}" data-port="{{ port }}" onchange="updateRisk()">
-                {% for r in range(1, 6) %}
-                <option value="{{ r }}" {{ 'selected' if r == risk }}>{{ r }}</option>
-                {% endfor %}
-            </select>
-            <span class="risk-bar-wrap">
-                <span class="risk-bar" id="bar-{{ port }}" style="width:{{ risk * 20 }}%;"></span>
-            </span>
+<div class="card lk">
+    <h3>Write what you know about ports into a column</h3>
+    <p>Give each port a score from 1 (routine) to 5 (often attacked). The page measures how closely your column follows the verdict of the firewall.</p>
+    <div class="lk-controls"><div class="lk-seg" id="sets" role="group" aria-label="Scores">
+        <button type="button" data-s="lab" aria-pressed="false">Scores of the lab</button>
+        <button type="button" data-s="same" aria-pressed="false">All the same</button>
+        <button type="button" data-s="wrong" aria-pressed="false">Upside down</button>
+    </div></div>
+    <div class="pk">
+        <div class="pk-rows" id="rows"></div>
+        <div class="pk-side">
+            <div class="lk-result" id="link" role="status"></div>
+            <figure class="lk-fig">
+                <div class="lk-plot" style="--w:100%;--h:216px"><canvas id="byScore" role="img" aria-label="Share of blocked connections for each score"></canvas></div>
+                <figcaption>Share of blocked connections for each score. Useful scores make a staircase that climbs to the right.</figcaption>
+            </figure>
         </div>
-        {% endfor %}
     </div>
+</div>
 
-    <div style="display:grid; grid-template-columns:1fr 1fr; gap:16px; margin-top:20px;">
-        <div class="card" style="margin:0;">
-            <h3>Port distribution</h3>
-            <div class="chart-wrap"><canvas id="port-chart"></canvas></div>
-        </div>
-        <div class="card" style="margin:0;">
-            <h3>Risk distribution</h3>
-            <div class="chart-wrap"><canvas id="risk-chart"></canvas></div>
-        </div>
-    </div>
-
-    <div class="info-box blue" style="margin-top:16px;">
-        <strong>Why encode domain knowledge?</strong> Without port_risk_score, the model sees port 3389 as
-        "just a number bigger than 443." The risk score tells the model that 3389 is <em>dangerous</em>,
-        regardless of its numeric value.
+<div class="card lk">
+    <h3>Time is knowledge too</h3>
+    <p>The same log as a week, in blocks of three hours. Each field gives the share of blocked connections in percent.</p>
+    <div class="lk-controls"><div class="lk-seg" id="time" role="group" aria-label="Time feature">
+        <button type="button" data-t="hour" aria-pressed="true">Hour as a number</button>
+        <button type="button" data-t="work" aria-pressed="false">Is anybody at work?</button>
+    </div></div>
+    <div class="pk is-week">
+        <figure class="lk-fig"><div class="wk" id="week"></div></figure>
+        <div class="lk-result" id="timeOut" role="status"></div>
     </div>
 </div>
 {% endblock %}
 
 {% block security %}
-<div class="security-callout">
-    <strong>Cybersecurity tie-in:</strong> This is where ML meets threat intelligence.
-    Port risk scores, known-bad IP lists, and protocol risk profiles are all ways to encode
-    <strong>expert knowledge</strong> that the model can't learn from small datasets alone.
-</div>
+<div class="lk-note lk-sec"><i></i><b>Security angle</b><p>A score per port trusts the port number. RDP moved to port 50000 gets a 1, so combine the score with behaviour and with application identification.</p></div>
 {% endblock %}
 
 {% block scripts %}
 <script>
-    const getCSS = v => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+(function () {
+    const $ = id => document.getElementById(id);
+    const PORTS = {{ ports | tojson }}, RAW = {{ raw_link }}, WEEK = {{ week | tojson }};
+    const NAME = { 22: 'SSH', 53: 'DNS', 80: 'HTTP', 443: 'HTTPS', 3389: 'RDP', 8080: 'Web proxy' };
+    const SETS = { lab: PORTS.map(p => p.score), same: PORTS.map(() => 3), wrong: PORTS.map(p => 6 - p.score) };
+    let scores = SETS.lab.slice();
 
-    const serviceMap = {
-        80: 'HTTP', 443: 'HTTPS', 22: 'SSH', 53: 'DNS',
-        3389: 'RDP', 21: 'FTP', 8080: 'HTTP-Alt'
+    // Correlation of the score with the label, worked out from the counts per port
+    function link() {
+        let n = 0, x = 0, xx = 0, y = 0, xy = 0;
+        PORTS.forEach((p, i) => { const s = scores[i]; n += p.n; x += s * p.n; xx += s * s * p.n; y += p.blocked; xy += s * p.blocked; });
+        const spread = Math.sqrt((n * xx - x * x) * (n * y - y * y));
+        return spread ? (n * xy - x * y) / spread : null;
+    }
+    function share(score) {
+        let n = 0, b = 0;
+        PORTS.forEach((p, i) => { if (scores[i] === score) { n += p.n; b += p.blocked; } });
+        return n ? b / n * 100 : null;
+    }
+    $('rows').innerHTML = PORTS.map((p, i) => `<div class="pk-row"><b>${p.port}</b><span>${NAME[p.port]}</span><div class="pk-set" data-i="${i}" role="group" aria-label="Score for port ${p.port}">${[1, 2, 3, 4, 5].map(s => `<button type="button" data-v="${s}">${s}</button>`).join('')}</div></div>`).join('');
+    const redraw = LK.chart($('byScore'), () => ({
+        type: 'bar',
+        data: { labels: ['1', '2', '3', '4', '5'], datasets: [{ data: [1, 2, 3, 4, 5].map(share), backgroundColor: LK.c('--stage-accent', 0.5), borderColor: LK.c('--stage-accent'), borderWidth: 1.5, borderRadius: 5, categoryPercentage: 0.8 }] },
+        options: { animation: { duration: 300 }, plugins: { tooltip: { callbacks: { title: c => 'Score ' + c[0].label, label: c => Math.round(c.parsed.y) + '% blocked' } } },
+            scales: { x: { grid: { display: false }, title: { display: true, text: 'Your score', font: { size: 13 } }, ticks: { font: { size: 14 } } }, y: { min: 0, max: 100, ticks: { stepSize: 25, font: { size: 13 }, callback: v => v + '%' } } } }
+    }));
+    function show() {
+        document.querySelectorAll('.pk-set').forEach(set => [...set.children].forEach(b => {
+            const v = Number(b.dataset.v), s = scores[set.dataset.i];
+            b.className = v <= s ? 'full' : ''; b.setAttribute('aria-pressed', v === s);
+        }));
+        document.querySelectorAll('#sets button').forEach(b => b.setAttribute('aria-pressed', SETS[b.dataset.s].every((v, i) => v === scores[i])));
+        const r = link(), out = $('link');
+        const say = r === null ? ['is-warn', 'None', 'All ports look alike', 'A column with one value tells the model nothing.']
+            : r < -0.05 ? ['is-warn', r.toFixed(2), 'The order is turned round', 'A model can still use it: it learns a negative weight. A person who reads "5" as dangerous will be wrong.']
+            : r < 0.2 ? ['is-warn', r.toFixed(2), 'Hardly better than the raw port number', `The raw number reaches ${RAW.toFixed(2)}. The order of your scores does not match the risk yet.`]
+            : ['is-good', r.toFixed(2), 'correlation with BLOCK', `The raw port number reaches ${RAW.toFixed(2)}. Same source, but now the order means something.`];
+        out.className = 'lk-result ' + say[0];
+        out.innerHTML = `<strong>${say[1]}</strong><div><b>${say[2]}</b><p>${say[3]}</p></div>`;
+        redraw();
+    }
+    $('rows').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { scores[b.parentElement.dataset.i] = Number(b.dataset.v); show(); } });
+    $('sets').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { scores = SETS[b.dataset.s].slice(); show(); } });
+    show();
+
+    const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+    $('week').innerHTML = '<span></span>' + [0, 3, 6, 9, 12, 15, 18, 21].map(h => `<span>${String(h).padStart(2, '0')}</span>`).join('')
+        + WEEK.map((day, d) => `<span>${DAYS[d]}</span>` + day.map(([n, b], h) => { const v = Math.round(b / n * 100); return `<i class="${d < 5 && h >= 3 && h <= 5 ? 'work' : ''}" style="--v:${v}" title="${b} of ${n} blocked">${v}</i>`; }).join('')).join('');
+    const TIME = {
+        hour: ['is-warn', '0.00', 'correlation with BLOCK', 'Early and late hours are both risky and the middle is safer. A rising number from 0 to 23 cannot say that.'],
+        work: ['is-good', '20% or 37%', 'blocked inside and outside working hours', 'One yes-or-no column draws the frame: Monday to Friday, 09:00 to 17:59. Its correlation is -0.16, small but real.']
     };
-    Object.entries(serviceMap).forEach(([port, svc]) => {
-        const el = document.getElementById('svc-' + port);
-        if (el) el.textContent = svc;
-    });
-
-    const portDist = {{ port_dist | tojson }};
-    const riskColors = {1: '#10b981', 2: '#06b6d4', 3: '#f59e0b', 4: '#f97316', 5: '#f43f5e'};
-
-    let portChart, riskChart;
-
-    function drawCharts() {
-        const ports = Object.keys(portDist).sort((a,b) => a - b);
-        const portLabels = ports.map(p => p + ' (' + (serviceMap[p] || '?') + ')');
-        const portCounts = ports.map(p => portDist[p]);
-
-        // Get current risk scores from dropdowns
-        const riskMap = {};
-        document.querySelectorAll('.risk-select').forEach(sel => {
-            riskMap[sel.dataset.port] = parseInt(sel.value);
-        });
-
-        // Compute risk distribution
-        const riskDist = {};
-        ports.forEach(p => {
-            const r = riskMap[p] || 1;
-            riskDist[r] = (riskDist[r] || 0) + portDist[p];
-        });
-
-        // Port bar colors based on current risk
-        const barColors = ports.map(p => riskColors[riskMap[p] || 1]);
-
-        if (portChart) portChart.destroy();
-        portChart = new Chart(document.getElementById('port-chart'), {
-            type: 'bar',
-            data: {
-                labels: portLabels,
-                datasets: [{
-                    label: 'Connections',
-                    data: portCounts,
-                    backgroundColor: barColors,
-                }],
-            },
-            options: {
-                responsive: true,
-                plugins: {legend: {display: false}},
-                scales: {
-                    y: {ticks: {color: getCSS('--text-dim')}, grid: {color: getCSS('--border')}},
-                    x: {ticks: {color: getCSS('--text-dim'), maxRotation: 45}, grid: {display: false}},
-                },
-            },
-        });
-
-        const riskKeys = Object.keys(riskDist).sort();
-        const riskLabels = {1: 'Standard', 2: 'Watch', 3: 'Targeted', 4: 'Dangerous', 5: 'Critical'};
-
-        if (riskChart) riskChart.destroy();
-        riskChart = new Chart(document.getElementById('risk-chart'), {
-            type: 'doughnut',
-            data: {
-                labels: riskKeys.map(r => 'Risk ' + r + ': ' + (riskLabels[r] || '')),
-                datasets: [{
-                    data: riskKeys.map(r => riskDist[r]),
-                    backgroundColor: riskKeys.map(r => riskColors[r]),
-                }],
-            },
-            options: {
-                responsive: true,
-                plugins: {
-                    legend: {
-                        position: 'bottom',
-                        labels: {color: getCSS('--text'), font: {family: "'Instrument Sans', 'Segoe UI', sans-serif", size: 12}},
-                    },
-                },
-            },
-        });
+    function time(k) {
+        const t = TIME[k];
+        $('week').classList.toggle('flag', k === 'work');
+        $('timeOut').className = 'lk-result ' + t[0];
+        $('timeOut').innerHTML = `<strong>${t[1]}</strong><div><b>${t[2]}</b><p>${t[3]}</p></div>`;
+        document.querySelectorAll('#time button').forEach(b => b.setAttribute('aria-pressed', b.dataset.t === k));
     }
-
-    function updateRisk() {
-        // Update bar widths
-        document.querySelectorAll('.risk-select').forEach(sel => {
-            const port = sel.dataset.port;
-            const val = parseInt(sel.value);
-            const bar = document.getElementById('bar-' + port);
-            bar.style.width = (val * 20) + '%';
-            bar.style.background = riskColors[val];
-        });
-        drawCharts();
-    }
-
-    drawCharts();
+    $('time').addEventListener('click', e => { const b = e.target.closest('button'); if (b) time(b.dataset.t); });
+    time('hour');
+})();
 </script>
 {% endblock %}

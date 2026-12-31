@@ -1,202 +1,144 @@
-# Lab -- Exercise 1: Demonstrate Overfitting — Large Unregularised Network
+# Demonstrate Overfitting
 
-> Follow each step in order. Write the code into your script file as you go. By the final step you will have a complete, runnable Python script.
+You train a network that is far too large for its data and measure what goes wrong. The numbers become the baseline for the next three labs. Plan about 20 minutes, most of them for typing.
 
----
+## Step 1: Write the shared data file
 
-## Step 1: Create your script file
-
-Create a new file called `01_demonstrate_overfitting.py` in this folder.
-
----
-
-## Step 2: Add the imports
-
-Add these imports to the top of your file:
+All four labs use the data set you know from the lesson First Neural Network in Keras: 2,000 connections, ten features, about 12% attacks. Create a folder for this lesson and a file `overfit_lab.py` in it. The other labs import this file, so you type it once.
 
 ```python
 import os
-os.environ['TF_ENABLE_ONEDNN_OPTS'] = '0'   # set before importing tensorflow: fewer differences between PCs
+os.environ['TF_ENABLE_ONEDNN_OPTS'] = '0'        # must stand before the import below
 
-import numpy as np
-import matplotlib.pyplot as plt
+import tensorflow as tf
+from tensorflow import keras
 from sklearn.datasets import make_classification
 from sklearn.model_selection import train_test_split
 from sklearn.preprocessing import StandardScaler
-import tensorflow as tf
-from tensorflow import keras
 
-keras.utils.set_random_seed(42)                  # Python, NumPy and TensorFlow seeds
 tf.config.experimental.enable_op_determinism()   # same run, same numbers
-```
 
----
-
-## Step 3: Set up the dataset
-
-This code creates the data for this exercise. Add it after the imports:
-
-```python
-X, y = make_classification(n_samples=2000, n_features=10, n_informative=6,
-                            weights=[0.9, 0.1], flip_y=0.05, random_state=42)
+X, y = make_classification(
+    n_samples=2000, n_features=10, n_informative=6,
+    weights=[0.9, 0.1], flip_y=0.05, random_state=42
+)
 X_train, X_test, y_train, y_test = train_test_split(
-    X, y, test_size=0.2, random_state=42, stratify=y)
+    X, y, test_size=0.2, random_state=42, stratify=y
+)
 scaler = StandardScaler()
 X_train = scaler.fit_transform(X_train)
 X_test = scaler.transform(X_test)
-print(f"Training samples: {X_train.shape[0]}")
 ```
 
----
+`flip_y=0.05` gives 5% of the rows a random label. No rule explains these rows. A network can only get them right by memorising them, and that is what you want to see.
 
-## Step 4: Build and Train a Large Unregularised Network
-
-Build this architecture (no Dropout, no BatchNorm, no regularisation): Dense(256, relu) → Dense(256, relu) → Dense(256, relu) → Dense(1, sigmoid). Compile with adam + binary_crossentropy.
-
-This is the dataset from Lesson 3.1. `flip_y=0.05` gives 5% of the rows a random label. A big network can only get those rows right by memorising them, and that is what makes it overfit.
-
-Add this to your file:
+Add one function at the end of the same file. It compiles and trains any model in the same way, so that only the layers differ between two runs.
 
 ```python
-print("=" * 60)
-print("TASK 1 — Large network, 50 epochs, no regularisation")
-print("=" * 60)
+def train(model, epochs=50, callbacks=None):
+    """Compile a model, train it and return the history."""
+    model.compile(optimizer='adam', loss='binary_crossentropy',
+                  metrics=['accuracy'])
+    result = model.fit(X_train, y_train, validation_split=0.2,
+                       epochs=epochs, batch_size=32,
+                       callbacks=callbacks, verbose=0)
+    return result.history
+```
+
+## Step 2: Train the large network (Task 1)
+
+Create `01_demonstrate_overfitting.py` in the same folder. Three layers of 256 neurons give the network 134,657 parameters. Set the seed before you build a model, because the start weights are drawn at that moment.
+
+```python
+import numpy as np
+import matplotlib.pyplot as plt
+from overfit_lab import keras, train
+
 keras.utils.set_random_seed(42)
 model = keras.Sequential([
     keras.layers.Dense(256, activation='relu', input_shape=(10,)),
     keras.layers.Dense(256, activation='relu'),
     keras.layers.Dense(256, activation='relu'),
-    keras.layers.Dense(1,   activation='sigmoid')
+    keras.layers.Dense(1, activation='sigmoid')
 ])
-model.compile(optimizer='adam', loss='binary_crossentropy',
-              metrics=['accuracy'])
+hist = train(model)
 print(f"Total parameters: {model.count_params():,}")
-history = model.fit(X_train, y_train, validation_split=0.2,
-                    epochs=50, batch_size=32, verbose=0)
-print(f"Final train accuracy: {history.history['accuracy'][-1]:.4f}")
-print(f"Final val accuracy: {history.history['val_accuracy'][-1]:.4f}")
+print(f"Train accuracy: {hist['accuracy'][-1]:.4f}")
+print(f"Val accuracy:   {hist['val_accuracy'][-1]:.4f}")
 ```
-
-Run your file. You should see:
 
 ```text
 Total parameters: 134,657
-Final train accuracy: 1.0000
-Final val accuracy: 0.9281
+Train accuracy: 1.0000
+Val accuracy:   0.9281
 ```
 
----
+Every training row is right, including the ones with a random label. Keras may print a warning about `input_shape`; you can ignore it.
 
-## Step 5: Plot Diverging Train vs Val Loss
+> **Warning:** Keep the 256 neurons and the 50 epochs. A network with layers of 16 neurons, or a run of five epochs, hardly shows the effect.
 
-Plot training loss and validation loss on the same graph. The divergence (val loss rising while train loss keeps falling) is the visual signature of overfitting. Add a title, axis labels, legend, and grid.
+## Step 3: Plot both curves (Task 2)
 
 ```python
-print("\n" + "=" * 60)
-print("TASK 2 — Plot diverging loss curves")
-print("=" * 60)
-plt.figure(figsize=(10, 5))
-plt.plot(history.history['loss'], label='Train loss', color='blue')
-plt.plot(history.history['val_loss'], label='Validation loss', color='red')
-plt.xlabel('Epoch')
-plt.ylabel('Loss (binary crossentropy)')
-plt.title('Overfitting: Train vs Validation Loss (No Regularisation)')
-plt.legend()
-plt.grid(True, alpha=0.3)
+fig, axes = plt.subplots(1, 2, figsize=(12, 4))
+for ax, key in zip(axes, ['loss', 'accuracy']):
+    ax.plot(hist[key], label='Train')
+    ax.plot(hist['val_' + key], label='Validation')
+    ax.set_xlabel('Epoch')
+    ax.set_title(key.capitalize())
+    ax.legend()
 plt.tight_layout()
+plt.savefig('lesson3_2_ex1_overfitting.png')
 plt.show()
 ```
 
----
+In the left chart the two lines part almost at once. The training loss falls to nearly zero and the validation loss climbs. In the right chart the validation accuracy moves up and down between 0.87 and 0.94 and gives no clear warning.
 
-## Step 6: Measure the Overfitting Gap at Epoch 50
+## Step 4: Measure the gap (Task 3)
 
-Compute and print the final loss and accuracy on the training data and on the validation data, then the gap between them.
+Compute the two gaps at epoch 50 and find the epoch with the lowest validation loss.
 
 ```python
-print("\n" + "=" * 60)
-print("TASK 3 — Measure overfitting gap")
-print("=" * 60)
-train_acc = history.history['accuracy'][-1]
-val_acc = history.history['val_accuracy'][-1]
-train_loss = history.history['loss'][-1]
-val_loss = history.history['val_loss'][-1]
-print(f"Train accuracy: {train_acc:.4f} | Val accuracy: {val_acc:.4f}")
-print(f"Train loss: {train_loss:.4f} | Val loss: {val_loss:.4f}")
-print(f"Accuracy gap (train - val): {train_acc - val_acc:.4f}")
-print(f"Loss gap (val - train): {val_loss - train_loss:.4f}")
+acc_gap = hist['accuracy'][-1] - hist['val_accuracy'][-1]
+loss_gap = hist['val_loss'][-1] - hist['loss'][-1]
+best = int(np.argmin(hist['val_loss']))
+print(f"Accuracy gap: {acc_gap:.4f}")
+print(f"Loss gap:     {loss_gap:.4f}")
+print(f"Lowest val loss: {hist['val_loss'][best]:.4f} at epoch {best + 1}")
 ```
 
 ```text
-Train accuracy: 1.0000 | Val accuracy: 0.9281
-Train loss: 0.0005 | Val loss: 0.7792
-Accuracy gap (train - val): 0.0719
-Loss gap (val - train): 0.7787
+Accuracy gap: 0.0719
+Loss gap:     0.7787
+Lowest val loss: 0.2453 at epoch 2
 ```
 
----
+The best moment came after 2 of the 50 epochs. The other 48 made the validation loss three times as high.
 
-## Step 7: TASK 4 (BONUS) — Add Even More Layers and Watch the Loss Get Worse
+## Step 5: Add more depth (Task 4, bonus)
 
-Build a deeper network: 5 Dense(256) layers instead of 3. Train for 50 epochs. Compare the final overfitting gaps with Task 3, for accuracy and for loss.
+Does a deeper network help? Build one with five layers instead of three and compare the gaps.
 
 ```python
-print("\n" + "=" * 60)
-print("TASK 4 (BONUS) — Even deeper network")
-print("=" * 60)
 keras.utils.set_random_seed(42)
-model_deep = keras.Sequential([
-    keras.layers.Dense(256, activation='relu', input_shape=(10,)),
-    keras.layers.Dense(256, activation='relu'),
-    keras.layers.Dense(256, activation='relu'),
-    keras.layers.Dense(256, activation='relu'),
-    keras.layers.Dense(256, activation='relu'),
-    keras.layers.Dense(1,   activation='sigmoid')
-])
-model_deep.compile(optimizer='adam', loss='binary_crossentropy',
-                   metrics=['accuracy'])
-hist_deep = model_deep.fit(X_train, y_train, validation_split=0.2,
-                            epochs=50, batch_size=32, verbose=0)
-gap_original = (history.history['accuracy'][-1] -
-                history.history['val_accuracy'][-1])
-gap_deep = (hist_deep.history['accuracy'][-1] -
-                hist_deep.history['val_accuracy'][-1])
-loss_gap_original = (history.history['val_loss'][-1] -
-                history.history['loss'][-1])
-loss_gap_deep = (hist_deep.history['val_loss'][-1] -
-                hist_deep.history['loss'][-1])
-print(f"3-layer gap: accuracy {gap_original:.4f}, loss {loss_gap_original:.4f}")
-print(f"5-layer gap: accuracy {gap_deep:.4f}, loss {loss_gap_deep:.4f}")
-print(f"Lowest 3-layer val loss: {min(history.history['val_loss']):.4f} "
-      f"at epoch {int(np.argmin(history.history['val_loss'])) + 1}")
-print("\n--- Exercise 1 complete. Move to 02_add_dropout.py ---")
+deep = keras.Sequential(
+    [keras.layers.Dense(256, activation='relu', input_shape=(10,))]
+    + [keras.layers.Dense(256, activation='relu') for _ in range(4)]
+    + [keras.layers.Dense(1, activation='sigmoid')]
+)
+h5 = train(deep)
+print(f"3 layers: accuracy gap {acc_gap:.4f}, loss gap {loss_gap:.4f}")
+print(f"5 layers: accuracy gap {h5['accuracy'][-1] - h5['val_accuracy'][-1]:.4f}, "
+      f"loss gap {h5['val_loss'][-1] - h5['loss'][-1]:.4f}")
 ```
 
 ```text
-3-layer gap: accuracy 0.0719, loss 0.7787
-5-layer gap: accuracy 0.0688, loss 1.2698
-Lowest 3-layer val loss: 0.2453 at epoch 2
+3 layers: accuracy gap 0.0719, loss gap 0.7787
+5 layers: accuracy gap 0.0688, loss gap 1.2698
 ```
 
-The 5-layer model does not have a bigger accuracy gap: both models already fit the training data almost perfectly, and the difference is one validation row. Its validation loss is much worse, because it is even more confident in its wrong answers. On other datasets from this generator the loss gap was larger for the deeper model in most cases, but not in all. The safe conclusion is that extra depth does not help here.
+The accuracy gaps differ by one validation row, which is noise. The loss gap is much larger, because the deeper network is surer of its wrong answers.
 
-The last line shows how early the damage starts: the validation loss was at its lowest after 2 of the 50 epochs.
+## Compare with the solution
 
----
-
-## Your completed script
-
-At this point your file contains all the working code. Compare it against the matching solution file ([solution_demonstrate_overfitting.py](solution_demonstrate_overfitting.py)) if anything looks different.
-
-The solution uses the same data, models and seed and gets the same results. A few message lines are worded differently, and it leaves out one or two of the lab's lines.
-
-The sample outputs in this lab come from a real run of the lab code with TensorFlow 2.22 on a CPU. The seeds make your own runs repeat exactly, but another TensorFlow version or processor can change the last digits.
-
----
-
-## Where next
-
-- **Read the lecture:** [Exercise 1: Demonstrate Overfitting](lecture.md)
-- **Solution script:** [solution_demonstrate_overfitting.py](solution_demonstrate_overfitting.py)
-- **Next exercise:** [Add Dropout](../2_add_dropout/lecture.md)
-- **Lesson index:** [Lesson 3.2: Deeper Networks, Dropout & Batch Normalisation](../README.md)
+The solution writes out compiling and training for each model, uses the same seed and gets the same numbers. They come from TensorFlow 2.22 on a CPU. Another version or processor can change the last digits.

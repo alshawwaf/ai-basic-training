@@ -1,61 +1,116 @@
 {% extends "lesson_base.html" %}
 {% block content %}
-<div class="card">
-    <h3>The Operational Decision</h3>
-    <p>Once you've selected a model, you still have one more decision: <strong>what threshold to deploy at</strong>. This is not a technical question &mdash; it's a business question:</p>
-    <p style="font-style:italic; color:var(--text-dim);">"What is the cost of a missed attack vs the cost of a false alarm in your environment?"</p>
+{% include "s1_05/_lab.html" %}
+<div class="card lk">
+    <h3>Recommend a setting to three customers</h3>
+    <p>All three buy the same model. Choose a customer, move the threshold until the goal is met at the best price, then give your recommendation.</p>
+    <div class="ev-bench"><div class="ev-side">
+        <div class="lk-controls">
+            <div class="lk-seg" id="who" role="group" aria-label="Customer"><button type="button" data-v="soc" aria-pressed="true">SOC team</button><button type="button" data-v="mail" aria-pressed="false">Mail gateway</button><button type="button" data-v="block" aria-pressed="false">Auto-block</button></div>
+            <label class="lk-ctl"><span>Threshold</span><output id="tOut"></output><input id="t" type="range" min="0.01" max="0.95" step="0.01" value="0.2"></label>
+            <button class="btn btn-primary" type="button" id="go">Recommend this</button>
+        </div>
+        <div class="lk-result" id="goal" role="status"></div>
+    </div>
+    <figure class="lk-fig">
+        <div class="lk-stats" aria-live="polite">
+            <div class="lk-stat"><span class="lk-label">Alerts a day</span><b id="al"></b><span id="hrs"></span></div>
+            <div class="lk-stat"><span class="lk-label">Caught</span><b id="ca"></b><span>of 500 attacks</span></div>
+            <div class="lk-stat"><span class="lk-label">False alarms</span><b id="fa"></b><span id="pr"></span></div>
+        </div>
+        <div class="lk-legend"><span style="--c:var(--c1)">Attacks caught</span><span style="--c:var(--c4)">False alarms</span></div>
+        <div class="lk-plot" style="--h:210px"><canvas id="day" role="img" aria-label="Alerts a day at each threshold, split into attacks caught and false alarms"></canvas></div>
+        <figcaption>The results of the lab, scaled to 10,000 events a day with 500 attacks. One alert takes five minutes.</figcaption>
+    </figure></div>
 </div>
 
-<div class="card">
-    <h3>Two Scenarios</h3>
-    <table class="info-table">
-        <thead><tr><th></th><th>Scenario A: "Catch All Attacks"</th><th>Scenario B: "Trusted Alerts Only"</th></tr></thead>
-        <tbody>
-            <tr><td><strong>Goal</strong></td><td>Miss as few attacks as possible</td><td>When we alert, we want to be right</td></tr>
-            <tr><td><strong>Accept</strong></td><td>Higher false alarm rate</td><td>Some attacks may slip through</td></tr>
-            <tr><td><strong>Threshold</strong></td><td>Low (0.05 in the lab: recall 0.95, precision 0.48)</td><td>High (0.79 in the lab: precision 0.96, recall 0.67)</td></tr>
-            <tr><td><strong>Key metric</strong></td><td>Recall on attack class</td><td>Precision on attack class</td></tr>
-            <tr><td><strong>Use case</strong></td><td>Email security, malware sandbox</td><td>Auto-blocking firewall rules</td></tr>
-        </tbody>
-    </table>
+<div class="card lk">
+    <h3>Or let the cost choose</h3>
+    <p>How many false alarms is one missed attack worth? The sum of both costs has a lowest point, and that is your threshold.</p>
+    <div class="lk-controls"><div class="lk-seg" id="ratio" role="group" aria-label="Cost of a missed attack in false alarms"><button type="button" data-v="1" aria-pressed="false">1 false alarm</button><button type="button" data-v="10" aria-pressed="true">10 false alarms</button><button type="button" data-v="50" aria-pressed="false">50 false alarms</button></div></div>
+    <div class="ev-bench"><div class="ev-side"><div class="lk-result" id="cheap" role="status"></div></div>
+    <figure class="lk-fig">
+        <div class="lk-plot" style="--h:230px"><canvas id="cost" role="img" aria-label="Total cost at each threshold with its lowest point marked"></canvas></div>
+        <figcaption><b>Total cost at each threshold, on the 2,000 test events.</b> The point marks the cheapest setting.</figcaption>
+    </figure></div>
 </div>
 
-<div class="card">
-    <h3>Building a Threshold Summary Table</h3>
-    <pre><code class="language-python">from sklearn.metrics import precision_score, recall_score, f1_score
-
-probs = model.predict_proba(X_test_scaled)[:, 1]
-
-print(f"{'Threshold':>10} {'Precision':>10} {'Recall':>10} {'F1':>10} {'Flagged':>10}")
-print("-" * 55)
-
-for t in [0.05, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8]:
-    y_pred_t = (probs >= t).astype(int)
-    p = precision_score(y_test, y_pred_t, zero_division=0)
-    r = recall_score(y_test, y_pred_t, zero_division=0)
-    f = f1_score(y_test, y_pred_t, zero_division=0)
-    n = y_pred_t.sum()
-    print(f"{t:>10.2f} {p:>10.3f} {r:>10.3f} {f:>10.3f} {n:>10}")</code></pre>
-    <p>This table is what you present to stakeholders. <strong>They</strong> decide the acceptable tradeoff &mdash; you provide the data.</p>
-</div>
-
-<div class="card">
-    <h3>Communicating to Stakeholders</h3>
-    <p>Avoid jargon. Instead of "precision = 0.81 at threshold 0.3", say:</p>
-    <ul>
-        <li>"At this setting, we catch 83% of attacks but 1 in 5 alerts is a false alarm"</li>
-        <li>"If we tighten the filter, false alarms drop to 1 in 23 but we miss 33% of attacks"</li>
-        <li>"Your team handles 50 alerts/day &mdash; at threshold X, we generate 45"</li>
-    </ul>
-    <p>The threshold is a dial, not a fixed value. Different deployments may use different thresholds.</p>
-</div>
+<dialog class="lk-dialog" id="verdict" aria-labelledby="vT">
+    <h2 id="vT"></h2><p id="vP"></p>
+    <div class="lk-body"><div class="lk-side"><span class="lk-label" id="vL"></span><span id="vS"></span></div></div>
+    <footer><button class="btn btn-primary" type="button" data-close autofocus>Back to the slider</button></footer>
+</dialog>
 {% endblock %}
 
 {% block security %}
-<div class="security-callout">
-    <strong>Cybersecurity tie-in:</strong> This is the most operationally important step in the entire module.
-    A model is only as useful as its deployment threshold. The right threshold depends on your SOC's size,
-    alert triage automation, and the consequences of both missed threats and false alarms.
-    <strong>Models don't make decisions &mdash; operators do.</strong>
-</div>
+<div class="lk-note lk-sec"><i></i><b>Security angle</b><p>Never quote a threshold to a customer. Quote a day: alerts to read, attacks caught, attacks missed. Then let the customer choose.</p></div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+    const $ = id => document.getElementById(id), slider = $('t');
+    const at = t => { const i = Math.round(t * 100), c = EV.tp[i], f = EV.fp[i]; return { t, c, f, n: c + f, p: c / (c + f) }; };
+    const ALL = Array.from({ length: 95 }, (_, i) => at((i + 1) / 100));
+    // each goal: a limit that must hold, and what is best among the settings that hold it
+    const real = r => Math.round(r.p * 100);
+    const WHO = {
+        soc: { tell: r => `Your team gets about ${EV.n(r.n * 5)} alerts a day, and ${real(r)} of 100 are real.`, say: 'Five analysts can read 450 alerts a day', want: 'Catch as many attacks as possible within that limit.', ok: r => r.n * 5 <= 450, score: r => r.c * 1000 - r.f, fail: r => `${EV.n(r.n * 5)} alerts a day are too many for this team. The rest stays unread, whatever is in it.` },
+        mail: { tell: r => `About ${EV.n(r.n * 5)} mails a day are held, and ${real(r)} of 100 of them are attacks.`, say: 'At most 5 of 100 attacks may pass', want: 'Keep the false alarms as low as you can.', ok: r => r.c >= 95, score: r => -r.f, fail: r => `${100 - r.c} of 100 attacks pass. Lower the threshold to catch more.` },
+        block: { tell: r => `The rule blocks about ${EV.n(r.n * 5)} times a day, and ${real(r)} of 100 blocks are right.`, say: 'At least 95 of 100 blocks must be right', want: 'Catch as many attacks as possible under that rule.', ok: r => r.p >= 0.95, score: r => r.c * 1000 - r.f, fail: r => `Only ${Math.round(r.p * 1000) / 10} of 100 blocks are right. Raise the threshold to block less by mistake.` }
+    };
+    let who = 'soc', t = 0.2;
+    const day = LK.chart($('day'), () => {
+        const steps = ALL.filter(r => Math.round(r.t * 100) % 5 === 0), near = Math.max(5, Math.min(95, Math.round(t * 20) * 5));
+        const shade = tok => steps.map(r => LK.c(tok, Math.round(r.t * 100) === near ? 1 : 0.32));
+        const sets = [
+            { type: 'bar', data: steps.map(r => r.c * 5), backgroundColor: shade('--c1'), stack: 'a', borderRadius: 3 },
+            { type: 'bar', data: steps.map(r => r.f * 5), backgroundColor: shade('--c4'), stack: 'a', borderRadius: 3 }];
+        if (who === 'soc') sets.push({ type: 'line', data: steps.map(() => 450), borderColor: LK.c('--text'), borderWidth: 1.5, borderDash: [6, 5], pointRadius: 0 });
+        return { data: { labels: steps.map(r => r.t.toFixed(2)), datasets: sets }, options: { animation: false, events: [], plugins: { tooltip: { enabled: false } }, scales: {
+            x: { stacked: true, grid: { display: false }, title: { display: true, text: 'Threshold' } }, y: { stacked: true, max: 1000, title: { display: true, text: 'Alerts a day' } } } } };
+    });
+    function update() {
+        const r = at(t), g = WHO[who], ok = g.ok(r), el = $('goal');
+        $('tOut').textContent = t.toFixed(2); $('al').textContent = EV.n(r.n * 5); $('ca').textContent = r.c * 5; $('fa').textContent = EV.n(r.f * 5);
+        $('hrs').textContent = (r.n * 25 / 60).toFixed(1) + ' hours of review'; $('pr').textContent = Math.round(r.p * 100) + '% of the alerts are real';
+        el.className = 'lk-result ' + (ok ? 'is-good' : 'is-bad');
+        el.innerHTML = `<div><b>${g.say}</b><p>${g.want}</p><p><span class="lk-chip ${ok ? 'is-good">Limit met' : 'is-bad">Limit broken'}</span></p></div>`;
+        day();
+    }
+    slider.addEventListener('input', () => { t = +slider.value; update(); });
+    EV.seg($('who'), v => { who = v; update(); });
+    $('go').addEventListener('click', () => {
+        const r = at(t), g = WHO[who], ok = g.ok(r), top = ALL.filter(g.ok).reduce((a, b) => g.score(b) > g.score(a) ? b : a), best = ok && g.score(r) === g.score(top);
+        $('verdict').className = 'lk-dialog ' + (best ? 'is-good' : ok ? 'is-warn' : 'is-bad');
+        $('vT').textContent = best ? 'A setting you can defend' : ok ? 'It works, but there is a better one' : 'This breaks the limit';
+        $('vP').textContent = best ? 'The limit holds, and no other threshold gives this customer more.' : !ok ? g.fail(r)
+            : who === 'mail' ? `You meet the goal with ${EV.n(r.f * 5)} false alarms a day. A slightly higher threshold needs fewer.`
+            : `You catch ${r.c * 5} attacks a day with ${r.f * 5} false alarms. A lower threshold still holds the limit and catches more.`;
+        if (ok && !best && who !== 'mail' && r.c === top.c) $('vP').textContent = `You catch as many attacks as possible, but a slightly higher threshold does it with fewer false alarms.`;
+        $('vS').textContent = `"At this setting we catch ${r.c} of 100 attacks and miss ${100 - r.c}. ${g.tell(r)}"`;
+        $('vL').textContent = ok ? 'What you tell the customer' : 'What the customer would have to accept';
+        LK.open('verdict');
+    });
+    slider.value = t; LK.fill(slider); update();
+
+    let k = 10;
+    const sum = r => (100 - r.c) * k + r.f, low = () => ALL.reduce((a, b) => sum(b) < sum(a) ? b : a);
+    const cost = LK.chart($('cost'), () => {
+        const m = low(), top = Math.max(sum(ALL[94]), sum(ALL[0]));
+        return { type: 'line', data: { datasets: [
+            { data: [{ x: m.t, y: sum(m) }], borderColor: LK.c('--bg-card'), backgroundColor: LK.c('--c1'), borderWidth: 3, pointRadius: 9 },
+            { data: ALL.map(r => ({ x: r.t, y: sum(r) })), borderColor: LK.c('--c1'), borderWidth: 2.5, pointRadius: 0, fill: 'start', backgroundColor: LK.c('--c1', 0.12) }
+        ] }, options: { animation: false, parsing: false, events: [], plugins: { tooltip: { enabled: false } }, scales: {
+            x: { type: 'linear', min: 0, max: 1, title: { display: true, text: 'Threshold' } }, y: { min: 0, suggestedMax: top, title: { display: true, text: 'Cost, in false alarms' } } } } };
+    });
+    function price() {
+        const m = low();
+        $('cheap').innerHTML = `<strong>${m.t.toFixed(2)}</strong><div><b>is the cheapest threshold</b><p>It misses ${100 - m.c} of 100 attacks and raises ${m.f} false alarms. ${k === 1 ? 'Few customers would sign that a miss costs only this much.' : k === 10 ? 'The default of 0.5 would cost ' + (Math.round(sum(at(0.5)) / sum(m) * 10) / 10) + ' times as much.' : 'Catching nearly everything pays, even with a long queue.'}</p></div>`;
+        cost();
+    }
+    EV.seg($('ratio'), v => { k = +v; price(); });
+    price();
+})();
+</script>
 {% endblock %}

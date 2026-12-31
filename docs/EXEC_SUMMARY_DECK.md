@@ -48,15 +48,15 @@
 - **Demo** a live AI-powered security assistant
 - **Position** Check Point AI Security products with technical authority
 
-**One operating principle:** People learn AI by manipulating it, not reading about it. Every lesson is hands-on Python against real or realistic security data.
+**One operating principle:** People learn AI by manipulating it, not reading about it. Every lesson is hands-on, and Stages 1 to 4 use Python on real or realistic security data.
 
-> *Speaker note:* "The whole curriculum is already built and tested. 21 lessons, hundreds of pages of hands-on labs, real datasets — not slides. I can demo the portal after this."
+> *Speaker note:* "The whole curriculum is already built and tested. 28 lessons, hundreds of pages of hands-on labs, real datasets — not slides. I can demo the portal after this."
 
 ---
 
 ## Slide 4 — How it's structured
 
-# 21 lessons · 5 stages · 3 progressive certification tiers
+# 28 lessons · 6 stages · 3 progressive certification tiers
 
 | Tier | Weeks | What graduates can do |
 |---|---|---|
@@ -64,7 +64,8 @@
 | **2 — AI Practitioner** | 8–10 | Prototype neural networks; assess AI solution architectures |
 | **3 — AI Ninja** | 11–15 | Build AI-powered security tools; lead AI engagements end-to-end |
 
-**5 stages:** AI Positioning → Classic ML → Intermediate ML → Neural Networks → Generative AI / RAG → Applied Check Point AI
+**Stage 0:** AI Positioning, no code
+**6 stages:** Classic ML → Intermediate ML → Neural Networks → Generative AI / RAG → AI Factories → Check Point AI Security
 
 > *Speaker note:* "The tier system matters because not everyone needs the full depth. A senior architect who only needs sales credibility can stop at Tier 1 in 7 weeks. Engineers building tools go all the way to Tier 3. We get more participation because we respect their time."
 
@@ -137,7 +138,7 @@ A laptop-ready RAG security assistant pre-loaded with curated threat intel + a 5
 - **What to bring:** Laptop with the portal running locally (`http://localhost:5000`). After Slide 7, offer to demo the home page (showing the neural-network mesh roadmap), one interactive lesson (e.g. Lesson 1.1's Explore mode), and one capstone deliverable (the RAG security assistant). This is the moment that converts the proposal from "interesting idea" to "I get it."
 - **Anticipated questions:**
   - *"What's the expected ROI?"* → Frame in deal-cycle terms: one technical engineer who can confidently engage a customer's AI question can shorten a deal cycle or unblock a stalled one. The cost is internal time; the upside is faster, higher-credibility customer engagements.
-  - *"Why not use an external vendor like Coursera or DataCamp?"* → External courses teach generic ML. This program teaches AI through the lens of security use cases (phishing, intrusion detection, malware visualisation, CVE retrieval) and ends with a Check Point–specific positioning module. No external vendor offers that.
+  - *"Why not use an external vendor like Coursera or DataCamp?"* → External courses teach generic ML. This program teaches AI through the lens of security use cases (phishing, intrusion detection, malware visualisation, CVE retrieval) and ends with a stage on the Check Point AI Security products. No external vendor offers that.
   - *"Why 15 weeks? Can we go faster?"* → The tier system already supports this. Tier 1 is 7 weeks for engineers who only need customer credibility. Tier 2 is 10 weeks for engineers who need architecture-review depth. The full 15 is only for the engineers we want building tools.
   - *"Who teaches it?"* → Self-paced modules + one weekly live Q&A session. The live sessions can be run by me or rotated across senior participants — defer to your preference.
   - *"What if a participant drops out?"* → Tier system protects against this. Even if someone only completes Tier 1, they walk away with real customer-conversation capability. There's no "all or nothing" failure mode.

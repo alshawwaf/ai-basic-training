@@ -1,96 +1,49 @@
 # What is Machine Learning?
 
-Before any model is trained, you look at the data. This lesson uses 1,797 handwritten digits to show what features, labels and samples are, why some features carry no signal, and why a model with high accuracy can still catch nothing.
+Before anyone trains a model, they look at the data. This first lesson does that with 1,797 small images of handwritten digits. You learn what features and labels are, which columns carry no signal, and how a detector can be 95% accurate and still catch nothing.
 
-Machine learning is a branch of computer science where systems **learn patterns from data** instead of being explicitly programmed with rules.
+You need no experience with machine learning. The labs use a little Python, and every line is given and explained.
 
----
+## The nine steps
 
-## Traditional Programming vs ML
+Each step has a page to explore on the training site and a lecture. Eight of them also have a lab with a solution.
 
-| Traditional              | Machine Learning                       |
-|:-------------------------|:---------------------------------------|
-| You write rules          | The algorithm finds rules              |
-| Input + Rules → Output   | Input + Output → Rules                 |
-| Breaks when rules change | Adapts when you retrain it on new data |
+| Step | What you learn | Texts |
+|:--|:--|:--|
+| What is Machine Learning? | Rules against examples, and the words sample, feature, label and model | [Lecture](2_coding_exercises/0_what_is_ml/lecture.md) |
+| Pixels Are Numbers | How an image becomes a row of 64 numbers | [Lecture](2_coding_exercises/5_what_model_sees/lecture.md), [lab](2_coding_exercises/5_what_model_sees/handson.md) |
+| Spot the Difference | Which digits a model will mix up, and how to see it before training | [Lecture](2_coding_exercises/4_visualise/lecture.md), [lab](2_coding_exercises/4_visualise/handson.md) |
+| Dataset Shape | Rows, columns, labels, and the label that slips into the features | [Lecture](2_coding_exercises/1_loading_data/lecture.md), [lab](2_coding_exercises/1_loading_data/handson.md) |
+| Useless Pixels | Standard deviation, missing values, and what to drop | [Lecture](2_coding_exercises/2_statistics/lecture.md), [lab](2_coding_exercises/2_statistics/handson.md) |
+| Class Balance | Why rare attacks are hard to learn and hard to test | [Lecture](2_coding_exercises/3_class_balance/lecture.md), [lab](2_coding_exercises/3_class_balance/handson.md) |
+| Accuracy Trap | Why accuracy misleads, and what recall and precision add | [Lecture](2_coding_exercises/6_accuracy_trap/lecture.md), [lab](2_coding_exercises/6_accuracy_trap/handson.md) |
+| Pixel Importance | Correlation as a first filter, and where it goes blind | [Lecture](2_coding_exercises/7_pixel_importance/lecture.md), [lab](2_coding_exercises/7_pixel_importance/handson.md) |
+| Model's Eye View | What a model receives, and what it cannot know | [Lecture](2_coding_exercises/8_model_eye_view/lecture.md), [lab](2_coding_exercises/8_model_eye_view/handson.md) |
 
-A spam filter built with traditional programming needs a human to maintain a list of spam keywords. An ML spam filter learns from thousands of labelled emails and discovers its own patterns — including ones no human would think to check.
+## The five solutions
 
----
+The labs lead to five scripts. Two of them grow over several steps.
 
-## The Four Ingredients
+| Script | Built in |
+|:--|:--|
+| [solution_what_model_sees.py](2_coding_exercises/5_what_model_sees/solution_what_model_sees.py) | Pixels Are Numbers, Pixel Importance, Model's Eye View |
+| [solution_visualise.py](2_coding_exercises/4_visualise/solution_visualise.py) | Spot the Difference |
+| [solution_loading_data.py](2_coding_exercises/1_loading_data/solution_loading_data.py) | Dataset Shape |
+| [solution_statistics.py](2_coding_exercises/2_statistics/solution_statistics.py) | Useless Pixels |
+| [solution_class_balance.py](2_coding_exercises/3_class_balance/solution_class_balance.py) | Class Balance, Accuracy Trap |
 
-Every ML problem has the same four components:
-
-1. **Data** — rows of observations, each described by numbers (features)
-2. **Labels** — the answer you want the model to predict (supervised learning)
-3. **Algorithm** — the method that finds patterns connecting features to labels
-4. **Model** — the bag of tuned numbers the algorithm produces, which you save and use to make predictions
-
-Think of the **algorithm as the recipe and the model as the cake.** The algorithm runs once (during `.fit()`), looks at all the data, and tunes a set of numeric parameters until they describe the patterns it found. Those tuned numbers ARE the model — for the linear regression in Lesson 1.2 they are literally two numbers (`weight` and `bias`); for a logistic regression on the digits below they are 650 numbers (one weight per pixel and digit class, plus one bias per class). After training, the algorithm is done. The numbers are what you save to disk and ship to production.
-
-> Want to physically *be* the algorithm? In Lesson 1.2 you can drag two sliders to set `weight` and `bias` by hand and watch the error grow and shrink — see [`02_linear_regression/0_interactive_intro/explore_model_knobs.py`](../02_linear_regression/0_interactive_intro/explore_model_knobs.py).
-
-In this lesson you'll work with the **digits dataset**: 1,797 handwritten digit images, each stored as an 8x8 grid of pixel intensities (64 features), labelled 0–9.
-
----
-
-## Why This Matters for Security
-
-Security data follows the same structure:
-
-| ML Concept | Security Equivalent                          |
-|:-----------|:---------------------------------------------|
-| Sample     | A network flow, log entry, or executable     |
-| Feature    | Packet size, entropy, byte frequency, timing |
-| Label      | Benign vs malicious                          |
-| Model      | Classifier that flags threats automatically  |
-
-The techniques you learn on digits — loading data, checking class balance, finding important features — transfer directly to security datasets.
-
----
-
-## What You'll Learn
-
-- What ML data looks like (features, labels, samples)
-- Why some features are useless and how to find them
-- The class imbalance problem and the accuracy trap
-- How models see data — flat arrays of numbers, not images
-- Why every concept maps to a real security scenario
-
----
-
-## Exercises
-
-Five short exercises, in order. Read the lecture, do the lab, then compare your script with the solution.
-
-| # | Exercise | What it covers | Read | Do | Check |
-|:--|:--|:--|:--|:--|:--|
-| 1 | **Loading a Dataset** | How scikit-learn packages a dataset, features and labels, wrapping it in a DataFrame | [Lecture](2_coding_exercises/1_loading_data/lecture.md) | [Lab](2_coding_exercises/1_loading_data/handson.md) | [Solution](2_coding_exercises/1_loading_data/solution_loading_data.py) |
-| 2 | **Shape, Statistics, and Missing Values** | Shape, value ranges, summary statistics and missing values | [Lecture](2_coding_exercises/2_statistics/lecture.md) | [Lab](2_coding_exercises/2_statistics/handson.md) | [Solution](2_coding_exercises/2_statistics/solution_statistics.py) |
-| 3 | **Class Balance & the Accuracy Trap** | Counting samples per class, and why accuracy fails on rare attacks | [Lecture](2_coding_exercises/3_class_balance/lecture.md) | [Lab](2_coding_exercises/3_class_balance/handson.md) | [Solution](2_coding_exercises/3_class_balance/solution_class_balance.py) |
-| 4 | **Visualising Your Data** | Plotting samples and average digits to predict what the model will confuse | [Lecture](2_coding_exercises/4_visualise/lecture.md) | [Lab](2_coding_exercises/4_visualise/handson.md) | [Solution](2_coding_exercises/4_visualise/solution_visualise.py) |
-| 5 | **What the Model Actually Sees** | Images as flat rows of numbers, and which pixels carry the signal | [Lecture](2_coding_exercises/5_what_model_sees/lecture.md) | [Lab](2_coding_exercises/5_what_model_sees/handson.md) | [Solution](2_coding_exercises/5_what_model_sees/solution_what_model_sees.py) |
-
-### Run a solution
-
-The scripts sit beside the lectures. Run them from the main folder of the project, the one that holds `curriculum`:
+Run a script from the main folder of the project, the one that holds `curriculum`:
 
 ```bash
 python curriculum/stage1_classic_ml/01_what_is_ml/2_coding_exercises/1_loading_data/solution_loading_data.py
 ```
 
-### Interactive track
+## The same ideas as small programs
 
-Nine small scripts with sliders and prompts, and one notebook, for exploring the same ideas before reading about them.
+Nine scripts with sliders and prompts, and one notebook, let you try the ideas on your own computer.
 
 - [Explore First, Read Later](1_interactive_intro/EXPLORE_README.md): the ten explorations and how to run them
 - [Challenge Cards](1_interactive_intro/challenge_cards.md): questions with hidden answers for each exploration
-- [In the Training Portal](1_interactive_intro/README.md): running the same lesson in the portal
+- [Interactive introduction](1_interactive_intro/README.md): how to start the training site
 
----
-
-## Where next
-
-- **Next lesson:** [Lesson 1.2: Linear Regression](../02_linear_regression/README.md)
-- **Stage index:** [Stage 1: Classic ML](../README.md)
+The next lesson is [Linear Regression](../02_linear_regression/README.md). All lessons of the stage are listed in [Stage 1: Classic ML](../README.md).

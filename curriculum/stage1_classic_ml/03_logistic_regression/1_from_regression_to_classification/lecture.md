@@ -1,179 +1,55 @@
 # From Regression to Classification
 
-> Back to [Lesson 1.3: Logistic Regression](../README.md)
+A mail gateway asks one question about every link: is this phishing? The answer has to be yes or no, and a straight line cannot give it. Logistic regression takes the same line, bends its output into a probability, and leaves the final decision to a rule you control.
 
----
+## Why a straight line fails
 
-## What You Will Learn
+Linear regression predicts a number without limits. That works for a response time. It breaks down when the only possible answers are 0 (legitimate) and 1 (phishing). In the lab you fit a line to 100 URL lengths, and it answers with numbers that make no sense.
 
-- Why linear regression fails for classification tasks
-- What the sigmoid (logistic) function does and why it solves the problem
-- How logistic regression outputs probabilities between 0 and 1
-- How to plot the sigmoid curve and interpret it
+| URL length | Answer of the line | Can it be a probability? |
+|---:|---:|:--|
+| 5 | -0.33 | No, below 0 |
+| 80 | 0.73 | Yes |
+| 500 | 6.67 | No, far above 1 |
 
----
+The picture shows the same line across the lengths of the lab. It leaves the range from 0 to 1 at both ends. A line is also easy to tilt: add one phishing URL of 2,000 characters to the data, and the answer for 80 characters drops from 0.73 to 0.50.
 
-## Concept: Why Linear Regression Fails for Classification
+<div class="lecture-visual"><img src="/static/lecture_assets/logreg_linear_fails.png" alt="Fifty legitimate URLs at 0 and fifty phishing URLs at 1, placed by length. A straight line through them falls below 0 on the left and climbs above 1 on the right."><div class="vis-caption">The 100 URL lengths of the lab with a fitted line. Below 28 characters it predicts less than 0, above 99 characters more than 1.</div></div>
 
-> **Want to go deeper?** [Logistic regression — Wikipedia](https://en.wikipedia.org/wiki/Logistic_regression)
+## What the sigmoid does
 
-Suppose you try to predict whether a URL is phishing (1) or legitimate (0) using linear regression. The model would predict numbers like 0.3, 0.7, 1.2, -0.1 — some of them outside the valid 0–1 probability range, and there is no natural way to convert 1.2 into "definitely phishing."
+Logistic regression still starts with a line. It multiplies each feature by a weight and adds everything up. The result is a score called z, and it can be any number. Then the **sigmoid** turns the score into a value between 0 and 1:
 
-The problems with using linear regression for binary outcomes:
-
-| Problem               | Explanation                                                                                    |
-|:----------------------|:-----------------------------------------------------------------------------------------------|
-| Unbounded output      | Predictions can be < 0 or > 1, which are not valid probabilities                               |
-| Sensitive to outliers | A single extreme x-value can pull the line and reverse predictions                             |
-| Poor fit              | The true relationship between features and class probability is usually an S-curve, not a line |
-| No built-in threshold | You have to arbitrarily pick a cutoff (e.g., ŷ > 0.5 = phishing)                               |
-
-<div class="lecture-visual">
-  <img src="/static/lecture_assets/logreg_linear_fails.png" alt="Scatter plot of 50 legitimate URLs at y=0 and 50 phishing URLs at y=1, with overlapping lengths. A violet LinearRegression line falls below 0 on the left and climbs above 1 on the right; red shaded regions mark the invalid zones with arrow annotations">
-  <div class="vis-caption">Real <code>LinearRegression</code> fit on the 100 URL lengths of the lab. The line escapes the [0, 1] band on both ends — you cannot read those values as probabilities. This is exactly the failure mode the sigmoid fixes.</div>
-</div>
-
----
-
-## Concept: The Sigmoid Function
-
-Logistic regression squashes any real number into the range (0, 1) using the **sigmoid function**:
-
-```text
-σ(z) = 1 / (1 + e^(-z))
+```python
+def sigmoid(z):
+    return 1 / (1 + np.exp(-z))
 ```
 
-Where `z = w₀ + w₁x₁ + w₂x₂ + ...` is the linear combination of features (exactly what linear regression computes).
+A score of 0 becomes 0.5. A score of 2 becomes 0.88, a score of 5 becomes 0.993. Negative scores mirror this: -2 becomes 0.12. The curve comes ever closer to 0 and 1 but never reaches them, so the model is never completely certain.
 
-| Input z | Output σ(z) | Interpretation |
+<div class="lecture-visual"><img src="/static/lecture_assets/logreg_sigmoid.png" alt="The S-shaped sigmoid curve for scores from -8 to 8, with marks at the scores -5, -2, 0, 2 and 5."><div class="vis-caption">The sigmoid for scores from -8 to 8. It is steep in the middle and flat at both ends, so new evidence counts most when the model is undecided.</div></div>
+
+## One URL, from length to label
+
+The lab trains a model with a single feature, the length of the URL. Training finds a weight of 0.1076 and a start value of -6.677. Here is what happens to a URL of 80 characters:
+
+| Stage | Calculation | Result |
 |:--|:--|:--|
-| **-5** | 0.007 | Very likely legitimate |
-| **-2** | 0.119 | Probably legitimate |
-| **0** | 0.500 | Completely uncertain |
-| **+2** | 0.881 | Probably phishing |
-| **+5** | 0.993 | Almost certainly phishing |
+| Feature | count the characters | 80 |
+| Score | 0.1076 × 80 - 6.677 | z = 1.93 |
+| Sigmoid | 1 / (1 + e^-1.93) | 0.87 |
+| Label | is 0.87 at least 0.5? | phishing |
 
-The sigmoid produces an **S-curve**: near 0 for very negative `z`, near 1 for very positive `z`, passing through `0.5` at `z = 0`. Pictured another way, it's a flat floor on the left, a steep climb in the middle, and a flat ceiling on the right — every linear score gets mapped into the `(0, 1)` band.
+Only the third stage is new; the first two are plain linear regression. The boundary lies where the score is exactly 0. In this model that is a length of 62 characters. A URL of 62 characters is a coin toss for the model, and every character more or less tips the balance.
 
-<div class="lecture-visual">
-  <img src="/static/lecture_assets/logreg_sigmoid.png" alt="The sigmoid S-curve drawn in cyan from z=-8 to z=+8 with five violet marker dots at z=-5, -2, 0, 2, 5 labelled with their probabilities 0.01, 0.12, 0.50, 0.88, 0.99; the left half is shaded cyan (predict legitimate) and the right half red (predict phishing)">
-  <div class="vis-caption">The sigmoid plotted from <code>z = np.linspace(-8, 8, 400)</code>. Five sample points show how every <code>z</code> maps to a probability between 0 and 1. <code>z = 0</code> is the decision boundary.</div>
-</div>
+How does training find the two numbers? It tries weights and compares the probabilities with the true labels. A confident mistake costs a lot, a hesitant one little. The weights with the lowest total cost win. This cost is called **log-loss**, and you will meet it again with neural networks.
 
-| `z` (linear score) | `σ(z)` (probability) | Side of the decision boundary | Predicted class |
-|:--|:--|:--|:--|
-| **−5** | 0.007 | well left of 0 | **legitimate** |
-| **−1** | 0.269 | left of 0 | legitimate |
-| **0** | **0.500** | **decision boundary** | tie, model is maximally unsure |
-| **+1** | 0.731 | right of 0 | phishing |
-| **+5** | 0.993 | well right of 0 | **phishing** |
+## Where the name misleads
 
-Reading the table from top to bottom walks you up the S-curve: floor → ramp → ceiling. The default rule "predict phishing when `p ≥ 0.5`" is equivalent to "predict phishing when `z ≥ 0`".
+Logistic regression is a classifier, in spite of its name. It is called regression because the first half of the calculation is one. It also has a limit: the score is a weighted sum, so the model can only learn that more of a feature means more or less risk. "Suspicious if very short or very long" is beyond it. The lesson Decision Trees shows a model that can learn such rules.
 
----
+> **Security angle:** Length alone is weak evidence: the best cut sorts only 80% of 1,000 generated URLs correctly. But a probability is useful from day one: a gateway can block at 0.9, send 0.6 to a sandbox and let 0.1 pass. A plain yes or no gives you a single action.
 
-## Concept: From Probability to Class Label
+<!-- keeps the two boxes apart -->
 
-Once we have a probability `p = σ(z)`, we need a rule to make a binary decision:
-
-```text
-if p >= threshold:
-    predict "phishing" (1)
-else:
-    predict "legitimate" (0)
-```
-
-The default threshold is **0.5**. But in security you often want to be more aggressive:
-
-- A lower threshold (e.g., 0.3) catches more phishing but produces more false positives
-- A higher threshold (e.g., 0.7) is more conservative: fewer false positives, but misses more phishing
-
-Threshold tuning is explored in Exercise 4.
-
----
-
-## Concept: What Logistic Regression Is Really Doing
-
-Despite the name, logistic regression is a **classification** algorithm. It:
-
-1. Computes a linear score: `z = w₀ + w₁·url_length + w₂·num_dots + ...`
-2. Passes `z` through the sigmoid: `p = σ(z)` → probability of phishing
-3. Classifies based on threshold: `1 if p >= 0.5 else 0`
-
-The model learns the weights `w` during training by maximising the likelihood of the observed labels — a process called **maximum likelihood estimation** (equivalent to minimising log-loss).
-
-**Logistic regression pipeline — one URL flowing through the model**
-
-| Stage                                  | What it holds                          | Worked example                             |
-|:---------------------------------------|:---------------------------------------|:-------------------------------------------|
-| 1. **Features** (raw inputs)           | the numbers you measured               | `url_length=120`, `num_dots=5`, `has_at=1` |
-| 2. **Linear score `z`** (weighted sum) | `w₀ + w₁·url_length + w₂·num_dots + …` | `z = 2.1`                                  |
-| 3. **Sigmoid `σ(z)`** (probability)    | squashes `z` into `(0, 1)`             | `p = 0.89`                                 |
-| 4. **Decision** (class label)          | `1` if `p ≥ 0.5` else `0`              | `1` → **phishing**                         |
-
-Steps 1–2 are exactly what linear regression does. Step 3 is the only thing logistic regression adds, and step 4 is a thresholding rule the user controls.
-
----
-
-## What Each Task Asks You to Do
-
-### Task 1: Show Why Linear Regression Fails
-
-Generate 100 artificial data points (url_length and label, 50 per class). Fit a LinearRegression. Print predictions for extreme inputs (url_length = 5 and url_length = 500). Show that some predictions are < 0 or > 1.
-
-### Task 2: Plot the Sigmoid Function
-
-Create an array `z = np.linspace(-8, 8, 200)`. Compute `sigmoid(z) = 1 / (1 + np.exp(-z))`. Plot the S-curve with axis labels and a horizontal dashed line at 0.5.
-
-### Task 3: Demonstrate Logistic Regression Output
-
-Create a simple 1-feature logistic regression (feature: url_length). Fit it, then call `predict_proba()` on 5 example URLs. Print the probability of phishing for each.
-
-### Task 4 (BONUS) — Decision Boundary
-
-For the 1-feature model, find and print the url_length at which the model is exactly 50% uncertain (the decision boundary). This is where `z = 0`, so `url_length = -intercept / coef`.
-
----
-
-## Expected Outputs
-
-```text
-TASK 1 — Linear regression gives invalid probabilities
-url_length=   5: prediction=-0.330  ← INVALID — outside [0,1]!
-url_length= 500: prediction=6.670  ← INVALID — outside [0,1]!
-
-TASK 2 — Sigmoid function plot
-
-TASK 3 — Logistic regression probabilities
-url_length=  20: P(phishing)=0.01 → legitimate
-url_length=  50: P(phishing)=0.21 → legitimate
-url_length=  80: P(phishing)=0.87 → phishing
-url_length= 120: P(phishing)=1.00 → phishing
-url_length= 200: P(phishing)=1.00 → phishing
-
-TASK 4 (BONUS) — Decision boundary
-Decision boundary: url_length = 62.0 characters
-URLs longer than this are classified as phishing by the model.
-```
-
-Task 2 opens the S-curve plot in a window. In task 3 the values of 1.00 are rounded: a sigmoid gets very close to 1 but never reaches it.
-
----
-
-## Common Mistakes
-
-| Mistake                                          | Consequence                          | Fix                                                        |
-|:-------------------------------------------------|:-------------------------------------|:-----------------------------------------------------------|
-| Using `predict()` instead of `predict_proba()`   | Gets 0/1 labels, not probabilities   | Use `predict_proba()[:, 1]` for positive class probability |
-| Forgetting `[:, 1]` on `predict_proba()`         | Returns both columns (P(0) and P(1)) | Index `[:, 1]` to get P(phishing)                          |
-| Confusing sigmoid input (z) with probability (p) | Misinterpretation                    | z is the linear score; p = σ(z) is the probability         |
-| Using the formula with z below about -709        | `np.exp(-z)` gives an overflow warning | `scipy.special.expit` handles this safely                  |
-
----
-
-## Where next
-
-- **Do the lab:** [Lab 1: From Regression to Classification](handson.md)
-- **Solution script:** [solution_from_regression_to_classification.py](solution_from_regression_to_classification.py)
-- **Next exercise:** [Feature Engineering for URL Phishing Detection](../2_feature_engineering_urls/lecture.md)
-- **Lesson index:** [Lesson 1.3: Logistic Regression](../README.md)
+> **Takeaway:** Logistic regression turns evidence into a probability between 0 and 1. Where "suspicious" becomes "blocked" is your decision, not the model's.

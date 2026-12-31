@@ -52,7 +52,7 @@
 | Title | Certificate of Achievement — AI Ninja |
 | Accent colour | #e94560 (red) |
 | Achievement text | "Has demonstrated mastery of the complete AI/ML pipeline from classical machine learning through generative AI, built and presented a production-quality RAG-based Security Analyst Assistant, and proven the ability to communicate AI value to customers and stakeholders." |
-| Requirements met | All Tier 2 requirements + Stage 4 completed. Capstone demo presented and passed (average 3.0+/5.0). |
+| Requirements met | All Tier 2 requirements + Stages 4, 5 and 6 completed. Capstone demo presented and passed (average 3.0+/5.0). |
 | Badge text | "Tier 3: AI Ninja" |
 | Special note | "Invited to co-facilitate future Ninja Program cohorts" (for scores 4.5+) |
 

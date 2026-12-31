@@ -1,0 +1,131 @@
+{# Shared parts of the "Try it" cards of The Token Machine.
+   lab_style(): layout rules, put it at the top of the content block. lab_script(): window.S601, after tm_scripts().
+   The numbers come from TM and TMLab in token-machine.js. Every colour is a token, so both looks follow by themselves. #}
+
+{% macro lab_style() %}
+<style>
+.s601-svg { display: block; width: 100%; overflow: visible; }
+.s601-svg text { font: 500 13px/1 var(--font-ui); fill: var(--text-dim); }
+.s601-svg text.on { fill: var(--text); font-weight: 650; }
+.s601-svg .axis { stroke: var(--c-grid); stroke-width: 1; }
+.s601-svg .go { cursor: pointer; }
+.lk-bars .lk-bar.is-dim { --tone: var(--text-faint); }
+.s601-board { display: grid; gap: 14px; padding: 18px 18px 14px; border: 1px solid var(--border); border-radius: 18px; background: var(--panel); }
+.s601-board > p { margin: 0; font-size: 14px; line-height: 1.5; color: var(--text-dim); text-align: center; }
+.s601-tokens { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; min-height: 36px; }
+.s601-tokens > span { padding: 5px 12px; border: 1px solid var(--border-strong); border-radius: 9px; font: 500 14.5px/1.4 var(--font-mono); color: var(--text); }
+.s601-tokens > .is-new { border-color: var(--stage-accent); background: color-mix(in srgb, var(--stage-accent) 14%, transparent); }
+.s601-tokens > .is-ask { border: 1.5px dashed var(--stage-accent); color: var(--text); }
+.s601-tokens > .is-covered { border-style: dashed; color: transparent; background: repeating-linear-gradient(135deg, var(--c-grid) 0 4px, transparent 4px 9px); user-select: none; }
+.s601-part { display: grid; gap: 10px; align-content: start; min-width: 0; }
+.s601-part > * { margin: 0; }
+.lk-cols.s601-two { gap: 24px 44px; }
+@media (max-width: 700px) { .lk-stats > .lk-stat:last-child:nth-child(odd) { grid-column: 1 / -1; } }
+.s601-choice { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; }
+</style>
+{% endmacro %}
+
+{% macro lab_script() %}
+<script>
+window.S601 = (function () {
+    var NS = 'http://www.w3.org/2000/svg', L = TMLab;
+    function id(x) { return document.getElementById(x); }
+    function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+    function svg(name, attrs, text) { var e = document.createElementNS(NS, name); for (var k in attrs) e.setAttribute(k, attrs[k]); if (text != null) e.textContent = text; return e; }
+    function num(v) { return Math.round(v).toLocaleString('en-US'); }
+
+    /* a drawing that is made again when its width changes: draw(svg, width) */
+    function plot(node, height, draw) {
+        var last = 0;
+        function go() {
+            var w = Math.round(node.clientWidth); if (w < 120) return;   // hidden, or still folding away: nothing to draw into
+            last = w; node.textContent = '';
+            var h = typeof height === 'function' ? height(w) : height;
+            node.setAttribute('viewBox', '0 0 ' + w + ' ' + h); node.style.setProperty('height', h + 'px');
+            draw(function (name, attrs, text) { var e = svg(name, attrs, text); node.appendChild(e); return e; }, w, h);
+        }
+        new ResizeObserver(function () { if (Math.round(node.clientWidth) !== last) go(); }).observe(node);
+        go(); return go;
+    }
+
+    /* a choice of one. items: [value, label]; returns a function that marks a value (null marks none) */
+    function seg(box, items, cur, onPick) {
+        items.forEach(function (it) {
+            var b = el('button', '', it[1]); b.type = 'button';
+            b.onclick = function () { mark(it[0]); onPick(it[0]); };
+            b._v = it[0]; box.appendChild(b);
+        });
+        function mark(v) { box.querySelectorAll('button').forEach(function (b) { b.setAttribute('aria-pressed', b._v === v ? 'true' : 'false'); }); }
+        mark(cur); return mark;
+    }
+
+    /* bars. rows: { label, v (0 to 100), text, tone ('good', 'bad', 'dim' or nothing) }; kept in place so they grow */
+    function bars(box, rows) {
+        box.classList.add('lk-bars');
+        while (box.children.length > rows.length) box.lastChild.remove();
+        rows.forEach(function (r, i) {
+            var row = box.children[i];
+            if (!row) { row = el('div'); row.append(el('span'), el('i'), el('output')); box.appendChild(row); }
+            row.className = 'lk-bar' + (r.tone ? ' is-' + r.tone : '');
+            row.children[0].textContent = r.label; row.children[1].style.setProperty('--v', Math.max(0, Math.min(100, r.v)).toFixed(1) + '%'); row.children[2].textContent = r.text;
+        });
+    }
+    /* the scores of the six words. right: index of the right word, pick: index of the top word */
+    function words(box, q, right, pick) {
+        bars(box, L.WORDS.map(function (w, i) {
+            var r = i === right, p = i === pick;
+            return { label: w + (r && p ? ' (right, on top)' : r ? ' (right word)' : p ? ' (top word)' : ''), v: q[i] * 100, text: L.pct(q[i]), tone: r ? 'good' : p && right != null ? 'bad' : p ? '' : 'dim' };
+        }));
+    }
+    /* a result panel. tone: 'good', 'bad', 'warn' or '' */
+    function say(box, tone, figure, title, html) {
+        box.className = 'lk-result' + (tone ? ' is-' + tone : ''); box.textContent = '';
+        if (figure) box.appendChild(el('strong', '', figure));
+        var d = el('div'); d.appendChild(el('b', '', title));
+        if (html) { var p = el('p'); p.innerHTML = html; d.appendChild(p); }
+        box.appendChild(d); return d;
+    }
+    function seen(n) { return L.TEXT.slice(0, n).join(' ').toLowerCase(); }
+
+    /* the settings th with one knob moved to the share p; the other five of its node give way */
+    function turn(th, k, p) {
+        var out = TM.clone(th), row = out[k[0]][k[1]], rest = 0;
+        row.forEach(function (v, j) { if (j !== k[2]) rest += Math.exp(v); });
+        row[k[2]] = Math.log(p / (1 - p) * rest); return out;
+    }
+
+    /* the whole board. get() returns { th, n, knob } */
+    function board(node, get) {
+        return plot(node, function (w) { return w < 560 ? 400 : 344; }, function (add, w, h) {
+            var s = get(), P = TM.probs(s.th), f = TM.forward(P, s.n), narrow = w < 560, left = narrow ? 2 : 84, c = (w - left - 2) / 6;
+            var Y = [44, h * 0.345, h * 0.545, h - 98], flow = [f.v0, f.a, f.b], right = L.target(s.n), top = L.top(f.q), l, i, j;
+            function X(i) { return left + c * (i + 0.5); }
+            if (!narrow) [['Prompt', 27], ['Layer 1', Y[1] + 4], ['Layer 2', Y[2] + 4], ['Scores', Y[3] + 32]].forEach(function (t) { add('text', { x: 0, y: t[1] }, t[0]); });
+            for (l = 0; l < 3; l++) for (i = 0; i < 6; i++) for (j = 0; j < 6; j++) {
+                var share = P[l][i][j], carry = flow[l][i] * share, x1 = X(i), x2 = X(j), y1 = Y[l] + (l ? 9 : 0), y2 = Y[l + 1] - (l < 2 ? 9 : 2), m = (y1 + y2) / 2;
+                add('path', { d: 'M' + x1 + ' ' + y1 + 'C' + x1 + ' ' + m + ' ' + x2 + ' ' + m + ' ' + x2 + ' ' + y2, fill: 'none', stroke: carry > 0.012 ? 'var(--c1)' : 'var(--text-faint)', 'stroke-width': (0.7 + 7.5 * share).toFixed(2), 'stroke-linecap': 'round', opacity: (carry > 0.012 ? 0.28 + 0.72 * Math.min(1, carry / 0.3) : 0.16).toFixed(2) });
+            }
+            for (l = 1; l < 3; l++) for (i = 0; i < 6; i++) add('circle', { cx: X(i), cy: Y[l], r: 5 + 9 * Math.sqrt(flow[l][i]), fill: 'color-mix(in srgb, var(--c1) ' + Math.round(20 + 80 * Math.min(1, flow[l][i] / 0.45)) + '%, var(--bg-card))', stroke: 'var(--c1)', 'stroke-width': 1.5 });
+            for (i = 0; i < 6; i++) {
+                var on = i < s.n, bw = Math.min(c - (narrow ? 6 : 14), 104);
+                add('rect', { x: X(i) - bw / 2, y: 10, width: bw, height: 32, rx: 9, fill: on ? 'color-mix(in srgb, var(--c1) 16%, var(--bg-card))' : 'none', stroke: on ? 'var(--c1)' : 'var(--border-strong)', 'stroke-dasharray': on ? 'none' : '4 4' });
+                add('text', { x: X(i), y: 31, 'text-anchor': 'middle', 'class': on ? 'on' : '' }, on ? L.TEXT[i].toLowerCase() : '\u2013');
+                var tone = i === right ? 'var(--good)' : i === top ? 'var(--bad)' : 'var(--border-strong)', bh = 54, fh = bh * Math.min(1, f.q[i] / 0.6);
+                add('rect', { x: X(i) - bw / 2, y: Y[3], width: bw, height: bh, rx: 9, fill: 'var(--bg-card)' });
+                add('rect', { x: X(i) - bw / 2, y: Y[3] + bh - fh, width: bw, height: fh, rx: Math.min(9, fh / 2), fill: 'color-mix(in srgb, ' + (i === right || i === top ? tone : 'var(--text-faint)') + ' 34%, transparent)' });
+                add('rect', { x: X(i) - bw / 2, y: Y[3], width: bw, height: bh, rx: 9, fill: 'none', stroke: tone, 'stroke-width': i === right || i === top ? 2 : 1 });
+                add('text', { x: X(i), y: Y[3] + 32, 'text-anchor': 'middle', 'class': 'on' }, L.pct(f.q[i]));
+                add('text', { x: X(i), y: Y[3] + 72, 'text-anchor': 'middle', 'class': 'on' }, L.WORDS[i]);
+                if (i === right || i === top) add('text', { x: X(i), y: Y[3] + 90, 'text-anchor': 'middle' }, i === right ? (narrow ? 'right' : 'right word') : (narrow ? 'top' : 'top word'));
+            }
+            if (s.knob) {
+                var k = s.knob, kx = X(k[1]) + (X(k[2]) - X(k[1])) * 0.25, ky = Y[k[0]] + 9 + (Y[k[0] + 1] - Y[k[0]] - 11) * 0.414, ang = (-135 + 270 * P[k[0]][k[1]][k[2]]) * Math.PI / 180;
+                add('circle', { cx: kx, cy: ky, r: 15, fill: 'var(--bg-card)', stroke: 'var(--stage-accent)', 'stroke-width': 3 });
+                add('line', { x1: kx, y1: ky, x2: kx + 10 * Math.sin(ang), y2: ky - 10 * Math.cos(ang), stroke: 'var(--stage-accent)', 'stroke-width': 3, 'stroke-linecap': 'round' });
+            }
+        });
+    }
+    return { id: id, el: el, num: num, plot: plot, seg: seg, bars: bars, words: words, say: say, seen: seen, turn: turn, board: board };
+})();
+</script>
+{% endmacro %}

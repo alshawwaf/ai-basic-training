@@ -1,5 +1,5 @@
 """
-Lesson 6.3 — Protecting the AI Factory
+Lesson 5.3 — Protecting the AI Factory
 Flask Blueprint for the lesson on the firewall that runs on the network card.
 """
 
@@ -22,16 +22,16 @@ STEPS = [
      "sub": "The DPU: a network card with its own processor, memory and Linux",
      "icon": "f6-card-computer"},
     {"id": 2, "title": "What Is Inspected",
-     "sub": "Three checks, three ways through the card, and what leaves no log",
+     "sub": "Three questions for every flow, and what leaves no log",
      "icon": "f6-three-lanes"},
     {"id": 3, "title": "The Firewall on the Card",
-     "sub": "What it is, what it can do, what it cannot do, and how it ships",
+     "sub": "Which blades it runs, what IPS costs, and what is missing",
      "icon": "f6-firewall-card"},
     {"id": 4, "title": "Managing Many Tenants",
      "sub": "One Domain per tenant, and separate paths for policy, identities and logs",
      "icon": "f6-tenant-domains"},
     {"id": 5, "title": "Zero Touch",
-     "sub": "Two scripts and one file: how a gateway enrolls itself",
+     "sub": "One file: how a gateway enrolls itself, and where it can stop",
      "icon": "f6-handoff-file"},
     {"id": 6, "title": "Rules, Limits and Questions",
      "sub": "A policy per threat, what this firewall does not do, and what customers ask",
@@ -41,11 +41,11 @@ STEPS = [
 CHALLENGES = {
     0: {
         "q": "A customer says: 'We will scan every model when it enters the registry, so the supply chain is safe.' Which half of the threat is still open?",
-        "a": "The scan looks at what comes <strong>in</strong>. It does nothing about weights that go <strong>out</strong>. Model theft uses the same path in reverse, or a new connection from a server to the outside. You need a rule for that direction too: the repository may answer but not call, and the servers may reach only named networks.",
+        "a": "The scan looks at what comes <strong>in</strong>. It does nothing about weights that go <strong>out</strong>. A stolen model leaves on the same path in reverse, or on a new connection to the outside. You need rules for that direction too: the repository may answer but not call, and the servers may reach only named networks.",
     },
     1: {
-        "q": "A customer has 200 servers with BlueField-3 and wants the firewall on all of them. Which questions do you ask before you say yes?",
-        "a": "First: <strong>in which mode are the cards?</strong> In NIC mode the Arm cores are off and nothing can run on the card. Then ask which optics and switch ports are in use, because they set the speed of the port. Ask which PCIe slot the card is in and, for a B3220, if a free 8-pin power lead is there. All of these can stop or limit a project before the firewall does anything.",
+        "q": "A customer has 200 servers with BlueField-3 and wants the firewall on all of them. What do you ask before you say yes?",
+        "a": "First: <strong>in which mode are the cards?</strong> In NIC mode the Arm cores are off, and no firewall can run on the card. Then ask about the parts around it: the PCIe slot, the optical modules and the switch ports, because the narrowest one sets the speed. The B3220 and the B3240 also need an 8-pin power cable. Each of these can stop or limit a project before the firewall does anything.",
     },
     2: {
         "q": "A customer shows you an empty log and says: 'No server-to-server traffic, so nothing to inspect.' What else could the empty log mean?",
@@ -53,7 +53,7 @@ CHALLENGES = {
     },
     3: {
         "q": "A customer needs 40 Gbps per server and also wants IPS on every card. What do you answer?",
-        "a": "The two wishes pull against each other. Check Point publishes 40 Gbps per DPU for firewall throughput and <strong>3.3 Gbps for threat prevention</strong> (November 2026), without test conditions. With IPS on, hardware acceleration does not apply. So ask which traffic really needs IPS, and then test with the customer's own traffic on their own hardware.",
+        "a": "The two wishes pull against each other. Check Point publishes 40 Gbps per DPU for firewall throughput and <strong>3.3 Gbps for threat prevention</strong> (December 2026), and names no test conditions. With IPS on, hardware acceleration does not apply. So ask which servers really need IPS and what they pull. Then test with the customer's own traffic on their own hardware.",
     },
     4: {
         "q": "The Group Policy Controller of one tenant goes down. What stops working, and what goes on?",
@@ -61,11 +61,11 @@ CHALLENGES = {
     },
     5: {
         "q": "A tenant leaves and sends the servers back. The firewall was removed from the cards. What is still open?",
-        "a": "The removal runs on the card, so check the Domain too. The <strong>gateway object</strong> may still be there, and the handoff file may still be stored somewhere, with an <strong>API key</strong> that works. Remove the object if it is there, and replace or delete the key. Treat the whole file as a credential until the end of its life.",
+        "a": "The removal runs on the card, so check the Domain too. The <strong>gateway object</strong> may still be there. Copies of the handoff file may still exist, and the <strong>API key</strong> in them works until somebody replaces it. Remove the object, replace the key and delete the copies.",
     },
     6: {
         "q": "You write the east-west rule as Accept with Log. A colleague says: 'That blocks nothing, so it is useless.' What do you answer?",
-        "a": "It gives the customer something new: <strong>a record of which server talks to which</strong>. Nobody can write a strict east-west policy on the first day, because nobody knows what is normal. A strict rule that is wrong stops the service. So phase one is the log, and phase two makes the rule stricter from that evidence. The colleague is right about one thing: phase two must really follow.",
+        "a": "It gives the customer something new: <strong>a record of which server talks to which</strong>. Nobody can write a strict east-west policy on the first day, because nobody knows what is normal. A strict rule that is wrong stops the service. So you record first, then name what is normal, then close the rest. The colleague is right about one thing: without a date for the last phase, the open rule stays for years.",
     },
 }
 
@@ -92,7 +92,7 @@ QUIZ = [
             "They are inspected in hardware and not in software, so nothing about them is logged",
         ],
         "answer": 0,
-        "explanation": "The choice is made once per channel at install time. Entire workload uses the host's interface, for example <code>pf0hpf</code>, and the whole channel goes through the firewall. Specific workload uses a Virtual Function and the destination address of one worker, and only that traffic is inspected.",
+        "explanation": "The choice is made once per channel at install time. Entire workload uses the host's interface, for example <code>pf0hpf</code>, and the whole channel goes through the firewall. Specific workload uses the Virtual Function and the address of one worker, and only that traffic is inspected.",
     },
     {
         "q": "Hardware acceleration is switched on. When does the card forward a connection in hardware?",
@@ -103,10 +103,10 @@ QUIZ = [
             "When the Firewall is the only blade, the connection is TCP or UDP over IPv4, and the policy has accepted it",
         ],
         "answer": 3,
-        "explanation": "All conditions must be true. The firewall inspects the first packets in software, and the policy decides. Only then does the card take over the rest. With any other blade on, for example IPS or Identity Awareness, nothing is offloaded.",
+        "explanation": "All conditions must be true. The firewall checks the start of the connection in software, and the policy decides. By default the card takes over after 10 MB. With a second blade on, for example IPS, the card takes nothing over.",
     },
     {
-        "q": "You change a rule and install the policy only on the Group-Policy-Controller object. What happens?",
+        "q": "You change a rule and install the policy only on the object of the Group Policy Controller (GPC). What happens?",
         "options": [
             "The GPC sends the new policy to all gateways of the tenant",
             "The gateways still enforce the old policy, because the GPC does not distribute policy",
@@ -114,7 +114,7 @@ QUIZ = [
             "The gateways lose their identities until the next install",
         ],
         "answer": 1,
-        "explanation": "The GPC shares workload <strong>identities</strong>. It does not distribute or cache policy. Every gateway gets its policy directly from its Domain. Select the GPC and each gateway when you install. The GPC needs its own install for its Identity Awareness and Identity Sharing settings.",
+        "explanation": "The GPC shares <strong>identities</strong>, not policy. Every gateway gets its policy directly from its Domain. Select the GPC and each gateway when you install. The GPC needs an install only for its own identity settings.",
     },
     {
         "q": "The handoff file has two mistakes: the fingerprint is wrong and the API key is wrong. Which one stops the enrollment, and what does that protect?",
@@ -122,7 +122,7 @@ QUIZ = [
             "The API key, because it is the credential. It protects the Domain from an unknown gateway",
             "Both at the same time, because they are sent together. It protects the log",
             "The fingerprint, because the gateway checks the server before it sends anything. It protects the API key",
-            "Neither. The gateway enrolls and shows both mistakes at the policy stop",
+            "Neither. The gateway enrolls, and both mistakes show at the last stop, the policy",
         ],
         "answer": 2,
         "explanation": "Trust works in two directions, and the order matters. First the gateway checks the server with the fingerprint. Only then does it use the API key. A wrong fingerprint stops the process before the credential leaves the card.",
@@ -143,7 +143,13 @@ QUIZ = [
 _base = "curriculum/stage6_ai_factories/03_protecting_the_ai_factory"
 
 MATERIALS = {
-    n: [("lecture", "Full Lecture", f"{_base}/README.md")] for n in range(len(STEPS))
+    0: [("lecture", "Three Kinds of Traffic", f"{_base}/1_three_kinds_of_traffic/lecture.md")],
+    1: [("lecture", "A Computer on a Card", f"{_base}/2_a_computer_on_a_card/lecture.md")],
+    2: [("lecture", "What Is Inspected", f"{_base}/3_what_is_inspected/lecture.md")],
+    3: [("lecture", "The Firewall on the Card", f"{_base}/4_the_firewall_on_the_card/lecture.md")],
+    4: [("lecture", "Managing Many Tenants", f"{_base}/5_managing_many_tenants/lecture.md")],
+    5: [("lecture", "Zero Touch", f"{_base}/6_zero_touch/lecture.md")],
+    6: [("lecture", "Rules, Limits and Questions", f"{_base}/7_rules_limits_and_questions/lecture.md")],
 }
 
 

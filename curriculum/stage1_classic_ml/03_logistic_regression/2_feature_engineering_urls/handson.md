@@ -1,117 +1,82 @@
-# Lab -- Exercise 2: Feature Engineering for URL Phishing Detection
+# Feature Engineering for URLs
 
-> Follow each step in order. Write the code into your script file as you go. By the final step you will have a complete, runnable Python script.
+You generate 1,000 URLs as rows of numbers and find out which features separate the two classes. Work from top to bottom in one file, `02_feature_engineering_urls.py`.
 
----
+## Generate the URLs
 
-## Step 1: Create your script file
+The first half of the function draws legitimate URLs. The numbers in it are chances and averages: 5% have an @ sign, 82% use HTTPS.
 
-Create a new file called `02_feature_engineering_urls.py` in this folder.
-
----
-
-## Step 2: Add the imports
-
-Add these imports to the top of your file:
+`normal` draws lengths around an average, and `clip` cuts off impossible values. `poisson` draws small whole numbers, which suits counts such as dots or hyphens. A comparison like `rand(...) < 0.05` gives a 1 in about 5% of the rows.
 
 ```python
-import numpy as np               # NumPy: array math + random sampling
-import pandas as pd              # pandas: tabular data
-import matplotlib.pyplot as plt  # matplotlib: plotting
-```
+import numpy as np
+import pandas as pd
+import matplotlib.pyplot as plt
 
----
-
-## Step 3: Set up the dataset
-
-This code creates the data for this exercise. The two classes overlap on purpose: every feature leans one way for phishing, but none of them separates the classes alone. Add it after the imports:
-
-```python
-np.random.seed(42)  # reproducible RNG
-n = 1000
-half = n // 2  # 500 legit + 500 phishing
+np.random.seed(42)   # same data on every run
 def make_urls(n_legit, n_phish):
-    # Legitimate URLs: shorter, fewer dots, mostly HTTPS, rare @ symbols and IPs
     legit = pd.DataFrame({
         'url_length':     np.random.normal(50, 15, n_legit).clip(10, 100).astype(int),
-        'num_dots':       np.random.poisson(2.1, n_legit),               # ~2 dots typical
-        'has_at_symbol':  (np.random.rand(n_legit) < 0.05).astype(int),  # 5% have @
-        'uses_https':     (np.random.rand(n_legit) < 0.82).astype(int),  # 82% HTTPS
+        'num_dots':       np.random.poisson(2.1, n_legit),
+        'has_at_symbol':  (np.random.rand(n_legit) < 0.05).astype(int),
+        'uses_https':     (np.random.rand(n_legit) < 0.82).astype(int),
         'num_subdomains': np.random.poisson(0.8, n_legit),
-        'has_ip_address': (np.random.rand(n_legit) < 0.02).astype(int),  # 2% use raw IPs
+        'has_ip_address': (np.random.rand(n_legit) < 0.02).astype(int),
         'num_hyphens':    np.random.poisson(0.4, n_legit),
         'path_length':    np.random.normal(18, 10, n_legit).clip(0, 60).astype(int),
         'is_phishing':    0
     })
-    # Phishing URLs: longer, more dots/subdomains, more @ symbols and IPs, less HTTPS
+```
+
+The second half belongs to the same function, so keep the indentation. Phishing URLs are longer on average and use HTTPS less often.
+
+```python
     phish = pd.DataFrame({
         'url_length':     np.random.normal(80, 25, n_phish).clip(30, 250).astype(int),
         'num_dots':       np.random.poisson(3.8, n_phish),
-        'has_at_symbol':  (np.random.rand(n_phish) < 0.20).astype(int),  # 20% have @
-        'uses_https':     (np.random.rand(n_phish) < 0.61).astype(int),  # 61% HTTPS
+        'has_at_symbol':  (np.random.rand(n_phish) < 0.20).astype(int),
+        'uses_https':     (np.random.rand(n_phish) < 0.61).astype(int),
         'num_subdomains': np.random.poisson(1.8, n_phish),
-        'has_ip_address': (np.random.rand(n_phish) < 0.12).astype(int),  # 12% use raw IPs
+        'has_ip_address': (np.random.rand(n_phish) < 0.12).astype(int),
         'num_hyphens':    np.random.poisson(1.4, n_phish),
         'path_length':    np.random.normal(35, 18, n_phish).clip(0, 150).astype(int),
         'is_phishing':    1
     })
-    # Concatenate then shuffle so phishing isn't all clustered at the bottom
-    return pd.concat([legit, phish], ignore_index=True).sample(frac=1, random_state=42)
-df = make_urls(half, half)
-# The 8 numeric features the model will learn from (label is 'is_phishing')
+    both = pd.concat([legit, phish], ignore_index=True)
+    return both.sample(frac=1, random_state=42)   # shuffle the rows
+
+df = make_urls(500, 500)
 FEATURES = ['url_length', 'num_dots', 'has_at_symbol', 'uses_https',
             'num_subdomains', 'has_ip_address', 'num_hyphens', 'path_length']
 ```
 
----
+## Look at the data first
 
-## Step 4: Inspect the Dataset
-
-Print: shape, class balance (value_counts), first 5 rows, missing values.
-
-Add this to your file:
+Check size, class balance and gaps before you trust any later number.
 
 ```python
 print("=" * 60)
 print("TASK 1 — Dataset inspection")
 print("=" * 60)
-print(f"Shape: {df.shape}")  # (rows, cols) — should be (1000, 9)
+print(f"Shape: {df.shape}")
 print("\nClass balance:")
-print(df['is_phishing'].value_counts())  # 50/50 split — perfectly balanced
+print(df['is_phishing'].value_counts())
 print(f"\nFirst 5 rows:\n{df.head()}")
-print(f"\nMissing values: {df.isnull().sum().sum()}")  # double-sum collapses to a single number
+print(f"\nMissing values: {df.isnull().sum().sum()}")
 ```
 
-Run your file. You should see:
+You should see 1,000 rows and 9 columns, 500 URLs in each class, and no missing values.
 
-```text
-Shape: (1000, 9)
-
-Class balance:
-is_phishing
-1    500
-0    500
-Name: count, dtype: int64
-
-Missing values: 0
-```
-
----
-
-## Step 5: Compare Feature Means by Class
-
-Group by 'is_phishing' and compute the mean of each feature. Print the result transposed (features as rows, classes as columns). Identify the top 3 features with the largest absolute difference between classes.
+## Compare the averages
 
 ```python
 print("\n" + "=" * 60)
 print("TASK 2 — Feature means by class")
 print("=" * 60)
-# .groupby('is_phishing') splits the table into 0-rows and 1-rows; .mean() averages each feature per group
 means = df.groupby('is_phishing')[FEATURES].mean()
-print(means.T.to_string())  # transpose so features are rows
-# Rank by the raw gap between the class means (features with large values win this ranking)
+print(means.T.to_string())   # .T turns the table: one row per feature
 diff = (means.loc[1] - means.loc[0]).abs().sort_values(ascending=False)
-print(f"\nTop 3 most discriminative features:")
+print("\nTop 3 most discriminative features:")
 print(diff.head(3))
 ```
 
@@ -133,46 +98,41 @@ num_dots        1.566
 dtype: float64
 ```
 
-This ranking compares raw differences, so features with large values win. `url_length` and `path_length` are counted in characters, while `has_at_symbol` can never differ by more than 1. The correlations in step 7 put all features on the same scale.
+> **Warning:** This ranking favours features with large values. A length can differ by 30, a yes or no feature by 1 at most. The bonus task compares them fairly.
 
----
-
-## Step 6: Plot Feature Distributions
-
-Create a 2x2 grid of histograms for: url_length, num_dots, num_subdomains, path_length For each, plot overlapping histograms for phishing (red) and legitimate (blue)
+## Draw the distributions
 
 ```python
 print("\n" + "=" * 60)
 print("TASK 3 — Feature distribution plots")
 print("=" * 60)
 print("Distribution plots created.")
-fig, axes = plt.subplots(2, 2, figsize=(10, 8))  # 2x2 grid of histograms
+fig, axes = plt.subplots(2, 2, figsize=(10, 8))
 plot_features = ['url_length', 'num_dots', 'num_subdomains', 'path_length']
-for ax, feat in zip(axes.flat, plot_features):  # axes.flat = walk grid as 1D
-    # Boolean mask for legit rows; alpha=0.5 lets the two histograms overlap
-    df[df['is_phishing']==0][feat].hist(ax=ax, bins=20, alpha=0.5,
-                                        color='steelblue', label='Legitimate')
-    df[df['is_phishing']==1][feat].hist(ax=ax, bins=20, alpha=0.5,
-                                        color='red', label='Phishing')
-    ax.set_title(feat)  # show which feature this panel is
+for ax, feat in zip(axes.flat, plot_features):
+    df[df['is_phishing'] == 0][feat].hist(ax=ax, bins=20, alpha=0.5,
+                                          color='steelblue', label='Legitimate')
+    df[df['is_phishing'] == 1][feat].hist(ax=ax, bins=20, alpha=0.5,
+                                          color='red', label='Phishing')
+    ax.set_title(feat)
     ax.legend()
 plt.tight_layout()
 plt.show()
 ```
 
----
+In all four plots the phishing values lie further right, and in all four the classes overlap.
 
-## Step 7: TASK 4 (BONUS) — Correlation with Phishing Label
+## Bonus: rank the features fairly
 
-Compute the Pearson correlation of each feature with 'is_phishing'. Print the correlations sorted descending. Identify which features are most positively correlated and which (if any) are negatively correlated.
+A correlation runs from -1 to 1 for every feature, whatever its unit.
 
 ```python
 print("\n" + "=" * 60)
 print("TASK 4 (BONUS) — Feature-label correlations")
 print("=" * 60)
-# Pearson correlation between every feature and the label; drop the self-correlation
-correlations = df[FEATURES + ['is_phishing']].corr()['is_phishing'].drop('is_phishing')
-print(correlations.sort_values(ascending=False))  # positive = predicts phishing, negative = predicts legit
+corr = df[FEATURES + ['is_phishing']].corr()
+correlations = corr['is_phishing'].drop('is_phishing')
+print(correlations.sort_values(ascending=False))
 ```
 
 ```text
@@ -187,19 +147,10 @@ uses_https       -0.214757
 Name: is_phishing, dtype: float64
 ```
 
-`uses_https` is negative because HTTPS is less common among the phishing URLs. On this common scale `num_hyphens` moves ahead of `num_dots`.
+Now `num_hyphens` stands ahead of `num_dots`. `uses_https` is negative because HTTPS is less common among the phishing URLs.
 
----
+## Try it yourself
 
-## Your completed script
+Which URLs would fool a filter that only looks at length? Print the legitimate URLs with more than 75 characters, and then the phishing URLs with fewer than 45. Look at their other columns: which of them could still give the short ones away?
 
-At this point your file contains all the working code. Compare it against the matching solution file ([solution_feature_engineering_urls.py](solution_feature_engineering_urls.py)) if anything looks different. It uses the same data and prints the same numbers.
-
----
-
-## Where next
-
-- **Read the lecture:** [Exercise 2: Feature Engineering for URL Phishing Detection](lecture.md)
-- **Solution script:** [solution_feature_engineering_urls.py](solution_feature_engineering_urls.py)
-- **Next exercise:** [Train and Evaluate the Phishing Classifier](../3_train_and_evaluate/lecture.md)
-- **Lesson index:** [Lesson 1.3: Logistic Regression](../README.md)
+Then compare your file with the solution. It prints the same numbers.

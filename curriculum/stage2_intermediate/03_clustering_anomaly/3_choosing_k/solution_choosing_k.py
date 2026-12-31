@@ -1,4 +1,4 @@
-# Exercise 3 — Choosing K
+# Choosing K
 #
 # Goal: Use the Elbow method (inertia) and Silhouette scores to
 #       determine the optimal number of clusters for network traffic.
@@ -214,4 +214,4 @@ plt.savefig('lesson2_3_ex3_silhouette_diagram.png')
 plt.show()
 print("Silhouette diagram created (sample of 500 points).")
 
-print("\n--- Exercise 3 complete. Move to ../4_anomaly_scoring/solution_anomaly_scoring.py ---")
+print("\nDone: you chose the number of clusters with two scores and your knowledge of the traffic.")

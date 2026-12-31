@@ -1,94 +1,123 @@
 {% extends "lesson_base.html" %}
 {% block content %}
-<div class="card">
-    <h3>What is a Validation Curve?</h3>
-    <p>A validation curve answers: <strong>"How does model performance change as I vary one hyperparameter?"</strong></p>
-    <p>In Step 1 you wrote a manual loop over <code>max_depth</code> values. <code>validation_curve()</code> does the same thing but:</p>
-    <table class="info-table">
-        <thead><tr><th>Advantage</th><th>Why it matters</th></tr></thead>
-        <tbody>
-            <tr><td>Uses cross-validation</td><td>Each depth is evaluated with K-fold, not a single split</td></tr>
-            <tr><td>Returns both curves</td><td>Training and validation scores for every parameter value</td></tr>
-            <tr><td>Handles the loop</td><td>You specify parameter name and range &mdash; it does the rest</td></tr>
-        </tbody>
-    </table>
-    <pre><code class="language-python">from sklearn.model_selection import validation_curve
-from sklearn.tree import DecisionTreeClassifier
-import numpy as np
-
-param_range = np.arange(1, 21)
-
-train_scores, val_scores = validation_curve(
-    DecisionTreeClassifier(random_state=42),
-    X_train, y_train,
-    param_name='max_depth',
-    param_range=param_range,
-    cv=5,
-    scoring='accuracy'
-)
-# Shapes: both (20, 5) — 20 depths x 5 folds</code></pre>
+<style>
+.cv-bench { display: grid; grid-template-columns: minmax(270px, 1fr) minmax(0, 2.4fr); gap: 14px; align-items: stretch; }
+.cv-bench > div { display: grid; gap: 14px; align-content: start; }
+.cv-bench .lk-ctl { flex-basis: 100%; }
+@media (max-width: 700px) { .lk-stats > :last-child { grid-column: 1 / -1; } }
+@media (max-width: 1000px) { .cv-bench { grid-template-columns: minmax(0, 1fr); } }
+</style>
+<div class="card lk">
+    <h3>Walk along the curve</h3>
+    <p>Each point on the lower line is the average of five folds, the band their spread. Move the slider and find a value you could defend.</p>
+    <div class="cv-bench"><div>
+    <div class="lk-controls">
+        <div class="lk-seg" role="group" aria-label="Model and setting" id="model"><button type="button" aria-pressed="true" data-m="tree">One tree</button><button type="button" aria-pressed="false" data-m="forest">Random forest</button></div>
+        <label class="lk-ctl"><span id="pName">Depth of the tree</span><output id="pOut"></output><input type="range" id="p" min="0" max="19" step="1" value="14"></label>
+        <button class="btn btn-primary" type="button" id="peak">Jump to the peak</button>
+    </div>
+    <div class="lk-result" id="res" role="status" style="--room:150px"></div>
+    </div>
+    <figure class="lk-fig">
+        <div class="lk-legend"><span style="--c:var(--c1)">Training score</span><span style="--c:var(--c2)">Validation score, mean of five folds</span></div>
+        <div class="lk-plot" style="--h:285px;--w:1000px"><canvas id="curve" role="img" aria-label="Training and validation accuracy for each value of the setting"></canvas></div>
+        <figcaption id="cap"></figcaption>
+    </figure></div>
+    <div class="lk-stats">
+        <div class="lk-stat"><span class="lk-label">Training</span><b id="sTr"></b><span>on rows it learned from</span></div>
+        <div class="lk-stat"><span class="lk-label">Validation</span><b id="sVa"></b><span id="sSd"></span></div>
+        <div class="lk-stat"><span class="lk-label">Gap</span><b id="sGa"></b><span>training minus validation</span></div>
+    </div>
 </div>
 
-<div class="card">
-    <h3>Reading the Three Regions</h3>
-    <table class="info-table">
-        <thead><tr><th>max_depth</th><th>Train score</th><th>Val score</th><th>Diagnosis</th></tr></thead>
-        <tbody>
-            <tr><td>1&ndash;2 (shallow)</td><td>Low</td><td>Low</td><td><strong>High bias</strong> &mdash; model too simple (underfitting)</td></tr>
-            <tr><td>3&ndash;7 (moderate)</td><td>High</td><td>Peaks here (0.838 at depth 6)</td><td><strong>Best complexity</strong> &mdash; choose a depth here</td></tr>
-            <tr><td>8&ndash;20 (deep)</td><td>Climbs towards 1.000</td><td>Drops (0.762 at depth 20)</td><td><strong>High variance</strong> &mdash; memorising noise (overfitting)</td></tr>
-        </tbody>
-    </table>
-    <p>The validation curve is a <strong>complete diagnostic</strong>: it shows the underfit zone, the sweet spot, and the overfit zone in a single plot.</p>
-</div>
-
-<div class="card">
-    <h3>Plotting with Standard Deviation Bands</h3>
-    <pre><code class="language-python">import matplotlib.pyplot as plt
-
-train_mean = train_scores.mean(axis=1)
-train_std  = train_scores.std(axis=1)
-val_mean   = val_scores.mean(axis=1)
-val_std    = val_scores.std(axis=1)
-
-plt.figure(figsize=(10, 6))
-plt.plot(param_range, train_mean, 'b-', label='Training')
-plt.fill_between(param_range,
-                 train_mean - train_std,
-                 train_mean + train_std, alpha=0.15, color='blue')
-
-plt.plot(param_range, val_mean, 'r--', label='Validation')
-plt.fill_between(param_range,
-                 val_mean - val_std,
-                 val_mean + val_std, alpha=0.15, color='red')
-
-plt.xlabel('max_depth')
-plt.ylabel('Accuracy')
-plt.title('Validation Curve')
-plt.legend()
-plt.show()</code></pre>
-    <p>The shaded bands show the standard deviation across folds. Wide bands mean the model's performance is unstable &mdash; another sign of overfitting.</p>
-</div>
-
-<div class="card">
-    <h3>Picking the Optimal Parameter</h3>
-    <pre><code class="language-python"># Find the depth with highest mean validation score
-best_idx = np.argmax(val_mean)
-best_depth = param_range[best_idx]
-
-print(f"Optimal max_depth: {best_depth}")
-print(f"Val accuracy:      {val_mean[best_idx]:.4f} +/- {val_std[best_idx]:.4f}")
-print(f"Train accuracy:    {train_mean[best_idx]:.4f}")
-print(f"Gap:               {train_mean[best_idx] - val_mean[best_idx]:.4f}")</code></pre>
-    <p>This is the <strong>evidence-based</strong> way to select hyperparameters. No guessing, no "more is better" &mdash; the data tells you the optimal complexity.</p>
+<div class="card lk">
+    <h3>From the peak to a decision</h3>
+    <ol class="lk-steps">
+        <li><b>Find the peak</b>Depth 6 has the highest mean, 0.838.</li>
+        <li><b>Ask what it is worth</b>Depths 3 to 6 lie less than one point apart. The folds at depth 6 differ by far more.</li>
+        <li><b>Take the simplest that keeps up</b>Depth 3 scores 0.832, and an analyst can read its 8 leaves on one page.</li>
+        <li><b>Open the test set once</b>With that one tree, at the very end.</li>
+    </ol>
 </div>
 {% endblock %}
 
 {% block security %}
-<div class="security-callout">
-    <strong>Cybersecurity tie-in:</strong> The validation curve is your <strong>defence against both false confidence and
-    unnecessary complexity</strong>. Before deploying any security model, generate this plot. It proves to auditors and
-    management that you chose the model complexity based on evidence, not intuition &mdash; and it documents that the model
-    generalises to unseen data, which is the only thing that matters in production.
-</div>
+<div class="lk-note lk-sec"><i></i><b>Security angle</b><p>This chart answers the auditor's question "why this setting?". Keep it with the model: the curve, the date of the data and the score on the test set.</p></div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+    const $ = id => document.getElementById(id);
+    // Results of validation_curve() in the lab (solution_validation_curve.py): means and standard deviations of five folds.
+    const M = {
+        tree: { name: 'Depth of the tree', axis: 'max_depth', x: Array.from({ length: 20 }, (_, i) => i + 1), min: 0.7,
+            tr: '0.783 0.826 0.854 0.872 0.889 0.901 0.917 0.928 0.939 0.948 0.956 0.963 0.969 0.973 0.979 0.984 0.987 0.991 0.995 0.996',
+            va: '0.777 0.804 0.832 0.834 0.837 0.838 0.831 0.823 0.814 0.806 0.798 0.797 0.791 0.775 0.777 0.766 0.760 0.761 0.763 0.762',
+            sd: '0.021 0.009 0.005 0.007 0.015 0.019 0.014 0.015 0.018 0.021 0.026 0.024 0.022 0.030 0.026 0.018 0.022 0.024 0.023 0.022',
+            gap: '0.006 0.022 0.021 0.037 0.052 0.064 0.086 0.106 0.125 0.142 0.159 0.166 0.177 0.198 0.202 0.218 0.227 0.230 0.232 0.233',
+            cap: '<b>One tree rises, peaks and falls.</b> The accuracy axis starts at 0.70.' },
+        forest: { name: 'Trees in the forest', axis: 'n_estimators', x: [10, 25, 50, 75, 100, 150, 200], min: 0.7,
+            tr: '0.987 0.997 0.999 1.000 1.000 1.000 1.000', va: '0.856 0.866 0.867 0.868 0.868 0.870 0.868',
+            sd: '0.011 0.011 0.010 0.011 0.010 0.012 0.012', gap: '0.131 0.131 0.132 0.132 0.132 0.130 0.132',
+            cap: '<b>A forest rises and levels off.</b> The wide gap does no harm here.' }
+    };
+    Object.values(M).forEach(o => ['tr', 'va', 'sd', 'gap'].forEach(k => { o[k] = o[k].split(' ').map(Number); }));
+    let m = M.tree, at = 14;
+
+    const marker = { id: 'marker', beforeDatasetsDraw(c) {
+        const x = c.getDatasetMeta(2).data[at], a = c.chartArea; if (!x) return;
+        const g = c.ctx; g.save(); g.strokeStyle = LK.c('--stage-accent'); g.lineWidth = 2; g.setLineDash([5, 5]);
+        g.beginPath(); g.moveTo(x.x, a.top); g.lineTo(x.x, a.bottom); g.stroke(); g.restore();
+    } };
+    const redraw = LK.chart($('curve'), () => {
+        const band = { borderWidth: 0, pointRadius: 0, pointHitRadius: 0, tension: 0.2 };
+        const line = (data, c) => ({ data, borderColor: LK.c(c), backgroundColor: LK.c(c), borderWidth: 2.5, tension: 0.2, clip: 10, pointRadius: ctx => ctx.dataIndex === at ? 7 : 2.5, pointHoverRadius: 7 });
+        return {
+            type: 'line', plugins: [marker],
+            data: { labels: m.x, datasets: [
+                Object.assign({ data: m.va.map((v, i) => v + m.sd[i]) }, band),
+                Object.assign({ data: m.va.map((v, i) => v - m.sd[i]), fill: '-1', backgroundColor: LK.c('--c2', 0.2) }, band),
+                line(m.va, '--c2'), line(m.tr, '--c1')
+            ] },
+            options: {
+                animation: false, interaction: { mode: 'index', intersect: false },
+                onClick: (e, items) => { if (items.length) { at = items[0].index; $('p').value = at; LK.fill($('p')); update(); } },
+                plugins: { tooltip: { filter: i => i.datasetIndex > 1, callbacks: { title: i => m.axis + ' = ' + i[0].label, label: i => (i.datasetIndex === 2 ? 'Validation ' : 'Training ') + i.parsed.y.toFixed(3) } } },
+                scales: { x: { title: { display: true, text: m.axis, font: { size: 13 } }, grid: { display: false }, ticks: { font: { size: 13 } } },
+                    y: { min: m.min, max: 1, title: { display: true, text: 'Accuracy', font: { size: 13 } }, grid: { color: LK.c('--c-grid') }, ticks: { stepSize: 0.05, font: { size: 13 }, callback: v => v.toFixed(2) } } }
+            }
+        };
+    });
+
+    function verdict() {
+        const v = m.x[at];
+        if (m === M.forest) return at === 0 ? ['is-warn', 'A few trees short', 'More trees still help a little.'] : ['is-good', 'On the plateau', 'From 25 trees on, the scores differ by less than half a point. Extra trees cost time and bring almost nothing.'];
+        if (v <= 2) return ['is-warn', 'Underfit: high bias', 'Both lines are low. The tree needs more questions.'];
+        if (v <= 6) return ['is-good', 'Sweet spot', v === 6 ? 'The highest mean of all. But depths 3 to 5 are less than one point away, with simpler trees.' : 'Less than one point below the peak, and simpler than the winner.'];
+        if (v === 7) return ['is-good', 'Just past the peak', 'Still less than one point below the peak, but nothing speaks for the extra depth.'];
+        if (v <= 10) return ['is-warn', 'Past the peak', 'Training still climbs, validation has turned down. The gap is opening.'];
+        return ['is-bad', 'Overfit: high variance', v === 15 ? 'Validation is back at 0.777, the score of a tree with a single question.' : 'The tree memorises wrong labels. New data pays for it.'];
+    }
+    function update() {
+        const [tone, title, text] = verdict(), f = v => v.toFixed(3);
+        $('pName').textContent = m.name; $('pOut').textContent = m.x[at]; $('cap').innerHTML = m.cap;
+        $('sTr').textContent = f(m.tr[at]); $('sVa').textContent = f(m.va[at]); $('sSd').textContent = '± ' + f(m.sd[at]) + ' between the folds'; $('sGa').textContent = f(m.gap[at]);
+        $('res').className = 'lk-result ' + tone;
+        $('res').innerHTML = '<div><b>' + title + '</b><p>' + text + '</p></div>';
+        redraw();
+    }
+    const p = $('p');
+    p.addEventListener('input', () => { at = +p.value; update(); });
+    function move(i) { at = i; p.value = i; LK.fill(p); update(); }
+    $('peak').addEventListener('click', () => move(m.va.indexOf(Math.max(...m.va))));
+    $('model').addEventListener('click', e => {
+        const b = e.target.closest('button'); if (!b) return;
+        m = M[b.dataset.m]; p.max = m.x.length - 1;
+        $('model').querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b));
+        move(0);
+    });
+    update();
+})();
+</script>
 {% endblock %}

@@ -1,4 +1,4 @@
-# Exercise 2 — K-Means and Visualisation
+# How K-Means Works
 #
 # Goal: Fit K-Means (k=4) on network traffic data, visualise clusters
 #       in 2D PCA space, compare cluster assignments to true labels,
@@ -151,7 +151,7 @@ print("TASK 3 — Reveal true labels for comparison")
 print("=" * 60)
 
 class_colours = {'web': 'steelblue', 'dns': 'purple', 'remote_admin': 'grey',
-                 'file_transfer': 'brown', 'port_scan': 'orange', 'exfil': 'green', 'DoS': 'red'}
+                 'file_transfer': 'brown', 'port_scan': 'black', 'exfil': 'green', 'DoS': 'red'}
 plt.figure(figsize=(9, 7))
 for cls in class_colours:
     mask = true_classes == cls
@@ -190,4 +190,4 @@ for c in range(4):
     purity   = count / total
     print(f"{c:>7} | {dominant:>14} | {purity:>7.1%} | {total:>5}")
 
-print("\n--- Exercise 2 complete. Move to ../3_choosing_k/solution_choosing_k.py ---")
+print("\nDone: you grouped the traffic and checked what each cluster holds.")

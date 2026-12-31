@@ -1,75 +1,142 @@
 {% extends "lesson_base.html" %}
 {% block content %}
-<div class="card">
-    <h3>From URLs to Numbers</h3>
-    <p>A model can't read a URL. You need to <strong>extract features</strong> &mdash; turn structural properties into numbers:</p>
-    <table class="info-table">
-        <thead><tr><th>Feature</th><th>Why it helps to spot phishing</th></tr></thead>
-        <tbody>
-            <tr><td><code>url_length</code></td><td>Phishing URLs pad with random characters to obscure the real domain</td></tr>
-            <tr><td><code>num_dots</code></td><td>Deep subdomains: <code>login.bank.com.phish.evil.com</code></td></tr>
-            <tr><td><code>has_at_symbol</code></td><td><code>https://bank.com@evil.com/login</code> opens <code>evil.com</code>: the browser treats everything before @ as a user name</td></tr>
-            <tr><td><code>uses_https</code></td><td>Counter-intuitive: many phishing sites now use HTTPS, so its absence is suspicious but its presence proves nothing</td></tr>
-            <tr><td><code>num_subdomains</code></td><td>Deep nesting: <code>a.b.c.d.evil.com</code></td></tr>
-            <tr><td><code>has_ip_address</code></td><td><code>http://203.0.113.5/login</code> instead of a domain name</td></tr>
-            <tr><td><code>num_hyphens</code></td><td><code>secure-login-paypal.com</code> mimics legitimate domains</td></tr>
-            <tr><td><code>path_length</code></td><td>Long paths with encoded redirect parameters</td></tr>
-        </tbody>
-    </table>
+<style>
+    .uf-type { flex: 1 1 420px; }
+    .uf-type input { width: 100%; padding: 11px 14px; font: 500 15px/1.4 var(--font-mono, monospace); }
+    .uf-url { padding: 11px 20px; border: 1px solid var(--border); border-radius: 14px; background: var(--panel); font: 600 clamp(15px, 1.5vw, 20px)/1.7 var(--font-mono, monospace); color: var(--text-dim); overflow-wrap: anywhere; }
+    .uf-url .host { color: var(--text); padding: 2px 0; box-shadow: inset 0 -3px 0 var(--stage-accent); }
+    .uf-url .bait { color: var(--bad); text-decoration: line-through; text-decoration-thickness: 1px; }
+    .uf-tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+    @media (max-width: 1300px) { .uf-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    @media (max-width: 700px) { #lean { --room: 200px; } .uf-tiles { grid-template-columns: minmax(0, 1fr); gap: 8px; } .uf-tile { padding: 11px 14px; gap: 8px 10px; } }
+    .uf-tile { display: grid; grid-template-columns: 1fr auto; gap: 6px 10px; align-items: baseline; padding: 11px 16px 12px; border: 1px solid var(--border); border-radius: 14px; background: var(--panel); }
+    .uf-tile code { font-size: 13.5px; color: var(--text-dim); background: none; border: 0; padding: 0; }
+    .uf-tile b { font: 700 24px/1 var(--font-display); font-variant-numeric: tabular-nums; color: var(--text); }
+    .uf-strip { grid-column: 1 / -1; position: relative; height: 18px; }
+    .uf-strip::before { content: ''; position: absolute; inset: 8px 0 auto; height: 2px; border-radius: 2px; background: var(--border-strong); }
+    .uf-strip i { position: absolute; top: 1px; left: calc(var(--v) * 1%); width: 4px; height: 16px; margin-left: -2px; border-radius: 2px; background: var(--c); }
+    .uf-strip u { position: absolute; top: 3px; left: calc(var(--v) * 1%); width: 12px; height: 12px; margin-left: -6px; border-radius: 3px; background: var(--text); box-shadow: 0 0 0 3px var(--bg-card); transform: rotate(45deg); transition: left 0.35s var(--ease); }
+    .bench { display: grid; grid-template-columns: minmax(280px, 350px) minmax(0, 1fr); gap: 18px; align-items: start; }
+    .bench > div:not(.cm) { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; min-width: 0; }
+    .bench .lk-result { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+    .bench .lk-result > div { grid-column: 1; }
+    .bench .lk-seg { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); width: 100%; }
+    .bench .lk-seg button { text-align: left; }
+    @media (max-width: 1100px) { .bench { grid-template-columns: minmax(0, 1fr); } }
+</style>
+
+<div class="card lk">
+    <h3>What the model sees of a URL</h3>
+    <p>Choose a URL or type your own. The page counts eight things in it, and those eight numbers are all the model ever gets. Nothing is opened or sent anywhere.</p>
+    <div class="lk-controls">
+        <div class="lk-seg" id="samples" role="group" aria-label="Sample URL">
+            <button type="button" aria-pressed="false">Plain</button>
+            <button type="button" aria-pressed="true">Hidden host</button>
+            <button type="button" aria-pressed="false">Lookalike</button>
+            <button type="button" aria-pressed="false">Long but legitimate</button>
+        </div>
+        <label class="uf-type"><input type="text" id="url" aria-label="URL to count" spellcheck="false" autocomplete="off" maxlength="250"></label>
+    </div>
+    <div class="uf-url" id="shown"></div>
+    <div class="lk-legend"><span style="--c:var(--c2)">Average legitimate URL</span><span style="--c:var(--c3)">Average phishing URL</span><span style="--c:var(--text)">This URL</span></div>
+    <div class="uf-tiles" id="tiles"></div>
+    <div class="lk-result" id="lean" role="status"></div>
 </div>
 
-<div class="card">
-    <h3>Key Code Pattern</h3>
-    <pre><code class="language-python">import numpy as np
-import pandas as pd
-
-# Synthetic phishing dataset: the classes overlap on purpose
-np.random.seed(42)
-half = 500
-
-# Legitimate URLs (is_phishing=0): shorter, fewer dots, rarely have @
-legit = pd.DataFrame({
-    'url_length':     np.random.normal(50, 15, half).clip(10, 100).astype(int),
-    'num_dots':       np.random.poisson(2.1, half),
-    'has_at_symbol':  (np.random.rand(half) < 0.05).astype(int),
-    'uses_https':     (np.random.rand(half) < 0.82).astype(int),
-    'num_subdomains': np.random.poisson(0.8, half),
-    'has_ip_address': (np.random.rand(half) < 0.02).astype(int),
-    'num_hyphens':    np.random.poisson(0.4, half),
-    'path_length':    np.random.normal(18, 10, half).clip(0, 60).astype(int),
-    'is_phishing':    0
-})
-
-# Phishing URLs (is_phishing=1): longer, more dots, more suspicious features
-phish = pd.DataFrame({
-    'url_length':     np.random.normal(80, 25, half).clip(30, 250).astype(int),
-    'num_dots':       np.random.poisson(3.8, half),
-    'has_at_symbol':  (np.random.rand(half) < 0.20).astype(int),
-    'uses_https':     (np.random.rand(half) < 0.61).astype(int),
-    'num_subdomains': np.random.poisson(1.8, half),
-    'has_ip_address': (np.random.rand(half) < 0.12).astype(int),
-    'num_hyphens':    np.random.poisson(1.4, half),
-    'path_length':    np.random.normal(35, 18, half).clip(0, 150).astype(int),
-    'is_phishing':    1
-})
-
-df = pd.concat([legit, phish], ignore_index=True).sample(frac=1, random_state=42)
-print(df.groupby('is_phishing').mean().T)
-# url_length averages 49.6 for legitimate and 79.8 for phishing URLs</code></pre>
-</div>
-
-<div class="card">
-    <h3>Exploring Feature Distributions</h3>
-    <p>Before modelling, compare each feature's distribution across classes. Features with <strong>clear separation</strong> between phishing and legitimate will be the most useful to the model.</p>
-    <p>Check for <strong>class imbalance</strong> too: if 95% of your data is legitimate, the model can get 95% accuracy by always predicting "legitimate" &mdash; while missing every single phishing attempt.</p>
+<div class="card lk">
+    <h3>One feature alone is not enough</h3>
+    <p>The chart shows the 1,000 generated URLs of the lab. Where the two shapes overlap, this feature cannot tell the classes apart.</p>
+    <div class="bench"><div>
+    <div class="lk-controls">
+        <div class="lk-seg" id="feat" role="group" aria-label="Feature">
+            <button type="button" data-f="url_length" aria-pressed="true">url_length</button>
+            <button type="button" data-f="path_length" aria-pressed="false">path_length</button>
+            <button type="button" data-f="num_dots" aria-pressed="false">num_dots</button>
+            <button type="button" data-f="num_hyphens" aria-pressed="false">num_hyphens</button>
+            <button type="button" data-f="uses_https" aria-pressed="false">uses_https</button>
+        </div>
+    </div>
+    <div class="lk-result" id="alone" role="status"></div>
+    </div>
+    <figure class="lk-fig">
+        <div class="lk-legend"><span style="--c:var(--c2)">500 legitimate URLs</span><span style="--c:var(--c3)">500 phishing URLs</span></div>
+        <div class="lk-plot" style="--w:100%;--h:290px"><canvas id="hist" role="img" aria-label="Distribution of the chosen feature for both classes"></canvas></div>
+    </figure></div>
 </div>
 {% endblock %}
 
 {% block security %}
-<div class="security-callout">
-    <strong>Cybersecurity tie-in:</strong> Feature engineering is where domain expertise matters most.
-    A generic data scientist might not know that browsers treat everything before <code>@</code> in the host part of a URL as a user name,
-    or that IP-based URLs are a red flag. <strong>Your security knowledge is the competitive advantage</strong>
-    &mdash; it tells you which features to extract from raw data.
-</div>
+<div class="lk-note lk-sec"><i></i><b>Security angle</b><p>Your knowledge decides what gets counted. Someone who has never seen <b>bank.example@203.0.113.5</b> in a phishing mail would not think of counting the @ sign.</p></div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+    const $ = id => document.getElementById(id);
+    const SAMPLES = [
+        'https://www.bank.example/accounts',
+        'http://www.bank.example@203.0.113.5/secure-login/verify?token=abc123',
+        'https://secure-login-bank.account-check.example/verify/session/restore-access',
+        'https://docs.vendor.example/en-us/products/gateway/release-notes/known-issues'
+    ];
+    // Class averages of the lab data set: [name, legitimate, phishing, right end of the scale]
+    const AVG = [
+        ['url_length', 49.61, 79.834, 130], ['num_dots', 2.092, 3.658, 8], ['has_at_symbol', 0.06, 0.164, 1], ['uses_https', 0.82, 0.628, 1],
+        ['num_subdomains', 0.776, 1.874, 5], ['has_ip_address', 0.016, 0.124, 1], ['num_hyphens', 0.42, 1.412, 5], ['path_length', 16.972, 34.168, 70]
+    ];
+    const esc = s => s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+    function parts(url) {
+        const m = url.match(/^([a-z][a-z0-9+.-]*:\/\/)?([^\/?#]*)([^?#]*)(.*)$/i), at = m[2].lastIndexOf('@');
+        return { scheme: m[1] || '', bait: at < 0 ? '' : m[2].slice(0, at + 1), host: m[2].slice(at + 1), path: m[3], rest: m[4] };
+    }
+    function features(url) {
+        const p = parts(url), host = p.host.replace(/:\d+$/, ''), ip = /^\d{1,3}(\.\d{1,3}){3}$/.test(host), n = c => url.split(c).length - 1;
+        return [url.length, n('.'), n('@') ? 1 : 0, /^https:/i.test(url) ? 1 : 0, ip ? 0 : Math.max(0, host.split('.').length - 2), ip ? 1 : 0, n('-'), p.path.length];
+    }
+    function show() {
+        const url = $('url').value.trim(), p = parts(url), f = features(url);
+        $('shown').innerHTML = url ? esc(p.scheme) + (p.bait ? '<span class="bait">' + esc(p.bait) + '</span>' : '') + '<span class="host">' + esc(p.host) + '</span>' + esc(p.path + p.rest) : 'Type a URL above.';
+        let lean = 0;
+        AVG.forEach(([name, legit, phish, max], i) => {
+            if (Math.abs(f[i] - phish) < Math.abs(f[i] - legit)) lean++;
+            const at = v => (Math.min(v / max, 1) * 100).toFixed(1), t = $('tiles').children[i];
+            t.querySelector('b').textContent = f[i];
+            t.querySelector('u').style.setProperty('--v', at(f[i]));
+        });
+        const r = $('lean'); r.className = 'lk-result';
+        r.innerHTML = url ? `<strong>${lean} of 8</strong><div><b>features lie closer to the phishing average</b><p>${p.bait ? 'The browser opens the underlined host. Everything before the @ is only a user name.' : url === SAMPLES[2] ? 'The owner is account-check.example, not a bank. A counter cannot read names.' : url === SAMPLES[3] ? 'Yet this address is harmless. Its length, hyphens and path look suspicious to a counter.' : 'This is a count, not a verdict. Training decides how much each feature is worth.'}</p></div>` : '';
+        document.querySelectorAll('#samples button').forEach((b, i) => b.setAttribute('aria-pressed', SAMPLES[i] === url));
+    }
+    $('tiles').innerHTML = AVG.map(([name, legit, phish, max]) => `<div class="uf-tile"><code>${name}</code><b></b><div class="uf-strip" aria-hidden="true"><i style="--c:var(--c2);--v:${legit / max * 100}"></i><i style="--c:var(--c3);--v:${phish / max * 100}"></i><u></u></div></div>`).join('');
+    $('samples').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { $('url').value = SAMPLES[[...$('samples').children].indexOf(b)]; show(); } });
+    $('url').addEventListener('input', show);
+    $('url').value = SAMPLES[1]; show();
+
+    // Counts per value range in the lab data set, and how many URLs the best single cut puts on the right side.
+    const steps = (from, by, n) => Array.from({ length: n }, (_, i) => String(from + i * by));
+    const DATA = {
+        url_length: { labels: steps(10, 10, 15), legit: [7,34,89,116,134,72,35,10,2,1,0,0,0,0,0], phish: [0,0,25,32,46,58,84,85,78,42,24,11,9,3,3], right: 80, cut: 'A cut at 66 characters is the best you can do with length alone.', axis: 'Length in characters, in steps of 10' },
+        path_length: { labels: steps(0, 5, 18), legit: [59,63,83,80,99,73,29,14,0,0,0,0,0,0,0,0,0,0], phish: [24,24,23,34,41,56,55,60,43,32,39,32,17,8,7,2,2,1], right: 76, cut: 'A cut at 30 characters is the best you can do with the path alone.', axis: 'Path length in characters, in steps of 5' },
+        num_dots: { labels: steps(0, 1, 9).concat('9+'), legit: [63,114,143,112,38,22,8,0,0,0], phish: [8,41,77,124,105,73,43,18,8,3], right: 69, cut: 'The best rule is "three dots or more", and it is wrong for about three URLs in ten.', axis: 'Number of dots' },
+        num_hyphens: { labels: steps(0, 1, 7), legit: [323,146,29,2,0,0,0], phish: [125,166,123,58,21,6,1], right: 70, cut: 'The best rule is "one hyphen or more". Many honest URLs have one too.', axis: 'Number of hyphens' },
+        uses_https: { labels: ['no', 'yes'], legit: [90,410], phish: [186,314], right: 60, cut: 'Both classes mostly use HTTPS, so a padlock says very little.', axis: 'Uses HTTPS' }
+    };
+    let cur = 'url_length';
+    const redraw = LK.chart($('hist'), () => {
+        const d = DATA[cur], set = (data, token) => ({ data, backgroundColor: LK.c(token, 0.42), borderColor: LK.c(token), borderWidth: 1.5, borderRadius: 3, grouped: false, barPercentage: 1, categoryPercentage: 0.94 });
+        return { type: 'bar', data: { labels: d.labels, datasets: [set(d.legit, '--c2'), set(d.phish, '--c3')] },
+            options: { animation: { duration: 350 }, interaction: { mode: 'index', intersect: false },
+                plugins: { tooltip: { callbacks: { label: c => (c.datasetIndex ? 'Phishing: ' : 'Legitimate: ') + c.parsed.y + ' URLs' } } },
+                scales: { x: { grid: { display: false }, title: { display: true, text: d.axis, font: { size: 13 } }, ticks: { font: { size: 13 } } }, y: { beginAtZero: true, title: { display: true, text: 'URLs', font: { size: 13 } }, ticks: { font: { size: 13 }, maxTicksLimit: 5 } } } } };
+    });
+    function verdict() {
+        const d = DATA[cur];
+        $('alone').innerHTML = `<strong>${d.right}%</strong><div><b>of the URLs land on the right side with ${cur} alone</b><p>${d.cut}</p></div>`;
+        document.querySelectorAll('#feat button').forEach(b => b.setAttribute('aria-pressed', b.dataset.f === cur));
+    }
+    $('feat').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { cur = b.dataset.f; verdict(); redraw(); } });
+    verdict();
+})();
+</script>
 {% endblock %}

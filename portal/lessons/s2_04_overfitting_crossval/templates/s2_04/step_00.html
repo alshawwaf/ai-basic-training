@@ -1,90 +1,143 @@
 {% extends "lesson_base.html" %}
 {% block content %}
-<div class="card">
-    <h3>The Train/Validation/Test Split</h3>
-    <p>When tuning hyperparameters (like tree depth), you cannot use the test set &mdash; that would leak test information into your model selection. Instead, use a three-way split:</p>
-    <table class="info-table">
-        <thead><tr><th>Set</th><th>Portion</th><th>Purpose</th></tr></thead>
-        <tbody>
-            <tr><td>Training</td><td>60%</td><td>The model learns from this data</td></tr>
-            <tr><td>Validation</td><td>20%</td><td>Used to choose hyperparameters (e.g., best depth)</td></tr>
-            <tr><td>Test</td><td>20%</td><td>Final evaluation ONLY &mdash; never touched during tuning</td></tr>
-        </tbody>
-    </table>
-    <p style="margin-bottom:10px;">Two parameters used below:
-        <code>random_state=42</code> makes the split reproducible (covered in Lesson 1.2),
-        and <code>stratify=y</code> tells sklearn to keep the class proportions equal in both halves
-        &mdash; if your data is 90% benign / 10% attack, both train and test will also be 90/10
-        instead of randomly drifting. This is critical for imbalanced security datasets.</p>
-    <pre><code class="language-python">from sklearn.model_selection import train_test_split
-
-# First split: separate test set
-X_temp, X_test, y_temp, y_test = train_test_split(
-    X, y, test_size=0.2, random_state=42, stratify=y)
-
-# Second split: training and validation from remainder
-X_train, X_val, y_train, y_val = train_test_split(
-    X_temp, y_temp, test_size=0.25, random_state=42, stratify=y_temp)
-# 0.25 of 80% = 20% of total</code></pre>
+<style>
+.cv-top { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.cv-top .lk-controls { align-items: center; }
+.cv-top .lk-result { --room: 120px; }
+@media (max-width: 1400px) { .cv-top .lk-result { --room: 140px; } }
+@media (max-width: 1100px) { .cv-top { grid-template-columns: minmax(0, 1fr); } }
+.cv-split { display: grid; grid-template-columns: 3fr minmax(190px, 1fr) minmax(190px, 1fr); gap: 6px; width: 100%; }
+.cv-set { position: relative; display: flex; flex-direction: column; gap: 8px; min-height: 168px; padding: 22px 18px 16px; border-radius: 6px; background: color-mix(in srgb, var(--c) 14%, transparent); box-shadow: inset 0 6px 0 var(--c); font-size: 14px; line-height: 1.45; color: var(--text-dim); }
+.cv-set:first-child { border-radius: 16px 6px 6px 16px; }
+.cv-set:last-child { border-radius: 6px 16px 16px 6px; }
+.cv-set > b { font-family: var(--font-display); font-size: 38px; font-weight: 700; line-height: 1; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; color: var(--text); }
+.cv-set > .lk-label { color: var(--text); }
+.cv-set svg { width: 36px; height: 38px; color: var(--text); }
+.cv-set.is-sealed { background: repeating-linear-gradient(-45deg, color-mix(in srgb, var(--c) 20%, transparent) 0 8px, color-mix(in srgb, var(--c) 7%, transparent) 8px 16px); }
+.cv-set.is-sealed > b, .cv-set:not(.is-sealed) > svg { display: none; }
+.cv-luck .lk-bar { grid-template-columns: minmax(96px, 210px) minmax(0, 1fr) 64px; }
+.cv-luck .lk-bar > i { position: relative; height: 18px; }
+.cv-luck .lk-bar > i::after { content: ''; position: absolute; left: 50%; top: 0; bottom: 0; border-left: 2px dashed var(--text); }
+@media (max-width: 760px) {
+    .cv-top .lk-result { --room: 182px; }
+    .cv-luck .lk-bar { grid-template-columns: minmax(0, 1fr) 52px; }
+    .cv-luck .lk-bar > span { grid-column: 1 / -1; }
+    .cv-split { grid-template-columns: minmax(0, 1fr); }
+    .cv-set, .cv-set:first-child, .cv-set:last-child { min-height: 0; border-radius: 12px; }
+}
+</style>
+<div class="card lk">
+    <h3>Choose a depth, then open the test set</h3>
+    <p>How many questions in a row may a decision tree ask? Tune this depth with the validation score. The test score stays sealed until you commit.</p>
+    <div class="cv-top">
+    <div class="lk-controls">
+        <label class="lk-ctl"><span>Depth of the tree</span><output id="dOut">1</output><input type="range" id="d" min="1" max="20" step="1" value="1"></label>
+        <button class="btn btn-primary" type="button" id="open">Open the test set</button>
+    </div>
+    <div class="lk-result" id="res" role="status"></div>
+    </div>
+    <figure class="lk-fig">
+        <div class="cv-split">
+            <div class="cv-set" style="--c:var(--c1)"><span class="lk-label">Training</span><b id="sTr"></b><span>1,200 connections. The tree learns from them.</span></div>
+            <div class="cv-set" style="--c:var(--c2)"><span class="lk-label">Validation</span><b id="sVa"></b><span>400 connections. You compare depths on them.</span></div>
+            <div class="cv-set is-sealed" id="testSet" style="--c:var(--c3)"><span class="lk-label">Test</span><b id="sTe"></b><svg viewBox="0 0 24 26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="11" width="18" height="13" rx="3"/><path d="M7 11V7a5 5 0 0 1 10 0v4M12 16v3"/></svg><span id="testNote">400 connections. Sealed.</span></div>
+        </div>
+        <figcaption>The scores are the share of correct verdicts, measured with the data of the lab.</figcaption>
+    </figure>
 </div>
 
-<div class="card">
-    <h3>The Overfitting Diagnostic</h3>
-    <p>Sweep <code>max_depth</code> from 1 to 20 and record training and validation accuracy at each depth:</p>
-    <pre><code class="language-python">from sklearn.tree import DecisionTreeClassifier
-
-train_scores, val_scores = [], []
-depths = range(1, 21)
-
-for d in depths:
-    tree = DecisionTreeClassifier(max_depth=d, random_state=42)
-    tree.fit(X_train, y_train)
-    train_scores.append(tree.score(X_train, y_train))
-    val_scores.append(tree.score(X_val, y_val))
-
-# Plot both curves
-plt.plot(depths, train_scores, 'b-', label='Training')
-plt.plot(depths, val_scores, 'r--', label='Validation')
-plt.xlabel('max_depth')
-plt.ylabel('Accuracy')
-plt.legend()
-plt.show()</code></pre>
+<div class="card lk">
+    <h3>Why the winner needs a second exam</h3>
+    <p>These detectors only toss coins. Let many judge the same 100 alerts, and keep the best.</p>
+    <div class="cv-top">
+    <div class="lk-controls">
+        <div class="lk-seg" role="group" aria-label="How many detectors take part" id="many"><button type="button" aria-pressed="false" data-n="1">1 detector</button><button type="button" aria-pressed="false" data-n="20">20</button><button type="button" aria-pressed="true" data-n="1000">1,000</button></div>
+        <button class="btn btn-primary" type="button" id="run">Run the contest</button>
+    </div>
+    <div class="lk-result" id="luck" role="status" data-empty="Run the contest. Your browser tosses the coins."></div>
+    </div>
+    <div class="lk-bars cv-luck">
+        <div class="lk-bar"><span>Winner, first 100 alerts</span><i id="bV"></i><output id="oV">?</output></div>
+        <div class="lk-bar"><span>Same detector, 100 new alerts</span><i id="bT"></i><output id="oT">?</output></div>
+    </div>
+    <p class="lk-src">The dashed line marks 50%, what a coin reaches on average.</p>
 </div>
 
-<div class="card">
-    <h3>Reading the Divergence</h3>
-    <table class="info-table">
-        <thead><tr><th>Depth</th><th>Train Acc</th><th>Val Acc</th><th>Gap</th><th>Diagnosis</th></tr></thead>
-        <tbody>
-            <tr><td>1</td><td>0.767</td><td>0.787</td><td>&minus;0.020</td><td>Underfitting &mdash; too simple</td></tr>
-            <tr><td>3</td><td>0.842</td><td>0.830</td><td>0.012</td><td>Learning real patterns</td></tr>
-            <tr><td>5</td><td>0.882</td><td>0.863</td><td>0.019</td><td>Sweet spot &mdash; best validation</td></tr>
-            <tr><td>10</td><td>0.951</td><td>0.825</td><td>0.126</td><td>Overfitting &mdash; validation falls while training climbs</td></tr>
-            <tr><td>20</td><td>1.000</td><td>0.787</td><td>0.213</td><td>Overfitting &mdash; memorising noise</td></tr>
-        </tbody>
-    </table>
-    <p>The <strong>overfitting point</strong> is where the gap between training and validation grows while validation accuracy stops improving or drops. Pick the depth just before this happens.</p>
-</div>
-
-<div class="card">
-    <h3>Finding the Sweet Spot Programmatically</h3>
-    <pre><code class="language-python"># Find depth with highest validation accuracy
-best_depth = depths[np.argmax(val_scores)]
-best_val = max(val_scores)
-best_train = train_scores[np.argmax(val_scores)]
-
-print(f"Best depth:  {best_depth}")
-print(f"Train acc:   {best_train:.3f}")
-print(f"Val acc:     {best_val:.3f}")
-print(f"Gap:         {best_train - best_val:.3f}")</code></pre>
-</div>
+<dialog class="lk-dialog" id="verdict" aria-labelledby="verdictT">
+    <h2 id="verdictT"></h2>
+    <p id="verdictP"></p>
+    <div class="lk-body lk-stats">
+        <div class="lk-stat"><span class="lk-label">Validation</span><b id="vVa"></b><span>the score you chose with</span></div>
+        <div class="lk-stat"><span class="lk-label">Test</span><b id="vTe"></b><span>the score you may report</span></div>
+    </div>
+    <footer><button class="btn btn-primary" type="button" data-close autofocus>Close</button></footer>
+</dialog>
 {% endblock %}
 
 {% block security %}
-<div class="security-callout">
-    <strong>Cybersecurity tie-in:</strong> An overfit intrusion detector looks great in the lab (100% on training data)
-    but <strong>fails in production</strong> on new attack variants. The diagnostic plot is your evidence:
-    if the gap between training and validation is large, the model has memorised training attacks instead of learning
-    general attack patterns. Always check this before deploying a security model.
-</div>
+<div class="lk-note lk-sec"><i></i><b>Security angle</b><p>A vendor who has tuned against your sample set knows your exam. In a proof of concept, keep back some files that nobody has seen, and test with those last.</p></div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+    // Scores of the lab (solution_overfitting_demo.py), depth 1 to 20. The test scores come from the same trees.
+    const TRAIN = '0.767 0.823 0.842 0.867 0.882 0.897 0.924 0.932 0.943 0.951 0.953 0.959 0.968 0.981 0.986 0.993 0.997 0.998 0.999 1.000'.split(' ');
+    const VAL = '0.787 0.828 0.830 0.858 0.863 0.858 0.845 0.855 0.845 0.825 0.830 0.833 0.815 0.795 0.810 0.772 0.775 0.765 0.777 0.787'.split(' ');
+    const TEST = '0.775 0.838 0.807 0.845 0.848 0.838 0.833 0.835 0.828 0.828 0.830 0.828 0.830 0.797 0.807 0.812 0.812 0.810 0.792 0.800'.split(' ');
+    const $ = id => document.getElementById(id);
+    let opened = 0;                                   // the depth the test set was opened with
+
+    function say(tone, title, text) {
+        $('res').className = 'lk-result ' + tone;
+        $('res').innerHTML = '<div><b>' + title + '</b><p>' + text + '</p></div>';
+    }
+    function draw() {
+        const d = +$('d').value, i = d - 1;
+        $('dOut').textContent = d;
+        $('sTr').textContent = TRAIN[i]; $('sVa').textContent = VAL[i];
+        $('testSet').classList.toggle('is-sealed', !opened);
+        $('sTe').textContent = opened ? TEST[opened - 1] : '';
+        $('testNote').textContent = opened ? 'Opened with depth ' + opened + '.' : '400 connections. Sealed.';
+        $('open').textContent = opened ? 'Start again, sealed' : 'Open the test set';
+        if (opened && d !== opened) say('is-bad', 'The test set is used up', 'You know its answer. Any depth you pick now is picked with that answer in mind, so its score no longer counts.');
+        else if (d <= 2) say('is-warn', 'Too simple', 'Both scores are low. The tree has not learned enough, not even about its own training data.');
+        else if (d === 3) say('is-warn', 'Not there yet', 'The scores are better, but one more question still lifts both of them.');
+        else if (d <= 6) say('is-good', d === 5 ? 'The best validation score' : 'Close to the best', 'Both scores are high, and they stay close together.');
+        else if (d <= 9) say('is-warn', 'The scores drift apart', 'More depth lifts the training score, but new connections gain nothing.');
+        else say('is-bad', 'Overfitting', 'The tree learns its training data by heart, wrong labels included. The validation score falls behind.');
+    }
+    $('d').addEventListener('input', draw);
+    $('open').addEventListener('click', () => {
+        const d = +$('d').value, i = d - 1;
+        if (opened) { opened = 0; draw(); return; }
+        opened = d; draw();
+        const good = d >= 4 && d <= 6;
+        $('verdict').className = 'lk-dialog ' + (good ? 'is-good' : 'is-warn');
+        $('verdictT').textContent = 'Depth ' + d + ' is right on ' + (TEST[i] * 100).toFixed(0) + '% of new traffic';
+        $('verdictP').textContent = good
+            ? 'The test score is a little lower than the validation score. That is normal: you picked a winner, and winners are often a little lucky.'
+            : 'Another depth has a better validation score. But the test set is open now, and this is the number you report.';
+        $('vVa').textContent = VAL[i]; $('vTe').textContent = TEST[i];
+        LK.open('verdict');
+    });
+    draw();
+
+    // The coin contest: real coin tosses, made in the browser.
+    let n = 1000;
+    const toss = () => { let k = 0; for (let j = 0; j < 100; j++) k += Math.random() < 0.5; return k; };
+    $('many').addEventListener('click', e => {
+        const b = e.target.closest('button'); if (!b) return;
+        n = +b.dataset.n;
+        $('many').querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b));
+    });
+    $('run').addEventListener('click', () => {
+        let best = 0; for (let j = 0; j < n; j++) best = Math.max(best, toss());
+        const fresh = toss();
+        [['V', best], ['T', fresh]].forEach(([k, v]) => { $('b' + k).style.setProperty('--v', v + '%'); $('o' + k).textContent = v + '%'; });
+        $('luck').innerHTML = '<strong>' + best + '%</strong><div><b>' + (n === 1 ? 'One detector, no choice, no bonus' : 'The best of ' + n.toLocaleString('en-GB') + ' looks like skill') + '</b><p>' +
+            (n === 1 ? 'Nothing was selected, so the first score is as honest as the second.' : 'On new alerts it scores ' + fresh + '%. Choosing the winner made the first score look better than the detector is.') + '</p></div>';
+    });
+})();
+</script>
 {% endblock %}

@@ -1,37 +1,169 @@
 {% extends "lesson_base.html" %}
 {% block content %}
-<div class="card">
-    <h3>From Chat to Agents</h3>
-    <p>AI is evolving from chat interfaces to autonomous agents that decide what tools to call, what data to access, and what actions to take &mdash; often without human approval for each step.</p>
-    <table class="info-table">
-        <thead><tr><th>Generation</th><th>How It Works</th><th>Human Involvement</th></tr></thead>
-        <tbody>
-            <tr><td><strong>Chat</strong></td><td>Human types, AI responds</td><td>Every interaction</td></tr>
-            <tr><td><strong>Copilot</strong></td><td>AI suggests, human approves</td><td>Every action</td></tr>
-            <tr><td><strong>Agent</strong></td><td>AI decides, calls tools, acts</td><td>Minimal &mdash; oversight, not approval</td></tr>
-        </tbody>
-    </table>
+<style>
+.al-board { display: grid; grid-template-columns: minmax(250px, 340px) minmax(0, 1fr); gap: 28px; align-items: start; }
+.al-side { display: grid; gap: 14px; min-width: 0; width: 100%; }
+.al-card .lk-controls { align-items: center; }
+.card .lk-cols > .lk-side:not(.is-bad) { --tone: var(--text-dim); }
+#alNext:disabled { opacity: 0.45; }
+.al-ring { display: block; width: 100%; height: auto; }
+.al-ring .track { fill: none; stroke: var(--border-strong); stroke-width: 2; stroke-dasharray: 5 6; }
+.al-ring .arrow { fill: none; stroke: var(--text-dim); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.al-ring .base { fill: var(--bg-card); }
+.al-ring rect.box { fill: color-mix(in srgb, var(--text) 4%, transparent); stroke: var(--border-strong); stroke-width: 1.5; }
+.al-ring text { font: 650 15px var(--font-ui); fill: var(--text-dim); text-anchor: middle; }
+.al-ring .mid { font: 700 21px var(--font-display); fill: var(--text); }
+.al-ring .on rect.box { fill: color-mix(in srgb, var(--stage-accent) 20%, transparent); stroke: var(--stage-accent); stroke-width: 2.2; }
+.al-ring .on text { fill: var(--text); }
+.al-ring .person rect.box { stroke-dasharray: 5 5; }
+.al-ctx { display: grid; gap: 6px; align-content: start; min-width: 0; min-height: 288px; }
+.al-msg { display: grid; grid-template-columns: 92px minmax(0, 1fr); gap: 12px; padding: 7px 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--panel); font-size: 14px; line-height: 1.4; color: var(--text); overflow-wrap: anywhere; }
+.al-msg span { font-weight: 600; color: var(--text-dim); }
+.al-msg.is-new { border-color: color-mix(in srgb, var(--stage-accent) 60%, transparent); background: color-mix(in srgb, var(--stage-accent) 9%, transparent); }
+.al-runs { display: grid; gap: 6px; min-height: 212px; align-content: start; }
+.al-run { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; font-size: 14px; }
+.al-run span { padding: 3px 9px; border: 1px solid var(--border); border-radius: 7px; background: var(--bg-card); }
+.al-run span:last-child { border-color: var(--border-strong); font-weight: 600; }
+@media (max-width: 1000px) {
+    .al-board { grid-template-columns: minmax(0, 1fr); justify-items: center; }
+    .al-ring { max-width: 300px; }
+    .al-ctx { width: 100%; min-height: 0; }
+}
+@media (max-width: 700px) { .al-msg { grid-template-columns: minmax(0, 1fr); gap: 1px; } }
+</style>
+
+<div class="card lk al-card">
+    <h3>One alert, three kinds of AI</h3>
+    <p>An address tried 14 ports on your web server. Choose who investigates, then go through the work stage by stage. Watch what the model has to read, and who takes each step.</p>
+    <div class="lk-controls">
+        <div class="lk-seg" id="alKind" role="group" aria-label="Kind of AI">
+            <button type="button" aria-pressed="false">Chat</button><button type="button" aria-pressed="false">Copilot</button><button type="button" aria-pressed="true">Agent</button></div>
+        <button class="btn btn-primary" type="button" id="alNext">Next stage</button>
+        <button class="btn" type="button" id="alReset">Start again</button>
+    </div>
+    <div class="al-board">
+        <svg class="al-ring" viewBox="0 0 320 262" role="img" aria-label="The four stages of the loop: observe, reason, act, evaluate" id="alRing"></svg>
+        <div class="al-side">
+            <div class="lk-result" id="alOut" role="status"></div>
+            <div class="al-ctx" id="alCtx" role="group" aria-label="What the model reads"></div>
+        </div>
+    </div>
+    <div class="lk-stats" id="alStats"></div>
+    <p class="lk-src">A simplified run with invented results. Tokens are estimated as characters divided by four.</p>
 </div>
 
-<div class="card">
-    <h3>The Agent Loop</h3>
-    <p>An AI agent follows a continuous reasoning loop:</p>
-    <table class="info-table">
-        <thead><tr><th>Step</th><th>What Happens</th><th>Security Implication</th></tr></thead>
-        <tbody>
-            <tr><td><strong>1. Observe</strong></td><td>Receives a task or trigger</td><td>What data does the agent receive? Is it sensitive?</td></tr>
-            <tr><td><strong>2. Reason</strong></td><td>Decides what action to take</td><td>Can the reasoning be manipulated?</td></tr>
-            <tr><td><strong>3. Act</strong></td><td>Calls a tool (API, database)</td><td>What permissions does this tool have?</td></tr>
-            <tr><td><strong>4. Evaluate</strong></td><td>Checks result, decides next step</td><td>Does it know when to stop?</td></tr>
-        </tbody>
-    </table>
-    <p>Each tool call in step 3 is an <strong>invocation</strong>. One pass through the loop can hold several, or none. Workforce AI Security counts them for the MCP servers your users connect.</p>
+<div class="card lk">
+    <h3>The same alert, again and again</h3>
+    <p>A scanner follows its script. An agent picks each step from the text in front of it. Here is one run of each. Run both again on the same alert.</p>
+    <div class="lk-controls">
+        <button class="btn btn-primary" type="button" id="alRun">Run both five more times</button>
+    </div>
+    <div class="lk-cols">
+        <div class="lk-side"><span class="lk-label">Scanner</span><div class="al-runs" id="alScan"></div></div>
+        <div class="lk-side"><span class="lk-label">Agent</span><div class="al-runs" id="alAgent"></div></div>
+    </div>
+    <div class="lk-result" id="alPaths" role="status" data-empty="Run both to compare their paths."></div>
+    <p class="lk-src">A model of the idea: the agent draws its next step at random from weights we invented.</p>
 </div>
 {% endblock %}
 
 {% block security %}
-<div class="security-callout">
-    <strong>Key insight:</strong> Agents are not chatbots. They act autonomously, which means security must be
-    automated too. You can't review every agent decision manually &mdash; you need visibility, policy, and checks while the agent runs.
-</div>
+<div class="lk-note lk-sec"><i></i><b>Security angle</b><p>You cannot write a rule for every path. Control what does not depend on the decision: which tools exist, how many turns are allowed, and which actions need a person.</p></div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+    const el = id => document.getElementById(id);
+    const make = (tag, text, cls) => { const e = document.createElement(tag); if (text != null) e.textContent = text; if (cls) e.className = cls; return e; };
+    const result = (box, tone, big, title, why) => {
+        box.textContent = ''; box.className = 'lk-result' + (tone ? ' is-' + tone : '');
+        const d = make('div'); d.append(make('b', title), make('p', why)); box.append(make('strong', big), d);
+    };
+
+    /* ── the loop ── */
+    const START = [['System', 'You investigate alerts. Give a verdict in one paragraph.'], ['Alert', '203.0.113.45 tried 14 ports on web-01. Investigate.']];
+    const LOOP = [
+        { s: 0, title: 'The alert arrives', q: 'Ask: who can write into this text?', add: START },
+        { s: 1, model: 1, title: 'The model asks for a reputation check', q: 'It writes a request and runs nothing. Ask: can this decision be steered?', add: [['Tool call', 'reputation_ip, 203.0.113.45']] },
+        { s: 2, tool: 1, title: 'The program calls the tool', q: 'Ask: what may this tool read, change or send?', add: [['Result', 'Malicious, high confidence. Known for port scans.']] },
+        { s: 3, model: 1, title: 'Malicious, but not finished', q: 'The model has read everything again. Ask: when does it stop?' },
+        { s: 0, title: 'A new question', q: 'The rating is now part of the text. Open point: did the address get in anywhere?' },
+        { s: 1, title: 'The model asks for the logs', q: 'No person chose this step. The text did.', add: [['Tool call', 'run_logs_query, 203.0.113.45, last 24 hours']] },
+        { s: 2, tool: 1, title: 'The program calls the second tool', q: 'Log lines hold text that strangers typed, and the model reads it next.', add: [['Result', '412 connections dropped. 1 accepted: web-01, port 443, 02:14.']] },
+        { s: 3, model: 1, title: 'Enough is known, the loop ends', q: 'One question became three model calls and two tool calls.', add: [['Verdict', 'The address is malicious. One connection reached web-01 at 02:14. Check that server.']] },
+    ];
+    const CHAT = [
+        { s: 0, title: 'You paste the alert', q: 'The model sees only what you give it.', add: START },
+        { s: 1, model: 1, person: 2, title: 'You get advice, and the work stays with you', q: 'Both checks are now your job. A wrong answer is only text.', add: [['Advice', 'Check the reputation of the address, then look for accepted connections in the logs.']] },
+    ];
+    const KINDS = [
+        { frames: CHAT, own: true },
+        { frames: LOOP.map(f => f.tool ? { ...f, person: 1, q: 'You approved this call. ' + f.q } : f), approve: true },
+        { frames: LOOP },
+    ];
+    const STAGES = [['Observe', 160, 28], ['Reason', 260, 131], ['Act', 160, 234], ['Evaluate', 60, 131]];
+    let kind = 2, at = 0;
+
+    function drawLoop() {
+        const K = KINDS[kind], F = K.frames, now = F[at], seen = F.slice(0, at + 1), last = at === F.length - 1;
+        const sum = key => seen.reduce((n, f) => n + (f[key] || 0), 0);
+        const pass = seen.filter(f => f.s === 0).length;
+        const heads = [[228, 60, 45], [228, 202, 135], [92, 202, 225], [92, 60, 315]];
+        el('alRing').innerHTML = '<circle class="track" cx="160" cy="131" r="98"/>' +
+            heads.map(h => `<path class="arrow" d="M-6 -6 L2 0 L-6 6" transform="translate(${h[0]} ${h[1]}) rotate(${h[2]})"/>`).join('') +
+            STAGES.map((s, i) => `<g class="${i === now.s ? 'on' : ''}${K.own && i > 1 ? ' person' : ''}"><rect class="base" x="${s[1] - 50}" y="${s[2] - 22}" width="100" height="44" rx="12"/><rect class="box" x="${s[1] - 50}" y="${s[2] - 22}" width="100" height="44" rx="12"/><text x="${s[1]}" y="${s[2] + 5}">${s[0]}</text></g>`).join('') +
+            `<text class="mid" x="160" y="138">${K.own ? 'No loop' : 'Pass ' + pass}</text>`;
+
+        const box = el('alCtx'); box.textContent = '';
+        const all = [];
+        seen.forEach((f, i) => (f.add || []).forEach(m => all.push([m, i === at])));
+        all.forEach(([m, fresh]) => { const r = make('div', null, 'al-msg' + (fresh ? ' is-new' : '')); r.append(make('span', m[0]), make('div', m[1])); box.append(r); });
+
+        result(el('alOut'), last ? 'good' : '', (at + 1) + '/' + F.length, now.title, now.q);
+        const tokens = Math.round(all.reduce((n, [m]) => n + m[0].length + m[1].length, 0) / 4);
+        const st = el('alStats'); st.textContent = '';
+        [['Model calls', sum('model'), 'each one reads the whole list'], ['Tool calls', sum('tool'), 'also called invocations'],
+         ['Steps by a person', sum('person'), K.own ? 'checks you run yourself' : K.approve ? 'approvals' : 'nobody was asked'], ['Text to read', tokens, 'tokens in the list']]
+            .forEach(([l, v, t], i) => { const s = make('div', null, 'lk-stat' + (i === 2 && last && kind === 2 ? ' is-warn' : '')); s.append(make('span', l, 'lk-label'), make('b', String(v)), make('span', t)); st.append(s); });
+
+        el('alNext').disabled = last;
+        el('alNext').textContent = !last && K.approve && F[at + 1].tool ? 'Approve the call' : 'Next stage';
+    }
+    [...el('alKind').children].forEach((b, i) => b.onclick = () => { kind = i; at = 0; [...el('alKind').children].forEach((x, k) => x.setAttribute('aria-pressed', String(k === i))); drawLoop(); });
+    el('alNext').onclick = () => { if (at < KINDS[kind].frames.length - 1) { at++; drawLoop(); } };
+    el('alReset').onclick = () => { at = 0; drawLoop(); };
+    drawLoop();
+
+    /* ── fixed script against drawn path ── */
+    const NEXT = {
+        start: [['Reputation', 6], ['Logs', 4]],
+        Reputation: [['Logs', 6], ['Rulebase', 2], ['Verdict', 2]],
+        Logs: [['Reputation', 4], ['Rulebase', 3], ['Verdict', 3]],
+        Rulebase: [['Logs', 4], ['Reputation', 2], ['Verdict', 4]],
+    };
+    const seenPaths = new Set(); let runs = 0;
+    function agentPath() {
+        const p = []; let here = 'start';
+        while (here !== 'Verdict') {
+            const opts = NEXT[here].filter(o => !p.includes(o[0]));
+            let r = Math.random() * opts.reduce((n, o) => n + o[1], 0);
+            here = (opts.find(o => (r -= o[1]) < 0) || opts[opts.length - 1])[0];
+            p.push(here);
+        }
+        return p;
+    }
+    const line = p => { const d = make('div', null, 'al-run'); p.forEach(x => d.append(make('span', x))); return d; };
+    const run = times => {
+        el('alScan').textContent = ''; el('alAgent').textContent = '';
+        for (let i = 0; i < times; i++) { const p = agentPath(); seenPaths.add(p.join()); el('alAgent').append(line(p)); el('alScan').append(line(['Ports', 'Versions', 'CVEs', 'Report'])); }
+        runs += times;
+    };
+    run(1);
+    el('alRun').onclick = () => {
+        run(5);
+        result(el('alPaths'), '', '1 : ' + seenPaths.size, 'Different paths after ' + runs + ' runs, scanner against agent', 'You can list every action of the scanner and write a rule for each. For the agent the list keeps growing, so limit what it can reach.');
+    };
+})();
+</script>
 {% endblock %}

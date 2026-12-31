@@ -1,190 +1,168 @@
 """
 Generate visuals for the Loading a Dataset lecture.
     python portal/static/lecture_assets/_generate_loading_data.py
+
+Every picture is written for both looks of the site: "x.png" and "x.dark.png".
 """
-from pathlib import Path
 import numpy as np
 import pandas as pd
 import matplotlib.pyplot as plt
-from matplotlib.patches import FancyBboxPatch, FancyArrowPatch
+from matplotlib.colors import LinearSegmentedColormap
+from matplotlib.patches import FancyArrowPatch, FancyBboxPatch
 from sklearn.datasets import load_digits
 
-OUT = Path(__file__).resolve().parent
+from _look import each_look, save
+
 digits = load_digits()
-
-DPI = 140
-SAVE = dict(dpi=DPI, bbox_inches="tight", facecolor="white")
-ACCENT = "#0891b2"
-VIOLET = "#8b5cf6"
-
 sample_0 = digits.images[0]            # the very first sample (a 0)
 
 
+def paper_cmap(P):
+    """Like cmap="gray_r" (high value = dark ink), on a paper that fits the look."""
+    if P.dark:
+        return LinearSegmentedColormap.from_list("paper", [P.soft(P.text, 0.74), P.page])
+    return P.cmap_ink
+
+
+def number_grid(ax, P, values):
+    """The 8x8 numbers in a quiet grid."""
+    ax.set_xlim(-0.5, 7.5)
+    ax.set_ylim(7.5, -0.5)
+    ax.set_aspect("equal")
+    ax.set_xticks([])
+    ax.set_yticks([])
+    ax.set_facecolor(P.soft(P.c2, 0.06))
+    for i in range(8):
+        for j in range(8):
+            v = int(values[i, j])
+            ax.text(j, i, v, ha="center", va="center", fontsize=11,
+                    color=P.info if v else P.faint)
+    for spine in ax.spines.values():
+        spine.set_visible(True)
+
+
 # ── 1. Real digit + its underlying numbers ─────────────────────────────────
-fig, axes = plt.subplots(1, 2, figsize=(7.5, 3.6))
-
-ax = axes[0]
-ax.imshow(np.ones_like(sample_0), cmap="gray_r", vmin=0, vmax=20)
-for i in range(8):
-    for j in range(8):
-        v = int(sample_0[i, j])
-        ax.text(j, i, v, ha="center", va="center",
-                fontsize=9, color=ACCENT, family="monospace")
-ax.set_title("the 8x8 numpy array (digits.images[0])",
-             fontsize=10, family="monospace")
-ax.set_xticks([])
-ax.set_yticks([])
-
-ax = axes[1]
-ax.imshow(sample_0, cmap="gray_r")
-ax.set_title('rendered as a digit ("0")', fontsize=10, family="monospace")
-ax.axis("off")
-
-fig.text(0.5, 0.5, "->", ha="center", va="center",
-         fontsize=22, color=ACCENT, fontweight="bold", family="monospace")
-plt.tight_layout()
-plt.savefig(OUT / "loading_digit_sample.png", **SAVE)
-plt.close(fig)
+def draw_sample(P):
+    fig, axes = plt.subplots(1, 2, figsize=(6.6, 3.3), gridspec_kw=dict(wspace=0.32))
+    number_grid(axes[0], P, sample_0)
+    axes[0].set_title("8x8 numbers")
+    axes[1].imshow(sample_0, cmap=paper_cmap(P))
+    axes[1].set_title("the same, as pixels")
+    axes[1].set_xticks([])
+    axes[1].set_yticks([])
+    axes[1].grid(False)
+    for spine in axes[1].spines.values():
+        spine.set_visible(True)
+    fig.canvas.draw()
+    left, right = (ax.get_position() for ax in axes)
+    fig.text((left.x1 + right.x0) / 2, (left.y0 + left.y1) / 2, "→",
+             ha="center", va="center", fontsize=24, color=P.dim)
+    save(fig, "loading_digit_sample", P)
 
 
 # ── 2. Bunch object structure ──────────────────────────────────────────────
-fig, ax = plt.subplots(figsize=(8, 4))
-ax.set_xlim(0, 10)
-ax.set_ylim(0, 6)
-ax.axis("off")
-
-# Root node
-root = FancyBboxPatch((3.5, 4.5), 3.0, 0.9,
-                      boxstyle="round,pad=0.05,rounding_size=0.1",
-                      facecolor=ACCENT, edgecolor="#055e76", linewidth=1.5)
-ax.add_patch(root)
-ax.text(5.0, 4.95, "load_digits()", ha="center", va="center",
-        fontsize=12, color="white", family="monospace", fontweight="bold")
-
-# Children: 4 fields of the Bunch
-fields = [
-    (".data",          "ndarray (1797, 64)", "feed to the model"),
-    (".target",        "ndarray (1797,)",    "the answers (0-9)"),
-    (".images",        "ndarray (1797, 8, 8)", "for plotting"),
-    (".DESCR",         "str",                "human description"),
-]
-x_positions = [0.4, 2.6, 5.0, 7.4]
-for x, (name, shape, role) in zip(x_positions, fields):
-    box = FancyBboxPatch((x, 1.2), 2.2, 1.7,
-                         boxstyle="round,pad=0.05,rounding_size=0.1",
-                         facecolor="white", edgecolor=ACCENT, linewidth=1.5)
-    ax.add_patch(box)
-    ax.text(x + 1.1, 2.55, name, ha="center", va="center",
-            fontsize=11, color=ACCENT, family="monospace", fontweight="bold")
-    ax.text(x + 1.1, 2.05, shape, ha="center", va="center",
-            fontsize=8, color="#555", family="monospace")
-    ax.text(x + 1.1, 1.55, role, ha="center", va="center",
-            fontsize=8, color="#777", family="monospace", style="italic")
-    # Arrow from root to child
-    arrow = FancyArrowPatch((5.0, 4.5), (x + 1.1, 2.9),
-                            arrowstyle="->", mutation_scale=12,
-                            color=ACCENT, linewidth=1.2)
-    ax.add_patch(arrow)
-
-ax.text(5.0, 0.4,
-        "A Bunch is a dictionary you can also access with dot notation.",
-        ha="center", va="center", fontsize=9, color="#555",
-        family="monospace", style="italic")
-plt.tight_layout()
-plt.savefig(OUT / "loading_bunch_structure.png", **SAVE)
-plt.close(fig)
+def draw_bunch(P):
+    fig, ax = plt.subplots(figsize=(6.6, 3.3))
+    fig.subplots_adjust(left=0, right=1, bottom=0, top=1)
+    ax.set_xlim(0, 6.6)
+    ax.set_ylim(0, 3.3)
+    ax.axis("off")
+    shape = "round,pad=0,rounding_size=0.09"
+    ax.add_patch(FancyBboxPatch((2.2, 2.65), 2.2, 0.55, boxstyle=shape,
+                                facecolor=P.soft(P.c1, 0.18), edgecolor=P.c1, linewidth=1.5))
+    ax.text(3.3, 2.925, "load_digits()", ha="center", va="center",
+            fontsize=13, family="monospace", fontweight="bold")
+    fields = [
+        (".data", "ndarray", "(1797, 64)", "feed to the\nmodel"),
+        (".target", "ndarray", "(1797,)", "the answers\n(0-9)"),
+        (".images", "ndarray", "(1797, 8, 8)", "for plotting"),
+        (".DESCR", "str", "", "human\ndescription"),
+    ]
+    for k, (name, kind, dims, role) in enumerate(fields):
+        x, w = 0.05 + k * 1.65, 1.52
+        ax.add_patch(FancyBboxPatch((x, 0.1), w, 1.85, boxstyle=shape,
+                                    facecolor=P.soft(P.c2, 0.08), edgecolor=P.c2, linewidth=1.3))
+        ax.text(x + w / 2, 1.68, name, ha="center", va="center", fontsize=12.5,
+                color=P.info, family="monospace", fontweight="bold")
+        ax.text(x + w / 2, 1.17, kind + ("\n" + dims if dims else ""),
+                ha="center", va="center", fontsize=10.5, linespacing=1.35)
+        ax.text(x + w / 2, 0.46, role, ha="center", va="center",
+                fontsize=10.5, color=P.dim, linespacing=1.3)
+        ax.add_patch(FancyArrowPatch((3.3, 2.65), (x + w / 2, 1.97), arrowstyle="-|>",
+                                     mutation_scale=11, color=P.dim, linewidth=1.2,
+                                     shrinkA=0, shrinkB=0))
+    save(fig, "loading_bunch_structure", P)
 
 
 # ── 3. DataFrame preview as a styled table ─────────────────────────────────
-df = pd.DataFrame(digits.data[:6], columns=[f"pixel_{i}" for i in range(64)])
-df["target"] = digits.target[:6]
-preview_cols = ["pixel_0", "pixel_1", "pixel_21", "pixel_32", "pixel_43", "pixel_63", "target"]
-preview = df[preview_cols].astype(int)
+def draw_dataframe(P):
+    df = pd.DataFrame(digits.data[:6], columns=[f"pixel_{i}" for i in range(64)])
+    df["target"] = digits.target[:6]
+    cols = ["pixel_0", "pixel_1", "pixel_21", "pixel_32", "pixel_43", "pixel_63", "target"]
+    preview = df[cols].astype(int)
 
-fig, ax = plt.subplots(figsize=(7.5, 2.6))
-ax.axis("off")
-table = ax.table(
-    cellText=preview.values,
-    colLabels=preview_cols,
-    cellLoc="center",
-    loc="center",
-)
-table.auto_set_font_size(False)
-table.set_fontsize(9)
-table.scale(1.0, 1.4)
-
-# Style header row
-for i, key in enumerate(preview_cols):
-    cell = table[(0, i)]
-    cell.set_facecolor(ACCENT)
-    cell.set_text_props(color="white", family="monospace", weight="bold")
-# Style target column
-for r in range(1, len(preview) + 1):
-    cell = table[(r, len(preview_cols) - 1)]
-    cell.set_facecolor("#fef3c7")  # subtle yellow
-
-ax.set_title("df.head(6)  -  64 pixel columns + 1 target column  -  shape (1797, 65)",
-             fontsize=10, family="monospace", pad=12)
-plt.tight_layout()
-plt.savefig(OUT / "loading_dataframe_preview.png", **SAVE)
-plt.close(fig)
+    fig, ax = plt.subplots(figsize=(6.6, 2.5))
+    fig.subplots_adjust(left=0, right=1, bottom=0, top=1)
+    ax.axis("off")
+    table = ax.table(cellText=preview.values, colLabels=cols, cellLoc="center",
+                     bbox=[0, 0, 1, 1])
+    table.auto_set_font_size(False)
+    table.set_fontsize(11)
+    for (r, c), cell in table.get_celld().items():
+        cell.set_edgecolor(P.line_strong)
+        cell.set_linewidth(0.8)
+        cell.set_facecolor("none")
+        cell.set_text_props(color=P.text)
+        if c == len(cols) - 1:
+            cell.set_facecolor(P.soft(P.c4, 0.34))
+            cell.set_text_props(weight="bold")
+        if r == 0:
+            cell.set_facecolor(P.soft(P.c4, 0.50) if c == len(cols) - 1 else P.soft(P.c2, 0.28))
+            cell.set_text_props(weight="bold")
+    save(fig, "loading_dataframe_preview", P)
 
 
 # ── 4. Boolean mask filter ─────────────────────────────────────────────────
-fig, axes = plt.subplots(1, 3, figsize=(8, 3.4))
+def draw_mask(P):
+    example = np.array([5, 3, 7, 3, 1, 8, 3, 0])
+    mask = example == 3
+    fig, ax = plt.subplots(figsize=(6.6, 3.9))
+    fig.subplots_adjust(left=0, right=1, bottom=0, top=1)
+    ax.set_xlim(0, 6.6)
+    ax.set_ylim(0, 3.9)
+    ax.axis("off")
+    step, high, top = 0.41, 0.35, 3.02
 
-# Build a tiny example: 8 rows showing target values
-example_targets = np.array([5, 3, 7, 3, 1, 8, 3, 0])
-mask = example_targets == 3
+    def cell(x, row, w, label, fill, edge, colour, bold=False):
+        y = top - row * step
+        ax.add_patch(plt.Rectangle((x, y), w, high, facecolor=fill, edgecolor=edge, linewidth=1.1))
+        ax.text(x + w / 2, y + high / 2 - 0.01, label, ha="center", va="center", fontsize=12,
+                color=colour, fontweight="bold" if bold else "normal")
 
-# Panel 1: target column
-ax = axes[0]
-ax.axis("off")
-ax.set_title('df["target"]', fontsize=10, family="monospace", color=ACCENT)
-for i, t in enumerate(example_targets):
-    ax.add_patch(plt.Rectangle((0.2, 7 - i), 1.0, 0.85,
-                               facecolor="white", edgecolor="#888", linewidth=1))
-    ax.text(0.7, 7.4 - i, str(t), ha="center", va="center",
-            fontsize=12, family="monospace")
-ax.set_xlim(0, 1.5)
-ax.set_ylim(-0.2, 8.2)
-
-# Panel 2: == 3 boolean mask
-ax = axes[1]
-ax.axis("off")
-ax.set_title('== 3', fontsize=10, family="monospace", color=ACCENT)
-for i, m in enumerate(mask):
-    color = "#86efac" if m else "#fecaca"
-    label = "True" if m else "False"
-    ax.add_patch(plt.Rectangle((0.2, 7 - i), 1.4, 0.85,
-                               facecolor=color, edgecolor="#888", linewidth=1))
-    ax.text(0.9, 7.4 - i, label, ha="center", va="center",
-            fontsize=10, family="monospace")
-ax.set_xlim(0, 1.8)
-ax.set_ylim(-0.2, 8.2)
-
-# Panel 3: filtered result
-ax = axes[2]
-ax.axis("off")
-ax.set_title('df[mask]', fontsize=10, family="monospace", color=ACCENT)
-kept = 0
-for i, (t, m) in enumerate(zip(example_targets, mask)):
-    if m:
-        ax.add_patch(plt.Rectangle((0.2, 7 - kept), 1.0, 0.85,
-                                   facecolor="#86efac", edgecolor="#16a34a", linewidth=1))
-        ax.text(0.7, 7.4 - kept, str(t), ha="center", va="center",
-                fontsize=12, family="monospace", fontweight="bold")
-        kept += 1
-ax.text(0.7, 7 - kept - 0.5, f"{kept} rows kept",
-        ha="center", fontsize=9, family="monospace", color="#16a34a")
-ax.set_xlim(0, 1.5)
-ax.set_ylim(-0.2, 8.2)
-
-fig.suptitle("Boolean mask filtering: keep only the rows where target == 3",
-             fontsize=11, family="monospace")
-plt.tight_layout()
-plt.savefig(OUT / "loading_mask_filter.png", **SAVE)
-plt.close(fig)
+    for x, title in [(0.95, 'df["target"]'), (3.3, "== 3"), (5.65, "df[mask]")]:
+        ax.text(x, 3.68, title, ha="center", va="center", fontsize=13,
+                family="monospace", fontweight="bold")
+    for x in (2.05, 4.55):
+        ax.text(x, top - 3.5 * step + high / 2, "→", ha="center", va="center",
+                fontsize=22, color=P.dim)
+    kept = 0
+    for i, (t, m) in enumerate(zip(example, mask)):
+        cell(0.4, i, 1.1, str(t), P.soft(P.dim, 0.06), P.line_strong, P.text)
+        tone = P.good if m else P.bad
+        cell(2.6, i, 1.4, "True" if m else "False", P.soft(tone, 0.20 if m else 0.10),
+             tone, tone, bold=bool(m))
+        if m:
+            cell(5.1, kept, 1.1, str(t), P.soft(P.good, 0.20), P.good, P.text, bold=True)
+            kept += 1
+    ax.text(5.65, top - kept * step + 0.14, f"{kept} rows kept", ha="center", va="center",
+            fontsize=11.5, color=P.good, fontweight="bold")
+    save(fig, "loading_mask_filter", P)
 
 
-print("Wrote 4 loading-data images")
+for P in each_look():
+    draw_sample(P)
+    draw_bunch(P)
+    draw_dataframe(P)
+    draw_mask(P)
+
+print("Wrote 4 loading-data images in both looks")

@@ -1,61 +1,50 @@
-# Stage 2 — Intermediate Machine Learning
+# Stage 2: Intermediate ML
 
-Stage 2 deals with real security data: messy logs, no labels, and models that look good until they meet new traffic. Four lessons cover features, ensembles, clustering and honest evaluation, then a project puts them together.
+Real security data is messy. Logs are text, most of them have no labels, and a model that looks good today can fail on tomorrow's traffic. This stage deals with all three problems and ends with a network intrusion detector.
 
----
+It builds on stage 1. You should know what a decision tree is, why the test set stays hidden, and what precision, recall and AUC measure.
 
-## Goal
+## What you can do afterwards
 
-Handle real-world messiness: engineer features from raw logs, build more powerful models, detect overfitting, and work with unsupervised data.
+- Turn raw log lines into numbers that a model can learn from.
+- Train a random forest, and say why many trees beat one.
+- Find unusual connections in data that nobody has labelled.
+- Measure a model so that the score still holds on new traffic.
 
----
+## Most security data has no labels
 
-## What's New in Stage 2
+In stage 1 every example came with its answer. Nobody has marked each connection in a firewall log as attack or benign. Unsupervised learning works without those answers: it groups similar connections and shows what fits no group. That is a reason to look closer, not proof of an attack.
 
-| Concept               | Why it matters                                                         |
-|:----------------------|:-----------------------------------------------------------------------|
-| Feature engineering   | Raw logs are useless to ML — you must extract signal                   |
-| Random Forests        | More powerful and robust than a single decision tree                   |
-| Unsupervised learning | Detect anomalies without labelled attack data                          |
-| Cross-validation      | Reliably measure model performance without overfitting your evaluation |
+## The four lessons
 
----
+6 hours together.
 
-## Key Idea: Most Security Data Is Unlabelled
-
-In Stage 1, every sample had a label (attack / benign). In the real world, you often don't have labels. No one has hand-labelled every connection in your firewall logs.
-
-This is where **unsupervised learning** comes in — the model finds unusual patterns without needing to be told what an attack looks like.
-
----
-
-## Lessons
-
-| Lesson | What you do | Exercises | Slides |
+| Lesson | What you do | Time | Slides |
 |:--|:--|:--|:--|
-| [Lesson 2.1: Feature Engineering](01_feature_engineering/README.md) | Turn raw log lines into ML-ready numerical features | 4 | [Light](01_feature_engineering/Lecture-6-Feature-Engineering.pptx) · [Dark](01_feature_engineering/Lecture-6-Feature-Engineering-dark.pptx) |
-| [Lesson 2.2: Random Forests](02_random_forests/README.md) | An ensemble of decision trees: more accurate and less prone to overfitting | 4 | [Light](02_random_forests/Lecture-7-Random-Forests.pptx) · [Dark](02_random_forests/Lecture-7-Random-Forests-dark.pptx) |
-| [Lesson 2.3: k-Means Clustering (Unsupervised Learning)](03_clustering_anomaly/README.md) | Find anomalous network behaviour without needing attack labels | 4 | [Light](03_clustering_anomaly/Lecture-8-Clustering-Anomaly-Detection.pptx) · [Dark](03_clustering_anomaly/Lecture-8-Clustering-Anomaly-Detection-dark.pptx) |
-| [Lesson 2.4: Cross-Validation & Overfitting](04_overfitting_crossval/README.md) | Reliably estimate real-world model performance | 4 | [Light](04_overfitting_crossval/Lecture-9-Overfitting-CrossValidation.pptx) · [Dark](04_overfitting_crossval/Lecture-9-Overfitting-CrossValidation-dark.pptx) |
+| 2.1 [Feature Engineering](01_feature_engineering/README.md) | Turn a firewall log into features and measure what each step is worth | 90 min | [Light](01_feature_engineering/Lecture-6-Feature-Engineering.pptx) · [Dark](01_feature_engineering/Lecture-6-Feature-Engineering-dark.pptx) |
+| 2.2 [Random Forests](02_random_forests/README.md) | Separate malware from benign programs with many trees that vote | 90 min | [Light](02_random_forests/Lecture-7-Random-Forests.pptx) · [Dark](02_random_forests/Lecture-7-Random-Forests-dark.pptx) |
+| 2.3 [k-Means Clustering](03_clustering_anomaly/README.md) | Group connections without labels and flag the outliers | 90 min | [Light](03_clustering_anomaly/Lecture-8-Clustering-Anomaly-Detection.pptx) · [Dark](03_clustering_anomaly/Lecture-8-Clustering-Anomaly-Detection-dark.pptx) |
+| 2.4 [Cross-Validation & Overfitting](04_overfitting_crossval/README.md) | Test a model fairly and choose a setting you can defend | 90 min | [Light](04_overfitting_crossval/Lecture-9-Overfitting-CrossValidation.pptx) · [Dark](04_overfitting_crossval/Lecture-9-Overfitting-CrossValidation-dark.pptx) |
 
-**Stage project:** [Network Intrusion Detector](project/intrusion_detector.py), a full pipeline on generated connections with KDD Cup-style features. The classes overlap, so the result is good but not perfect:
+## The project: a network intrusion detector
 
-- **Attack or normal:** test AUC of 0.986 and an accuracy of 0.96.
-- **Which attack:** 98% of the DoS connections are found, but only half of the R2L sessions. R2L is the rarest class, and such a session looks almost like a normal login. The overall accuracy of 0.95 hides that.
+[intrusion_detector.py](project/intrusion_detector.py) trains random forests on 6,700 generated connections, with features in the style of the KDD Cup intrusion data. The classes overlap, so the result is good but not perfect:
+
+- **Attack or normal:** the test AUC is 0.986 and the accuracy 0.96.
+- **Which attack:** the model finds 98% of the DoS connections, but only half of the R2L sessions (remote to local). R2L is the rarest class and looks almost like a normal login. The overall accuracy of 0.95 hides that.
 - **Threshold:** moving it from 0.50 to 0.30 raises the attacks caught from 90.9% to 95.4%. The price is 64 false alarms per 1,000 normal connections instead of 11.
 
----
+## Set up
 
-## Dependencies
+The packages are the same as in stage 1:
 
 ```bash
 pip install pandas scikit-learn matplotlib seaborn
 ```
 
----
+## Where to go from here
 
-## Where next
-
-- **Next stage:** [Stage 3: Neural networks](../stage3_neural_networks/README.md)
+- **Start:** [Feature Engineering](01_feature_engineering/README.md)
+- **Next stage:** [Stage 3: Neural Networks](../stage3_neural_networks/README.md), with models that learn their own features
 - **Previous stage:** [Stage 1: Classic ML](../stage1_classic_ml/README.md)
 - **Course overview:** [README of the project](../../README.md)

@@ -1,128 +1,106 @@
 {% extends "lesson_base.html" %}
 {% from "s6_01/_player.html" import tm_player, tm_scripts %}
+{% from "s6_01/_lab.html" import lab_style, lab_script %}
 {% block content %}
+{{ lab_style() }}
 {{ tm_player(
-    "Stage 8: real size",
-    "So far, a toy with 108 knobs. Now the same machine at the size of a real model: wider, deeper and with more words. The build in the film is GPT-3, from 2020, because its numbers are public. One token still means one pass through all of it.",
-    "Animation, stage 8 of 10. The toy board shrinks into a corner of a much larger board. Counters run up to 12,288 numbers per token, 96 layers, 50,257 word bins and 175 billion knobs. A bright band moves down the 96 layers for one token. Then the board is split into expert groups, of which only a few light up for each token."
+    "Scene 8: real size",
+    "So far, a toy with 108 knobs. Now the same machine at the size of a real model: wider, deeper and with more words. The film shows GPT-3 from 2020, because its numbers are public.",
+    "Animation, scene 8 of 10. The toy board shrinks into a corner of a much larger board. Counters run up to 12,288 numbers per token, 96 layers, 50,257 word bins and 175 billion knobs. A band moves down the 96 layers for one token. Then the board is split into expert groups, of which only a few light up for each token."
 ) }}
 
-<div class="card">
-    <h3>Try it: the toy next to GPT-3</h3>
-    <p>Nothing about the machine changes except its size. Select a row to see how far apart the two are.</p>
-    <div class="s6k-grid" id="s601Rows" role="group" aria-label="What to compare"></div>
-    <div class="s6k-grid s6k-tight s6k-gap">
-        <div class="metric-card"><div class="name">The toy</div><div class="val" id="s601Toy"></div></div>
-        <div class="metric-card"><div class="name">GPT-3 (2020)</div><div class="val" id="s601Real"></div></div>
-        <div class="metric-card"><div class="name">Times larger</div><div class="val" id="s601Times"></div></div>
+<div class="card lk">
+    <h3>Try it: build a model of your own size</h3>
+    <p>Every layer is a square plate, and its side is the width: how many numbers it holds for each token. The volume of the block stands for the number of knobs.</p>
+    <div class="lk-controls">
+        <div class="lk-seg" id="s601Preset" role="group" aria-label="Published models"></div>
+        <label class="lk-ctl"><span>Width: numbers per token</span><output id="s601WV"></output><input type="range" id="s601W" min="0" max="13" step="1" value="4"></label>
+        <label class="lk-ctl"><span>Depth: layers</span><output id="s601DV"></output><input type="range" id="s601D" min="2" max="128" step="1" value="12"></label>
     </div>
-    <div class="s6k-out" id="s601SizeOut" aria-live="polite"></div>
+    <figure class="lk-fig">
+        <svg class="s601-svg" id="s601Block" role="img" aria-label="A block of layers, drawn to scale next to the outline of GPT-3."></svg>
+        <figcaption><b>Drawn to scale.</b> The dashed outline is GPT-3. The toy, 6 wide and 2 layers deep, would be too small to see.</figcaption>
+    </figure>
+    <div class="lk-result" id="s601SizeOut" role="status"></div>
+    <p class="lk-src">Our estimate for the build of GPT-2 and GPT-3: 12 × width × width × layers, plus the word list of 50,257 entries.</p>
 </div>
 
-<div class="card">
-    <h3>Try it: what one answer costs in calculation</h3>
-    <p>One token is one pass, and one pass through GPT-3 is about one multiply-and-add for every knob: about 175 billion. Set the length of the answer.</p>
-    <label class="s6k-field" for="s601Len">Tokens in the answer: <output id="s601LenV"></output></label>
-    <input type="range" class="s6k-range" id="s601Len" min="1" max="2000" step="1" value="650">
-    <div class="s6k-grid s6k-tight s6k-gap">
-        <div class="metric-card"><div class="name">Passes</div><div class="val" id="s601P"></div></div>
-        <div class="metric-card"><div class="name">Multiply-and-adds</div><div class="val" id="s601M"></div></div>
+<div class="card lk">
+    <h3>Try it: what one answer costs</h3>
+    <p>Each token is one pass, and a pass uses each knob once. In a model with experts, it uses only a part of them.</p>
+    <div class="lk-controls">
+        <div class="lk-seg" id="s601Model" role="group" aria-label="Model"></div>
+        <label class="lk-ctl"><span>Tokens in the answer</span><output id="s601LenV"></output><input type="range" id="s601Len" min="10" max="2000" step="10" value="650"></label>
     </div>
-    <p class="s6k-src">This is our own arithmetic from the film's two numbers: passes times 175 billion. It counts the tokens of the answer only, not the prompt. The film's 500-word answer is the 650 passes the slider starts on.</p>
-</div>
-
-<div class="card">
-    <h3>Try it: stored knobs and knobs used</h3>
-    <p>Newer models store even more knobs, in expert groups, and use only a few groups for each token. Compare a model that uses every knob for every token with one that does not.</p>
-    <div class="btn-group s6k-row" id="s601Model" role="group" aria-label="Model">
-        <button type="button" class="btn btn-sm active" data-m="gpt3">GPT-3 (2020)</button>
-        <button type="button" class="btn btn-sm" data-m="ds3">DeepSeek-V3 (2024)</button>
-    </div>
-    <div class="s6k-gap" id="s601Moe"></div>
-    <div class="s6k-out" id="s601MoeOut" aria-live="polite"></div>
-    <p class="s6k-src">A research model of 2021, GLaM from Google, already had 1.2 trillion knobs. Lesson 4.1 has a step on these model types. Sources for every number are in the last step.</p>
+    <div id="s601Moe"></div>
+    <div class="lk-result" id="s601CostOut" role="status"></div>
 </div>
 {% endblock %}
 
 {% block security %}
-<div class="security-callout">
-    <strong>Why a security engineer should care:</strong> every token of every answer is a pass through billions of knobs. That is why a model of this size runs on GPUs in a data center, and why the prompt has to travel there and the answer has to travel back.
-</div>
+<div class="lk-note lk-sec"><i></i><b>Security angle</b><p>Every token is work for a GPU, and the person who writes the prompt decides how long the answer gets. Limits per user and an alert on sudden use protect the budget as well as the service.</p></div>
 {% endblock %}
 
 {% block scripts %}
 {{ tm_scripts([7]) }}
+{{ lab_script() }}
 <script>
 (function () {
-    function commas(v) { return Math.round(v).toLocaleString('en-US'); }
+    var S = S601, WORDS = 50257;
     function big(v) {
-        if (v >= 1e12) return (v / 1e12).toFixed(v >= 1e13 ? 0 : 1) + ' trillion';
-        if (v >= 1e9) return (v / 1e9).toFixed(v >= 1e10 ? 0 : 1) + ' billion';
-        if (v >= 1e6) return (v / 1e6).toFixed(v >= 1e7 ? 0 : 1) + ' million';
-        return commas(v);
+        var u = [[1e12, ' trillion'], [1e9, ' billion'], [1e6, ' million']], i;
+        for (i = 0; i < 3; i++) if (v >= u[i][0] * 0.9995) { var x = v / u[i][0]; return (x < 10 ? x.toFixed(1).replace('.0', '') : S.num(x)) + u[i][1]; }
+        return S.num(v);
     }
 
-    /* toy and GPT-3, row by row */
-    var ROWS = [
-        { name: 'Width', sub: 'numbers for every token, in every layer', toy: 6, real: 12288, say: 'The toy is 6 wide. In GPT-3 every token is 12,288 numbers, in every layer.' },
-        { name: 'Depth', sub: 'layers', toy: 2, real: 96, say: 'The toy has two layers. A pass through GPT-3 goes down 96.' },
-        { name: 'Word bins', sub: 'words the machine can say', toy: 6, real: 50257, say: 'The toy chooses between six words. GPT-3 has 50,257 word bins and scores all of them on every pass.' },
-        { name: 'Knobs', sub: 'weights', toy: 108, real: 175e9, say: 'Wider, deeper and more words together make 175 billion knobs. Each dot of the big board in the film stands for about 65 nodes.' }
-    ];
-    var rows = document.getElementById('s601Rows'), sel = 3;
-    ROWS.forEach(function (r, i) {
-        var b = document.createElement('button');
-        b.type = 'button'; b.className = 's6k-tile';
-        b.innerHTML = '<b>' + r.name + '</b><small>' + r.sub + '</small>';
-        b.onclick = function () { sel = i; size(); };
-        rows.appendChild(b);
+    /* the size of a model of this build */
+    var WIDTHS = [128, 256, 384, 512, 768, 1024, 1600, 2048, 3072, 4096, 6144, 8192, 12288, 16384];
+    var READY = { small: ['GPT-2, smallest', 768, 12], xl: ['GPT-2, largest', 1600, 48], gpt3: ['GPT-3', 12288, 96] };
+    var ws = S.id('s601W'), ds = S.id('s601D');
+    function knobs(w, d) { return 12 * w * w * d + WORDS * w; }
+    var block = S.plot(S.id('s601Block'), function (w) { return w < 560 ? 270 : 320; }, function (add, w, h) {
+        var side = Math.min(w * 0.44, 300), tall = h - side * 0.5 - 24, cx = w / 2, floor = h - 12;
+        function solid(width, layers, ghost) {
+            var a = side * width / 16384, z = Math.max(1.5, tall * layers / 128), y = floor, up = y - z, k;
+            function pts(list) { return list.map(function (p) { return p.join(','); }).join(' '); }
+            var L1 = [cx - a, y - a * 0.25], B = [cx, y], R1 = [cx + a, y - a * 0.25], L2 = [cx - a, up - a * 0.25], F = [cx, up], R2 = [cx + a, up - a * 0.25], T = [cx, up - a * 0.5];
+            if (ghost) {
+                [[L1, B, R1, R2, T, L2], [L2, F, R2], [F, B]].forEach(function (p, i) { add(i ? 'polyline' : 'polygon', { points: pts(p), fill: 'none', stroke: 'var(--text-dim)', 'stroke-width': 1.3, 'stroke-dasharray': '5 5' }); });
+                return;
+            }
+            add('polygon', { points: pts([L1, B, F, L2]), fill: 'color-mix(in srgb, var(--c1) 62%, var(--bg-card))' });
+            add('polygon', { points: pts([B, R1, R2, F]), fill: 'color-mix(in srgb, var(--c1) 38%, var(--bg-card))' });
+            add('polygon', { points: pts([L2, F, R2, T]), fill: 'color-mix(in srgb, var(--c1) 86%, var(--bg-card))' });
+            var step = Math.max(1, Math.ceil(layers / (z / 3.4)));
+            for (k = step; k < layers; k += step) { var v = z * k / layers; add('polyline', { points: pts([[cx - a, y - a * 0.25 - v], [cx, y - v], [cx + a, y - a * 0.25 - v]]), fill: 'none', stroke: 'var(--bg-card)', 'stroke-width': 0.9, opacity: 0.55 }); }
+        }
+        solid(WIDTHS[ws.value], +ds.value, false); solid(12288, 96, true);
     });
     function size() {
-        var r = ROWS[sel];
-        rows.querySelectorAll('button').forEach(function (b, i) { b.classList.toggle('active', i === sel); b.setAttribute('aria-pressed', i === sel ? 'true' : 'false'); });
-        document.getElementById('s601Toy').textContent = commas(r.toy);
-        document.getElementById('s601Real').textContent = big(r.real);
-        document.getElementById('s601Times').textContent = big(r.real / r.toy);
-        var out = document.getElementById('s601SizeOut');
-        out.style.setProperty('--tone', 'var(--stage-accent)');
-        out.innerHTML = '<h4>' + r.name + '</h4><p>' + r.say + '</p>';
+        var w = WIDTHS[ws.value], d = +ds.value, k = knobs(w, d), real = knobs(12288, 96);
+        S.id('s601WV').textContent = S.num(w); S.id('s601DV').textContent = d; LK.fill(ws); LK.fill(ds); block();
+        S.say(S.id('s601SizeOut'), '', big(k), 'knobs, about ' + big(+(k / 108).toPrecision(2)) + ' times the toy',
+            (k > real * 1.01 ? (k / real).toFixed(1) + ' times GPT-3. ' : k < real * 0.99 ? 'GPT-3 is about ' + (real / k < 10 ? (real / k).toFixed(1) : S.num(+(real / k).toPrecision(2))) + ' times larger. ' : '') + 'Twice the width gives each layer about four times the knobs.');
     }
+    var mark = S.seg(S.id('s601Preset'), Object.keys(READY).map(function (k) { return [k, READY[k][0]]; }), 'small', function (k) { ws.value = WIDTHS.indexOf(READY[k][1]); ds.value = READY[k][2]; size(); });
+    ws.oninput = ds.oninput = function () { mark(null); size(); };
     size();
 
-    /* the calculation behind one answer */
-    var len = document.getElementById('s601Len');
-    function work() {
-        var n = +len.value;
-        document.getElementById('s601LenV').textContent = commas(n);
-        document.getElementById('s601P').textContent = commas(n);
-        document.getElementById('s601M').textContent = big(n * 175e9);
+    /* stored, used, and the work of one answer */
+    var MODELS = { gpt3: { stored: 175e9, used: 175e9 }, ds3: { stored: 671e9, used: 37e9 } }, cur = 'gpt3', len = S.id('s601Len');
+    function cost() {
+        var m = MODELS[cur], n = +len.value;
+        S.id('s601LenV').textContent = S.num(n);
+        S.bars(S.id('s601Moe'), [
+            { label: 'Knobs stored', v: m.stored / 671e9 * 100, text: big(m.stored), tone: 'dim' },
+            { label: 'Used per token', v: m.used / 671e9 * 100, text: big(m.used) }
+        ]);
+        S.say(S.id('s601CostOut'), '', big(n * m.used), 'small calculations for this answer, in ' + S.num(n) + ' passes', cur === 'gpt3'
+            ? 'GPT-3 uses every knob it stores, for every token. The prompt comes on top.'
+            : 'DeepSeek-V3 uses a few expert groups for each token, yet all 671 billion knobs sit in memory.');
     }
-    len.oninput = work; work();
-
-    /* stored and used */
-    var MODELS = {
-        gpt3: { name: 'GPT-3', stored: 175e9, used: 175e9, say: 'One token is one pass through all of it. Every knob that is stored is also used.' },
-        ds3: { name: 'DeepSeek-V3', stored: 671e9, used: 37e9, say: 'The board is split into expert groups, and each token lights up only a few of them. The rest wait for other tokens. All 671 billion are still stored.' }
-    };
-    var moe = document.getElementById('s601Moe'), mout = document.getElementById('s601MoeOut'), cur = 'gpt3';
-    function bar(label, v, tone) {
-        var row = document.createElement('div'), name = document.createElement('span'), track = document.createElement('span'), fill = document.createElement('i'), val = document.createElement('span');
-        row.className = 's6k-bar'; name.textContent = label; track.className = 's6k-track'; fill.className = 's6k-fill';
-        fill.style.setProperty('--w', (v / 671e9 * 100).toFixed(1) + '%'); fill.style.setProperty('--tone', tone);
-        val.className = 's6k-val'; val.textContent = big(v);
-        track.appendChild(fill); row.appendChild(name); row.appendChild(track); row.appendChild(val); return row;
-    }
-    function model() {
-        var m = MODELS[cur];
-        document.querySelectorAll('#s601Model button').forEach(function (b) { var on = b.getAttribute('data-m') === cur; b.classList.toggle('active', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); });
-        moe.innerHTML = ''; moe.classList.add('s6k-bars');
-        moe.appendChild(bar('Knobs stored', m.stored, 'var(--text-faint)'));
-        moe.appendChild(bar('Used for each token', m.used, 'var(--stage-accent)'));
-        mout.style.setProperty('--tone', 'var(--stage-accent)');
-        mout.innerHTML = '<h4>' + m.name + ' uses ' + (m.used / m.stored * 100).toFixed(m.used === m.stored ? 0 : 1) + '% of its knobs for each token</h4><p>' + m.say + '</p>';
-    }
-    document.querySelectorAll('#s601Model button').forEach(function (b) { b.onclick = function () { cur = b.getAttribute('data-m'); model(); }; });
-    model();
+    S.seg(S.id('s601Model'), [['gpt3', 'GPT-3 (2020)'], ['ds3', 'DeepSeek-V3 (2024)']], cur, function (v) { cur = v; cost(); });
+    len.oninput = cost; cost();
 })();
 </script>
 {% endblock %}

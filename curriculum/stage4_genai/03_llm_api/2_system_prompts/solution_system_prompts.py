@@ -1,4 +1,4 @@
-# Exercise 2 — System Prompt Design
+# System Prompt Design
 #
 # Shows how system prompts control model behaviour, tone, and output format.
 # A well-designed system prompt is the difference between a generic chatbot
@@ -156,4 +156,4 @@ print("\nKey takeaway: system prompts provide strong guidance but are not a")
 print("security boundary. Defence-in-depth (input validation, output filtering)")
 print("is needed for production systems.")
 
-print("\n--- Exercise 2 complete. Move to ../3_structured_output/solution_structured_output.py ---")
+print("\nDone: you compared system prompts and tried an injection.")

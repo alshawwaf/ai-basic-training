@@ -1,4 +1,4 @@
-# Exercise 2 — Add Dropout
+# Add Dropout
 #
 # Dropout(rate) randomly silences a fraction of neurons for each training sample,
 # forcing every neuron to learn independently useful features. At prediction
@@ -18,13 +18,13 @@ from sklearn.model_selection import train_test_split
 from sklearn.preprocessing import StandardScaler
 
 print("=" * 60)
-print("EXERCISE 2 — Add Dropout")
+print("Add Dropout")
 print("=" * 60)
 
 keras.utils.set_random_seed(42)                  # Python, NumPy and TensorFlow seeds
 tf.config.experimental.enable_op_determinism()   # same run, same numbers
 
-# ── Dataset setup (same as exercise 1) ───────────────────────────────────────────
+# ── Dataset setup (same as in the lab Demonstrate Overfitting) ───────────────────
 X, y = make_classification(
     n_samples=2000, n_features=10, n_informative=6,
     weights=[0.9, 0.1], flip_y=0.05, random_state=42
@@ -170,4 +170,4 @@ print(f"5 repeated predictions on same input: all identical = {all_same}")
 if all_same:
     print("Confirmed: Dropout is disabled during inference (model.predict).")
 
-print("\n--- Exercise 2 complete. Move to ../3_batch_normalisation/solution_batch_normalisation.py ---")
+print("\nDone: you added dropout and compared three rates.")

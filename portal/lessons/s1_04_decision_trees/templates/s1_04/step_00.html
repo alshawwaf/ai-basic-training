@@ -1,64 +1,136 @@
 {% extends "lesson_base.html" %}
 {% block content %}
-<div class="card">
-    <h3>The If/Else Tree</h3>
-    <p>A decision tree is a flowchart of yes/no questions. Each node asks about one <span class="tree-question">feature</span>; each branch is a <span class="tree-yes">YES</span> or <span class="tree-no">NO</span> answer; each leaf is a <span class="tree-leaf-safe">prediction</span>.</p>
-<div class="decision-tree"><span class="tree-question">Is connection_rate &gt; 50?</span>
-<span class="tree-connector">├──</span> <span class="tree-yes">YES</span> <span class="tree-arrow">→</span> <span class="tree-leaf-danger">DoS</span>
-<span class="tree-connector">└──</span> <span class="tree-no">NO </span> <span class="tree-arrow">→</span> <span class="tree-question">Is unique_dest_ports &gt; 8?</span>
-<span class="tree-connector">           ├──</span> <span class="tree-yes">YES</span> <span class="tree-arrow">→</span> <span class="tree-leaf-warn">port_scan</span>
-<span class="tree-connector">           └──</span> <span class="tree-no">NO </span> <span class="tree-arrow">→</span> <span class="tree-question">Is bytes_sent &gt; 10000?</span>
-<span class="tree-connector">                      ├──</span> <span class="tree-yes">YES</span> <span class="tree-arrow">→</span> <span class="tree-leaf-danger">exfil</span>
-<span class="tree-connector">                      └──</span> <span class="tree-no">NO </span> <span class="tree-arrow">→</span> <span class="tree-leaf-safe">benign</span></div>
-    <p>The model learns <em>which</em> questions to ask and <em>which</em> thresholds to use by finding splits that best separate the classes. Each <span style="color:var(--cyan); font-weight:700;">cyan question</span> is a learned (feature, threshold) pair; each coloured leaf is a final prediction.</p>
+<style>
+    .cut-plot svg { display: block; width: 100%; height: auto; }
+    .cut-plot text { font: 500 13px var(--font-ui); fill: var(--text-dim); }
+    .cut-plot .name { font-weight: 600; fill: var(--text); }
+    .cut-plot .base { stroke: var(--border-strong); }
+    .cut-plot .far { fill: color-mix(in srgb, var(--stage-accent) 9%, transparent); }
+    .cut-plot .line { stroke: var(--stage-accent); stroke-width: 2.5; }
+    .cut-plot .k0, .cut-mix .k0 { --k: var(--c2); } .cut-plot .k1, .cut-mix .k1 { --k: var(--c1); }
+    .cut-plot .k2, .cut-mix .k2 { --k: var(--c4); } .cut-plot .k3, .cut-mix .k3 { --k: var(--c3); }
+    .cut-plot rect[class^="k"] { fill: var(--k); }
+    .lk-fig > .cut-plot { width: 100%; }
+    #feat { flex: 1 1 100%; } #feat button { flex: 1 1 auto; }
+    @media (max-width: 700px) { #feat { display: grid; grid-template-columns: 1fr 1fr; } #feat button { min-width: 0; padding-inline: 4px; } }
+    .cut-col { display: grid; gap: 14px; }
+    .cut-mix { display: flex; gap: 2px; height: 16px; border-radius: 5px; overflow: hidden; }
+    .cut-mix i { flex: var(--v) 0 0; min-width: 0; background: var(--k); }
+    .cut-head { display: flex; justify-content: space-between; gap: 12px; }
+    .cut-head b { font-variant-numeric: tabular-nums; }
+</style>
+
+<div class="card lk">
+    <h3>Make the first cut yourself</h3>
+    <p>A tree starts with one question that splits the lab's 1,600 training connections into two groups. <b>Your task:</b> choose a feature and a limit so that each side is as pure as possible.</p>
+    <div class="lk-controls">
+        <div class="lk-seg" role="group" aria-label="Feature" id="feat"></div>
+        <label class="lk-ctl"><span>Limit</span><output id="cutOut"></output><input id="cut" type="range" min="1" max="59" step="1" value="12"></label>
+        <button class="btn btn-primary" type="button" id="ask">Compare with the tree</button>
+    </div>
+    <div class="lk-split">
+        <figure class="lk-fig">
+            <div class="cut-plot" id="plot"></div>
+            <figcaption><b id="what"></b> Each row is one kind of traffic; exfil is data theft. The shaded side answers "no".</figcaption>
+        </figure>
+        <div class="cut-col">
+            <div class="lk-result" role="status" id="gain"></div>
+            <div class="lk-side"><div class="cut-head"><span class="lk-label" id="lName"></span><b id="lGini"></b></div><div class="cut-mix" id="lMix"></div><span id="lSay"></span></div>
+            <div class="lk-side"><div class="cut-head"><span class="lk-label" id="rName"></span><b id="rGini"></b></div><div class="cut-mix" id="rMix"></div><span id="rSay"></span></div>
+        </div>
+    </div>
 </div>
 
-<div class="card">
-    <h3>Gini Impurity</h3>
-    <p>Gini measures how "mixed" a node's class distribution is:</p>
-    <pre><code>Gini = 1 - Σ p²_i</code></pre>
-    <table class="info-table">
-        <thead><tr><th>Scenario</th><th>Gini</th><th>Interpretation</th></tr></thead>
-        <tbody>
-            <tr><td>All samples are benign</td><td>0.0</td><td>Pure node &mdash; perfect</td></tr>
-            <tr><td>50% benign, 50% attack</td><td>0.5</td><td>The most for two classes</td></tr>
-            <tr><td>25% each of 4 classes</td><td>0.75</td><td>The most for four classes</td></tr>
-        </tbody>
-    </table>
-    <p>The tree tries every possible feature/threshold combination and picks the split that produces the <strong>largest decrease in Gini</strong> (information gain).</p>
+<div class="card lk">
+    <h3>What the tree does with this score</h3>
+    <ol class="lk-steps">
+        <li><b>Try every cut</b>For every feature and limit it computes the <button type="button" class="lk-term" data-term="Gini impurity" data-def="How mixed a group is. 0 means one class only. Four classes in equal shares give 0.75, the most four classes can reach.">Gini</button> on both sides.</li>
+        <li><b>Keep the best one</b>The cut that lowers the average impurity most becomes the question.</li>
+        <li><b>Repeat on each side</b>Each group is cut again, until it is pure or the depth limit is reached.</li>
+    </ol>
 </div>
 
-<div class="card">
-    <h3>Key Code Pattern</h3>
-    <p style="margin-bottom:10px;">Two parameters in the snippet below are worth flagging now so you don't get hung up on them: <code>max_depth=4</code> caps how many yes/no questions the tree can ask in a row &mdash; we'll explore <em>why</em> this matters in <strong>Step 3: Depth and Overfitting</strong>. <code>random_state=42</code> and <code>np.random.seed(42)</code> are reproducibility seeds (covered in Lesson 1.2): they lock the randomness so every run produces identical results. The number 42 itself is arbitrary.</p>
-    <pre><code class="language-python">from sklearn.tree import DecisionTreeClassifier
-import numpy as np
-import pandas as pd
-
-# Synthetic network traffic dataset (the lab builds X_train and y_train)
-np.random.seed(42)                # reproducible random data (see Lesson 1.2)
-FEATURES = ['connection_rate', 'bytes_sent', 'bytes_received',
-            'unique_dest_ports', 'duration_seconds', 'failed_connections']
-CLASS_NAMES = ['benign', 'port_scan', 'exfil', 'DoS']   # labels 0, 1, 2, 3
-
-model = DecisionTreeClassifier(
-    max_depth=4,                  # limit tree depth — explained in Step 3
-    random_state=42,              # reproducible training
-)
-model.fit(X_train, y_train)
-
-# Classify a new connection
-new_conn = pd.DataFrame([[12, 15000, 5000, 3, 60, 1]], columns=FEATURES)
-prediction = model.predict(new_conn)
-print(f"Prediction: {CLASS_NAMES[prediction[0]]}")   # exfil</code></pre>
-</div>
+<dialog class="lk-dialog" id="verdict" aria-labelledby="vHead">
+    <h2 id="vHead"></h2><p id="vSay"></p>
+    <div class="lk-body">
+        <span class="lk-label">Best possible gain of each feature</span>
+        <div class="lk-bars" id="vBars"></div>
+    </div>
+    <footer><button class="btn btn-primary" type="button" data-close autofocus>Back to my cut</button></footer>
+</dialog>
 {% endblock %}
 
 {% block security %}
-<div class="security-callout">
-    <strong>Cybersecurity tie-in:</strong> Decision trees are uniquely valuable in security because
-    you can <strong>explain every prediction</strong>. A SOC analyst can trace the path:
-    "flagged as a port scan because connection_rate is at most 50 AND unique_dest_ports > 8." Try explaining a neural network's
-    decision that clearly.
-</div>
+<div class="lk-note lk-sec"><i></i><b>Security angle</b><p>You already write such cuts by hand: "more than 8 destination ports from one source" is a port scan rule. The tree finds the limit from labelled traffic instead of from habit.</p></div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+    const $ = id => document.getElementById(id);
+    const KIND = ['benign', 'port_scan', 'exfil', 'DoS'];
+    const WHAT = { connection_rate: 'Connections per second.', unique_dest_ports: 'Different destination ports contacted.', bytes_sent: 'Bytes sent.',
+        duration_seconds: 'Length of the connection in seconds.', bytes_received: 'Bytes received.', failed_connections: 'Attempts without an answer.' };
+    // Counts of the lab's training rows: per feature, per class, per bin. The best cut comes from the full data.
+    const F = [{"name":"connection_rate","lo":0,"step":2.5,"h":[[3,8,24,36,55,60,66,50,32,26,8,7,2,1,0,1,0,0,1,0,0,1,0,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,0,0,1,2,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],[3,7,10,7,16,27,19,30,28,42,42,29,38,26,20,13,11,3,3,6,2,3,2,0,0,0,0,0,1,0,0,1,0,0,0,1,0,0,0,1,0,0,1,0,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],[4,23,42,73,84,67,55,31,17,6,1,1,1,1,0,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,0,0,0,0,0,1,0,0,0,0,1,0,0,0,2,0,0,0,0,0,0,0,0,0,0,0,0,0,0],[1,1,0,5,3,4,5,6,5,5,1,3,3,4,2,2,4,4,2,1,9,5,7,6,8,13,7,17,13,13,11,9,13,11,5,13,16,10,12,11,14,5,11,7,13,13,9,10,3,5,4,5,7,4,1,2,3,4,4,13]],"ticks":[0,50,100,150],"whole":0,"best":[0.185]},{"name":"unique_dest_ports","lo":0.5,"step":1,"h":[[44,47,80,88,48,37,18,11,9,2,0,1,1,1,0,0,0,0,0,0,0,0,0,1,0,0,0,0,0,0],[11,6,10,9,8,16,16,12,12,21,20,23,30,22,26,15,22,13,20,19,16,13,15,3,7,0,2,2,1,3],[87,90,74,72,45,19,12,5,0,1,1,2,0,0,0,0,0,1,1,0,0,0,2,0,0,0,0,0,0,0],[71,85,83,68,53,25,10,5,2,0,0,1,0,2,0,1,0,0,0,1,0,0,0,0,0,0,0,0,0,0]],"ticks":[5,10,15,20,25,30],"whole":1,"best":[0.156]},{"name":"bytes_sent","lo":0,"step":500,"h":[[14,8,18,14,18,14,22,35,25,30,34,30,21,26,12,20,9,13,11,5,2,1,3,1,0,0,0,0,0,1,0,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],[38,27,35,61,49,45,38,36,25,13,12,4,2,2,2,0,0,0,0,1,0,0,0,0,0,0,0,0,0,0,0,1,0,0,1,0,0,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],[1,9,3,3,2,8,4,2,2,4,9,5,5,6,6,8,10,8,9,10,9,10,11,11,10,10,12,15,7,13,9,19,13,8,12,9,9,18,8,16,10,5,4,8,2,3,7,4,4,1,4,4,2,3,2,6],[62,59,63,72,67,40,18,9,2,2,1,1,2,1,1,0,0,1,0,0,1,1,0,0,1,0,0,1,0,0,0,0,0,1,0,0,0,0,0,0,0,0,0,0,0,0,0,1,0,0,0,0,0,0,0,0]],"ticks":[0,10000,20000],"whole":0,"best":[0.158]},{"name":"duration_seconds","lo":0,"step":2.5,"h":[[20,7,11,13,16,10,23,22,16,22,25,26,21,27,19,18,12,13,14,20,7,4,3,6,4,4,1,1,0,0,1,1,0,0,0,0,0,0,0,0,0,1,0,0,0,0,0,0],[58,30,38,40,51,37,35,31,24,14,16,6,5,4,2,0,0,0,1,0,0,0,0,0,0,0,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],[7,5,5,7,7,8,11,3,1,6,10,9,13,9,12,9,10,11,8,14,14,18,23,11,12,16,8,12,8,10,15,9,11,8,7,9,3,3,4,5,6,5,8,4,4,2,0,12],[89,64,78,69,48,28,11,1,1,2,0,0,1,3,2,1,0,0,2,1,0,2,0,0,1,0,0,1,0,0,0,0,0,1,0,0,0,0,1,0,0,0,0,0,0,0,0,0]],"ticks":[0,30,60,90,120],"whole":0,"best":[0.127]},{"name":"bytes_received","lo":0,"step":250,"h":[[3,2,1,0,1,0,2,0,3,2,0,2,4,3,2,6,7,7,8,6,9,7,8,7,14,11,5,8,11,11,10,14,16,9,14,13,11,16,17,8,7,6,10,13,9,4,14,2,6,2,7,5,8,1,0,0,3,4,0,9],[12,1,4,6,9,11,9,8,9,4,11,22,10,11,15,9,19,14,14,11,18,20,8,13,12,16,12,5,11,8,12,8,9,5,3,6,2,1,5,2,2,1,2,0,1,0,0,1,0,0,1,0,0,0,0,0,0,0,0,0],[13,3,2,5,6,8,6,7,7,10,13,9,14,15,12,15,12,15,19,16,19,18,14,17,15,12,12,13,10,10,10,9,6,3,2,5,4,7,3,5,2,0,3,0,1,1,0,0,0,2,0,1,0,0,1,0,0,0,0,0],[33,6,12,7,9,17,9,12,20,15,26,18,28,8,23,16,17,15,16,12,14,16,13,9,3,5,3,6,3,1,0,2,2,1,1,0,0,0,0,2,1,0,0,2,0,0,0,2,0,0,0,0,0,0,0,0,2,0,0,0]],"ticks":[0,5000,10000,15000],"whole":0,"best":[0.066]},{"name":"failed_connections","lo":-0.5,"step":1,"h":[[136,138,81,19,9,2,3,0,0,0,0,0],[13,33,48,80,71,55,50,27,13,1,1,1],[188,132,63,21,6,1,0,1,0,0,0,0],[24,68,84,82,66,38,24,15,4,0,2,0]],"ticks":[0,2,4,6,8,10],"whole":1,"best":[0.096]}];
+    let f = 5;
+    const slider = $('cut'), box = $('plot');
+    const sum = a => a.reduce((x, y) => x + y, 0);
+    const gini = c => { const n = sum(c); return n ? 1 - sum(c.map(v => (v / n) ** 2)) : 0; };
+    const ROOT = F[0].h.map(sum), ALL = sum(ROOT);
+    const show = (q, v) => (q.whole ? Math.floor(v) : v).toLocaleString('en-GB');
+    const limit = () => F[f].lo + slider.value * F[f].step;
+    function split() {
+        const left = F[f].h.map(row => sum(row.slice(0, +slider.value))), right = ROOT.map((n, i) => n - left[i]);
+        const nl = sum(left), nr = sum(right);
+        return { left, right, nl, nr, gain: gini(ROOT) - nl / ALL * gini(left) - nr / ALL * gini(right) };
+    }
+    function side(p, name, c, n) {
+        $(p + 'Name').textContent = name;
+        $(p + 'Gini').textContent = n ? 'Gini ' + gini(c).toFixed(3) : 'empty';
+        $(p + 'Mix').innerHTML = c.map((v, i) => `<i class="k${i}" style="--v:${v}"></i>`).join('');
+        const top = c.indexOf(Math.max(...c));
+        $(p + 'Say').textContent = n ? n.toLocaleString('en-GB') + ' connections, ' + Math.round(c[top] / n * 100) + '% ' + KIND[top] : 'No connection lands here';
+    }
+    function draw() {
+        const W = Math.round(box.clientWidth); if (!W) return;
+        const q = F[f], n = q.h[0].length, L = 74, R = 6, bw = (W - L - R) / n, rh = 50, top = 24, H = top + 4 * rh + 24;
+        const x = v => L + (v - q.lo) / q.step * bw, s = [], cx = L + slider.value * bw;
+        s.push(`<rect class="far" x="${cx}" y="${top - 4}" width="${W - R - cx}" height="${4 * rh + 4}"/>`);
+        q.h.forEach((row, i) => {
+            const y = top + (i + 1) * rh, high = Math.max(...row);
+            row.forEach((v, b) => { if (v) { const h = Math.max(1.5, v / high * (rh - 8)); s.push(`<rect class="k${i}" x="${(L + b * bw + 0.5).toFixed(1)}" y="${(y - h).toFixed(1)}" width="${Math.max(1, bw - 1).toFixed(1)}" height="${h.toFixed(1)}" rx="1"/>`); } });
+            s.push(`<line class="base" x1="${L}" x2="${W - R}" y1="${y}" y2="${y}"/><text class="name" x="0" y="${y - 6}">${KIND[i]}</text>`);
+        });
+        q.ticks.forEach((v, k) => s.push(`<text x="${x(v)}" y="${H - 5}" text-anchor="${k === q.ticks.length - 1 && x(v) > W - 40 ? 'end' : 'middle'}">${v.toLocaleString('en-GB')}</text>`));
+        s.push(`<line class="line" x1="${cx}" x2="${cx}" y1="${top - 4}" y2="${H - 20}"/>`);
+        if (cx - L > 40) s.push(`<text class="name" x="${cx - 8}" y="13" text-anchor="end">yes</text>`);
+        if (W - cx > 40) s.push(`<text class="name" x="${cx + 8}" y="13">no</text>`);
+        box.innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Spread of ${q.name} for the four kinds of traffic, with your limit as a line">${s.join('')}</svg>`;
+    }
+    function update() {
+        const q = F[f], r = split(), lim = show(q, limit()), good = r.gain / 0.185;
+        $('cutOut').textContent = lim;
+        $('gain').innerHTML = `<strong>${r.gain.toFixed(3)}</strong><div><b>${good > 0.95 ? 'A very good cut' : good > 0.6 ? 'A useful cut' : 'Both sides are still mixed'}</b><p>Impurity falls from 0.750 to ${(gini(ROOT) - r.gain).toFixed(3)}. This drop is the gain.</p></div>`;
+        side('l', 'Yes, up to ' + lim, r.left, r.nl); side('r', 'No, above ' + lim, r.right, r.nr);
+        draw();
+    }
+    function pick(i, pos) {
+        f = i; slider.min = 1; slider.max = F[i].h[0].length - 1; slider.value = pos; LK.fill(slider);
+        [...$('feat').children].forEach((b, k) => b.setAttribute('aria-pressed', k === i)); $('what').textContent = WHAT[F[i].name]; update();
+    }
+    F.forEach((q, i) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = q.name; b.onclick = () => pick(i, Math.round(q.h[0].length / 5)); $('feat').append(b); });
+    $('ask').addEventListener('click', () => {
+        const r = split(), win = r.gain > 0.18, best = F[f].best[0];
+        $('verdict').className = 'lk-dialog ' + (win ? 'is-good' : 'is-warn');
+        $('vHead').textContent = win ? 'You found the same cut' : f === 0 ? 'Right feature, move the limit' : 'The tree finds a better cut';
+        $('vSay').textContent = 'Your gain is ' + r.gain.toFixed(3) + '. The tree asks "connection_rate up to 49.37?" and gains 0.185, more than any other question.' + (win || f === 0 ? '' : ' Your feature reaches ' + best.toFixed(3) + ' at best.');
+        $('vBars').innerHTML = [...F].sort((a, b) => b.best[0] - a.best[0]).map(q => `<div class="lk-bar"><span>${q.name}</span><i style="--v:${(q.best[0] / 0.2 * 100).toFixed(0)}%"></i><output>${q.best[0].toFixed(3)}</output></div>`).join('');
+        LK.open('verdict');
+    });
+    slider.addEventListener('input', update);
+    new ResizeObserver(draw).observe(box);
+    pick(5, 2);
+})();
+</script>
 {% endblock %}

@@ -1,94 +1,76 @@
 {% extends "lesson_base.html" %}
+{% from "s4_01/_parts.html" import parts_style, parts_script %}
 {% block content %}
-<div class="card">
-    <h3>Attention: which words matter to which?</h3>
-    <p>When processing a word, the model doesn't treat all other words equally. It <strong>attends</strong> to the most relevant ones. Click a word to see its attention pattern.</p>
-
-    <div class="attn-sentence" id="attn-sentence">
-        {% for w in attn_sentence %}
-        <span class="attn-word" id="aw-{{ loop.index0 }}" onclick="showAttention({{ loop.index0 }})">{{ w }}</span>
-        {% endfor %}
+{{ parts_style() }}
+<style>
+.cv-mix { display: grid; gap: 8px; }
+.cv-mix .lk-ctl { grid-template-columns: 96px minmax(0, 1fr) 52px; align-items: center; flex: none; max-width: none; }
+.cv-mix .lk-ctl input[type="range"] { grid-column: 2; grid-row: 1; }
+.cv-mix .lk-ctl output { grid-column: 3; text-align: right; }
+.cv-two { justify-content: start; }
+.cv-mix .lk-ctl > span { font-size: 16px; font-weight: 600; color: var(--text); }
+</style>
+<div class="card lk">
+    <h3>Mix the vector of "blocked" yourself</h3>
+    <p>Attention decides how much each word adds to the new vector of "blocked". Move the sliders: the shares always add up to 100%, and the mix changes with them.</p>
+    <div class="lk-seg hw-alone" role="group" aria-label="Weights" id="set">
+        <button type="button" data-v="attention" aria-pressed="true">Weights from attention</button>
+        <button type="button" data-v="equal" aria-pressed="false">All equal</button>
+        <button type="button" data-v="self" aria-pressed="false">Only "blocked" itself</button>
     </div>
-
-    <div id="attn-bars" style="margin-top:20px;"></div>
-
-    <div class="card" style="margin-top:16px;">
-        <h3>Full attention matrix</h3>
-        <div style="overflow-x:auto;">
-            <table class="log-table" id="attn-table" style="font-size:12px;"></table>
-        </div>
-        <div class="info-box blue" style="margin-top:8px;">
-            Each row sums to 1.0, as it does after a softmax. Read row-wise: "When processing [row word], how much does it attend to [column word]?" The weights are written by hand to show the idea. In a GPT-style model a word cannot look at the words after it, so all weights to the right of the diagonal are 0.
-        </div>
+    <div class="lk-split">
+        <div class="hw-part"><span class="lk-label">Share of each word</span><div class="cv-mix" id="mix"></div>
+            <div class="lk-result" role="status" id="say" style="--room:128px"></div></div>
+        <div class="hw-part"><span class="lk-label">The result, four numbers</span>
+            <div class="lk-legend cv-two"><span style="--c:var(--stage-accent)">context vector</span><span style="--c:var(--text-dim)">"blocked" from the table</span></div>
+            <div class="hw-dims" id="dims"></div><div class="hw-ends" aria-hidden="true"><span>&minus;1</span><span>0</span><span>+1</span></div></div>
     </div>
+</div>
+
+<div class="card lk">
+    <h3>How one of the numbers is made</h3>
+    <p>Each word hands over its own Threat value, multiplied by its share. The sum is the Threat value of the mix. The other three numbers work the same way.</p>
+    <div class="lk-table"><table>
+        <thead><tr><th>Word</th><th class="num">Share</th><th class="num">Threat value</th><th class="num">Share &times; value</th></tr></thead>
+        <tbody id="sum"></tbody>
+    </table></div>
+    <p class="lk-src">This page mixes the four toy numbers of each word. The lab uses its own rows of five numbers, so its result looks different.</p>
 </div>
 {% endblock %}
 
 {% block security %}
-<div class="security-callout">
-    <strong>Cybersecurity tie-in:</strong> Attention is why LLMs can understand context. In
-    "the firewall <strong>blocked</strong> malicious connection", the model knows "blocked" relates to
-    "firewall" (the blocker) and "malicious" (it describes what was blocked). This contextual understanding
-    is what makes LLMs useful for parsing security logs and threat descriptions.
-</div>
+<div class="lk-note lk-sec"><i></i><b>Security angle</b><p>"Port 443 is open" and "please open the attachment" share a word, but the mix around it differs. So a model can tell a network status from a phishing line, where a keyword rule for "open" cannot.</p></div>
 {% endblock %}
 
 {% block scripts %}
+{{ parts_script() }}
 <script>
-    const sentence = {{ attn_sentence | tojson }};
-    const weights = {{ attn_weights | tojson }};
-    let selectedWord = 2; // "blocked" is most interesting
-
-    function showAttention(idx) {
-        selectedWord = idx;
-        // Highlight selected word
-        document.querySelectorAll('.attn-word').forEach((el, i) => {
-            el.classList.toggle('attn-selected', i === idx);
-        });
-
-        const bars = document.getElementById('attn-bars');
-        bars.innerHTML = `<div style="text-align:center;margin-bottom:12px;font-size:14px;">
-            When processing "<strong>${sentence[idx]}</strong>", it attends to:</div>` +
-        sentence.map((w, j) => {
-            const weight = weights[idx][j];
-            const pct = (weight * 100).toFixed(0);
-            const color = weight > 0.3 ? 'var(--cyan)' : weight > 0.1 ? 'var(--green)' : 'var(--text-dim)';
-            return `<div style="display:flex;align-items:center;gap:8px;padding:4px 0;">
-                <span style="min-width:100px;font-weight:600;color:var(--text);">${w}</span>
-                <div style="flex:1;height:24px;background:var(--grid-bg);border-radius:4px;overflow:hidden;">
-                    <div style="width:${pct}%;height:100%;background:${color};border-radius:4px;transition:width 0.3s;display:flex;align-items:center;justify-content:flex-end;padding-right:6px;">
-                        <span style="font-size:11px;color:#fff;font-weight:600;">${weight.toFixed(2)}</span>
-                    </div>
-                </div>
-            </div>`;
-        }).join('');
-
-        // Highlight column in table
-        document.querySelectorAll('.attn-cell').forEach(c => c.style.outline = '');
-        document.querySelectorAll(`.attn-row-${idx}`).forEach(c => c.style.outline = '2px solid var(--cyan)');
+(function () {
+    const $ = HW.id, S = {{ attn_sentence | tojson }}, W = {{ attn_weights | tojson }}, emb = {{ embeddings | tojson }}, vocab = {{ vocab | tojson }}, dims = {{ dim_labels | tojson }};
+    const V = S.map(w => emb[vocab[w]]), ME = 2;
+    const SETS = { attention: W[ME].map(v => v * 100), equal: [20, 20, 20, 20, 20], self: [0, 0, 100, 0, 0] };
+    $('mix').innerHTML = S.map((w, i) => `<label class="lk-ctl"><span>${w}</span><output></output><input type="range" min="0" max="100" step="1" data-i="${i}"></label>`).join('');
+    const sliders = [...$('mix').querySelectorAll('input')], outs = [...$('mix').querySelectorAll('output')];
+    let which = 'attention';
+    function draw() {
+        const raw = sliders.map(s => +s.value), total = raw.reduce((a, b) => a + b, 0);
+        const share = total ? raw.map(r => r / total) : raw;
+        outs.forEach((o, i) => o.textContent = Math.round(share[i] * 100) + '%');
+        const mix = dims.map((d, k) => share.reduce((a, s, i) => a + s * V[i][k], 0));
+        HW.dims($('dims'), dims.map((d, k) => ({ name: d, bars: [{ v: mix[k], c: '--stage-accent' }, { v: V[ME][k], c: '--text-dim' }] })));
+        $('sum').innerHTML = S.map((w, i) => `<tr><td>${w}</td><td class="num" data-label="Share">${share[i].toFixed(2)}</td><td class="num" data-label="Threat value">${HW.signed(V[i][0])}</td><td class="num" data-label="Share × value">${(share[i] * V[i][0]).toFixed(3).replace('-', '\u2212')}</td></tr>`).join('')
+            + `<tr class="is-here"><td>Sum</td><td class="num" data-label="Share">${total ? '1.00' : '0.00'}</td><td class="num"></td><td class="num" data-label="Threat of the mix">${mix[0].toFixed(3).replace('-', '\u2212')}</td></tr>`;
+        const say = { attention: ['The mix knows what was blocked', 'Threat rises from +0.10 to ' + HW.signed(mix[0]) + ', because "malicious" is in the sentence. The word alone did not say that.'],
+            equal: ['A plain average', '"the" now counts as much as "firewall". Threat falls back to ' + HW.signed(mix[0]) + ', and the signal gets weaker.'],
+            self: ['No context at all', 'The mix is the row from the table again. "Blocked" would mean the same on a road and in a firewall log.'] }[which];
+        if (!total) HW.say($('say'), 'warn', '', 'Nothing to mix', 'All shares are 0. Move at least one slider.');
+        else if (say) HW.say($('say'), '', HW.signed(mix[0]), say[0], say[1]);
+        else { const top = share.indexOf(Math.max(...share)); HW.say($('say'), '', HW.signed(mix[0]), 'Your own mix: "' + S[top] + '" adds most', 'The large figure is the Threat value. Give all the weight to "malicious" and see how far it goes.'); }
     }
-
-    // Build attention table
-    function buildAttnTable() {
-        const table = document.getElementById('attn-table');
-        let html = '<thead><tr><th>Attends to &rarr;</th>';
-        sentence.forEach(w => html += `<th>${w}</th>`);
-        html += '<th>Sum</th></tr></thead><tbody>';
-
-        sentence.forEach((w, i) => {
-            html += `<tr onclick="showAttention(${i})" style="cursor:pointer;">`;
-            html += `<td><strong>${w}</strong></td>`;
-            weights[i].forEach((v, j) => {
-                const bg = `rgba(6,182,212,${v})`;
-                html += `<td class="attn-cell attn-row-${i}" style="background:${bg};text-align:center;font-weight:${v > 0.2 ? 700 : 400};">${v.toFixed(2)}</td>`;
-            });
-            html += `<td style="color:var(--text-dim);">${weights[i].reduce((a,b)=>a+b,0).toFixed(2)}</td></tr>`;
-        });
-        html += '</tbody>';
-        table.innerHTML = html;
-    }
-
-    buildAttnTable();
-    showAttention(selectedWord);
+    function load(k) { which = k; sliders.forEach((s, i) => { s.value = SETS[k][i]; LK.fill(s); }); draw(); }
+    $('mix').addEventListener('input', () => { which = ''; HW.press($('set'), ''); draw(); });
+    HW.seg($('set'), load);
+    load('attention');
+})();
 </script>
 {% endblock %}

@@ -1,142 +1,57 @@
 # Tune the Forest
 
-> Back to [Lesson 2.2: Random Forests](../README.md)
+How many trees does a malware detector need? Extra trees hardly ever lower the score, but every file must visit every tree. The best size is the smallest one that is nearly as good as the largest.
 
----
+## More trees help quickly, then hardly at all
 
-## What You Will Learn
+The first trees bring the most. One tree scores 0.733 in this lab, ten trees 0.817 and fifty 0.842. After that the curve is flat.
 
-- How `n_estimators` affects accuracy and training time
-- How `max_features` controls tree diversity vs individual tree quality
-- When adding more trees stops helping (the learning curve plateau)
-- How to pick the most cost-effective forest size
+| Step | Gain in test accuracy | Work per file |
+|:--|--:|--:|
+| 1 to 10 trees | 8.4 points | 10 times |
+| 10 to 50 trees | 2.5 points | 5 times |
+| 50 to 100 trees | 0.2 points | 2 times |
+| 100 to 500 trees | 0.1 points | 5 times |
 
----
-
-## Concept: n_estimators — More Trees, Diminishing Returns
-
-Adding trees always reduces variance — but the improvement shrinks quickly:
-
-| n_estimators | Accuracy gain (lab data) | Training time |
-|:-------------|:-------------------------|:--------------|
-| 1 → 10       | +8.4%                    | Low           |
-| 10 → 50      | +2.5%                    | Moderate      |
-| 50 → 100     | +0.2%                    | Moderate      |
-| 100 → 500    | +0.1%                    | High          |
-| 500 → 1000   | -0.1%                    | Very high     |
+The point where the curve goes flat is called the **elbow**. The lab uses a clear rule: the smallest forest that stays within 0.5 points of the best score. By test accuracy, that is 50 trees.
 
 <div class="lecture-visual">
-  <img src="/static/lecture_assets/rf_learning_curve.png" alt="Line chart of test accuracy versus n_estimators on a log x-axis with markers at 1, 5, 10, 25, 50, 100, 200, 500. The line jumps steeply from 0.733 at 1 tree to 0.817 at 10 and 0.838 at 25, reaches 0.842 at 50, then stays between 0.844 and 0.845 through 500. A vertical orange dashed line marks the elbow at 50 trees.">
-  <div class="vis-caption">Real lab learning curve. Steep gains up to 25 trees, a small one at 50, then almost nothing. Beyond the elbow at 50 trees you pay CPU time for less than 0.5% on this data.</div>
+  <img src="/static/lecture_assets/rf_learning_curve.png" alt="Line chart of test accuracy against the number of trees: 0.733 at 1, 0.792 at 5, 0.817 at 10, 0.838 at 25, 0.842 at 50, 0.844 at 100 and 200, 0.845 at 500. The elbow is marked at 50.">
+  <div class="vis-caption">Test accuracy in the lab, with the number of trees on a stretched scale. Everything to the right of the elbow costs time and gains less than 0.5 points.</div>
 </div>
 
-The "elbow" of the learning curve is where accuracy starts to plateau. In this lesson it means the smallest forest that scores within 0.5% of the best one: 50 trees here. Beyond the elbow, you are paying CPU time for tiny gains.
+A random forest does not overfit because you add trees. A bigger forest only gives a steadier vote. That is why the number of trees is the easiest setting to choose.
 
-Treat the elbow as the minimum and 100 trees as the default. On the lab data, 20 forests that differ only in their seed spread with a std of 0.004 at 10 trees, 0.002 at 50 and 0.001 at 100. The step from 50 to 100 mostly buys a steadier score, not a higher one, and it costs a fraction of a second.
+## Why 100 is a good default
 
-> **Want to go deeper?** [Random forest (Wikipedia)](https://en.wikipedia.org/wiki/Random_forest)
+At 50 trees luck still counts. Twenty forests that differ only in their seed score between 0.837 and 0.846. At 100 trees the range is 0.841 to 0.846. The step from 50 to 100 buys a result you can repeat.
 
----
+There is a second reason. The test set should judge the finished model, not choose its settings. The out-of-bag (OOB) score can choose instead, and by that score the elbow is at 100 trees. OOB needs more trees, because only about a third of them may judge each file. The lesson Cross-Validation & Overfitting shows the clean way to choose settings in general.
 
-## Concept: max_features — Diversity vs Quality
+## Fewer features make the trees differ
 
-| max_features       | Trees use                   | Effect                                              |
-|:-------------------|:----------------------------|:----------------------------------------------------|
-| `None` (all)       | All features at every split | Trees are similar → less diversity → worse ensemble |
-| `'sqrt'` (default) | √7 ≈ 2.6 → 2 features       | Good diversity; most common choice                  |
-| `'log2'`           | log₂(7) ≈ 2.8 → 2 features  | Same as `'sqrt'` here; fewer with many features     |
-| `0.5`              | 50% of features → 3         | Less diversity than `'sqrt'`                        |
+The second dial is `max_features`, the number of features offered at each cut. It balances two things: how good each tree is, and how much the trees differ.
 
-For PE file features (7 features), `max_features='sqrt'` → 2 features per split. The lab shows both sides of the tradeoff:
+| `max_features` | One tree alone | Forest, OOB score | What happens |
+|:--|--:|--:|:--|
+| 1 | 0.708 | 0.834 | Each tree is weaker |
+| 2 (`'sqrt'`) | 0.721 | 0.837 | Good balance, the default |
+| 3 | 0.722 | 0.839 | Best score, by a hair |
+| `None`, all 7 | 0.722 | 0.834 | The trees are too much alike |
 
-- **Too few (1):** each tree must split on whatever feature it is dealt. One tree alone scores 0.708, against 0.721 to 0.724 for the larger settings.
-- **Too many (`None`, all 7):** one tree alone is as good as the others (0.722), but the trees agree more, so the vote corrects less. The OOB score falls to 0.834, against 0.837 to 0.839 for 2 to 5 features.
-- **In between (2 to 5):** the best OOB scores. The default `'sqrt'` is among them.
+The whole table spans half a point, and going from 1 tree to 50 gained eleven. Spend your time on better data and features first.
 
-The differences are small, under one percentage point. `max_features` is fine tuning, while going from 1 tree to 50 gains 11 points.
+## Read time and score together
 
 <div class="lecture-visual">
-  <img src="/static/lecture_assets/rf_max_features.png" alt="Bar chart of OOB score for max_features in 1, 2, 3, 4, 5, sqrt, log2 and None. The sqrt bar is highlighted in cyan; the others are grey. Values: 1 gives 0.834, 2 gives 0.837, 3 gives 0.839, 4 gives 0.838, 5 gives 0.837, sqrt and log2 give 0.837, None gives 0.834. The y-axis starts just below the lowest bar, so small gaps look large.">
-  <div class="vis-caption">Real lab numbers, ranked by OOB score so that the test set is not used for tuning. The y-axis is cut: the whole spread is about half a percentage point, and the default <code>sqrt</code> is close to the best.</div>
+  <img src="/static/lecture_assets/rf_time_vs_accuracy.png" alt="Dot chart of training time on one core against test accuracy for 1 to 500 trees. Accuracy climbs steeply up to 50 trees at about one second. 500 trees take about ten seconds for nearly the same accuracy.">
+  <div class="vis-caption">Training time on one processor core against accuracy. Your seconds will differ, the shape will not. Look for the first dot on the flat part.</div>
 </div>
 
-<div class="lecture-visual">
-  <img src="/static/lecture_assets/rf_time_vs_accuracy.png" alt="Scatter plot with training time (CPU seconds on one core) on the x-axis and test accuracy on the y-axis. Eight cyan dots, each annotated with its n_estimators (1, 5, 10, 25, 50, 100, 200, 500). Accuracy climbs steeply at almost no cost up to 50 trees; the dot for 500 trees is far to the right at nearly the same accuracy. Title: Sweet spot, cheapest training time at the accuracy plateau.">
-  <div class="vis-caption">Cost against benefit, with the time measured on one core. The sweet spot is the cheapest dot already on the plateau: 50 trees on this data. Your times will differ.</div>
-</div>
+Training happens once in a while. Scanning happens for every file, and there the same rule holds: five times the trees, five times the work.
 
----
+> **Security angle:** Ask where the forest will run. In the traffic path of a gateway, a user waits for each verdict. A small forest that answers in time beats a large one that is skipped under load. For a nightly check of an archive, 500 trees harm nobody. The right size follows from the place, and the OOB curve shows what the smaller forest costs in accuracy.
 
-## What Each Task Asks You to Do
+<!-- -->
 
-### Task 1: n_estimators Learning Curve
-
-Train forests with n_estimators = [1, 5, 10, 25, 50, 100, 200, 500]. Record test accuracy and training time for each. Print a table and plot accuracy vs n_estimators.
-
-### Task 2: Find the Elbow
-
-From the learning curve, identify the smallest n_estimators whose accuracy is within 0.5% of the best one on the curve. Print this "recommended minimum" value.
-
-### Task 3: max_features Comparison
-
-For n_estimators=100, compare max_features = [1, 2, 3, 4, 5, 'sqrt', 'log2', None]. For each, print the average accuracy of one tree alone, the OOB score of the forest and its test accuracy. Sort by OOB score, so that you do not tune on the test set.
-
-### Task 4 (BONUS) — Training Time vs Accuracy Tradeoff
-
-Create a 2D scatter plot with training time on x-axis and test accuracy on y-axis. Label each point with n_estimators. Identify the "sweet spot" (high accuracy, low training time).
-
----
-
-## Expected Outputs
-
-```text
-TASK 1 — n_estimators learning curve
- n_estimators |  Test Acc |  Time (s)
---------------------------------------
-            1 |     0.733 |      0.05
-            5 |     0.792 |      0.07
-           10 |     0.817 |      0.09
-           25 |     0.838 |      0.17
-           50 |     0.842 |      0.27
-          100 |     0.844 |      0.51
-          200 |     0.844 |      0.91
-          500 |     0.845 |      2.22
-
-TASK 2 — Find the elbow of the learning curve
-Elbow at n_estimators=50: 0.842 is within 0.5% of the best (0.845)
-Recommended minimum n_estimators: 50
-
-TASK 3 — max_features comparison
-max_features |  One tree |       OOB |      Test
---------------------------------------------------
-           3 |     0.722 |     0.839 |     0.842 ← best
-           4 |     0.724 |     0.838 |     0.842
-           2 |     0.721 |     0.837 |     0.844
-        sqrt |     0.721 |     0.837 |     0.844
-        log2 |     0.721 |     0.837 |     0.844
-           5 |     0.723 |     0.837 |     0.841
-        None |     0.722 |     0.834 |     0.837
-           1 |     0.708 |     0.834 |     0.846
-```
-
-Your times will differ. The accuracies will not.
-
----
-
-## Common Mistakes
-
-| Mistake                                           | Consequence                                 | Fix                                 |
-|:--------------------------------------------------|:--------------------------------------------|:------------------------------------|
-| Using n_estimators=10                             | High variance, unreliable predictions       | Use 100; never go below the elbow   |
-| Using max_features=None                           | Trees are more correlated, less diverse     | Use 'sqrt' or 'log2'                |
-| Picking n_estimators based on training time alone | May sacrifice accuracy                      | Use the elbow of the accuracy curve |
-| Forgetting n_jobs=-1 for the timing test          | Timing on 1 core; misleading for production | Use n_jobs=-1 consistently          |
-
----
-
-## Where next
-
-- **Do the lab:** [Lab 4: Tune the Forest](handson.md)
-- **Solution script:** [solution_tune_the_forest.py](solution_tune_the_forest.py)
-- **Next lesson:** [Lesson 2.3: k-Means Clustering (Unsupervised Learning)](../../03_clustering_anomaly/README.md)
-- **Lesson index:** [Lesson 2.2: Random Forests](../README.md)
+> **Takeaway:** Add trees until the score stops moving, then stop. In this lab 100 trees are as good as 500, at a fifth of the work.

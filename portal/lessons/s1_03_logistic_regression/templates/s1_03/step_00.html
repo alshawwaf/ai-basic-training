@@ -1,60 +1,136 @@
 {% extends "lesson_base.html" %}
 {% block content %}
-<div class="card">
-    <h3>Why Linear Regression Fails for Classification</h3>
-    <p>Suppose you try to predict whether a URL is phishing (1) or legitimate (0) using linear regression. The model predicts numbers like 0.3, 0.7, <strong>1.2</strong>, <strong>-0.1</strong> &mdash; some of them outside the valid 0&ndash;1 range.</p>
-    <table class="info-table">
-        <thead><tr><th>Problem</th><th>Explanation</th></tr></thead>
-        <tbody>
-            <tr><td>Unbounded output</td><td>Predictions can be &lt; 0 or &gt; 1 &mdash; not valid probabilities</td></tr>
-            <tr><td>Sensitive to outliers</td><td>One extreme value can pull the line and reverse predictions</td></tr>
-            <tr><td>Poor fit</td><td>The true relationship is an S-curve, not a line</td></tr>
-        </tbody>
-    </table>
+<style>
+    .lg-plot { width: 100%; }
+    .lg-plot svg { display: block; width: 100%; height: auto; overflow: visible; }
+    .lg-plot text { font-family: var(--font-ui); font-size: 13px; fill: var(--text-dim); }
+    .lg-plot .grid { stroke: var(--border-strong); stroke-width: 1; }
+    .lg-plot .zone { fill: color-mix(in srgb, var(--bad) 9%, transparent); }
+    .lg-plot .zone-t { fill: var(--bad); font-weight: 600; paint-order: stroke; stroke: var(--bg-card); stroke-width: 5px; stroke-linejoin: round; }
+    .lg-plot .legit { fill: var(--c2); fill-opacity: 0.55; stroke: var(--c2); }
+    .lg-plot .phish { fill: var(--c3); fill-opacity: 0.55; stroke: var(--c3); }
+    .lg-plot .line { fill: none; stroke: var(--c4); stroke-width: 3; stroke-linecap: round; }
+    .lg-plot .curve { fill: none; stroke: var(--c1); stroke-width: 3.5; stroke-linecap: round; }
+    .lg-plot .here { stroke: var(--text); stroke-width: 1.5; stroke-dasharray: 4 4; }
+    .lg-plot .on-line { fill: var(--c4); stroke: var(--bg-card); stroke-width: 3; }
+    .lg-plot .on-curve { fill: var(--c1); stroke: var(--bg-card); stroke-width: 3; }
+    .bench { display: grid; grid-template-columns: minmax(280px, 350px) minmax(0, 1fr); gap: 18px; align-items: start; }
+    .bench > div:not(.cm) { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; min-width: 0; }
+    .bench .lk-result { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+    .bench .lk-result > div { grid-column: 1; }
+    @media (max-width: 1100px) { .bench { grid-template-columns: minmax(0, 1fr); } }
+</style>
+
+<div class="card lk">
+    <h3>One URL length, two answers</h3>
+    <p>Here are the 100 URLs of the lab, placed by length: legitimate at 0, phishing at 1. A straight line and an S-curve have both learned from them. Move the slider and compare.</p>
+    <div class="bench"><div>
+    <div class="lk-controls">
+        <label class="lk-ctl"><span>URL length, in characters</span><output id="lenOut">120</output><input id="len" type="range" min="0" max="160" step="1" value="120"></label>
+    </div>
+    <div class="lk-stats" aria-live="polite">
+        <div class="lk-stat" id="lineTile"><span class="lk-label">Straight line</span><b id="lineVal"></b><span id="lineSay"></span></div>
+        <div class="lk-stat"><span class="lk-label">S-curve</span><b id="curveVal"></b><span id="curveSay"></span></div>
+    </div>
+    <div class="lk-result" id="mean" style="--room:150px"></div>
+    </div>
+    <figure class="lk-fig">
+        <div class="lk-legend"><span style="--c:var(--c2)">Legitimate URL</span><span style="--c:var(--c3)">Phishing URL</span><span style="--c:var(--c4)">Straight line</span><span style="--c:var(--c1)">S-curve</span></div>
+        <div class="lg-plot" id="plot"></div>
+        <figcaption><b>The line leaves the scale at both ends.</b> The red zones hold values that cannot be probabilities.</figcaption>
+    </figure></div>
 </div>
 
-<div class="card">
-    <h3>The Sigmoid Function</h3>
-    <p>Logistic regression squashes any number into the range (0, 1) using the <strong>sigmoid</strong>:</p>
-    <pre><code class="language-python">import numpy as np
-
-def sigmoid(z):
-    return 1 / (1 + np.exp(-z))
-
-# z = weighted sum of features (same as linear regression computes)</code></pre>
-    <table class="info-table">
-        <thead><tr><th>Input z</th><th>&sigma;(z)</th><th>Interpretation</th></tr></thead>
-        <tbody>
-            <tr><td>-5</td><td>0.007</td><td>Very likely legitimate</td></tr>
-            <tr><td>-2</td><td>0.119</td><td>Probably legitimate</td></tr>
-            <tr><td>0</td><td>0.500</td><td>Completely uncertain</td></tr>
-            <tr><td>+2</td><td>0.881</td><td>Probably phishing</td></tr>
-            <tr><td>+5</td><td>0.993</td><td>Almost certainly phishing</td></tr>
-        </tbody>
-    </table>
-    <p>The sigmoid produces an <strong>S-curve</strong>: near 0 for very negative z, near 1 for very positive z, passing through 0.5 at z=0.</p>
-</div>
-
-<div class="card">
-    <h3>Key Code Pattern</h3>
-    <pre><code class="language-python">from sklearn.linear_model import LogisticRegression
-
-model = LogisticRegression(max_iter=1000)
-model.fit(X_train, y_train)      # learn weights from data
-
-# Hard prediction: 0 or 1
-y_pred = model.predict(X_test)
-
-# Soft prediction: probability between 0 and 1
-y_proba = model.predict_proba(X_test)[:, 1]  # P(phishing)</code></pre>
-    <p>The default decision boundary is at probability 0.5 &mdash; but in security, you may want to lower it to catch more threats.</p>
+<div class="card lk">
+    <h3>From length to label in four stages</h3>
+    <p>Choose a URL length and follow it through the model.</p>
+    <div class="lk-controls">
+        <div class="lk-seg" id="pick" role="group" aria-label="URL length in characters">
+            <button type="button" data-n="20" aria-pressed="false">20</button>
+            <button type="button" data-n="50" aria-pressed="false">50</button>
+            <button type="button" data-n="62" aria-pressed="false">62</button>
+            <button type="button" data-n="80" aria-pressed="true">80</button>
+            <button type="button" data-n="120" aria-pressed="false">120</button>
+        </div>
+    </div>
+    <div class="lk-flow" aria-live="polite">
+        <div class="lk-node"><b>Feature</b><span id="f1"></span></div>
+        <div class="lk-node"><b>Score z</b><span id="f2"></span></div>
+        <div class="lk-node is-here"><b>Sigmoid</b><span id="f3"></span></div>
+        <div class="lk-node" id="n4"><b>Label</b><span id="f4"></span></div>
+    </div>
+    <p>The first two stages are linear regression. The <button type="button" class="lk-term" data-term="Sigmoid" data-def="A function that turns any number into a value between 0 and 1. Large negative numbers land near 0, large positive numbers near 1, and 0 lands on 0.5.">sigmoid</button> is the only new part. The label comes from a rule that you can change.</p>
 </div>
 {% endblock %}
 
 {% block security %}
-<div class="security-callout">
-    <strong>Cybersecurity tie-in:</strong> Logistic regression is the workhorse of security classification &mdash;
-    phishing detection, malware triage, spam filtering. Its probabilistic output lets you set different thresholds
-    for different risk levels: auto-block at P &gt; 0.9, quarantine at P &gt; 0.6, allow below 0.3.
-</div>
+<div class="lk-note lk-sec"><i></i><b>Security angle</b><p>A probability lets one model drive several actions. A gateway could block above 0.9, hold for review between 0.5 and 0.9, and let the rest through.</p></div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+    // The lab's 100 URL lengths and the weights that scikit-learn learned from them.
+    const LEGIT = [57.5,47.9,59.7,72.8,46.5,46.5,73.7,61.5,43,58.1,43,43,53.6,21.3,24.1,41.6,34.8,54.7,36.4,28.8,72,46.6,51,28.6,41.8,51.7,32.7,55.6,41,45.6,41,77.8,49.8,34.1,62.3,31.7,53.1,20.6,30.1,53,61.1,52.6,48.3,45.5,27.8,39.2,43.1,65.9,55.2,23.6];
+    const PHISH = [88.1,70.4,63.1,95.3,105.8,103.3,59,72.3,88.3,104.4,68,75.4,52.3,50.1,100.3,113.9,78.2,105.1,89,63.9,89,118.5,79.1,119.1,30,100.5,82.2,72.5,82.3,30.3,74.5,88.9,116.9,67,59.8,67.5,102.9,88.2,66.8,92.8,82.4,104.2,62.4,71.8,70.2,43.4,87.4,86.5,80.1,74.1];
+    const line = x => 0.01414186 * x - 0.40064081;
+    const score = x => 0.10761176 * x - 6.67653674;
+    const curve = x => 1 / (1 + Math.exp(-score(x)));
+    const $ = id => document.getElementById(id);
+    const minus = s => String(s).replace('-', '\u2212');
+    // two decimals, but never a rounded 0.00 or 1.00: the curve does not reach them
+    const prob = p => p > 0.995 ? 'over 0.99' : p < 0.005 ? 'under 0.01' : p.toFixed(2);
+    const slider = $('len'), box = $('plot');
+    const MEAN = [
+        ['A chance below zero?', 'Up to 28 characters the line falls under 0. The curve gives a usable answer: very unlikely to be phishing.'],
+        ['Usable, but only here', 'Between 29 and 99 characters the line stays on the scale. Its slope never changes, so it runs off at both ends.'],
+        ['More than certain?', 'From 100 characters on the line is above 1 and keeps climbing. The curve flattens out and stays below 1.']
+    ];
+    let shown = -1;
+
+    function draw() {
+        const W = Math.round(box.clientWidth); if (!W) return;
+        const H = W < 600 ? 250 : 262, L = 34, R = 10, T = 8, B = 40, YMIN = -0.5, YMAX = 1.95, n = +slider.value;
+        const x = v => L + v / 160 * (W - L - R), y = v => T + (YMAX - v) / (YMAX - YMIN) * (H - T - B);
+        const s = [];
+        s.push(`<rect class="zone" x="${L}" y="${y(YMAX)}" width="${W - L - R}" height="${y(1) - y(YMAX)}"/><rect class="zone" x="${L}" y="${y(0)}" width="${W - L - R}" height="${y(YMIN) - y(0)}"/>`);
+        const zones = `<text class="zone-t" x="${L + 10}" y="${y(1.72)}">More than 1: not a probability</text><text class="zone-t" x="${W - R - 10}" y="${y(-0.3)}" text-anchor="end">Less than 0</text>`;
+        [0, 0.5, 1].forEach(v => s.push(`<line class="grid" x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}"${v === 0.5 ? ' stroke-dasharray="2 5"' : ''}/><text x="${L - 8}" y="${y(v) + 4}" text-anchor="end">${v}</text>`));
+        [0, 40, 80, 120, 160].forEach(v => s.push(`<text x="${x(v)}" y="${H - 22}" text-anchor="${v === 160 ? 'end' : 'middle'}">${v}</text>`));
+        s.push(`<text x="${(L + W - R) / 2}" y="${H - 3}" text-anchor="middle">URL length in characters</text>`);
+        s.push(`<path class="line" d="M${x(0)} ${y(line(0))}L${x(160)} ${y(line(160))}"/>`);
+        let d = ''; for (let v = 0; v <= 160; v += 2) d += (v ? 'L' : 'M') + x(v).toFixed(1) + ' ' + y(curve(v)).toFixed(1);
+        s.push(`<path class="curve" d="${d}"/>`);
+        LEGIT.forEach(v => s.push(`<circle class="legit" cx="${x(v).toFixed(1)}" cy="${y(0)}" r="4.5"/>`));
+        PHISH.forEach(v => s.push(`<circle class="phish" cx="${x(v).toFixed(1)}" cy="${y(1)}" r="4.5"/>`));
+        s.push(`<line class="here" x1="${x(n)}" x2="${x(n)}" y1="${T}" y2="${H - B}"/><circle class="on-line" cx="${x(n)}" cy="${y(line(n))}" r="8"/><circle class="on-curve" cx="${x(n)}" cy="${y(curve(n))}" r="8"/>`);
+        box.innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="URL lengths of the lab with a straight line and an S-curve">${s.join('')}${zones}</svg>`;
+    }
+    function update() {
+        const n = +slider.value, a = line(n), p = curve(n), bad = a < 0 || a > 1;
+        $('lenOut').textContent = n;
+        $('lineVal').textContent = minus(a.toFixed(2));
+        $('lineSay').textContent = bad ? 'not a probability' : 'fits the scale here';
+        $('lineTile').classList.toggle('is-bad', bad);
+        $('curveVal').textContent = p > 0.9995 ? 'over 99.9%' : (p * 100).toFixed(p > 0.99 || p < 0.01 ? 1 : 0) + '%';
+        $('curveSay').textContent = 'likely to be phishing';
+        const zone = a < 0 ? 0 : a > 1 ? 2 : 1;
+        if (zone !== shown) { shown = zone; $('mean').innerHTML = `<div><b>${MEAN[zone][0]}</b><p>${MEAN[zone][1]}</p></div>`; }
+        draw();
+    }
+    function follow(n) {
+        const p = curve(n), hit = p >= 0.5;
+        $('f1').textContent = n + ' characters';
+        $('f2').textContent = '0.1076 \u00d7 ' + n + ' \u2212 6.677 = ' + minus(score(n).toFixed(2).replace('-0.00', '0.00'));
+        $('f3').textContent = 'probability ' + prob(p) + (n === 62 ? ', on the fence' : '');
+        $('f4').textContent = hit ? 'at least 0.5: phishing' : (n === 62 ? 'just ' : '') + 'below 0.5: legitimate';
+        $('n4').className = 'lk-node ' + (hit ? 'is-bad' : 'is-good');
+        document.querySelectorAll('#pick button').forEach(b => b.setAttribute('aria-pressed', +b.dataset.n === n));
+    }
+    slider.addEventListener('input', update);
+    $('pick').addEventListener('click', e => { const b = e.target.closest('button'); if (b) follow(+b.dataset.n); });
+    new ResizeObserver(draw).observe(box);
+    update(); follow(80);
+})();
+</script>
 {% endblock %}

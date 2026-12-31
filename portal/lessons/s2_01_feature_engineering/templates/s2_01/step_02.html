@@ -1,106 +1,128 @@
 {% extends "lesson_base.html" %}
 {% block content %}
-<div class="card">
-    <h3>Parse the hidden numbers</h3>
-    <p>The <code>duration_str</code> column looks like <code>"0.94s"</code> — a string with a unit suffix.
-       Strip the "s", convert to float, then derive <strong>bytes_per_second</strong>.</p>
+<style>
+    .lk-controls { align-items: center; }
+    .ph-top { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px 28px; align-items: center; }
+    .ph-facts { display: flex; flex-wrap: wrap; gap: 8px; }
+    .ph-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+    .ph-tile { display: grid; gap: 8px; min-width: 0; padding: 16px 18px 12px; border: 1px solid var(--border); border-radius: 16px; background: var(--panel); }
+    .ph-tile header { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 12px; }
+    .ph-tile code { padding: 0; border: 0; background: none; font-size: 14px; color: var(--text-dim); }
+    .ph-tile b { font: 700 30px/1 var(--font-display); letter-spacing: -0.03em; font-variant-numeric: tabular-nums; color: var(--text); }
+    .ph-sum { font: 500 13.5px/1.4 var(--font-mono); color: var(--text-dim); overflow-wrap: anywhere; }
+    .ph-tile svg { display: block; width: 100%; height: 86px; overflow: visible; }
+    .ph-allow { fill: color-mix(in srgb, var(--c2) 26%, transparent); stroke: var(--c2); }
+    .ph-block { fill: color-mix(in srgb, var(--c3) 26%, transparent); stroke: var(--c3); }
+    .ph-tile path { stroke-width: 1.6; vector-effect: non-scaling-stroke; }
+    .ph-axis { stroke: var(--border-strong); vector-effect: non-scaling-stroke; }
+    .ph-me { stroke: var(--text); stroke-width: 2.5; vector-effect: non-scaling-stroke; transition: transform 0.35s var(--ease); }
+    .ph-ends { display: flex; justify-content: space-between; font-size: 13px; color: var(--text-dim); font-variant-numeric: tabular-nums; }
+    .ph-flow b { font-size: 21px; overflow-wrap: anywhere; }
+    @media (max-width: 900px) { .ph-top, .ph-tiles { grid-template-columns: minmax(0, 1fr); } }
+    @media (max-width: 700px) { .lk-stats > .lk-stat:last-child:nth-child(odd) { grid-column: 1 / -1; } }
+</style>
 
-    <div class="controls">
-        <div class="slider-group">
-            <label>Browse connections</label>
-            <input type="range" id="conn-slider" min="0" max="19" step="1" value="0"
-                   oninput="showConnection()">
+<div class="card lk">
+    <h3>From one text value to three features</h3>
+    <p>Pick a connection. Its duration is text until the letter is cut off. Then two divisions by the duration and one by the reply describe how it behaves.</p>
+    <div class="lk-controls">
+        <div class="lk-seg" id="pick" role="group" aria-label="Connection">
+            <button type="button" data-p="first" aria-pressed="true">First row</button>
+            <button type="button" data-p="rdp" aria-pressed="false">A blocked RDP</button>
+            <button type="button" data-p="fastest" aria-pressed="false">The fastest</button>
+            <button type="button" data-p="short" aria-pressed="false">Two packets</button>
+            <button type="button" data-p="zero" aria-pressed="false">0.0 seconds</button>
         </div>
-        <div class="slider-value" id="conn-idx">Connection 0</div>
+        <button class="btn" type="button" id="rnd">Another one</button>
     </div>
+    <div class="ph-top">
+        <div class="lk-flow ph-flow">
+            <div class="lk-node is-bad"><b id="raw"></b>text in the log</div>
+            <div class="lk-node is-here"><b id="num"></b>seconds, a number</div>
+        </div>
+        <div class="ph-facts" id="facts"></div>
+    </div>
+    <div class="lk-legend"><span style="--c:var(--c2)">1,352 allowed connections</span><span style="--c:var(--c3)">648 blocked connections</span><span style="--c:var(--text)">This connection, on a logarithmic scale</span></div>
+    <div class="ph-tiles" id="tiles"></div>
+    <div class="lk-result" id="say" role="status"></div>
+</div>
 
-    <div class="derive-display" id="derive-display">
-        <div class="derive-step">
-            <div class="derive-label">Raw</div>
-            <div class="derive-val" id="d-raw">—</div>
-        </div>
-        <div class="derive-arrow">&rarr; strip "s" &rarr;</div>
-        <div class="derive-step">
-            <div class="derive-label">Duration (seconds)</div>
-            <div class="derive-val" id="d-parsed">—</div>
-        </div>
-        <div class="derive-arrow">&rarr;</div>
-        <div class="derive-step">
-            <div class="derive-label">Bytes sent</div>
-            <div class="derive-val" id="d-bytes">—</div>
-        </div>
-        <div class="derive-arrow">&divide;</div>
-        <div class="derive-step highlight">
-            <div class="derive-label">Bytes/second</div>
-            <div class="derive-val" id="d-bps">—</div>
-        </div>
-    </div>
-
-    <div style="display:grid; grid-template-columns:1fr 1fr; gap:16px; margin-top:20px;">
-        <div class="card" style="margin:0;">
-            <h3>More derived features</h3>
-            <table class="log-table" style="font-size:13px;">
-                <thead><tr><th>Feature</th><th>Formula</th><th>Value</th></tr></thead>
-                <tbody>
-                    <tr><td>packet_rate</td><td>packets / duration</td><td id="d-pr">—</td></tr>
-                    <tr><td>bytes_ratio</td><td>sent / (received + 1)</td><td id="d-br">—</td></tr>
-                </tbody>
-            </table>
-        </div>
-        <div class="card" style="margin:0;">
-            <h3>Top 5 suspicious (by bytes/sec)</h3>
-            <table class="log-table" style="font-size:13px;">
-                <thead><tr><th>#</th><th>Bytes/sec</th><th>Bytes sent</th><th>Duration</th></tr></thead>
-                <tbody>
-                    {% for s in top_bps %}
-                    <tr>
-                        <td>{{ loop.index }}</td>
-                        <td style="color:var(--red);font-weight:600;">{{ s.bps }}</td>
-                        <td>{{ s.bytes_sent }}</td>
-                        <td>{{ s.duration }}s</td>
-                    </tr>
-                    {% endfor %}
-                </tbody>
-            </table>
-        </div>
-    </div>
+<div class="card lk">
+    <h3>The unit is part of the number</h3>
+    <p>Other exports mix units. Choose a duration and see what three ways of reading it return.</p>
+    <div class="lk-controls"><div class="lk-seg" id="unit" role="group" aria-label="Duration in the log">
+        <button type="button" data-u="0" aria-pressed="false">0.94s</button>
+        <button type="button" data-u="1" aria-pressed="true">850ms</button>
+        <button type="button" data-u="2" aria-pressed="false">2m</button>
+    </div></div>
+    <div class="lk-stats" id="ways"></div>
 </div>
 {% endblock %}
 
 {% block security %}
-<div class="security-callout">
-    <strong>Cybersecurity tie-in:</strong> A 50,000-byte transfer in 0.5 seconds is a red flag (possible data exfiltration).
-    The same 50,000 bytes over 50 seconds is normal browsing. <strong>bytes_per_second</strong> captures the signal that
-    raw bytes_sent alone misses.
-</div>
+<div class="lk-note lk-sec"><i></i><b>Security angle</b><p>In this log, blocked connections tend to send more than they receive, and <code>bytes_ratio</code> shows it. A slow upload hides from the speed column, but not from the ratio.</p></div>
 {% endblock %}
 
 {% block scripts %}
 <script>
-    const samples = {{ samples | tojson }};
+(function () {
+    const $ = id => document.getElementById(id), fmt = (v, d) => v.toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d });
+    const PICKS = {{ picks | tojson }}, OTHERS = {{ others | tojson }}, HIST = {{ hist | tojson }};
+    const FEATS = [
+        ['bytes_per_second', 0, c => c.sent / c.sec, c => `${fmt(c.sent, 0)} / ${c.sec}`],
+        ['packet_rate', 2, c => c.packets / c.sec, c => `${c.packets} / ${c.sec}`],
+        ['bytes_ratio', 2, c => c.sent / (c.got + 1), c => `${fmt(c.sent, 0)} / (${fmt(c.got, 0)} + 1)`]
+    ];
+    const area = (h, cls, top) => {
+        const step = 100 / h.length, pts = h.map((v, i) => `${(i + 0.5) * step} ${(60 - v / top * 56).toFixed(2)}`);
+        return `<path class="${cls}" d="M0 60 L${pts.join(' L')} L100 60 Z"/>`;
+    };
+    $('tiles').innerHTML = FEATS.map(([name, d]) => {
+        const h = HIST[name], top = Math.max(...h.allow, ...h.block), end = v => { const n = Math.pow(10, v); return fmt(n, n < 1 ? 2 : n < 20 ? 1 : 0); };
+        return `<div class="ph-tile" id="t-${name}"><header><code>${name}</code></header><b></b><span class="ph-sum"></span>
+            <svg viewBox="0 0 100 60" preserveAspectRatio="none" role="img" aria-label="Spread of ${name} for allowed and blocked connections">${area(h.allow, 'ph-allow', top)}${area(h.block, 'ph-block', top)}<path class="ph-axis" d="M0 60H100"/><path class="ph-me" d="M0 0V60"/></svg>
+            <div class="ph-ends"><span>${end(h.lo)}</span><span>${end(h.hi)}</span></div></div>`;
+    }).join('');
 
-    function showConnection() {
-        const idx = parseInt(document.getElementById('conn-slider').value);
-        const s = samples[idx];
-        document.getElementById('conn-idx').textContent = 'Connection ' + idx;
-        document.getElementById('d-raw').textContent = s.duration_str;
-        document.getElementById('d-parsed').textContent = s.duration + 's';
-        document.getElementById('d-bytes').textContent = s.bytes_sent.toLocaleString();
-        document.getElementById('d-bps').textContent = s.bytes_per_second.toLocaleString();
-        document.getElementById('d-pr').textContent = s.packet_rate + ' pkt/s';
-        document.getElementById('d-br').textContent = s.bytes_ratio;
-
-        // Highlight suspicious values
-        const bpsEl = document.getElementById('d-bps');
-        if (s.bytes_per_second > 5000) {
-            bpsEl.style.color = 'var(--red)';
-            bpsEl.style.fontWeight = '700';
-        } else {
-            bpsEl.style.color = 'var(--green)';
-            bpsEl.style.fontWeight = '600';
-        }
+    const SAY = {
+        first: ['', 'A short SSH session', 'It sends almost three times as much as it receives. Speed and packet rate are ordinary, and the firewall let it pass.'],
+        rdp: ['is-bad', 'Small, but fast and one-sided', 'Only 1,029 bytes. The raw count looks harmless. Speed, rate and direction all lie to the right of the middle.'],
+        fastest: ['', 'The fastest of 2,000 connections', '90 kB per second is slow for a download at home. The fastest row is only the fastest, not proof of an attack.'],
+        short: ['is-warn', 'The highest packet rate in the log, and it means nothing', 'Two packets in 0.01 seconds give 200 packets per second. Read the rows behind extreme values before you trust them.'],
+        zero: ['is-warn', 'Divided as it stands, the result is infinity', 'The duration was rounded to 0.0. The page counts it as 0.01 seconds, like the last lab, so the rate exists but says little.']
+    };
+    function show(key, c) {
+        const sec = Math.max(parseFloat(c.duration_str), 0.01), row = { sent: c.bytes_sent, got: c.bytes_received, packets: c.packets, sec };
+        $('raw').textContent = '"' + c.duration_str + '"'; $('num').textContent = key === 'zero' ? '0.0, used as 0.01' : sec;
+        $('facts').innerHTML = `<span class="lk-chip">${c.protocol} to port ${c.dst_port}</span><span class="lk-chip">${fmt(row.sent, 0)} bytes sent</span><span class="lk-chip">${fmt(row.got, 0)} bytes received</span><span class="lk-chip">${c.packets} packet${c.packets > 1 ? 's' : ''}</span><span class="lk-chip ${c.action === 'BLOCK' ? 'is-bad' : 'is-good'}">Firewall: ${c.action}</span>`;
+        let right = 0;
+        FEATS.forEach(([name, d, f, text]) => {
+            const h = HIST[name], v = f(row), t = $('t-' + name), x = (Math.log10(v) - h.lo) / (h.hi - h.lo) * 100;
+            if (Math.log10(v) > h.median) right++;
+            t.querySelector('b').textContent = fmt(v, d); t.querySelector('.ph-sum').textContent = text(row);
+            t.querySelector('.ph-me').style.transform = `translateX(${Math.max(0, Math.min(100, x))}px)`;
+        });
+        const s = SAY[key] || ['', `${right} of 3 features lie above the middle`, `Row ${fmt(c.row + 1, 0)}, ${c.protocol} to port ${c.dst_port}. The middle is the median of all 2,000 connections.`];
+        $('say').className = 'lk-result ' + s[0]; $('say').innerHTML = `<div><b>${s[1]}</b><p>${s[2]}</p></div>`;
+        document.querySelectorAll('#pick button').forEach(b => b.setAttribute('aria-pressed', b.dataset.p === key));
     }
+    let next = 0;
+    $('pick').addEventListener('click', e => { const b = e.target.closest('button'); if (b) show(b.dataset.p, PICKS[b.dataset.p]); });
+    $('rnd').addEventListener('click', () => { show('other', OTHERS[next]); next = (next + 1) % OTHERS.length; });
+    show('first', PICKS.first);
 
-    showConnection();
+    const WAYS = ['Cut the s, then convert', 'Delete every letter', 'Read the unit as well'];
+    const UNIT = [
+        [['0.94', 'is-good', 'seconds'], ['0.94', 'is-good', 'seconds'], ['0.94', 'is-good', 'seconds']],
+        [['Error', 'is-warn', '"850m" is not a number. Loud, so you will fix it.'], ['850', 'is-bad', 'seconds. A thousand times too long, and silent.'], ['0.85', 'is-good', 'seconds']],
+        [['Error', 'is-warn', 'There is no s to cut, so the m stays.'], ['2', 'is-bad', 'seconds. Two minutes became two seconds.'], ['120', 'is-good', 'seconds']]
+    ];
+    function unit(i) {
+        $('ways').innerHTML = UNIT[i].map((w, k) => `<div class="lk-stat ${w[1]}"><span class="lk-label">${WAYS[k]}</span><b>${w[0]}</b><span>${w[2]}</span></div>`).join('');
+        document.querySelectorAll('#unit button').forEach((b, k) => b.setAttribute('aria-pressed', k === i));
+    }
+    $('unit').addEventListener('click', e => { const b = e.target.closest('button'); if (b) unit(Number(b.dataset.u)); });
+    unit(1);
+})();
 </script>
 {% endblock %}

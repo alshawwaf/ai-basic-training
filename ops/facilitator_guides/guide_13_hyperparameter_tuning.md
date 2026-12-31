@@ -1,14 +1,16 @@
-# Facilitator Guide — Session 3.4: Hyperparameter Tuning
+# Facilitator Guide — Session 3.4: Hyperparameters & Tuning
 
 > **Stage:** 3  |  **Week:** 9  |  **Lecture deck:** `Lecture-13-Hyperparameter-Tuning.pptx`  |  **Total time:** 60 min
+>
+> **Steps of the lesson (4):** What Are Hyperparameters? · Learning Rate Sensitivity · Batch Size Effects · Architecture Search
 
 ---
 
 ## Pre-Session Checklist
 
-- [ ] Reviewed the lecture slides and all 4 exercise guides
+- [ ] Reviewed the lecture slides and the 4 labs of the lesson
 - [ ] Prepared a whiteboard list of hyperparameters encountered so far: learning rate, batch size, number of layers, neurons per layer, dropout rate, epochs
-- [ ] Run through the learning rate sensitivity exercise — confirmed the three regimes (too low / just right / too high) are clearly visible in the loss curves
+- [ ] Run through the lab Learning Rate Sensitivity — confirmed the three regimes (too low / just right / too high) are clearly visible in the loss curves
 - [ ] Reviewed grid search, random search, and Bayesian optimisation at a high level — be ready to explain each with a simple analogy
 
 ---
@@ -18,10 +20,10 @@
 | Time | Section | Activity |
 |------|---------|----------|
 | 0:00 – 0:05 | Recap | Quick: "Across the last three sessions, we've set dozens of numbers by hand — learning rate, dropout rate, number of neurons. How did we choose those values?" Let participants admit it was mostly guesswork. Bridge into: "Today we learn systematic ways to find the best settings." |
-| 0:05 – 0:15 | What are hyperparameters? | Walk through Exercise 1 concepts. Distinguish parameters (learned by training: weights, biases) from hyperparameters (set by you: learning rate, batch size, architecture). Build a categorised list on the whiteboard. Ask: "Which of these do you think matters most?" |
-| 0:15 – 0:25 | Learning rate sensitivity | Demo Exercise 2 live. Show three training runs: LR too low (barely learns), LR just right (smooth convergence), LR too high (loss explodes or oscillates). Project all three loss curves side by side. This is the most impactful visual of the session. |
+| 0:05 – 0:15 | What are hyperparameters? | Walk through the ideas of the step "What Are Hyperparameters?" Distinguish parameters (learned by training: weights, biases) from hyperparameters (set by you: learning rate, batch size, architecture). Build a categorised list on the whiteboard. Ask: "Which of these do you think matters most?" |
+| 0:15 – 0:25 | Learning rate sensitivity | Demo the lab Learning Rate Sensitivity live. Show three training runs: LR too low (barely learns), LR just right (smooth convergence), LR too high (loss explodes or oscillates). Project all three loss curves side by side. This is the most impactful visual of the session. |
 | 0:25 – 0:35 | Search strategies: grid, random, Bayesian | Explain grid search: "Try every combination — thorough but expensive." Random search: "Sample randomly — surprisingly effective because not all hyperparameters matter equally." Bayesian: "Use past results to decide what to try next — smart but more complex." Draw each strategy on the whiteboard as a 2D grid with sampled points. |
-| 0:35 – 0:50 | Hands-on exercises | Participants work through Exercises 3-4: batch size effects and architecture search. Exercises 1-2 (hyperparameters and LR sensitivity) were covered earlier — participants can revisit. Circulate and help — architecture search may take longer to run. |
+| 0:35 – 0:50 | Hands-on exercises | Participants work through the labs Batch Size Effects and Architecture Search. The other two were covered earlier — participants can revisit. Circulate and help — architecture search may take longer to run. |
 | 0:50 – 0:55 | Production trade-offs | Facilitate discussion: "In a SOC, model retraining happens on a schedule. You can't run a 200-combination grid search every week. How do you balance tuning thoroughness with operational constraints?" Guide toward practical answers: start with random search, narrow the range, then fine-tune. |
 | 0:55 – 1:00 | Wrap-up | Summarise Stage 3: "You've built neural networks, regularised them, applied CNNs, and tuned hyperparameters. You now have the full deep learning workflow. Stage 4 brings generative AI — the technology behind large language models and the products your customers ask about every day." |
 
@@ -58,9 +60,9 @@ A: Not always. Bayesian optimisation shines when each training run is expensive 
 
 ## Facilitator Notes
 
-- The learning rate sensitivity demo (Exercise 2) is the visual centrepiece. Use three dramatically different learning rates (e.g., 0.0001, 0.001, 1.0) so the contrast is impossible to miss. When the high-LR loss curve explodes, participants understand viscerally why this hyperparameter matters.
-- Exercise 4 (architecture search) may take longer to execute than other exercises because it trains multiple models. Warn participants to start it early and let it run while they review results from earlier exercises. If machines are slow, reduce the search space in advance.
-- The distinction between parameters and hyperparameters (Exercise 1) seems simple but confuses many participants. Use a concrete analogy: "Parameters are what the student learns. Hyperparameters are how the teacher structures the course — class size, pace, difficulty. The teacher sets those before the course starts."
+- The learning rate sensitivity demo (the step Learning Rate Sensitivity) is the visual centrepiece. Use three dramatically different learning rates (e.g., 0.0001, 0.001, 1.0) so the contrast is impossible to miss. When the high-LR loss curve explodes, participants understand viscerally why this hyperparameter matters.
+- The lab Architecture Search may take longer to run than the others because it trains multiple models. Warn participants to start it early and let it run while they review results from earlier labs. If machines are slow, reduce the search space in advance.
+- The distinction between parameters and hyperparameters (the step What Are Hyperparameters?) seems simple but confuses many participants. Use a concrete analogy: "Parameters are what the student learns. Hyperparameters are how the teacher structures the course — class size, pace, difficulty. The teacher sets those before the course starts."
 - This session wraps up Stage 3. Take a moment at the end to acknowledge progress: participants have gone from linear regression to CNNs and hyperparameter tuning. That is a genuine accomplishment. A brief retrospective ("What was the hardest concept? What clicked?") can reinforce learning and build momentum for Stage 4.
 
 ---

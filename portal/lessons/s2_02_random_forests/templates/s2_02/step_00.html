@@ -1,68 +1,207 @@
 {% extends "lesson_base.html" %}
 {% block content %}
-<div class="card">
-    <h3>The Single-Tree Problem</h3>
-    <p>A single <code>DecisionTreeClassifier</code> with no depth limit grows until every training sample is perfectly classified. It memorises noise, outliers, and quirks of the training set.</p>
-    <table class="info-table">
-        <thead><tr><th>Metric</th><th>Single Tree (no limit)</th><th>What it means</th></tr></thead>
-        <tbody>
-            <tr><td>Training accuracy</td><td>1.000</td><td>Perfect &mdash; but suspicious</td></tr>
-            <tr><td>Test accuracy</td><td>0.729</td><td>27-point drop = overfitting</td></tr>
-            <tr><td>Stability</td><td>Low</td><td>Small data changes produce very different trees</td></tr>
-        </tbody>
-    </table>
-    <p>These are the numbers of the lab: 8,000 PE files whose classes overlap, with about 15% wrong labels. The model has <strong>memorised</strong> the training data, wrong labels included, rather than learning general patterns. On new malware samples, those memorised details do not apply.</p>
+<div class="card lk">
+    <h3>One tree learns the mistakes too</h3>
+    <p>Each mark is a file you already have a verdict for. About 15% of the verdicts are wrong, and those marks wear a ring. Start with one tree, then let more trees vote and watch the coloured areas.</p>
+
+    <div class="lk-controls">
+        <label class="lk-ctl"><span>Trees that vote</span><output id="nOut">1</output><input type="range" id="nTrees" min="0" max="6" step="1" value="0"></label>
+        <button class="btn btn-primary" type="button" id="newFiles">New training files</button>
+    </div>
+
+    <div class="lk-split">
+        <figure class="lk-fig">
+            <div class="lk-legend"><span style="--c:var(--c2)">Benign (circle)</span><span style="--c:var(--c3)">Malware (diamond)</span></div>
+            <canvas id="map" class="rf-map" role="img" aria-label="Map of the training files with the areas the model calls malware or benign"></canvas>
+            <figcaption>The colour is the verdict a new file would get at that spot. Strong colour means the trees agree.</figcaption>
+        </figure>
+        <div class="lk">
+            <div class="lk-stats">
+                <div class="lk-stat"><span class="lk-label">Training files</span><b id="trainAcc">&ndash;</b><span>match their given verdict</span></div>
+                <div class="lk-stat"><span class="lk-label">New files</span><b id="newAcc">&ndash;</b><span>of 500 judged correctly</span></div>
+            </div>
+            <div class="lk-result" id="verdict" role="status"></div>
+        </div>
+    </div>
 </div>
 
-<div class="card">
-    <h3>Bootstrap Aggregation (Bagging)</h3>
-    <p>Bagging fixes overfitting by creating diversity:</p>
-    <table class="info-table">
-        <thead><tr><th>Step</th><th>What happens</th></tr></thead>
-        <tbody>
-            <tr><td>1. Bootstrap sample</td><td>Randomly draw N rows <strong>with replacement</strong> from training data</td></tr>
-            <tr><td>2. Train one tree</td><td>Fit a full decision tree on that bootstrap sample</td></tr>
-            <tr><td>3. Repeat K times</td><td>Create K trees, each seeing slightly different data</td></tr>
-            <tr><td>4. Aggregate</td><td>Majority vote (classification) or average (regression)</td></tr>
-        </tbody>
-    </table>
-    <p>Each tree overfits differently. When you average their predictions, the individual errors cancel out &mdash; the ensemble generalises better than any single tree.</p>
+<div class="card lk">
+    <h3>Collect the files again, and again</h3>
+    <p>How much does a model change when its training files change? That is its <button type="button" class="lk-term" data-term="Variance" data-def="How much a model's results move when it is trained on another sample of the same kind of data. The lesson Cross-Validation &amp; Overfitting measures it.">variance</button>. Each round draws fresh training files, trains both models, and judges the same 500 new files.</p>
+    <div class="lk-controls">
+        <button class="btn btn-primary" type="button" id="again">Repeat 20 times</button>
+    </div>
+    <figure class="lk-fig">
+        <div class="lk-legend"><span style="--c:var(--c1)">One tree</span><span style="--c:var(--c2)">101 trees that vote</span></div>
+        <canvas id="strip" class="rf-strip" role="img" aria-label="Accuracy on new files in every round, for one tree and for 101 trees"></canvas>
+        <figcaption>One dot per round, the line is the average. This page trains real trees in your browser on invented files with two features. The lab uses 8,000 files with seven.</figcaption>
+    </figure>
+    <div class="lk-result" id="spread" role="status" data-empty="Press the button to compare the two over 20 rounds."></div>
 </div>
-
-<div class="card">
-    <h3>Key Code Pattern</h3>
-    <pre><code class="language-python">from sklearn.tree import DecisionTreeClassifier
-from sklearn.model_selection import train_test_split
-
-# Train a single tree with no depth limit
-# max_depth=None lets the tree grow until every leaf is pure (the overfitting trap from Lesson 1.4 Step 3)
-# random_state=42 makes the run reproducible (see Lesson 1.2)
-tree = DecisionTreeClassifier(max_depth=None, random_state=42)
-tree.fit(X_train, y_train)
-
-print(f"Train accuracy: {tree.score(X_train, y_train):.3f}")
-print(f"Test accuracy:  {tree.score(X_test, y_test):.3f}")
-# Expect: Train 1.000, Test 0.729 (overfitting gap)</code></pre>
-</div>
-
-<div class="card">
-    <h3>Why Random Forests Work</h3>
-    <table class="info-table">
-        <thead><tr><th>Single tree problem</th><th>How Random Forest fixes it</th></tr></thead>
-        <tbody>
-            <tr><td>Overfits training data</td><td>Each tree sees different data; ensemble averages out errors</td></tr>
-            <tr><td>Sensitive to small data changes</td><td>Random sampling creates diversity among trees</td></tr>
-            <tr><td>One bad split ruins everything</td><td>Bad splits in one tree are diluted by the other trees</td></tr>
-        </tbody>
-    </table>
-</div>
+<style>
+    .rf-map { display: block; width: 100%; height: 310px; }
+    .rf-strip { display: block; width: 100%; height: 170px; }
+    #verdict { --room: 165px; }
+    @media (max-width: 700px) { #verdict, #spread { --room: 190px; } }
+</style>
 {% endblock %}
 
 {% block security %}
-<div class="security-callout">
-    <strong>Cybersecurity tie-in:</strong> In malware classification, new variants appear daily. A single tree trained on
-    last week's samples memorises specific byte patterns that tomorrow's malware won't share. A Random Forest is more
-    <strong>robust to distribution shift</strong> &mdash; its diversity means some trees will still catch the new variant
-    even if others miss it.
-</div>
+<div class="lk-note lk-sec"><i></i><b>Security angle</b><p>Verdicts in a threat feed are never all right. A single deep tree turns each wrong one into a rule. A forest outvotes scattered mistakes, but not a mistake that the whole feed repeats.</p></div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+    const $ = id => document.getElementById(id);
+    const SIZES = [1, 3, 5, 11, 25, 51, 101], FILES = 170, NEW = 500, GX = 96, GY = 66;
+    const X0 = 3.6, X1 = 8.2, Y0 = 0, Y1 = 200;          // file entropy, imported functions
+    let seed = 11, cur = null, rounds = [];
+
+    // A small random generator with a seed, so that the first picture is the same for everybody
+    let state = 1;
+    const rnd = () => { state = (state + 0x6D2B79F5) | 0; let t = Math.imul(state ^ (state >>> 15), 1 | state); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+    const gauss = (m, s) => m + s * Math.sqrt(-2 * Math.log(1 - rnd())) * Math.cos(6.283185 * rnd());
+    const clip = (v, a, b) => Math.max(a, Math.min(b, v));
+
+    function file() {
+        const bad = rnd() < 0.5 ? 1 : 0, main = rnd() < 0.68;
+        const p = bad ? (main ? [gauss(6.9, 0.45), gauss(52, 22)] : [gauss(5.3, 0.5), gauss(24, 13)])
+                      : (main ? [gauss(5.2, 0.55), gauss(112, 30)] : [gauss(6.9, 0.4), gauss(150, 20)]);
+        return { x: [clip(p[0], X0 + 0.05, X1 - 0.05), clip(p[1], 3, 196)], truth: bad, y: bad };
+    }
+
+    // A decision tree with no depth limit: take the best cut until every leaf holds one class
+    function grow(rows) {
+        let ones = 0; for (const r of rows) ones += r.y;
+        if (ones === 0 || ones === rows.length) return ones ? 1 : 0;
+        let best = null;
+        for (let f = 0; f < 2; f++) {
+            const s = rows.slice().sort((a, b) => a.x[f] - b.x[f]);
+            for (let i = 1, left = 0; i < s.length; i++) {
+                left += s[i - 1].y;
+                if (s[i].x[f] === s[i - 1].x[f]) continue;
+                const l = left / i, r = (ones - left) / (s.length - i);
+                const mix = i * l * (1 - l) + (s.length - i) * r * (1 - r);
+                if (!best || mix < best.mix) best = { mix, f, cut: (s[i].x[f] + s[i - 1].x[f]) / 2 };
+            }
+        }
+        if (!best) return ones * 2 > rows.length ? 1 : 0;
+        return { f: best.f, cut: best.cut, l: grow(rows.filter(r => r.x[best.f] <= best.cut)), r: grow(rows.filter(r => r.x[best.f] > best.cut)) };
+    }
+    const ask = (t, x) => { while (typeof t === 'object') t = x[t.f] <= t.cut ? t.l : t.r; return t; };
+
+    function round(s) {
+        state = s * 7919;
+        const train = Array.from({ length: FILES }, file), fresh = Array.from({ length: NEW }, file);
+        train.forEach(r => { if (rnd() < 0.15) r.y = 1 - r.y; });
+        const single = grow(train), bag = [];
+        for (let i = 0; i < 101; i++) bag.push(grow(Array.from({ length: FILES }, () => train[Math.floor(rnd() * FILES)])));
+        return { train, fresh, single, bag };
+    }
+    const trees = (r, n) => n === 1 ? [r.single] : r.bag.slice(0, n);
+    const share = (ts, x) => { let v = 0; for (const t of ts) v += ask(t, x); return v / ts.length; };
+    const right = (ts, rows, key) => rows.filter(r => (share(ts, r.x) > 0.5 ? 1 : 0) === r[key]).length / rows.length;
+    const pct = v => Math.round(v * 100) + '%';
+
+    function fit(cv) {
+        const w = cv.clientWidth, h = cv.clientHeight, d = window.devicePixelRatio || 1;
+        if (!w) return null;
+        cv.width = Math.round(w * d); cv.height = Math.round(h * d);
+        const g = cv.getContext('2d'); g.setTransform(d, 0, 0, d, 0, 0);
+        g.font = '13px ' + getComputedStyle(document.body).fontFamily;
+        return { g, w, h };
+    }
+
+    let votes = null;
+    function drawMap() {
+        const c = fit($('map')); if (!c || !votes) return;
+        const { g, w, h } = c, L = 54, B = 38, pw = w - L - 6, ph = h - B - 6;
+        const px = v => L + (v - X0) / (X1 - X0) * pw, py = v => 6 + ph - (v - Y0) / (Y1 - Y0) * ph;
+        const ben = LK.c('--c2'), mal = LK.c('--c3'), text = LK.c('--text'), dim = LK.c('--text-dim'), card = LK.c('--bg-card');
+        for (let j = 0; j < GY; j++) for (let i = 0; i < GX; i++) {
+            const v = votes[j * GX + i];
+            g.globalAlpha = 0.06 + 0.40 * Math.abs(v - 0.5) * 2;
+            g.fillStyle = v > 0.5 ? mal : ben;
+            const x = L + i * pw / GX, y = 6 + ph - (j + 1) * ph / GY, below = 6 + ph - j * ph / GY;
+            g.fillRect(Math.floor(x), Math.floor(y), Math.floor(L + (i + 1) * pw / GX) - Math.floor(x), Math.floor(below) - Math.floor(y));
+        }
+        g.globalAlpha = 1;
+        for (const r of cur.train) {
+            const x = px(r.x[0]), y = py(r.x[1]);
+            g.beginPath();
+            if (r.y) { g.moveTo(x, y - 5.5); g.lineTo(x + 5.5, y); g.lineTo(x, y + 5.5); g.lineTo(x - 5.5, y); g.closePath(); } else g.arc(x, y, 4.2, 0, 7);
+            g.fillStyle = r.y ? mal : ben; g.fill(); g.lineWidth = 1.2; g.strokeStyle = card; g.stroke();
+            if (r.y !== r.truth) { g.beginPath(); g.arc(x, y, 8.5, 0, 7); g.lineWidth = 1.8; g.strokeStyle = text; g.stroke(); }
+        }
+        g.fillStyle = dim; g.textBaseline = 'alphabetic'; g.textAlign = 'center';
+        [4, 5, 6, 7, 8].forEach(v => g.fillText(v, px(v), h - 21));
+        g.fillText('File entropy', L + pw / 2, h - 4);
+        g.textAlign = 'right'; [0, 100, 200].forEach(v => g.fillText(v, L - 7, py(v) + (v === 200 ? 11 : v ? 4 : 0)));
+        g.save(); g.translate(12, 6 + ph / 2); g.rotate(-Math.PI / 2); g.textAlign = 'center'; g.fillText('Imports', 0, 0); g.restore();
+    }
+
+    function drawStrip() {
+        const c = fit($('strip')); if (!c) return;
+        const { g, w, h } = c, L = w < 520 ? 70 : 110, R = 18, lo = 0.6, hi = 1;
+        const px = v => L + (clip(v, lo, hi) - lo) / (hi - lo) * (w - L - R);
+        g.textAlign = 'center'; g.lineWidth = 1;
+        for (let v = 60; v <= 100; v += 10) { const x = px(v / 100); g.strokeStyle = LK.c('--c-grid'); g.beginPath(); g.moveTo(x, 6); g.lineTo(x, h - 42); g.stroke(); g.fillStyle = LK.c('--text-dim'); g.fillText(v + '%', x, h - 25); }
+        g.fillText('New files judged correctly', L + (w - L - R) / 2, h - 5);
+        [['One tree', 'one', '--c1', 38], ['101 trees', 'many', '--c2', 94]].forEach(([name, key, col, y]) => {
+            g.fillStyle = LK.c('--text'); g.textAlign = 'left'; g.fillText(name, 0, y + 4);
+            g.fillStyle = LK.c(col); g.strokeStyle = LK.c('--bg-card');
+            rounds.forEach((r, i) => { g.globalAlpha = i === rounds.length - 1 ? 1 : 0.65; g.beginPath(); g.arc(px(r[key]), y + ((i * 7) % 5 - 2) * 4, 6, 0, 7); g.fill(); g.stroke(); });
+            g.globalAlpha = 1;
+            if (rounds.length) { const m = rounds.reduce((a, r) => a + r[key], 0) / rounds.length; g.fillStyle = LK.c('--text'); g.fillRect(px(m) - 1, y - 19, 2, 38); }
+        });
+    }
+
+    function show() {
+        const n = SIZES[+$('nTrees').value], ts = trees(cur, n);
+        $('nOut').textContent = n;
+        votes = new Float32Array(GX * GY);
+        for (let j = 0; j < GY; j++) for (let i = 0; i < GX; i++) votes[j * GX + i] = share(ts, [X0 + (i + 0.5) / GX * (X1 - X0), Y0 + (j + 0.5) / GY * (Y1 - Y0)]);
+        const tr = right(ts, cur.train, 'y'), nw = right(ts, cur.fresh, 'truth'), one = right([cur.single], cur.fresh, 'truth');
+        $('trainAcc').textContent = pct(tr); $('newAcc').textContent = pct(nw);
+        const v = $('verdict'), up = Math.round(nw * 100) - Math.round(one * 100);
+        v.className = 'lk-result ' + (n === 1 ? 'is-bad' : up > 1 ? 'is-good' : 'is-warn');
+        v.innerHTML = n === 1
+            ? '<div><b>Perfect on paper, weaker on new files</b><p>The tree cut a small island around almost every wrong verdict. New files that land on an island get the wrong answer.</p></div>'
+            : '<div><b>' + (up > 0 ? up + (up === 1 ? ' point' : ' points') + ' better than one tree' : 'No better than one tree yet') + '</b><p>' + (n < 25
+                ? 'Each tree saw another random sample. Some islands fade already, because only a few trees share them.'
+                : 'Most islands are gone. The trees disagree about the mistakes and agree about the pattern.') + '</p></div>';
+        drawMap();
+    }
+    const score = r => ({ one: right([r.single], r.fresh, 'truth'), many: right(r.bag, r.fresh, 'truth') });
+
+    $('nTrees').addEventListener('input', show);
+    $('newFiles').addEventListener('click', () => { cur = round(++seed); show(); });
+    $('again').addEventListener('click', () => {
+        const b = $('again'); if (b.disabled) return;
+        b.disabled = true; rounds = []; $('spread').className = 'lk-result'; $('spread').textContent = '';
+        let i = 0; const base = seed + 100; seed += 20;
+        state = base; const judge = Array.from({ length: NEW }, file), saidOne = judge.map(() => 0), saidMany = judge.map(() => 0);
+        (function next() {
+            const r = round(base + i); let one = 0, many = 0;
+            judge.forEach((f, j) => {
+                const a = ask(r.single, f.x), b = share(r.bag, f.x) > 0.5 ? 1 : 0;
+                saidOne[j] += a; saidMany[j] += b; one += a === f.truth; many += b === f.truth;
+            });
+            rounds.push({ one: one / NEW, many: many / NEW }); drawStrip();
+            if (++i < 20) return setTimeout(next, 60);
+            b.disabled = false;
+            // Chance that two rounds give the same file different verdicts
+            const differ = said => said.reduce((s, c) => s + 2 * c * (20 - c) / (20 * 19), 0) / NEW;
+            const wins = rounds.filter(r => r.many > r.one).length;
+            $('spread').className = 'lk-result is-good';
+            $('spread').innerHTML = '<div><b>The vote wins ' + wins + ' of 20 rounds, and it is steadier</b><p>Ask two of the single trees about the same file, and they disagree ' + pct(differ(saidOne)) + ' of the time. Two forests disagree ' + pct(differ(saidMany)) + ' of the time.</p></div>';
+        })();
+    });
+
+    cur = round(seed); rounds = [score(cur)]; show(); drawStrip();
+    LK.onTheme(() => { drawMap(); drawStrip(); });
+    new ResizeObserver(() => { drawMap(); drawStrip(); }).observe($('map'));
+})();
+</script>
 {% endblock %}

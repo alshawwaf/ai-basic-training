@@ -1,4 +1,4 @@
-# Exercise 1 — Zero-Shot Classification
+# Zero-Shot Classification
 #
 # Uses a HuggingFace NLI model to classify security log entries into
 # categories you define at inference time -- no training data needed.
@@ -123,4 +123,4 @@ print(f"  Sum: {sum(multi_result['scores']):.4f}")
 print("\nKey difference: single-label mode must share out 1.0, so 'normal traffic'")
 print("looks likely. Scored on its own, almost nothing supports it.")
 
-print("\n--- Exercise 1 complete. Move to ../2_sentence_embeddings/solution_sentence_embeddings.py ---")
+print("\nDone: you classified log entries with labels the model was not trained on.")

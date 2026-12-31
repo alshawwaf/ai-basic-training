@@ -1,97 +1,108 @@
 {% extends "lesson_base.html" %}
 {% block content %}
-<div class="card">
-    <h3>Stateless API, Stateful Conversation</h3>
-    <p>The LLM API is <strong>stateless</strong> -- every call is independent. The model has zero memory of previous calls. To create a conversation, you must send the full history every time:</p>
-    <table class="info-table">
-        <thead><tr><th>Turn</th><th>Messages you send</th><th>What the model sees</th></tr></thead>
-        <tbody>
-            <tr><td>Turn 1</td><td>[user: "What is lateral movement?"]</td><td>Just the question</td></tr>
-            <tr><td>Turn 2</td><td>[user: "What is lateral movement?", assistant: "Lateral movement is...", user: "How do I detect it?"]</td><td>The entire conversation so far</td></tr>
-            <tr><td>Turn 3</td><td>[user, assistant, user, assistant, user: "What tools?"]</td><td>All 5 messages -- growing every turn</td></tr>
-        </tbody>
-    </table>
-    <p>The conversation list grows with every exchange. You are responsible for maintaining this state.</p>
+<style>
+    .lk-controls > .btn { min-height: 46px; }
+    .mt { display: grid; gap: 8px; }
+    .mt-row { display: grid; grid-template-columns: 58px minmax(0, 1fr) minmax(0, 1fr); gap: 10px; align-items: stretch; }
+    .mt-row > .lk-label { align-self: center; }
+    .mt-msg { min-height: 64px; padding: 9px 15px 10px; border: 1px dashed var(--border-strong); border-radius: 13px; font-size: 14.5px; line-height: 1.45; color: var(--text-dim); transition: background 0.25s, border-color 0.25s, opacity 0.25s; }
+    .mt-msg.is-sent { border: 1px solid var(--stage-accent); background: color-mix(in srgb, var(--stage-accent) 13%, transparent); color: var(--text); }
+    .mt-msg.is-new { border: 1px solid color-mix(in srgb, var(--good) 60%, transparent); background: color-mix(in srgb, var(--good) 9%, transparent); color: var(--text); }
+    .mt-msg.is-left { border-style: solid; }
+    .mt-msg .lk-label { display: block; }
+    @media (max-width: 700px) { .mt-row { grid-template-columns: minmax(0, 1fr); } .mt-msg { min-height: 0; } .lk-stats { grid-template-columns: minmax(0, 1fr); } }
+</style>
+
+<div class="card lk">
+    <h3>Who remembers the incident?</h3>
+    <p>An incident arrives in three messages. Send them one by one and watch which messages travel in each call. Then start again and send only the newest one.</p>
+    <div class="lk-controls">
+        <div class="lk-seg" role="group" aria-label="What your code sends" id="mode">
+            <button type="button" data-m="full" aria-pressed="true">Full history</button>
+            <button type="button" data-m="new" aria-pressed="false">Only the new message</button>
+        </div>
+        <button class="btn btn-primary" type="button" id="send">Send turn 1</button>
+    </div>
+    <div class="lk-result" role="status" id="out" data-empty="Send the first turn. Nothing has left your computer yet."></div>
+    <div class="mt" id="rows"></div>
+    <div class="lk-legend"><span style="--c:var(--stage-accent)">sent in this call</span><span style="--c:var(--good)">the new reply (written example)</span></div>
 </div>
 
-<div class="card">
-    <h3>Building a Multi-Turn Conversation</h3>
-    <pre><code class="language-python">system = "You are a threat intelligence analyst. Be concise and technical: under 150 words."
-messages = []
-
-def chat(user_input):
-    """Send a message and get a response, maintaining history."""
-    messages.append({"role": "user", "content": user_input})
-
-    response = client.chat(
-        system=system,
-        messages=messages,
-        max_tokens=600,
-    )
-
-    messages.append({"role": "assistant", "content": response})
-    return response
-
-# Turn 1
-print(chat("What is lateral movement?"))
-
-# Turn 2 -- model remembers the context from turn 1
-print(chat("How do I detect it in a Windows environment?"))
-
-# Turn 3 -- model has full conversation history
-print(chat("What Sigma rules should I deploy?"))</code></pre>
-</div>
-
-<div class="card">
-    <h3>Context Window and Token Limits</h3>
-    <p>As conversations grow, so does the token count. Every model has a maximum context window:</p>
-    <table class="info-table">
-        <thead><tr><th>Model</th><th>Context window</th><th>Approximate word limit</th></tr></thead>
-        <tbody>
-            <tr><td>Claude Sonnet 4.6</td><td>1M tokens</td><td>~750,000 words</td></tr>
-            <tr><td>GPT-6 Luna</td><td>1.05M tokens</td><td>~790,000 words</td></tr>
-            <tr><td>Gemini 3.5 Flash-Lite</td><td>1.05M tokens</td><td>~790,000 words</td></tr>
-            <tr><td>Ollama (small models)</td><td>4K-32K tokens</td><td>~3,000-24,000 words</td></tr>
-        </tbody>
-    </table>
-    <p>What happens when the conversation exceeds the context window depends on the provider: the Claude API returns an error, Ollama drops the oldest messages and carries on. So shorten the history before that. Common strategies: drop the oldest turns, summarise the conversation so far, or keep only the system prompt and last N turns.</p>
-</div>
-
-<div class="card">
-    <h3>Building an Interactive Security Assistant</h3>
-    <pre><code class="language-python">system = """You are a security incident response assistant.
-When given an incident description, help the analyst through triage:
-1. Classify the incident type
-2. Suggest containment actions
-3. Identify evidence to preserve
-4. Recommend escalation criteria
-Maintain context across the conversation. Keep every answer under 150 words."""
-
-messages = []
-
-print("Security Assistant (type 'quit' to exit)")
-print("-" * 45)
-
-while True:
-    user_input = input("\nYou: ").strip()
-    if user_input.lower() == "quit":
-        break
-
-    messages.append({"role": "user", "content": user_input})
-    response = client.chat(system=system, messages=messages, max_tokens=600)
-    messages.append({"role": "assistant", "content": response})
-
-    print(f"\nAssistant: {response}")</code></pre>
-    <p>This is the skeleton of every AI-powered security tool: a system prompt that defines the role, a message loop that maintains context, and an LLM that generates responses.</p>
+<div class="card lk">
+    <h3>What the memory costs</h3>
+    <p>Each turn has a question of 40 tokens and a reply of 200, and the system prompt has 60. Drag the slider to make the conversation longer.</p>
+    <div class="lk-controls">
+        <label class="lk-ctl"><span>Turns in the conversation</span><output id="turnsOut">20</output><input id="turns" type="range" min="5" max="50" step="1" value="20"></label>
+    </div>
+    <div class="lk-stats">
+        <div class="lk-stat"><span class="lk-label">Full history</span><b id="sFull"></b><span>tokens sent in all calls together</span></div>
+        <div class="lk-stat"><span class="lk-label">Last three turns</span><b id="sTrim"></b><span>tokens sent, but old facts are lost</span></div>
+        <div class="lk-stat" id="winTile"><span class="lk-label">Small window</span><b id="sWin"></b><span>where the full history outgrows 4,000 tokens</span></div>
+    </div>
+    <figure class="lk-fig">
+        <div class="lk-legend"><span style="--c:var(--c1)">Full history</span><span style="--c:var(--c2)">Last three turns</span><span style="--c:var(--warn)">4,000-token window</span></div>
+        <div class="lk-plot" style="--h:260px"><canvas id="plot" role="img" aria-label="Tokens sent in each call over the turns of a conversation"></canvas></div>
+        <figcaption><b>The history grows with every turn, and you pay for all of it again.</b> 4,000 tokens is the default window of Ollama on a computer with less than 24 GB of video memory.</figcaption>
+    </figure>
 </div>
 {% endblock %}
 
 {% block security %}
-<div class="security-callout">
-    <strong>Cybersecurity tie-in:</strong> Conversation history is an attack surface. In a multi-turn security assistant,
-    an attacker who can inject content into earlier messages (e.g., via a malicious log entry that becomes part of the
-    conversation) can influence all subsequent responses. This is <strong>indirect prompt injection</strong>. Defence:
-    sanitise all external data before inserting it into the message history, and never let untrusted content appear
-    in the assistant role.
-</div>
+<div class="lk-note lk-sec"><i></i><b>Security angle</b><p>A log line with hidden instructions in turn 2 is sent again in every later turn. Check the whole list, not only the newest message, and never store outside text as an assistant message.</p></div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+    const $ = id => document.getElementById(id);
+    const ASK = ['Unusual outbound traffic from WORKSTATION-042. What could it be?', 'Word started PowerShell there, with an encoded command.', 'Two seconds later it connected to 185.219.47.33, port 443. What now?'];
+    const ANSWER = {
+        full: ['Perhaps a backup, an update or malware. What started the traffic?', 'Then a malicious document is likely. It probably came by email.', 'Document, script, connection: isolate WORKSTATION-042 now.'],
+        new: ['Perhaps a backup, an update or malware. What started the traffic?', 'That is suspicious. Which computer do you mean?', 'One connection on port 443 proves little. What happened before it?']
+    };
+    const SAY = {
+        full: [['One message is enough for a guess', 'The model knows one clue so far.'], ['The reply builds on turn 1', 'Your code sent the first question and its answer again.'], ['All three clues are on the table', 'The model names the computer, although your last message did not.']],
+        new: [['The first turn is the same in both ways', 'There is no history yet.'], ['The model does not know which computer', 'Your code did not send turn 1 again, so for the model it never happened.'], ['The chain is broken', 'The model saw each message alone, so it cannot connect the three clues.']]
+    };
+    let mode = 'full', turn = 0;
+    function draw() {
+        $('rows').innerHTML = ASK.map((q, i) => {
+            const now = i === turn - 1, past = i < turn - 1, sentOld = past && mode === 'full';
+            const a = i < turn ? ANSWER[mode][i] : '';
+            return `<div class="mt-row"><span class="lk-label">Turn ${i + 1}</span>
+                <div class="mt-msg ${now || sentOld ? 'is-sent' : past ? 'is-left' : ''}"><span class="lk-label">You</span>${q}</div>
+                <div class="mt-msg ${now ? 'is-new' : sentOld ? 'is-sent' : past ? 'is-left' : ''}"><span class="lk-label">Model</span>${a}</div></div>`;
+        }).join('');
+        [...$('mode').children].forEach(b => b.setAttribute('aria-pressed', b.dataset.m === mode));
+        $('send').textContent = turn < 3 ? 'Send turn ' + (turn + 1) : 'Start again';
+        const out = $('out');
+        if (!turn) { out.className = 'lk-result'; out.textContent = ''; return; }
+        const n = mode === 'full' ? 2 * turn - 1 : 1, s = SAY[mode][turn - 1];
+        out.className = 'lk-result ' + (turn === 1 ? '' : mode === 'full' ? 'is-good' : 'is-bad');
+        out.innerHTML = `<strong>${n}</strong><div><b>${s[0]}</b><p>${n === 1 ? 'One message' : n + ' messages'} sent in this call. ${s[1]}</p></div>`;
+    }
+    $('send').addEventListener('click', () => { turn = turn < 3 ? turn + 1 : 0; draw(); });
+    $('mode').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { mode = b.dataset.m; turn = 0; draw(); } });
+    draw();
+
+    const SYS = 60, Q = 40, PAIR = 240, WIN = 4000;
+    const full = t => SYS + Q + (t - 1) * PAIR, trim = t => SYS + Q + Math.min(t - 1, 3) * PAIR;
+    const list = () => Array.from({ length: +$('turns').value }, (_, i) => i + 1), sum = a => a.reduce((x, y) => x + y, 0);
+    const redraw = LK.chart($('plot'), () => {
+        const t = list(), line = (data, c, extra) => Object.assign({ data, borderColor: LK.c(c), backgroundColor: LK.c(c), borderWidth: 2.5, pointRadius: 0, pointHoverRadius: 5, tension: 0 }, extra);
+        return { type: 'line', data: { labels: t, datasets: [line(t.map(full), '--c1', { label: 'Full history' }), line(t.map(trim), '--c2', { label: 'Last three turns' }), line(t.map(() => WIN), '--warn', { label: 'Window', borderDash: [6, 5], borderWidth: 1.5 })] },
+            options: { responsive: true, animation: false, interaction: { mode: 'index', intersect: false },
+                scales: { x: { title: { display: true, text: 'Turn', font: { size: 13 } }, grid: { display: false }, ticks: { font: { size: 13 }, maxTicksLimit: 10 } }, y: { beginAtZero: true, title: { display: true, text: 'Tokens sent in this call', font: { size: 13 } }, ticks: { font: { size: 13 }, maxTicksLimit: 6 } } } } };
+    });
+    function stats() {
+        const t = list(), over = t.find(x => full(x) > WIN), f = n => n.toLocaleString('en-GB');
+        $('turnsOut').textContent = t.length;
+        $('sFull').textContent = f(sum(t.map(full))); $('sTrim').textContent = f(sum(t.map(trim)));
+        $('sWin').textContent = over ? 'Turn ' + over : 'Not yet';
+        $('winTile').className = 'lk-stat' + (over ? ' is-warn' : '');
+    }
+    $('turns').addEventListener('input', () => { stats(); redraw(); });
+    stats();
+})();
+</script>
 {% endblock %}

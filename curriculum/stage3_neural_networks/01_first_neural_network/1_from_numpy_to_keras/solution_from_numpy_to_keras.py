@@ -1,7 +1,7 @@
-# Exercise 1 — From NumPy to Keras
+# What is a Neuron? and Activation Functions
 #
 # Shows how Keras Dense layers are the same matrix-multiply-plus-bias
-# operation you built from scratch in the foundations, but wrapped in
+# operation you could write yourself with NumPy, but wrapped in
 # a high-level API that handles shapes and activations automatically.
 #
 # Prerequisite: pip install tensorflow
@@ -14,7 +14,7 @@ import tensorflow as tf
 from tensorflow import keras
 
 print("=" * 60)
-print("EXERCISE 1 — From NumPy to Keras")
+print("What is a Neuron? and Activation Functions")
 print("=" * 60)
 
 keras.utils.set_random_seed(42)                  # Python, NumPy and TensorFlow seeds
@@ -111,4 +111,4 @@ for name, units_list in architectures.items():
     m = keras.Sequential(layers)
     print(f"  {name:45s} → {m.count_params():>7,} params")
 
-print("\n--- Exercise 1 complete. Move to ../2_build_the_network/solution_build_the_network.py ---")
+print("\nDone: you built a small network and counted its parameters by hand.")

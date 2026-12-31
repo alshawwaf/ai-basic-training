@@ -1,4 +1,4 @@
-# Exercise 3 — Semantic Search over a Security Knowledge Base
+# Semantic Search
 #
 # Builds a minimal semantic search engine from scratch:
 # 1. Index: encode a document corpus into vectors (done once)
@@ -194,4 +194,4 @@ print("\nKey insight: 0.4 rejects the pizza question, but it also hides the righ
 print("ransomware playbook. 0.2 keeps the playbook and still rejects the pizza.")
 print("Pick the threshold by testing questions with known answers.")
 
-print("\n--- Exercise 3 complete. Lesson 2 done! ---")
+print("\nDone: you searched a knowledge base by meaning and tested a threshold.")

@@ -8,13 +8,19 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..800&family=Instrument+Sans:ital,wght@0,400..700;1,400..700&family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:ital,wght@0,400;0,500;0,700;1,400&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="/static/style.css?v=44">
-    <link rel="stylesheet" href="/static/refresh.css?v=16">
+    <link rel="stylesheet" href="/static/refresh.css?v=18">
+    <link rel="stylesheet" href="/static/kit.css?v=2">
+    <link rel="stylesheet" href="/static/reading.css?v=3">
+    <link rel="stylesheet" href="/static/nav.css?v=4">
     <link rel="icon" type="image/svg+xml" href="/static/favicon.svg?v=3">
     <link rel="icon" type="image/png" sizes="32x32" href="/static/favicon-32.png?v=3">
     <link rel="apple-touch-icon" href="/static/apple-touch-icon.png?v=3">
     <!-- Prism.js for syntax highlighting (code modal) -->
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/prismjs@1.29.0/themes/prism-tomorrow.min.css">
     <script>if(localStorage.getItem('portalTheme')!=='light')document.documentElement.setAttribute('data-theme','dark');</script>
+    {# app.js comes first: it brings stored progress up to date before anything on the page reads it. #}
+    <script>window.COURSE = {{ course | tojson }};</script>
+    <script src="/static/app.js?v=52"></script>
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
     <script>/* Charts use the page's own typeface and text colour unless a chart says otherwise. */
     if (window.Chart) { Chart.defaults.font.family = "'Instrument Sans', 'Segoe UI', sans-serif"; Chart.defaults.font.size = 12; Chart.defaults.color = document.documentElement.getAttribute('data-theme') === 'dark' ? '#A3ABBB' : '#555B6B'; }</script>
@@ -25,11 +31,11 @@
     {{ topbar(current=(lesson_id[:2] if lesson_id is defined and lesson_id else '')) }}
 
     <!-- Mobile hamburger -->
-    <button class="mobile-toggle" onclick="toggleSidebar()" aria-label="Menu">&#9776;</button>
+    <button class="mobile-toggle" type="button" onclick="toggleSidebar()" aria-label="Steps of this lesson" aria-controls="lessonSide" aria-expanded="false"><i class="nv-ico is-menu" aria-hidden="true"></i></button>
     <div class="sidebar-overlay" onclick="toggleSidebar()"></div>
 
     {% set _crumbs = get_lesson_crumbs(lesson_id) if lesson_id is defined else None %}
-    <nav class="sidebar">
+    <nav class="sidebar" id="lessonSide" aria-label="This lesson">
         <div class="sidebar-head">
             {% if _crumbs %}
             <a class="sidebar-stage" href="/stage/{{ _crumbs.stage_id }}" title="All lessons of {{ _crumbs.stage_title }}">
@@ -37,9 +43,11 @@
                 <span class="sidebar-stage-text"><b>Stage {{ _crumbs.stage_num }}</b><span>{{ _crumbs.stage_title }}</span></span>
             </a>
             {% endif %}
-            <h2 class="sidebar-lesson-title"><a href="{{ url_prefix }}/">{{ lesson_title }}</a></h2>
-            <div class="sidebar-meter" aria-hidden="true"><span id="sidebarMeter"></span></div>
-            <p class="sidebar-count" id="sidebarCount">{{ steps | length }} steps</p>
+            {% if _crumbs %}<p class="sidebar-kicker">Lesson {{ _crumbs.stage_num }}.{{ _crumbs.lesson_num }}</p>{% endif %}
+            <h2 class="sidebar-lesson-title"><a href="{{ url_prefix }}/" title="Lesson overview">{{ lesson_title }}</a></h2>
+            {# one piece for every step: filled once you have seen it, bright where you are #}
+            <div class="sidebar-meter" id="sidebarMeter" aria-hidden="true">{% for s in steps %}<i></i>{% endfor %}</div>
+            <p class="sidebar-count"><span id="sidebarCount">{{ steps | length }} steps</span><b id="sidebarShare"></b></p>
         </div>
 
         <ul>
@@ -47,7 +55,7 @@
             <li class="{{ 'active' if s.id == current and not is_quiz else '' }}" data-step="{{ s.id }}">
                 <a href="{{ url_prefix }}/step/{{ s.id }}">
                     <span class="step-num">{{ s.id + 1 }}</span>
-                    <span>{{ s.title }}</span>
+                    <span class="step-name">{{ s.title }}{% if s.id == current and not is_quiz %}<span class="step-parts" id="sideParts" aria-hidden="true"></span>{% endif %}</span>
                 </a>
             </li>
             {% endfor %}
@@ -55,49 +63,85 @@
             <li class="sidebar-quiz {{ 'active' if is_quiz else '' }}" data-step="quiz">
                 <a href="{{ url_prefix }}/quiz">
                     <span class="step-num quiz-num">{{ quiz_icon(14) }}</span>
-                    <span>Quiz <span class="quiz-count-badge">{{ quiz_count }}</span></span>
+                    <span class="step-name">Quiz</span>
+                    <span class="quiz-count-badge" id="sideQuiz" data-count="{{ quiz_count }}">{{ quiz_count }} questions</span>
                 </a>
             </li>
             {% endif %}
         </ul>
         <div class="sidebar-back-wrap">
-            <a href="/" class="sidebar-back">
-                <span class="sidebar-back-icon">&larr;</span>
-                <span>Back to portal</span>
+            {# The stage tiles of the top bar are hidden on a small screen: here is the way to the stages next to this one. #}
+            {% if _crumbs %}
+            {% set _sids = nav_stages | map(attribute='id') | list %}{% set _at = _sids.index(_crumbs.stage_id) %}
+            <div class="nv-stages">
+                {% if _at > 0 %}<a href="/stage/{{ nav_stages[_at - 1].id }}" title="Stage {{ nav_stages[_at - 1].num }}: {{ nav_stages[_at - 1].title }}" aria-label="Previous stage: {{ nav_stages[_at - 1].title }}"><i class="nv-ico is-tab is-back" aria-hidden="true"></i></a>{% else %}<span></span>{% endif %}
+                <a href="/stage/{{ _crumbs.stage_id }}">Stage {{ _crumbs.stage_num }} of {{ nav_stages | length }}</a>
+                {% if _at < nav_stages | length - 1 %}<a href="/stage/{{ nav_stages[_at + 1].id }}" title="Stage {{ nav_stages[_at + 1].num }}: {{ nav_stages[_at + 1].title }}" aria-label="Next stage: {{ nav_stages[_at + 1].title }}"><i class="nv-ico is-tab" aria-hidden="true"></i></a>{% else %}<span></span>{% endif %}
+            </div>
+            {% endif %}
+            {# what comes after this lesson, so the way on is always in sight #}
+            {% if _crumbs and _crumbs.after_href %}
+            {% set _after = _crumbs.after_label.split(': ', 1) %}
+            <a class="sidebar-next" href="{{ _crumbs.after_href }}">
+                <span class="sidebar-next-text"><small>{{ _after[0] if _after | length > 1 else 'After this lesson' }}</small><b>{{ _after[-1] }}</b></span>
+                <i class="nv-ico is-tab" aria-hidden="true"></i>
             </a>
+            {% endif %}
+            <a href="/" class="sidebar-back"><i class="nv-ico is-page is-back" aria-hidden="true"></i><span>All stages</span></a>
         </div>
     </nav>
 
     <script>
-        // The meter in the side: how many steps of this lesson you have seen. Runs again once the page has marked this step.
-        (function () {
-            function draw() {
-                var steps = document.querySelectorAll('.sidebar li[data-step]:not(.sidebar-quiz)');
-                var all = steps.length, done = [];
-                try { done = (JSON.parse(localStorage.getItem('portalProgress') || '{}')[{{ (lesson_id if lesson_id is defined else '') | tojson }}]) || []; } catch (e) {}
-                steps.forEach(function (li) { if (done.indexOf(parseInt(li.dataset.step, 10)) > -1) li.classList.add('visited'); });
-                document.querySelectorAll('.step-dots a').forEach(function (a) { if (done.indexOf(parseInt(a.dataset.step, 10)) > -1) a.classList.add('on'); });
-                var seen = document.querySelectorAll('.sidebar li.visited:not(.sidebar-quiz)').length;
-                var bar = document.getElementById('sidebarMeter'), txt = document.getElementById('sidebarCount');
-                if (!all || !bar || !txt) return;
-                bar.style.width = Math.round(seen / all * 100) + '%';
-                txt.textContent = seen >= all ? 'All ' + all + ' steps seen' : seen + ' of ' + all + ' steps seen';
+        // The side: the steps you have seen, and whether the quiz is still open. Runs again whenever that changes.
+        function drawLessonSide() {
+            const lesson = Course.find({{ (lesson_id if lesson_id is defined else '') | tojson }});
+            if (!lesson) return;
+            const seen = Course.seen(lesson), all = lesson.steps, quiz = Course.quizDone(lesson);
+            document.querySelectorAll('.sidebar li[data-step]').forEach(li => {
+                const n = parseInt(li.dataset.step, 10);
+                if (li.classList.contains('sidebar-quiz')) { li.classList.toggle('is-done', quiz); return; }
+                // The step you are on gets its tick when you have reached its last part, not when it opens.
+                const part = Course.parts(lesson.id, n);
+                li.classList.toggle('visited', seen.has(n) && !(li.classList.contains('active') && part && !part.end));
+            });
+            document.querySelectorAll('.step-dots a').forEach(a => a.classList.toggle('on', seen.has(parseInt(a.dataset.step, 10))));
+            const here = {{ (-1 if is_quiz else current) | tojson }};
+            document.querySelectorAll('#sidebarMeter i').forEach((piece, n) => {
+                piece.classList.toggle('on', seen.has(n));
+                piece.classList.toggle('at', n === here);
+            });
+            document.getElementById('sidebarCount').textContent = seen.size + ' of ' + all + ' steps' +
+                (seen.size < all || !lesson.quiz ? ' seen' : quiz ? ', quiz done' : ', quiz open');
+            document.getElementById('sidebarShare').textContent = Math.round(seen.size / all * 100) + '%';
+            const badge = document.getElementById('sideQuiz');
+            if (badge) badge.textContent = quiz ? 'Done' : badge.dataset.count + (badge.dataset.count === '1' ? ' question' : ' questions');
+            // In a long lesson on a low window the list scrolls: the step you are on is in sight when the page opens.
+            const row = document.querySelector('.sidebar li.active');
+            if (row && !drawLessonSide.shown) { drawLessonSide.shown = true; row.scrollIntoView({ block: 'nearest' }); }
+            // The step you are on shows its parts: done, the one that is open, and those to come.
+            const box = document.getElementById('sideParts');
+            if (box) {
+                const pills = Array.from(document.querySelectorAll('.learning-path .lp-step'));
+                const done = (Course.parts(lesson.id, here) || {}).done || [], open = pills.find(p => p.classList.contains('lp-active'));
+                box.textContent = '';
+                pills.forEach(p => {
+                    const pip = document.createElement('i');
+                    pip.className = p === open ? 'at' : done.includes(p.dataset.lp) ? 'on' : '';
+                    box.appendChild(pip);
+                });
+                const name = document.createElement('em');
+                name.textContent = open && open.querySelector('.lp-label') ? open.querySelector('.lp-label').textContent : '';
+                box.appendChild(name);
             }
-            window.addEventListener('load', function () { draw(); setTimeout(draw, 400); });
-        })();
+        }
     </script>
 
     <main>
-        <!-- Progress bar -->
-        <div class="progress-wrap">
-            <div class="progress-fill" style="width: {% if is_quiz %}100{% else %}{{ ((current + 1) / (steps | length) * 100) | round(0) }}{% endif %}%"></div>
-        </div>
-
         {# On a step, the breadcrumb, the step title and the row of step marks form one banner. #}
         {% if not is_quiz %}<header class="step-banner">{% endif %}
         {% if _crumbs %}
         <nav class="lesson-breadcrumb" aria-label="Breadcrumb">
-            <a href="/" class="bc-link bc-home" title="Portal home">
+            <a href="/" class="bc-link bc-home" title="All stages" aria-label="All stages">
                 <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12L12 4l9 8"/><path d="M5 10v10h14V10"/></svg>
             </a>
             <span class="bc-sep">/</span>
@@ -131,78 +175,60 @@
         {% set has_lecture = materials | selectattr('0', 'equalto', 'lecture') | list %}
         {% set has_lab = materials | selectattr('0', 'equalto', 'lab') | list %}
         {% set has_solution = materials | selectattr('0', 'equalto', 'solution') | list %}
-        <!-- Learning path toolbar -->
-        <div class="learning-path">
-            <div class="lp-step lp-active lp-clickable" id="lpExplore" data-lp="explore" onclick="switchTab('explore')" title="Back to interactive content">
-                <span class="lp-num">1</span>
-                <span class="lp-text"><span class="lp-label">Explore</span><span class="lp-hint">Play below</span></span>
-            </div>
-            {% if has_lecture %}
-            <div class="lp-arrow">&#8250;</div>
-            <div class="lp-step lp-clickable" data-lp="read" onclick="switchTab('read')">
-                <span class="lp-num">2</span>
-                <span class="lp-text"><span class="lp-label">Read</span><span class="lp-hint">Understand</span></span>
-            </div>
-            {% endif %}
-            {% if has_lab %}
-            <div class="lp-arrow">&#8250;</div>
-            <div class="lp-step lp-clickable" data-lp="build" onclick="switchTab('build')">
-                <span class="lp-num">{{ 3 if has_lecture else 2 }}</span>
-                <span class="lp-text"><span class="lp-label">Build</span><span class="lp-hint">Hands-on lab</span></span>
-            </div>
-            {% endif %}
-            {% if has_solution %}
-            <div class="lp-arrow">&#8250;</div>
-            <div class="lp-step lp-clickable" data-lp="compare" onclick="switchTab('compare')">
-                <span class="lp-num">{{ (3 if has_lecture else 2) + (1 if has_lab else 0) }}</span>
-                <span class="lp-text"><span class="lp-label">Compare</span><span class="lp-hint">Solution</span></span>
-            </div>
-            {% endif %}
-            <div class="lp-arrow">&#8250;</div>
-            <div class="lp-step lp-clickable" data-lp="reflect" onclick="switchTab('reflect')">
-                <span class="lp-num lp-num-last">&#128161;</span>
-                <span class="lp-text"><span class="lp-label">Reflect</span><span class="lp-hint">Think deeper</span></span>
-            </div>
+        <!-- The parts of this step, in order -->
+        {% set parts = [('explore', 'Explore', 'Start here')]
+            + ([('read', 'Read', 'Understand')] if has_lecture else [])
+            + ([('build', 'Build', 'Hands-on lab')] if has_lab else [])
+            + ([('compare', 'Compare', 'Solution')] if has_solution else [])
+            + [('reflect', 'Reflect', 'Think deeper')] %}
+        <div class="learning-path" role="tablist" aria-label="The parts of this step">
+            {% for key, label, hint in parts %}
+            <button type="button" class="lp-step lp-clickable{{ ' lp-active' if loop.first }}" role="tab" id="lp{{ label }}" data-lp="{{ key }}"
+                    aria-controls="tab{{ label }}" aria-selected="{{ 'true' if loop.first else 'false' }}" tabindex="{{ 0 if loop.first else -1 }}" onclick="switchTab('{{ key }}')">
+                <span class="lp-num">{{ loop.index }}</span>
+                <span class="lp-text"><span class="lp-label">{{ label }}</span><span class="lp-hint">{{ hint }}</span></span>
+            </button>
+            {% endfor %}
         </div>
         {% endif %}
 
         <div class="content-layout">
             <div class="content-main">
                 <!-- Tab: Explore (default — interactive step content) -->
-                <div class="tab-panel active" id="tabExplore">
+                <div class="tab-panel active" id="tabExplore"{% if not is_quiz %} role="tabpanel" aria-labelledby="lpExplore"{% endif %}>
                     {% block content %}{% endblock %}
                 </div>
 
                 {% if not is_quiz %}
                 <!-- Tab: Read (lecture markdown — loaded via AJAX) -->
                 {% if has_lecture %}
-                <div class="tab-panel" id="tabRead" data-src="{{ has_lecture[0][2] }}">
+                <div class="tab-panel" id="tabRead" role="tabpanel" aria-labelledby="lpRead" data-src="{{ has_lecture[0][2] }}">
                     <div class="tab-loading">Loading...</div>
                 </div>
                 {% endif %}
 
                 <!-- Tab: Build (hands-on lab — loaded via AJAX) -->
                 {% if has_lab %}
-                <div class="tab-panel" id="tabBuild" data-src="{{ has_lab[0][2] }}">
+                <div class="tab-panel" id="tabBuild" role="tabpanel" aria-labelledby="lpBuild" data-src="{{ has_lab[0][2] }}">
                     <div class="tab-loading">Loading...</div>
                 </div>
                 {% endif %}
 
                 <!-- Tab: Compare (solution code — loaded via AJAX) -->
                 {% if has_solution %}
-                <div class="tab-panel" id="tabCompare" data-src="{{ has_solution[0][2] }}" data-type="code">
+                <div class="tab-panel" id="tabCompare" role="tabpanel" aria-labelledby="lpCompare" data-src="{{ has_solution[0][2] }}" data-type="code">
                     <div class="tab-loading">Loading...</div>
                 </div>
                 {% endif %}
 
                 <!-- Tab: Reflect (challenge + security) -->
-                <div class="tab-panel" id="tabReflect">
+                <div class="tab-panel" id="tabReflect" role="tabpanel" aria-labelledby="lpReflect">
                     <div class="reflect-content">
-                        <h3 class="reflect-title">Think Deeper</h3>
+                        <h3 class="reflect-title">Think deeper</h3>
                         <div class="challenge-box">
                             <div class="challenge-section-label">Try this:</div>
                             <p>{{ challenge.q | safe }}</p>
-                            <button class="btn btn-sm" onclick="showAnswer()" style="margin-top:10px">Show answer</button>
+                            <button type="button" class="btn btn-sm" id="reflectAnswerBtn" aria-expanded="false" onclick="showAnswer()" style="margin-top:10px">Show answer</button>
                             <div class="answer">{{ challenge.a | safe }}</div>
                         </div>
                         {% block security %}{% endblock %}
@@ -212,19 +238,23 @@
             </div>
         </div>
 
-        {% if not is_quiz %}
-        <!-- Nav -->
-        <div class="nav-buttons">
-            <a id="prevPhaseBtn" href="#" onclick="goToPreviousPhase(event)">&#8592; Previous</a>
-            <span class="kbd-hint"><span class="kbd">&#8592;</span> <span class="kbd">&#8594;</span> to navigate</span>
-            <a id="nextPhaseBtn" href="#" onclick="goToNextPhase(event)">Next &#8594;</a>
+        <!-- Where you came from, where you are, what comes next -->
+        <div class="nav-buttons nv-bar">
+            {% if is_quiz %}
+            <a id="prevPhaseBtn" href="{{ url_prefix }}/step/{{ steps | length - 1 }}#reflect"><i class="nv-ico is-page is-back" aria-hidden="true"></i><span class="nv-lbl">Last step</span></a>
+            <p class="nv-where"><b>Quiz</b><span><span id="quizAnsweredCount">0</span> of {{ quiz_count }} answered</span></p>
+            <a id="nextPhaseBtn" class="nv-quiet" href="{{ _crumbs.after_href if _crumbs else '/' }}" title="{{ _crumbs.after_label if _crumbs else 'All stages' }}"><span class="nv-lbl">{{ _crumbs.after_label if _crumbs else 'All stages' }}</span><i class="nv-ico is-page" aria-hidden="true"></i></a>
+            {% else %}
+            <a id="prevPhaseBtn" href="{{ url_prefix }}/" onclick="goToPreviousPhase(event)"><i class="nv-ico is-back" aria-hidden="true"></i><span class="nv-lbl">Lesson overview</span></a>
+            <p class="nv-where"><b id="navPart"></b><span>Step {{ current + 1 }} of {{ steps | length }}</span></p>
+            <a id="nextPhaseBtn" href="{{ url_prefix }}/quiz" onclick="goToNextPhase(event)"><span class="nv-lbl">Next</span><i class="nv-ico" aria-hidden="true"></i></a>
+            {% endif %}
         </div>
-        {% endif %}
     </main>
 
     <!-- ── Content Drawer (markdown) ──────────────────────────────────────── -->
     <div class="drawer-overlay" id="drawerOverlay" onclick="closeDrawer()"></div>
-    <div class="content-drawer" id="contentDrawer" onclick="restoreDrawerIfMinimized(event)">
+    <div class="content-drawer" id="contentDrawer" role="dialog" aria-labelledby="drawerTitle" tabindex="-1">
         <div class="drawer-resize-handle" id="drawerResizeHandle"></div>
         <div class="drawer-header">
             <div>
@@ -232,45 +262,29 @@
                 <h2 class="drawer-title" id="drawerTitle"></h2>
             </div>
             <div class="drawer-window-controls">
-                <button class="drawer-icon-btn" onclick="minimizeDrawer()" title="Minimize" aria-label="Minimize">
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="5" y1="19" x2="19" y2="19"/></svg>
-                </button>
                 <button class="drawer-icon-btn" onclick="toggleDrawerFullscreen()" title="Fullscreen" aria-label="Toggle fullscreen">
                     <svg class="drawer-icon-fs-on" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9V3h6M21 9V3h-6M3 15v6h6M21 15v6h-6"/></svg>
                     <svg class="drawer-icon-fs-off" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3v6H3M15 3v6h6M9 21v-6H3M15 21v-6h6"/></svg>
                 </button>
-                <button class="drawer-icon-btn" onclick="popOutDrawer()" title="Open in new window" aria-label="Pop out">
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h6v6"/><path d="M10 14L21 3"/><path d="M19 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h6"/></svg>
-                </button>
-                <button class="drawer-close" onclick="closeDrawer()" title="Close" aria-label="Close">&times;</button>
+                <button class="drawer-close" onclick="closeDrawer()" title="Close (Esc)" aria-label="Close"><i class="nv-ico is-close" aria-hidden="true"></i></button>
             </div>
         </div>
         <div class="drawer-actions">
             <button class="drawer-action-btn" onclick="copyDrawerContent()" title="Copy to clipboard">
-                <span class="drawer-action-icon">&#128203;</span> Copy
+                Copy
             </button>
             <button class="drawer-action-btn" onclick="downloadDrawerContent()" title="Download as Markdown">
-                <span class="drawer-action-icon">&#11015;</span> Download
+                Download
             </button>
             <button class="drawer-action-btn drawer-action-pdf" onclick="downloadDrawerPdf()" title="Download as PDF">
-                <span class="drawer-action-icon">&#128196;</span> PDF
+                PDF
             </button>
             <button class="drawer-action-btn" onclick="printDrawerContent()" title="Print">
-                <span class="drawer-action-icon">&#128424;</span> Print
+                Print
             </button>
         </div>
         <div class="drawer-body md-content" id="drawerBody">
             <div class="drawer-loading">Loading...</div>
-        </div>
-        <!-- Visible only when drawer is minimized -->
-        <div class="drawer-mini-tab" aria-hidden="true">
-            <div class="drawer-mini-tab-icon">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
-            </div>
-            <div class="drawer-mini-tab-label" id="drawerMiniTabLabel">Lecture</div>
-            <div class="drawer-mini-tab-icon">
-                <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="12" r="3"/></svg>
-            </div>
         </div>
     </div>
 
@@ -280,9 +294,9 @@
         <div class="code-modal-header">
             <div class="code-modal-filename" id="codeModalFilename"></div>
             <div style="display:flex; gap:8px; align-items:center;">
-                <button class="code-run-btn" id="codeRunBtn" onclick="runScript()" title="Run this script">&#9654; Run</button>
-                <button class="code-copy-btn" onclick="copyCode()" title="Copy to clipboard">&#128203; Copy</button>
-                <button class="code-copy-btn" onclick="downloadCode()" title="Download as .py">&#11015; Download</button>
+                <button class="code-run-btn" id="codeRunBtn" onclick="runScript()" title="Run this script">Run</button>
+                <button class="code-copy-btn" onclick="copyCode()" title="Copy to clipboard">Copy</button>
+                <button class="code-copy-btn" onclick="downloadCode()" title="Download as .py">Download</button>
                 <div class="drawer-window-controls">
                     <button class="drawer-icon-btn" onclick="minimizeCodeModal()" title="Minimize" aria-label="Minimize">
                         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="5" y1="19" x2="19" y2="19"/></svg>
@@ -317,7 +331,7 @@
                 <span id="runModalFilename"></span>
             </div>
             <div style="display:flex; gap:8px; align-items:center;">
-                <button class="code-run-btn" id="runModalRerun" onclick="runScript()" title="Re-run">&#8635; Re-run</button>
+                <button class="code-run-btn" id="runModalRerun" onclick="runScript()" title="Re-run">Re-run</button>
                 <button class="drawer-close" onclick="closeRunModal()">&times;</button>
             </div>
         </div>
@@ -335,7 +349,8 @@
     <script src="https://cdn.jsdelivr.net/npm/prismjs@1.29.0/components/prism-markdown.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/prismjs@1.29.0/plugins/line-numbers/prism-line-numbers.min.js"></script>
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/prismjs@1.29.0/plugins/line-numbers/prism-line-numbers.min.css">
-    <script src="/static/app.js"></script>
+    <script src="/static/kit.js?v=2"></script>
+    <script src="/static/reading.js?v=3"></script>
     <script>
         // Track progress per lesson
         const lessonId = '{{ lesson_id }}';
@@ -355,31 +370,31 @@
                 localStorage.setItem('portalLastVisited', JSON.stringify({
                     lessonId: lessonId,
                     step: step,
-                    title: '{{ lesson_title }}',
+                    title: {{ lesson_title | tojson }},
                     ts: Date.now()
                 }));
             } catch(e) {}
             _apiPost('/api/user/progress', {
-                lessonId: lessonId, step: step, title: '{{ lesson_title }}'
+                lessonId: lessonId, step: step, title: {{ lesson_title | tojson }}
             });
         }
 
         {% if not is_quiz %}
         markStepVisitedPortal({{ current }});
-        applyVisitedSteps();
         {% else %}
         try {
             localStorage.setItem('portalLastVisited', JSON.stringify({
                 lessonId: lessonId,
                 step: 'quiz',
-                title: '{{ lesson_title }}',
+                title: {{ lesson_title | tojson }},
                 ts: Date.now()
             }));
         } catch(e) {}
         _apiPost('/api/user/progress', {
-            lessonId: lessonId, step: 'quiz', title: '{{ lesson_title }}'
+            lessonId: lessonId, step: 'quiz', title: {{ lesson_title | tojson }}
         });
         {% endif %}
+        drawLessonSide();
 
         {% if not is_quiz %}
         // ── Phase-aware navigation ────────────────────────────────────────
@@ -389,6 +404,7 @@
         // has, so we read the .lp-step elements as the source of truth.
         const TOTAL_STEPS = {{ steps | length }};
         const CUR_STEP = {{ current }};
+        const STEP_TITLES = {{ steps | map(attribute='title') | list | tojson }};
 
         function _lpSteps() {
             return Array.from(document.querySelectorAll('.learning-path .lp-step'));
@@ -406,11 +422,32 @@
         // Maps tab key → panel id. Content is lazily loaded on first switch.
         var _tabIdMap = { explore: 'tabExplore', read: 'tabRead', build: 'tabBuild', compare: 'tabCompare', reflect: 'tabReflect' };
         var _tabLoaded = { explore: true };  // explore is already rendered
+        var _startedElsewhere = false;       // the page opened on another part than Explore
 
-        function switchTab(key) {
+        // A tick on every part you have moved on from.
+        function drawParts() {
+            var rec = Course.parts(lessonId, CUR_STEP), done = rec ? rec.done : [];
+            _lpSteps().forEach(function(s) {
+                var on = done.indexOf(s.dataset.lp) > -1;
+                s.classList.toggle('lp-done', on);
+                var label = s.querySelector('.lp-label').textContent;
+                s.setAttribute('aria-label', label + (on ? ', done' : ''));
+            });
+        }
+
+        function switchTab(key, first) {
             var panelId = _tabIdMap[key];
             var panel = document.getElementById(panelId);
             if (!panel) return;
+
+            // Moving on from a part marks it as done; going back does not.
+            var keys = _lpSteps().map(function(s) { return s.dataset.lp; });
+            var from = _activeLpIndex(), to = keys.indexOf(key);
+            if (!first && to > from) Course.partDone(lessonId, CUR_STEP, keys[from]);
+            Course.partOpened(lessonId, CUR_STEP, key, to === keys.length - 1);
+
+            // Every part has an address, so a reload, a bookmark or "Continue" comes back to it.
+            history.replaceState(history.state, '', key === 'explore' ? location.pathname + location.search : '#' + key);
 
             // Hide all tab panels, show the target
             document.querySelectorAll('.content-main .tab-panel').forEach(function(p) {
@@ -419,9 +456,16 @@
             panel.classList.add('active');
 
             // Activate the matching LP pill
-            document.querySelectorAll('.lp-step').forEach(function(s) { s.classList.remove('lp-active'); });
-            var pill = document.querySelector('.lp-step[data-lp="' + key + '"]');
-            if (pill) pill.classList.add('lp-active');
+            var hadFocus = document.activeElement && document.activeElement.closest('.learning-path');
+            _lpSteps().forEach(function(s) {
+                var on = s.dataset.lp === key;
+                s.classList.toggle('lp-active', on);
+                s.setAttribute('aria-selected', String(on));
+                s.tabIndex = on ? 0 : -1;
+                if (on && hadFocus) s.focus({ preventScroll: true });
+            });
+            drawParts();
+            drawLessonSide();
 
             // Close any still-open overlays (drawers from internal links)
             closeDrawer();
@@ -452,8 +496,8 @@
                                 '<div class="tab-code-header">' +
                                     '<span class="tab-code-filename">' + escapeHtml(filename) + '</span>' +
                                     '<div class="tab-code-actions">' +
-                                        (isSolution ? '<button class="btn btn-sm btn-run" onclick="runScript()">&#9654; Run</button>' : '') +
-                                        '<button class="btn btn-sm" onclick="downloadTabCode(\'' + escapeHtml(filename) + '\')">&#8615; Download</button>' +
+                                        (isSolution ? '<button class="btn btn-sm btn-run" onclick="runScript()">Run</button>' : '') +
+                                        '<button class="btn btn-sm" onclick="downloadTabCode(\'' + escapeHtml(filename) + '\')">Download</button>' +
                                         '<button class="btn btn-sm" onclick="copyTabCode(this)">Copy</button>' +
                                     '</div>' +
                                 '</div>' +
@@ -470,9 +514,9 @@
                                 '<div class="tab-md-header">' +
                                     '<span class="tab-md-title">' + escapeHtml(mdLabel) + '</span>' +
                                     '<div class="tab-md-actions">' +
-                                        '<button class="btn btn-sm" onclick="downloadTabMd(\'' + escapeHtml(panelId) + '\')" title="Download Markdown">&#8615; Download</button>' +
-                                        '<button class="btn btn-sm tab-md-pdf" onclick="downloadTabPdf(\'' + escapeHtml(panelId) + '\')" title="Export PDF">&#128196; PDF</button>' +
-                                        '<button class="btn btn-sm" onclick="printTabMd(\'' + escapeHtml(panelId) + '\')" title="Print">&#128424; Print</button>' +
+                                        '<button class="btn btn-sm" onclick="downloadTabMd(\'' + escapeHtml(panelId) + '\')" title="Download Markdown">Download</button>' +
+                                        '<button class="btn btn-sm tab-md-pdf" onclick="downloadTabPdf(\'' + escapeHtml(panelId) + '\')" title="Export PDF">PDF</button>' +
+                                        '<button class="btn btn-sm" onclick="printTabMd(\'' + escapeHtml(panelId) + '\')" title="Print">Print</button>' +
                                     '</div>' +
                                 '</div>' +
                                 '<div class="md-content">' + data.html + '</div>';
@@ -519,6 +563,8 @@
                                 pre.appendChild(btn);
                             });
                         }
+                        // For reading.js: the text of a tab is in the page now.
+                        document.dispatchEvent(new CustomEvent('lesson:content', { detail: { key: key, panel: panel, src: src, isCode: isCode } }));
                     })
                     .catch(function(err) {
                         panel.innerHTML = '<div style="color:var(--red);">Failed to load: ' + err.message + '</div>';
@@ -528,8 +574,16 @@
             // Scroll to top of content
             var contentMain = document.querySelector('.content-main');
             if (contentMain) contentMain.scrollTop = 0;
+            // On a small screen the page itself scrolls: back up to the row of parts, never down.
+            var row = document.querySelector('.learning-path'), bar = document.querySelector('.top-nav');
+            var top = row.getBoundingClientRect().top - (bar ? bar.offsetHeight : 0) - 10;
+            if (!first && top < 0) window.scrollBy(0, top);
+            // A drawing that was laid out while Explore was hidden measures itself again.
+            if (key === 'explore' && _startedElsewhere) { _startedElsewhere = false; window.dispatchEvent(new Event('resize')); }
 
             updateNavLabels();
+            // For reading.js: a tab was opened (its text may still be loading; "lesson:content" follows then).
+            document.dispatchEvent(new CustomEvent('lesson:tab', { detail: { key: key, panel: panel, loaded: !panel.querySelector('.tab-loading') } }));
         }
 
         function copyTabCode(btn) {
@@ -586,7 +640,7 @@
             var pdfTitle = downloadName.replace(/\.pdf$/, '');
             var btn = panel.querySelector('.tab-md-pdf');
             var origHtml = btn ? btn.innerHTML : null;
-            if (btn) { btn.disabled = true; btn.innerHTML = '&#8987; Generating...'; }
+            if (btn) { btn.disabled = true; btn.innerHTML = 'Working...'; }
 
             fetch('/api/pdf?path=' + encodeURIComponent(panel.dataset.src) + '&title=' + encodeURIComponent(pdfTitle))
                 .then(function(r) {
@@ -599,7 +653,7 @@
                     a.href = url; a.download = downloadName;
                     document.body.appendChild(a); a.click();
                     document.body.removeChild(a); URL.revokeObjectURL(url);
-                    if (btn) { btn.innerHTML = '&#10003; Saved!'; setTimeout(function(){ btn.innerHTML = origHtml; btn.disabled = false; }, 1500); }
+                    if (btn) { btn.innerHTML = 'Saved'; setTimeout(function(){ btn.innerHTML = origHtml; btn.disabled = false; }, 1500); }
                 })
                 .catch(function(err) {
                     if (btn) { btn.innerHTML = origHtml; btn.disabled = false; }
@@ -654,89 +708,87 @@
             win.print();
         }
 
-        function goToNextPhase(e) {
-            if (e && e.preventDefault) e.preventDefault();
-            var steps = _lpSteps();
-            var idx = _activeLpIndex();
-            if (idx < steps.length - 1) {
-                steps[idx + 1].click();
-            } else if (CUR_STEP < TOTAL_STEPS - 1) {
-                window.location.href = urlPrefix + '/step/' + (CUR_STEP + 1);
-            } else {
-                window.location.href = '/';
-            }
+        /* What the two buttons at the bottom lead to: another part of this step, or another page. */
+        function nextTarget() {
+            var steps = _lpSteps(), idx = _activeLpIndex();
+            if (idx < steps.length - 1) return { tab: steps[idx + 1], label: 'Next: ' + steps[idx + 1].querySelector('.lp-label').textContent };
+            if (CUR_STEP < TOTAL_STEPS - 1) return { href: urlPrefix + '/step/' + (CUR_STEP + 1), kind: 'Next step', label: STEP_TITLES[CUR_STEP + 1] };
+            {% if quiz_count and quiz_count > 0 %}
+            return { href: urlPrefix + '/quiz', label: 'Take the quiz' };
+            {% else %}
+            return { href: {{ (_crumbs.after_href if _crumbs else '/') | tojson }}, label: {{ (_crumbs.after_label if _crumbs else 'All stages') | tojson }} };
+            {% endif %}
+        }
+        function previousTarget() {
+            var steps = _lpSteps(), idx = _activeLpIndex();
+            if (idx > 0) return { tab: steps[idx - 1], label: steps[idx - 1].querySelector('.lp-label').textContent };
+            // The step before opens at its last part: back is the reverse of next.
+            if (CUR_STEP > 0) return { href: urlPrefix + '/step/' + (CUR_STEP - 1) + '#reflect', label: 'Previous step', title: STEP_TITLES[CUR_STEP - 1] };
+            return { href: urlPrefix + '/', label: 'Lesson overview' };
         }
 
-        function goToPreviousPhase(e) {
+        function _follow(e, target, forward) {
+            var newWindow = e && (e.ctrlKey || e.metaKey || e.shiftKey);
+            if (newWindow && target.href) return;                  // the link itself opens it
             if (e && e.preventDefault) e.preventDefault();
-            var idx = _activeLpIndex();
-            if (idx > 0) {
-                _lpSteps()[idx - 1].click();
-            } else if (CUR_STEP > 0) {
-                window.location.href = urlPrefix + '/step/' + (CUR_STEP - 1);
-            } else {
-                window.location.href = urlPrefix + '/';
-            }
+            if (target.tab) { target.tab.click(); return; }
+            if (forward) Course.partDone(lessonId, CUR_STEP, _lpSteps()[_activeLpIndex()].dataset.lp);
+            window.location.href = target.href;
         }
+        function goToNextPhase(e) { _follow(e, nextTarget(), true); }
+        function goToPreviousPhase(e) { _follow(e, previousTarget(), false); }
 
         function updateNavLabels() {
-            var nextBtn = document.getElementById('nextPhaseBtn');
-            var prevBtn = document.getElementById('prevPhaseBtn');
-            if (!nextBtn || !prevBtn) return;
-            var steps = _lpSteps();
-            var idx = _activeLpIndex();
-
-            // Next label
-            if (idx < steps.length - 1) {
-                var nextLabelEl = steps[idx + 1].querySelector('.lp-label');
-                var nextLabel = nextLabelEl ? nextLabelEl.textContent : 'Next';
-                nextBtn.innerHTML = 'Next: ' + nextLabel + ' &#8594;';
-            } else if (CUR_STEP < TOTAL_STEPS - 1) {
-                nextBtn.innerHTML = 'Next step &#8594;';
-            } else {
-                nextBtn.innerHTML = 'Back to portal';
-            }
-
-            // Previous label
-            if (idx > 0) {
-                var prevLabelEl = steps[idx - 1].querySelector('.lp-label');
-                var prevLabel = prevLabelEl ? prevLabelEl.textContent : 'Previous';
-                prevBtn.innerHTML = '&#8592; ' + prevLabel;
-            } else if (CUR_STEP > 0) {
-                prevBtn.innerHTML = '&#8592; Previous step';
-            } else {
-                prevBtn.innerHTML = '&#8592; Overview';
-            }
+            var paint = function(btn, t, key) {
+                if (!btn) return;
+                btn.href = t.href || '#' + t.tab.dataset.lp;
+                var lbl = btn.querySelector('.nv-lbl');
+                lbl.textContent = t.label;
+                if (t.kind) { var b = document.createElement('b'); b.textContent = t.kind + ': '; lbl.prepend(b); }
+                btn.title = (t.title || (t.kind ? t.kind + ': ' : '') + t.label) + ' (' + key + ' arrow key)';
+                btn.setAttribute('aria-label', btn.id === 'prevPhaseBtn' && t.tab ? 'Back to ' + t.label : (t.kind ? t.kind + ': ' : '') + t.label);
+                // a small arrow stays on this page, a long one opens another
+                var ico = btn.querySelector('.nv-ico');
+                ico.classList.toggle('is-page', !!t.href);
+                ico.classList.toggle('is-tab', !t.href);
+            };
+            paint(document.getElementById('nextPhaseBtn'), nextTarget(), 'right');
+            paint(document.getElementById('prevPhaseBtn'), previousTarget(), 'left');
+            document.getElementById('navPart').textContent = 'Part ' + (_activeLpIndex() + 1) + ' of ' + _lpSteps().length;
         }
 
-        // Watch for active-phase changes so the labels stay in sync as the
-        // learner clicks pills, opens drawers, or dismisses overlays.
-        (function() {
-            var lp = document.querySelector('.learning-path');
-            if (!lp) return;
-            var observer = new MutationObserver(updateNavLabels);
-            _lpSteps().forEach(function(s) {
-                observer.observe(s, { attributes: true, attributeFilter: ['class'] });
-            });
-            updateNavLabels();
-        })();
+        drawParts();
+        updateNavLabels();
 
-        // Keyboard nav scoped to lesson — arrows now advance through phases.
-        document.addEventListener('keydown', (e) => {
-            if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT' || e.target.tagName === 'TEXTAREA') return;
-            if (e.key === 'Escape') {
-                if (document.getElementById('runModal').classList.contains('open')) { closeRunModal(); return; }
-                closeDrawer(); closeCodeModal();
-                switchTab('explore');
-                return;
+        // Open the part named in the address. After all scripts of the page, so drawings on Explore are laid out first.
+        document.addEventListener('DOMContentLoaded', function() {
+            var key = location.hash.slice(1);
+            if (key !== 'explore' && _tabIdMap[key] && document.getElementById(_tabIdMap[key])) {
+                _startedElsewhere = true;
+                switchTab(key, true);
+            } else {
+                Course.partOpened(lessonId, CUR_STEP, 'explore', false);
+                drawLessonSide();
             }
-            if (e.key === 'ArrowLeft') {
-                e.preventDefault();
-                goToPreviousPhase();
-            } else if (e.key === 'ArrowRight') {
-                e.preventDefault();
-                goToNextPhase();
-            }
+        });
+        window.addEventListener('hashchange', function() {
+            var key = location.hash.slice(1);
+            if (_tabIdMap[key] && document.getElementById(_tabIdMap[key]) && _lpSteps()[_activeLpIndex()].dataset.lp !== key) switchTab(key);
+        });
+        // A link to a heading inside a text scrolls to it and leaves the address of the part alone.
+        document.querySelector('.content-main').addEventListener('click', function(e) {
+            var a = e.target.closest('a[href^="#"]');
+            if (!a || e.defaultPrevented) return;
+            var id = decodeURIComponent(a.getAttribute('href').slice(1)), panel = a.closest('.tab-panel');
+            var goal = id && panel && Array.from(panel.querySelectorAll('[id]')).find(function(n) { return n.id === id; });
+            if (goal) { e.preventDefault(); goal.scrollIntoView({ block: 'start' }); }
+        });
+
+        // The arrow keys go to the next or the previous part. Escape is handled in app.js: it closes the top layer only.
+        document.addEventListener('keydown', function(e) {
+            if ((e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') || !arrowsAreFree(e)) return;
+            e.preventDefault();
+            if (e.key === 'ArrowLeft') goToPreviousPhase(); else goToNextPhase();
         });
         {% endif %}
 
@@ -771,64 +823,12 @@
             });
         })();
 
-        // ── Drawer view modes (fullscreen / pop-out / minimize) ───────────
+        // ── Drawer view modes (full screen) ───────────
         function toggleDrawerFullscreen() {
             var drawer = document.getElementById('contentDrawer');
-            if (drawer.classList.contains('is-minimized')) {
-                drawer.classList.remove('is-minimized');
-            }
             drawer.classList.toggle('is-fullscreen');
             // Drop any inline width set by the resize handle so the class wins.
             drawer.style.width = '';
-        }
-
-        function minimizeDrawer() {
-            var drawer = document.getElementById('contentDrawer');
-            if (drawer.classList.contains('is-fullscreen')) {
-                drawer.classList.remove('is-fullscreen');
-            }
-            drawer.classList.add('is-minimized');
-            drawer.style.width = '';
-        }
-
-        function restoreDrawerIfMinimized(event) {
-            var drawer = document.getElementById('contentDrawer');
-            if (!drawer.classList.contains('is-minimized')) return;
-            drawer.classList.remove('is-minimized');
-            drawer.style.width = '';
-            if (event) event.stopPropagation();
-        }
-
-        function popOutDrawer() {
-            var body = document.getElementById('drawerBody');
-            var title = document.getElementById('drawerTitle').textContent || 'Lesson content';
-            var breadcrumb = document.getElementById('drawerBreadcrumb').textContent || '';
-            var theme = document.documentElement.getAttribute('data-theme') || '';
-            var origin = window.location.origin;
-            var win = window.open('', '_blank', 'noopener,width=900,height=900');
-            if (!win) { alert('Pop-out blocked by the browser. Allow pop-ups for this site.'); return; }
-            // Self-contained HTML page that reuses the portal stylesheet so the
-            // popped-out content matches the brand without a server round-trip.
-            var html = '<!DOCTYPE html><html lang="en"><head>' +
-                '<meta charset="UTF-8">' +
-                '<title>' + title.replace(/[<>]/g, '') + '</title>' +
-                '<link rel="preconnect" href="https://fonts.googleapis.com">' +
-                '<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..800&family=Instrument+Sans:wght@400..700&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">' +
-                '<link rel="stylesheet" href="' + origin + '/static/style.css">' +
-                '<link rel="stylesheet" href="' + origin + '/static/refresh.css">' +
-                '<style>body{margin:0;padding:48px 56px;}.popout-shell{max-width:860px;margin:0 auto;}' +
-                '.popout-breadcrumb{font-family:"Instrument Sans",sans-serif;font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.06em;color:var(--text-dim,#a3abbb);margin-bottom:8px;}' +
-                '.popout-title{font-family:"Bricolage Grotesque","Instrument Sans",sans-serif;font-weight:700;letter-spacing:-.02em;font-size:26px;margin:0 0 24px;color:var(--text,#eceef3);}' +
-                '</style>' +
-                '</head><body class="lesson-page"' + (theme ? ' data-theme="' + theme + '"' : '') + '>' +
-                '<div class="popout-shell">' +
-                '<div class="popout-breadcrumb">' + breadcrumb + '</div>' +
-                '<h1 class="popout-title">' + title + '</h1>' +
-                '<div class="md-content">' + body.innerHTML + '</div>' +
-                '</div></body></html>';
-            win.document.open();
-            win.document.write(html);
-            win.document.close();
         }
 
         // ── Drawer logic ──────────────────────────────────────────────────
@@ -865,13 +865,12 @@
             var drawer = document.getElementById('contentDrawer');
             var overlay = document.getElementById('drawerOverlay');
             document.getElementById('drawerTitle').textContent = title;
-            document.getElementById('drawerBreadcrumb').textContent = '{{ lesson_title }} — Step {{ current + 1 }}';
+            document.getElementById('drawerBreadcrumb').textContent = {{ (lesson_title ~ ', step ' ~ (current + 1)) | tojson }};
             document.getElementById('drawerBody').innerHTML = '<div class="drawer-loading">Loading...</div>';
-            var miniLabel = document.getElementById('drawerMiniTabLabel');
-            if (miniLabel) miniLabel.textContent = title;
-            drawer.classList.remove('is-minimized');
+            if (!drawer.classList.contains('open')) keepOpener('contentDrawer');
             drawer.classList.add('open');
             overlay.classList.add('open');
+            drawer.focus({ preventScroll: true });
 
             // store base directory for resolving relative links
             _drawerBasePath = path.replace(/\/[^\/]*$/, '');
@@ -885,6 +884,12 @@
                     _drawerRawContent = data.raw || '';
                     if (data.type === 'markdown') {
                         body.innerHTML = data.html;
+                        // The panel is called what the document calls itself, not "README".
+                        var head = body.querySelector('h1, h2');
+                        if (head) {
+                            document.getElementById('drawerTitle').textContent = head.textContent;
+                            if (head.tagName === 'H1' && head === body.firstElementChild) head.remove();
+                        }
                     } else {
                         body.innerHTML =
                             '<pre><code>' + escapeHtml(data.raw) + '</code></pre>';
@@ -978,7 +983,7 @@
             navigator.clipboard.writeText(_drawerRawContent).then(function() {
                 var btn = document.querySelector('.drawer-actions .drawer-action-btn');
                 var orig = btn.innerHTML;
-                btn.innerHTML = '<span class="drawer-action-icon">&#10003;</span> Copied!';
+                btn.innerHTML = 'Copied';
                 setTimeout(function() { btn.innerHTML = orig; }, 1500);
             });
         }
@@ -1052,7 +1057,7 @@
             var pdfTitle = downloadName.replace(/\.pdf$/, '');
             var btn = document.querySelector('.drawer-action-pdf');
             var origHtml = btn ? btn.innerHTML : null;
-            if (btn) { btn.disabled = true; btn.innerHTML = '<span class="drawer-action-icon">&#8987;</span> Generating...'; }
+            if (btn) { btn.disabled = true; btn.innerHTML = 'Generating...'; }
 
             fetch('/api/pdf?path=' + encodeURIComponent(path) + '&title=' + encodeURIComponent(pdfTitle))
                 .then(function(r) {
@@ -1068,7 +1073,7 @@
                     a.click();
                     document.body.removeChild(a);
                     URL.revokeObjectURL(url);
-                    if (btn) { btn.innerHTML = '<span class="drawer-action-icon">&#10003;</span> Saved!'; setTimeout(function(){ btn.innerHTML = origHtml; btn.disabled = false; }, 1500); }
+                    if (btn) { btn.innerHTML = 'Saved!'; setTimeout(function(){ btn.innerHTML = origHtml; btn.disabled = false; }, 1500); }
                 })
                 .catch(function(err) {
                     if (btn) { btn.innerHTML = origHtml; btn.disabled = false; }
@@ -1078,27 +1083,15 @@
 
         function closeDrawer() {
             var drawer = document.getElementById('contentDrawer');
+            var wasOpen = drawer.classList.contains('open');
             drawer.classList.remove('open');
             drawer.classList.remove('is-fullscreen');
-            drawer.classList.remove('is-minimized');
             drawer.style.width = '';
             document.getElementById('drawerOverlay').classList.remove('open');
+            if (wasOpen) returnToOpener('contentDrawer');
             // Intentionally do NOT reactivate Explore here — leaving the
             // last visited phase as 'active' lets the Next button advance
             // to the following phase instead of looping on the same one.
-        }
-
-        // Re-highlight the Explore pill once any overlay panel is dismissed,
-        // so the toolbar always reflects what the learner is currently looking at.
-        function activateExploreLp() {
-            var explore = document.getElementById('lpExplore');
-            if (!explore) return;
-            document.querySelectorAll('.lp-step').forEach(function(s) { s.classList.remove('lp-active'); });
-            explore.classList.add('lp-active');
-        }
-
-        function returnToExplore() {
-            switchTab('explore');
         }
 
         // ── Code Modal logic ──────────────────────────────────────────────
@@ -1117,6 +1110,7 @@
             if (chipLabel) chipLabel.textContent = filename;
             modal.classList.remove('is-minimized');
             closeRunModal();
+            if (!modal.classList.contains('open')) keepOpener('codeModal');
             modal.classList.add('open');
             overlay.classList.add('open');
 
@@ -1139,10 +1133,12 @@
 
         function closeCodeModal() {
             var modal = document.getElementById('codeModal');
+            var wasOpen = modal.classList.contains('open');
             modal.classList.remove('open');
             modal.classList.remove('is-fullscreen');
             modal.classList.remove('is-minimized');
             document.getElementById('codeModalOverlay').classList.remove('open');
+            if (wasOpen) returnToOpener('codeModal');
             // Same as closeDrawer: keep the last visited phase active so the
             // Next button keeps walking forward through the flow.
         }
@@ -1195,24 +1191,28 @@
             var raw = _currentScriptRaw || document.getElementById('codeModalContent').textContent || '';
             if (!raw) { alert('Script source is still loading.'); return; }
             var origin = window.location.origin;
-            var win = window.open('', '_blank', 'noopener,width=1100,height=900');
+            var win = window.open('', '_blank', 'width=1100,height=900');   // we write the page ourselves, so the window must stay reachable
             if (!win) { alert('Pop-out blocked by the browser. Allow pop-ups for this site.'); return; }
             // Escape the source for safe HTML embedding before Prism rehighlights it.
             var escaped = raw.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-            var html = '<!DOCTYPE html><html lang="en"><head>' +
+            var look = document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light';
+            var html = '<!DOCTYPE html><html lang="en" data-theme="' + look + '"><head>' +
                 '<meta charset="UTF-8">' +
                 '<title>' + filename.replace(/[<>]/g, '') + '</title>' +
                 '<link rel="preconnect" href="https://fonts.googleapis.com">' +
                 '<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..800&family=Instrument+Sans:wght@400..700&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">' +
                 '<link rel="stylesheet" href="' + origin + '/static/style.css">' +
                 '<link rel="stylesheet" href="' + origin + '/static/refresh.css">' +
+                '<link rel="stylesheet" href="' + origin + '/static/kit.css">' +
+                '<link rel="stylesheet" href="' + origin + '/static/reading.css">' +
                 '<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/prismjs@1.29.0/plugins/line-numbers/prism-line-numbers.min.css">' +
-                '<style>body{margin:0;padding:32px 40px;background:#02030a;}' +
+                '<style>body{margin:0;padding:32px 40px;background:var(--bg);}' +
                 '.popout-shell{max-width:1400px;margin:0 auto;}' +
-                '.popout-filename{font-family:"JetBrains Mono",Consolas,monospace;font-size:14px;color:var(--text-dim,#a3abbb);margin-bottom:14px;font-weight:700;}' +
-                'pre[class*="language-"]{margin:0;border-radius:10px;}</style>' +
-                '</head><body class="lesson-page" data-theme="dark">' +
-                '<div class="popout-shell">' +
+                '.popout-filename{font-family:"JetBrains Mono",Consolas,monospace;font-size:14px;color:var(--text-dim);margin-bottom:14px;font-weight:700;}' +
+                'pre[class*="language-"]{margin:0;border-radius:10px;max-width:none;}' +
+                'pre[class*="language-"],pre[class*="language-"] code,.line-numbers .line-numbers-rows{font-size:14px!important;line-height:1.7!important;}</style>' +
+                '</head><body class="lesson-page">' +
+                '<div class="popout-shell md-content">' +
                 '<div class="popout-filename">' + filename + '</div>' +
                 '<pre class="line-numbers"><code class="language-python">' + escaped + '</code></pre>' +
                 '</div>' +
@@ -1229,13 +1229,16 @@
         function openRunModal() {
             var filename = _currentScriptPath.split('/').pop();
             document.getElementById('runModalFilename').textContent = filename;
+            if (!document.getElementById('runModal').classList.contains('open')) keepOpener('runModal');
             document.getElementById('runModal').classList.add('open');
             document.getElementById('runModalOverlay').classList.add('open');
         }
 
         function closeRunModal() {
-            document.getElementById('runModal').classList.remove('open');
+            var modal = document.getElementById('runModal'), wasOpen = modal.classList.contains('open');
+            modal.classList.remove('open');
             document.getElementById('runModalOverlay').classList.remove('open');
+            if (wasOpen) returnToOpener('runModal');
         }
 
         async function runScript() {
@@ -1389,9 +1392,9 @@
                 body.innerHTML = '<div class="run-error">Request failed: ' + escapeHtml(err.message) + '</div>';
             } finally {
                 btn.disabled = false;
-                btn.innerHTML = '&#9654; Run';
+                btn.innerHTML = 'Run';
                 rerunBtn.disabled = false;
-                rerunBtn.innerHTML = '&#8635; Re-run';
+                rerunBtn.innerHTML = 'Re-run';
             }
         }
 
@@ -1400,7 +1403,7 @@
             navigator.clipboard.writeText(code).then(function() {
                 var btn = document.querySelector('.code-copy-btn');
                 btn.textContent = 'Copied!';
-                setTimeout(function() { btn.innerHTML = '&#128203; Copy'; }, 1500);
+                setTimeout(function() { btn.innerHTML = 'Copy'; }, 1500);
             });
         }
 

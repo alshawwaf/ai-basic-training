@@ -1,138 +1,189 @@
 {% extends "lesson_base.html" %}
 {% block content %}
-<div class="card">
-    <h3>Which pixels predict the digit?</h3>
-    <p>Each pixel has a correlation with the label. A high value means the pixel rises or falls with the digit.
-       Drag the slider to keep only the pixels with the strongest link.</p>
-
-    <div class="controls">
-        <div class="slider-group">
-            <label>Minimum correlation</label>
-            <input type="range" id="threshold" min="0" max="0.35" step="0.05" value="0.15"
-                   oninput="updateMask()">
-        </div>
-        <div class="slider-value" id="thresh-val">0.15</div>
-        <button class="btn" onclick="showOnDigit()">Show on digit</button>
-        <button class="btn btn-play" id="btn-cycle" onclick="toggleCycle()">&#9654; Cycle all digits</button>
+{% include "s1_01/_digits_css.html" %}
+<style>
+.ev-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 20px; }
+.ev-play { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 20px 36px; align-items: start; }
+.ev-hint { display: grid; gap: 10px; justify-items: center; }
+.ev-who { display: grid; gap: 12px; align-content: center; }
+.ev-who .lk-chip { white-space: normal; justify-self: start; }
+.ev-rounds { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; }
+.ev-rounds > div { display: grid; gap: 6px; justify-items: center; font-size: 13.5px; line-height: 1.4; text-align: center; color: var(--text-dim); }
+.ev-rounds .dg { --w: 104px; gap: 1.5px; padding: 5px; border-radius: 10px; }
+.ev-rounds .dg > * { border-radius: 2px; }
+@media (max-width: 800px) { .ev-play { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 560px) { .ev-rounds { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+</style>
+<div class="card lk">
+    <div class="ev-head">
+        <h3>Which digit is this row?</h3>
+        <span class="lk-chip" id="round-info"></span>
     </div>
-
-    <div class="grids-row">
-        <div class="grid-container">
-            <div class="label">Correlation heatmap</div>
-            <div class="digit-grid medium" id="grid-corr"></div>
+    <p>Five rounds against a trained model. You both get the same 64 numbers and no picture. Stuck? Draw the grid row by row.</p>
+    <div class="dg-strip is-plain" id="flat-display" role="img" aria-label="64 numbers in a row"></div>
+    <div class="ev-play" id="game">
+        <div class="dg-side">
+            <p><b>Your guess</b> (click, or press a number key)</p>
+            <div class="dg-keys" id="guess-buttons">
+                {% for d in range(10) %}<button type="button" onclick="submitGuess({{ d }})">{{ d }}</button>{% endfor %}
+            </div>
+            <div class="dg-btns">
+                <button class="btn" type="button" id="btn-hint" onclick="revealHint()">Draw one row</button>
+                <button class="btn btn-primary" type="button" id="btn-again" onclick="resetGame()" hidden>Play again</button>
+            </div>
         </div>
-        <div class="grid-container">
-            <div class="label">Pixels at or above</div>
-            <div class="digit-grid medium" id="grid-mask"></div>
-        </div>
-        <div class="grid-container">
-            <div class="label" id="digit-label">Masked digit</div>
-            <div class="digit-grid medium" id="grid-digit"></div>
-        </div>
+        <figure class="dg-fig"><div class="dg" id="hint-grid" style="--w:176px" role="img" aria-label="The rows drawn so far"></div><figcaption id="hint-label"></figcaption></figure>
     </div>
-
-    <div class="info-box blue" id="mask-info" style="text-align:center; font-size:16px;"></div>
 </div>
 
-<div class="card">
-    <h3>Top 10 pixels by correlation</h3>
-    <p>The best value is only 0.39, so no single pixel predicts the digit. A low value does not prove a pixel is useless either: correlation only finds straight-line links.</p>
-    <table class="data-table">
-        <thead><tr><th>Rank</th><th>Pixel</th><th>Position</th><th>Correlation</th></tr></thead>
-        <tbody>
-        {% for p in top_pixels %}
-            <tr>
-                <td>{{ p.rank }}</td>
-                <td>pixel_{{ p.pixel }}</td>
-                <td>row {{ p.row }}, col {{ p.col }}</td>
-                <td>{{ p.corr }}</td>
-            </tr>
-        {% endfor %}
-        </tbody>
-    </table>
+<div class="card lk">
+    <h3>Give the model nonsense</h3>
+    <p>Random numbers hold no digit. What does the model say about them?</p>
+    <div class="lk-controls"><button class="btn btn-primary" type="button" id="noise">Roll 64 random numbers</button></div>
+    <div class="dg-bench">
+        <figure class="dg-fig"><div class="dg" id="noise-grid" style="--w:208px" role="img" aria-label="64 random numbers as a picture"></div></figure>
+        <div class="dg-side">
+            <div class="lk-result" id="noise-result" role="status" data-empty="Roll the numbers to get an answer."></div>
+            <p class="lk-src">The model runs in this page: logistic regression, trained on 1,437 of the 1,797 images. It named 345 of the other 360 correctly.</p>
+        </div>
+    </div>
 </div>
+
+{# The result of a round: over the page, so the row of numbers above stays where it is. #}
+<div class="answer-overlay" id="answerOverlay" onclick="closeAnswerDialog()"></div>
+<div class="answer-dialog" id="answerDialog" role="dialog" aria-modal="true" aria-labelledby="answerTitle">
+    <header class="answer-head">
+        <span class="answer-mark" aria-hidden="true"></span>
+        <div class="answer-headline">
+            <h2 class="answer-title" id="answerTitle"></h2>
+            <p class="answer-line" id="result-text"></p>
+        </div>
+        <span class="answer-streak" id="answer-score"></span>
+    </header>
+    <div class="answer-body answer-split">
+        <figure class="answer-figure">
+            <div class="dg" id="result-grid" style="--w:190px"></div>
+            <figcaption>The same 64 numbers</figcaption>
+        </figure>
+        <div class="ev-who">
+            <span class="lk-chip" id="who-you"></span>
+            <span class="lk-chip" id="who-model"></span>
+            <p class="lk-src" id="who-note"></p>
+        </div>
+    </div>
+    <footer class="answer-actions">
+        <button class="btn" type="button" onclick="closeAnswerDialog()">Close <span class="kbd">Esc</span></button>
+        <button class="btn btn-primary" type="button" id="btn-next" data-answer-primary onclick="nextRound()">Next round</button>
+    </footer>
+</div>
+
+{# The end of the five rounds: opens when the learner asks for the score. #}
+<dialog class="lk-dialog" id="scoreDialog" aria-labelledby="scoreTitle" style="--w:700px">
+    <h2 id="scoreTitle"></h2>
+    <p id="scoreText"></p>
+    <div class="lk-body ev-rounds" id="scoreRounds"></div>
+    <footer><button class="btn" type="button" data-close>Close</button><button class="btn btn-primary" type="button" autofocus onclick="resetGame()">Play again</button></footer>
+</dialog>
 {% endblock %}
 
 {% block security %}
-<div class="security-callout">
-    <strong>Cybersecurity tie-in:</strong> This is a first step of feature selection. In a log with
-    hundreds of fields, correlation with the label quickly shows which ones to look at first, such as
-    bytes sent or payload entropy. Do not drop a field only because its value is low: test the model with and without it.
-</div>
+<div class="lk-note lk-sec"><i></i><b>Security angle</b><p>To a detection model a connection is a row such as <code>1048576, 443, 2.4, 0.87</code>: bytes, port, seconds, entropy. It answers for any row, also for one from a broken parser. Something in front of it has to check that the values are possible.</p></div>
 {% endblock %}
 
 {% block scripts %}
+{% include "s1_01/_digits_js.html" %}
 <script>
-    const correlations = {{ correlations | tojson }};
-    let cycleTimer = null;
-    let cycleDigit = 0;
+    const model = {{ model | tojson }};
+    const totalRounds = 5;
+    let current = { label: {{ label }}, image: {{ image | tojson }}, flat: {{ flat | tojson }} };
+    let done = [], hints = 0, guessed = false;
+    const keys = [...$('guess-buttons').children];
+    const score = who => done.filter(r => r[who] === r.label).length;
 
-    renderGrid('grid-corr', correlations, {colorFn: (v) => corrColor(v * 1.75), maxVal: 0.4, showVals: true, textFn: () => '#fff'});
+    function drawHint() {
+        const all = guessed ? 8 : hints;
+        drawDigit('hint-grid', current.image, { cls: (_, k) => k < all * 8 ? '' : 'is-out' });
+        $('hint-label').textContent = guessed ? `It was ${aDigit(current.label)}` : hints ? `${hints} of 8 rows drawn` : 'Nothing drawn yet';
+        $('btn-hint').disabled = guessed || hints >= 8;
+    }
+    function showRound() {
+        guessed = false;
+        hints = 0;
+        $('round-info').textContent = `Round ${done.length + 1} of ${totalRounds}, you ${score('you')}, model ${score('machine')}`;
+        drawDigit('flat-display', current.flat, { vals: true, cls: () => 'is-num' });
+        keys.forEach(b => { b.disabled = false; b.className = ''; });
+        $('btn-again').hidden = true;
+        drawHint();
+        closeAnswerDialog();
+    }
+    function revealHint() { if (!guessed && hints < 8) { hints++; drawHint(); } }
 
-    function updateMask() {
-        const t = parseFloat(document.getElementById('threshold').value);
-        document.getElementById('thresh-val').textContent = t.toFixed(2);
-
-        const mask = correlations.map(row => row.map(v => v >= t ? 1 : 0));
-        const count = mask.flat().reduce((a, b) => a + b, 0);
-
-        renderGrid('grid-mask', mask, {colorFn: maskColor, maxVal: 1});
-        document.getElementById('mask-info').innerHTML =
-            `Keeping <strong>${count}</strong> of 64 pixels (correlation >= ${t.toFixed(2)})`;
+    function submitGuess(digit) {
+        if (guessed) return;
+        guessed = true;
+        const right = digit === current.label, answer = askModel(model, current.flat);
+        done.push({ label: current.label, image: current.image, you: digit, machine: answer.digit, hints });
+        keys.forEach(b => { b.disabled = true; });
+        keys[digit].classList.add(right ? 'is-good' : 'is-bad');
+        keys[current.label].classList.add('is-good');
+        drawHint();
+        const end = done.length >= totalRounds;
+        $('round-info').textContent = `Round ${done.length} of ${totalRounds}, you ${score('you')}, model ${score('machine')}`;
+        $('answerTitle').textContent = right ? 'Correct' : 'Not quite';
+        $('result-text').innerHTML = `It is ${current.label === 8 ? 'an' : 'a'} <strong>${current.label}</strong>` + (right ? '.' : `, not ${aDigit(digit)}.`);
+        $('answer-score').textContent = `You ${score('you')}, model ${score('machine')}`;
+        drawDigit('result-grid', current.image);
+        $('who-you').className = 'lk-chip is-' + (right ? 'good' : 'bad');
+        $('who-you').textContent = `You: ${digit}, ${right ? 'right' : 'wrong'}, ${hints ? hints + (hints > 1 ? ' rows' : ' row') + ' drawn' : 'nothing drawn'}`;
+        const ok = answer.digit === current.label;
+        $('who-model').className = 'lk-chip is-' + (ok ? 'good' : 'bad');
+        $('who-model').textContent = `Model: ${answer.digit}, ${ok ? 'right' : 'wrong'}, ${percent(answer.sure)} sure`;
+        $('who-note').textContent = 'Not a fair race: the model has met most of these images in training.';
+        $('btn-next').textContent = end ? 'See the score' : 'Next round';
+        $('btn-again').hidden = !end;
+        openAnswerDialog(right);
     }
 
-    async function showOnDigit() {
+    async function nextRound() {
+        if (done.length >= totalRounds) { showFinalScore(); return; }
         const data = await fetchJSON(urlPrefix + '/api/random-digit');
-        applyMask(data);
+        current = data;
+        showRound();
     }
-
-    async function showDigitClass(d) {
-        const data = await fetchJSON(`${urlPrefix}/api/random-digit/${d}`);
-        applyMask(data);
+    function showFinalScore() {
+        closeAnswerDialog();
+        const you = score('you'), it = score('machine'), rows = done.reduce((s, r) => s + r.hints, 0);
+        $('scoreTitle').textContent = `You ${you}, model ${it}`;
+        $('scoreText').textContent = rows ? `You drew ${rows} of 40 rows to get there. The model needs no drawing: 64 numbers go in, ten scores come out.`
+            : 'You drew nothing, which is hard. To the model a row of numbers is all there ever is.';
+        $('scoreRounds').replaceChildren(...done.map(r => {
+            const box = document.createElement('div'), grid = document.createElement('div'), text = document.createElement('span');
+            grid.className = 'dg';
+            drawDigit(grid, r.image);
+            text.innerHTML = `It was ${r.label}<br>You: ${r.you}, ${r.you === r.label ? 'right' : 'wrong'}<br>Model: ${r.machine}, ${r.machine === r.label ? 'right' : 'wrong'}`;
+            box.append(grid, text);
+            return box;
+        }));
+        LK.open('scoreDialog');
     }
-
-    function applyMask(data) {
-        const t = parseFloat(document.getElementById('threshold').value);
-        const masked = data.image.map((row, i) =>
-            row.map((v, j) => correlations[i][j] >= t ? v : -1)
-        );
-        document.getElementById('digit-label').textContent = `Digit ${data.label} (masked)`;
-        renderGrid('grid-digit', masked, {
-            colorFn: (v, max) => v < 0 ? '#1a1a2e' : tealColor(v, max),
-            textFn:  (v, max) => v < 0 ? 'transparent' : tealText(v, max),
-        });
+    function resetGame() {
+        done = [];
+        if ($('scoreDialog').open) $('scoreDialog').close();
+        fetchJSON(urlPrefix + '/api/random-digit').then(data => { current = data; showRound(); });
     }
+    onDigitKey(submitGuess);
 
-    function toggleCycle() {
-        const btn = document.getElementById('btn-cycle');
-        if (cycleTimer) {
-            clearInterval(cycleTimer);
-            cycleTimer = null;
-            btn.innerHTML = '&#9654; Cycle all digits';
-            btn.classList.remove('playing');
-            return;
-        }
-
-        btn.innerHTML = '&#9632; Stop';
-        btn.classList.add('playing');
-        cycleDigit = 0;
-        showDigitClass(cycleDigit);
-
-        cycleTimer = setInterval(() => {
-            cycleDigit = (cycleDigit + 1) % 10;
-            showDigitClass(cycleDigit);
-            if (cycleDigit === 9) {
-                // Stop after one full cycle
-                setTimeout(() => {
-                    clearInterval(cycleTimer);
-                    cycleTimer = null;
-                    btn.innerHTML = '&#9654; Cycle all digits';
-                    btn.classList.remove('playing');
-                }, 800);
-            }
-        }, 800);
-    }
-
-    updateMask();
+    /* ── Random numbers ── */
+    let rolls = 0, sure = 0;
+    drawDigit('noise-grid', Array(64).fill(0));
+    $('noise').addEventListener('click', () => {
+        const flat = Array.from({ length: 64 }, () => Math.floor(Math.random() * 17)), a = askModel(model, flat);
+        rolls++;
+        if (a.sure > 0.9) sure++;
+        drawDigit('noise-grid', flat);
+        setResult('noise-result', 'warn', a.digit, `"It is ${aDigit(a.digit)}", ${percent(a.sure)} sure`,
+            `The model has no answer for "this is not a digit". It was more than 90% sure in ${sure} of ${rolls} roll${rolls > 1 ? 's' : ''}.`);
+    });
+    showRound();
 </script>
 {% endblock %}

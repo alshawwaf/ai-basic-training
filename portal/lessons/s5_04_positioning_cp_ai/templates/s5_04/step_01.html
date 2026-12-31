@@ -1,39 +1,109 @@
 {% extends "lesson_base.html" %}
 {% block content %}
-<div class="card">
-    <h3>Competitive Landscape</h3>
-    <p>The large vendors now have products for employees, applications and agents, like Check Point. Do not say that one of them has nothing in an area. Compare the details. State of December 2026; the sources are in the lecture.</p>
-    <table class="info-table">
-        <thead><tr><th>Competitor</th><th>Strengths</th><th>Questions to Ask</th></tr></thead>
-        <tbody>
-            <tr><td><strong>Microsoft</strong> (Purview, Defender, Entra, Agent 365)</td><td>Identity, labels and managed devices are already in place. Purview also covers ChatGPT, Claude and Gemini</td><td>AI apps of other companies need pay-as-you-go billing: does the customer pay for it? Which agent controls are still in preview?</td></tr>
-            <tr><td><strong>Zscaler AI Security</strong></td><td>The proxy is already in the path of web traffic. Covers employees, apps and agents</td><td>Is SSL/TLS inspection on for AI apps? Which AI modules does the customer have?</td></tr>
-            <tr><td><strong>Palo Alto Networks</strong> (AI Access Security, Prisma AIRS)</td><td>Runs on products the customer may own. Covers employees, apps and agents</td><td>Which products and licences does the offer contain?</td></tr>
-            <tr><td><strong>Cisco</strong> (AI Defense, Secure Access)</td><td>AI Defense runs in the cloud, in the customer's VPC or on premises</td><td>One product for own AI apps, one for employee use: which one is on the table?</td></tr>
-            <tr><td><strong>LLM Guard (OSS)</strong></td><td>Free, customisable, runs on your own systems</td><td>Archived in July 2026: who keeps it up to date?</td></tr>
-        </tbody>
-    </table>
-    <p><strong>Lakera is not a competitor.</strong> It has been part of Check Point since October 2025, and Lakera Guard is now AI Guardrails.</p>
+<style>
+.lk .btn:disabled { opacity: 0.38; cursor: default; box-shadow: none; }
+.lk > .lk-seg { justify-self: start; }
+.cp-pair { grid-auto-rows: minmax(110px, auto); }
+.cp-none { color: var(--text-faint); }
+.cc-line { display: flex; flex-wrap: wrap; gap: 16px 28px; align-items: center; justify-content: space-between; min-height: 96px; padding: 18px 22px; border: 1px solid var(--border); border-radius: 16px; background: var(--panel); }
+.cc-line > p { flex: 1 1 340px; margin: 0; font: 650 22px/1.3 var(--font-display); letter-spacing: -0.02em; color: var(--text); text-wrap: balance; }
+.cc-line .lk-label { display: block; margin-bottom: 5px; }
+.cc-act { display: flex; flex-wrap: wrap; gap: 10px; }
+.cc-dots { display: flex; gap: 7px; margin: 0; padding: 0; }
+.cc-dots i { width: 26px; height: 7px; border-radius: 4px; background: color-mix(in srgb, var(--text) 14%, transparent); }
+.cc-dots i.is-good { background: var(--good); } .cc-dots i.is-bad { background: var(--bad); }
+.cc-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px; }
+</style>
+
+<div class="card lk">
+    <h3>Accept first, then ask</h3>
+    <p>Choose a competitor: what is true, and what do you ask next? The table shows why nobody is the only one.</p>
+    <div class="lk-seg" id="cpWho" role="group" aria-label="Competitor"></div>
+    <div class="lk-pair cp-pair" aria-live="polite">
+        <div class="lk-side is-good"><span class="lk-label">Accept</span><span id="cpYes"></span></div>
+        <div class="lk-side"><span class="lk-label">Then ask</span><span id="cpAsk"></span></div>
+    </div>
+    <div class="lk-table"><table id="cpTab">
+        <thead><tr><th>Vendor</th><th>Employees</th><th>Own AI apps</th><th>Agents</th></tr></thead>
+        <tbody></tbody>
+    </table></div>
+    <p class="lk-src">State of December 2026, from the vendors' own pages. Check them again before a meeting.</p>
 </div>
 
-<div class="card">
-    <h3>Check Point's Differentiation</h3>
-    <table class="info-table">
-        <thead><tr><th>Dimension</th><th>Advantage</th></tr></thead>
-        <tbody>
-            <tr><td><strong>Breadth</strong></td><td>Three products: workforce + applications + agents, plus AI Red Teaming. Do not claim to be the only one</td></tr>
-            <tr><td><strong>Platform</strong></td><td>Workforce AI Security and AI Guardrails also run on an R82.20 gateway, with HTTPS Inspection and their own licences. Do not promise one console for everything</td></tr>
-            <tr><td><strong>Any LLM</strong></td><td>Works with any provider, as a cloud service or in the customer's own data centre</td></tr>
-            <tr><td><strong>Agent security</strong></td><td>One inventory for agents on several platforms and on employee devices, with a risk rating. AI Agent Security is an early access release: say so</td></tr>
-            <tr><td><strong>Technical depth</strong></td><td>Ninja-trained team explains how this kind of detection works. Latency figures and a test plan are public</td></tr>
-        </tbody>
-    </table>
+<div class="card lk">
+    <h3>Would you say this to a customer?</h3>
+    <p>Seven sentences from sales talks. Some are true, and some will cost you the room.</p>
+    <div class="cc-line">
+        <p id="ccQ" aria-live="polite"></p>
+        <div class="cc-act"><button class="btn" type="button" data-a="1">I would say it</button><button class="btn" type="button" data-a="0">I would not</button></div>
+    </div>
+    <div class="lk-result" id="ccOut" role="status" style="--room:112px" data-empty="Decide, and see what a check would show."></div>
+    <div class="cc-foot"><div class="cc-dots" id="ccDots" role="img" aria-label="Your answers so far"></div><button class="btn btn-primary" type="button" id="ccNext" disabled>Next sentence</button></div>
 </div>
 {% endblock %}
 
 {% block security %}
-<div class="security-callout">
-    <strong>Key insight:</strong> Competitors can claim AI security. You can explain how classification,
-    embeddings, and retrieval actually work, and where our guardrails check the data. That's credibility no slide deck can manufacture.
-</div>
+<div class="lk-note lk-sec"><i></i><b>Security angle</b><p>Offer a test instead of a claim: the customer's own prompts, half attacks and half harmless, to every vendor. Compare what was caught, the false alarms and the delay.</p></div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+    const $ = id => document.getElementById(id);
+    const V = [
+        { n: 'Microsoft', c: ['Purview', 'Foundry guardrails, on Azure', 'Agent 365, Defender'], y: 'Identity, labels and managed devices are already in place. Purview also covers ChatGPT, Claude and Gemini.', a: 'Is pay-as-you-go billing on for AI sites of other companies? Which devices and browsers are covered?' },
+        { n: 'Zscaler', c: ['Secure Access to AI', 'AI Guard', 'AI Gateway'], y: 'The proxy is already in the path of the web traffic, for users and for agents.', a: 'Is SSL/TLS inspection on for AI sites? Which AI modules are in your contract?' },
+        { n: 'Palo Alto Networks', c: ['AI Access Security', 'Prisma AIRS', 'Prisma AIRS, Cortex AES'], y: 'AI Access Security runs on firewalls or a browser that you may already own.', a: 'Which products and licences does the offer contain?' },
+        { n: 'Cisco', c: ['Secure Access', 'AI Defense', 'AI Defense'], y: 'AI Defense runs in the cloud, in your VPC or on premises.', a: 'Are we talking about your own AI apps or about your employees? These are two products.' },
+        { n: 'LLM Guard', c: ['', 'Open-source scanners', ''], y: 'It is free, you can change it, and it runs on your own systems.', a: 'The project was archived in July 2026. Who keeps the detectors up to date?' }
+    ];
+    const US = ['Workforce AI Security', 'AI Guardrails', 'AI Agent Security, early access'], COL = ['Employees', 'Own AI apps', 'Agents'];
+    const cells = c => c.map((x, i) => `<td data-label="${COL[i]}">${x || '<span class="cp-none">nothing</span>'}</td>`).join('');
+    const body = document.querySelector('#cpTab tbody');
+    body.innerHTML = [`<tr><td>Check Point</td>${cells(US)}</tr>`].concat(V.map(v => `<tr><td>${v.n}</td>${cells(v.c)}</tr>`)).join('');
+    function pick(i) {
+        [...$('cpWho').children].forEach((b, k) => b.setAttribute('aria-pressed', k === i));
+        [...body.children].forEach((r, k) => r.classList.toggle('is-here', k === i + 1));
+        $('cpYes').textContent = V[i].y; $('cpAsk').textContent = V[i].a;
+    }
+    V.forEach((v, i) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = v.n; b.addEventListener('click', () => pick(i)); $('cpWho').append(b); });
+    pick(0);
+
+    const C = [
+        { q: 'Purview only sees Microsoft\'s own AI tools.', ok: 0, w: 'It also covers sites such as ChatGPT, Claude and Gemini. The customer can look it up in a minute.', s: 'Ask about the billing, the browser and the devices.' },
+        { q: 'Our guardrails work with any model, also in your own data centre.', ok: 1, w: 'AI Guardrails can be self-hosted, even without internet access.', s: 'Add the limit: the app or a gateway has to call it.' },
+        { q: 'Nobody else covers employees, apps and agents.', ok: 0, w: 'Look at the table above: four other vendors do.', s: 'Say what you cover, then show it.' },
+        { q: 'AI Agent Security is an early access release. Its coverage still grows.', ok: 1, w: 'The documentation says so, and the customer will read it.', s: 'Then check together if their agent platforms are supported.' },
+        { q: 'You manage all of this in one console.', ok: 0, w: 'There is the Check Point Portal, a dashboard for AI Guardrails, and SmartConsole for gateway rules.', s: 'Say which screen belongs to which product.' },
+        { q: 'Lakera belongs to Check Point. Lakera Guard is now AI Guardrails.', ok: 1, w: 'The purchase closed in October 2025. Some web addresses still carry the old name.', s: 'Say it early, because some customers still list Lakera as a rival.' },
+        { q: 'The AI Factory Firewall inspects your GPU-to-GPU traffic.', ok: 0, w: 'That traffic never crosses the network card. Check Point\'s own page says so.', s: 'Name what the card does see: server to server, storage and the way out.' }
+    ];
+    let n = 0, open = true, got = [];
+    const acts = [...document.querySelectorAll('.cc-act button')];
+    $('ccDots').innerHTML = C.map(() => '<i></i>').join('');
+    function show() {
+        open = true;
+        $('ccQ').innerHTML = `<span class="lk-label">Sentence ${n + 1} of ${C.length}</span>"${C[n].q}"`;
+        $('ccOut').className = 'lk-result'; $('ccOut').textContent = '';
+        acts.forEach(b => b.disabled = false); $('ccNext').disabled = true;
+        $('ccNext').textContent = n === C.length - 1 ? 'Start again' : 'Next sentence';
+    }
+    acts.forEach(b => b.addEventListener('click', () => {
+        if (!open) return;
+        open = false;
+        const c = C[n], ok = +b.dataset.a === c.ok;
+        got.push(ok); $('ccDots').children[n].className = ok ? 'is-good' : 'is-bad';
+        $('ccDots').setAttribute('aria-label', got.filter(Boolean).length + ' of ' + got.length + ' right so far');
+        $('ccOut').className = 'lk-result ' + (ok ? 'is-good' : 'is-bad');
+        $('ccOut').innerHTML = `<div><b>${ok ? 'Good call' : 'Careful'}: ${c.ok ? 'you can say it' : 'do not say it'}${n === C.length - 1 ? `. You judged ${got.filter(Boolean).length} of ${C.length} right` : ''}</b><p>${c.w} ${c.s}</p></div>`;
+        acts.forEach(x => x.disabled = true); $('ccNext').disabled = false;
+    }));
+    $('ccNext').addEventListener('click', () => {
+        n = (n + 1) % C.length;
+        if (!n) { got = []; [...$('ccDots').children].forEach(d => d.className = ''); }
+        show();
+    });
+    show();
+})();
+</script>
 {% endblock %}

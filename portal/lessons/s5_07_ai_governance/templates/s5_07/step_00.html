@@ -1,0 +1,115 @@
+{% extends "lesson_base.html" %}
+{% block content %}
+<style>
+    .gs-room { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 26px; align-items: stretch; }
+    .gs-shelf { position: relative; display: flex; align-items: flex-end; gap: 7px; height: 318px; padding: 0 16px 14px; border: 1px solid var(--border); border-radius: 18px; background: linear-gradient(180deg, transparent, color-mix(in srgb, var(--text) 5%, transparent)), var(--panel); }
+    .gs-shelf::after { content: ''; position: absolute; inset: auto 0 0 0; height: 14px; border-radius: 0 0 17px 17px; background: color-mix(in srgb, var(--text) 16%, var(--bg-card)); }
+    .gs-book { position: relative; flex: var(--w) 1 0; min-width: 0; height: calc(var(--h) * 0.83); padding: 0; border: 1px solid color-mix(in srgb, var(--c) 60%, transparent); border-bottom: 0; border-radius: 7px 7px 0 0; background: linear-gradient(90deg, color-mix(in srgb, var(--c) 38%, var(--bg-card)), color-mix(in srgb, var(--c) 20%, var(--bg-card)) 22%, color-mix(in srgb, var(--c) 24%, var(--bg-card)) 80%, color-mix(in srgb, var(--c) 36%, var(--bg-card))); color: var(--text); cursor: pointer; transition: transform 0.35s var(--ease), opacity 0.35s, border-color 0.2s; }
+    .gs-book::before, .gs-book::after { content: ''; position: absolute; left: 0; right: 0; height: 5px; border-block: 1.5px solid color-mix(in srgb, var(--c) 75%, transparent); }
+    .gs-book::before { top: 16px; } .gs-book::after { bottom: 16px; }
+    .gs-book span { position: absolute; inset: 30px 0; display: grid; place-items: center; writing-mode: vertical-rl; transform: rotate(180deg); font: 650 16px/1.15 var(--font-display); letter-spacing: -0.01em; }
+    .gs-book:hover { transform: translateY(-8px); }
+    .gs-book.is-low { opacity: 0.38; transform: translateY(26px); }
+    .gs-book.is-low:hover { opacity: 0.75; }
+    .gs-shelf { overflow: hidden; }
+    .gs-book[aria-pressed="true"] { transform: translateY(-14px); opacity: 1; border-color: var(--c); box-shadow: 0 0 0 1.5px var(--c); }
+    .gs-page { display: flex; flex-direction: column; gap: 12px; padding: 20px 22px; border: 1px solid color-mix(in srgb, var(--c) 45%, transparent); border-radius: 18px; background: radial-gradient(120% 90% at 0% 0%, color-mix(in srgb, var(--c) 13%, transparent), transparent 60%), var(--panel); }
+    .gs-page h4 { margin: 0; font: 700 23px/1.15 var(--font-display); letter-spacing: -0.025em; color: var(--text); }
+    .gs-page dl { display: grid; gap: 10px; margin: 0; }
+    .gs-page dt { font-size: 12px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-dim); }
+    .gs-page dd { margin: 1px 0 0; font-size: 15px; line-height: 1.45; color: var(--text); }
+    .gs-page .lk-chip { justify-self: start; align-self: flex-start; --tone: var(--c); }
+    .gs-key { display: flex; flex-wrap: wrap; gap: 6px 20px; font-size: 14px; color: var(--text-dim); }
+    .gs-key span::before { content: ''; display: inline-block; width: 11px; height: 11px; margin-right: 8px; border-radius: 3px; background: var(--c); }
+    .gs-say { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 18px 24px; align-items: center; padding: 22px 26px; border: 1px solid var(--border); border-radius: 18px; background: var(--panel); }
+    .gs-say p { margin: 4px 0 0; min-height: 62px; font: 650 23px/1.32 var(--font-display); letter-spacing: -0.02em; color: var(--text); }
+    .gs-row { display: flex; flex-wrap: wrap; gap: 10px; }
+    #say { --room: 104px; }
+    @media (max-width: 900px) { .gs-room { grid-template-columns: minmax(0, 1fr); } .gs-say { grid-template-columns: minmax(0, 1fr); } }
+    @media (max-width: 700px) {
+        .gs-shelf { height: 312px; gap: 4px; padding: 0 8px 14px; }
+        .gs-book { height: calc(var(--h) * 0.8); }
+        .gs-book span { inset: 24px 0; font-size: 13.5px; }
+        .gs-page { min-height: 352px; }
+        .gs-say { padding: 18px; } .gs-say p { min-height: 116px; font-size: 20px; }
+        #say { --room: 170px; }
+    }
+</style>
+<div class="card lk">
+    <h3>Seven books on the CISO's shelf</h3>
+    <p>All seven are called "AI compliance" in meetings. Choose who is asking, and the books that this person can ask for stay up. Then pull one out.</p>
+    <div class="lk-controls"><div class="lk-seg" id="who" role="group" aria-label="Who is asking"></div></div>
+    <div class="gs-room">
+        <div class="gs-shelf" id="shelf"></div>
+        <div class="gs-page" id="page" role="status"></div>
+    </div>
+    <div class="gs-key"><span style="--c:var(--c3)">Law</span><span style="--c:var(--c1)">Standard with a certificate</span><span style="--c:var(--c2)">Voluntary framework</span><span style="--c:var(--c4)">Catalogue of attacks and risks</span></div>
+</div>
+
+<div class="card lk">
+    <h3>Does this sentence hold?</h3>
+    <div class="gs-say">
+        <div><span class="lk-label" id="nr"></span><p id="txt"></p></div>
+        <div class="gs-row"><button class="btn" type="button" id="yes">It holds</button><button class="btn" type="button" id="no">It does not</button></div>
+    </div>
+    <div class="lk-result" id="say" role="status" data-empty="You hear sentences like this one from customers and from colleagues. Decide."></div>
+    <div class="gs-row"><button class="btn btn-primary" type="button" id="next" disabled>Next sentence</button></div>
+</div>
+{% endblock %}
+
+{% block security %}
+<div class="lk-note lk-sec"><i></i><b>Security angle</b><p>Ask who sent the question before you answer it. A supervisor wants proof for a law, an auditor wants records, and a red team wants a list of attacks. This page is orientation, not legal advice.</p></div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+    const $ = id => document.getElementById(id);
+    const KIND = { law: ['Law', '--c3'], std: ['Standard with a certificate', '--c1'], frame: ['Voluntary framework', '--c2'], cat: ['Catalogue', '--c4'] };
+    /* spine, full name, kind, height, thickness, who can ask, what it is, what you show, if you ignore it */
+    const BOOKS = [
+        ['EU AI Act', 'Regulation (EU) 2024/1689', 'law', 330, 1.25, 'auth cust', 'Rules for each AI system, by its risk', 'The class of each system and the records that belong to it', 'Fines of up to EUR 35 million or 7% of turnover'],
+        ['DORA', 'Digital Operational Resilience Act', 'law', 268, 0.9, 'auth', 'EU law for the IT risk of banks, insurers and their IT suppliers. It is not about AI, but an AI service is an IT service', 'IT risk management, incidents, supplier contracts', 'The financial supervisor acts'],
+        ['Korea: AI Basic Act', 'AI Basic Act, South Korea', 'law', 298, 0.9, 'auth', 'In force since 22 January 2026', 'Notices to users, extra care for high-impact AI', 'Fines wait for a grace period of at least one year'],
+        ['ISO/IEC 42001', 'ISO/IEC 42001:2023', 'std', 312, 1.1, 'aud cust', 'A management system for AI: policy, roles, risk assessment, audits', 'Records that prove the system runs', 'No certificate, and perhaps a lost tender'],
+        ['NIST AI RMF', 'AI Risk Management Framework', 'frame', 342, 1.05, 'cust team', 'Four functions: govern, map, measure, manage. A profile adds the risks of generative AI', 'How you follow it. Nobody issues a certificate', 'No penalty. Some customers ask why'],
+        ['MITRE ATLAS', 'Adversarial Threat Landscape for AI Systems', 'cat', 322, 1, 'team', 'Attacks on AI, ordered like MITRE ATT&CK', 'Which techniques your tests covered', 'You test only the attacks you thought of'],
+        ['OWASP lists', 'Top 10 for LLM and for agentic applications', 'cat', 286, 1, 'team cust', 'The ten main risks for people who build AI applications', 'Your answer to each of the ten', 'Builders repeat known mistakes']
+    ];
+    const WHO = [['auth', 'A public authority'], ['aud', 'A certification auditor'], ['cust', 'A large customer'], ['team', 'Your own security team']];
+    let who = '', open = 0;
+    $('who').innerHTML = WHO.map(([k, n]) => `<button type="button" data-v="${k}" aria-pressed="false">${n}</button>`).join('');
+    $('shelf').innerHTML = BOOKS.map((b, i) => `<button type="button" class="gs-book" data-i="${i}" style="--c:var(${KIND[b[2]][1]});--h:${b[3]}px;--w:${b[4]}"><span>${b[0]}</span></button>`).join('');
+    function draw() {
+        document.querySelectorAll('.gs-book').forEach((e, i) => { e.classList.toggle('is-low', !!who && !BOOKS[i][5].includes(who)); e.setAttribute('aria-pressed', i === open); });
+        document.querySelectorAll('#who button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === who));
+        const b = BOOKS[open], k = KIND[b[2]];
+        $('page').style.setProperty('--c', `var(${k[1]})`);
+        $('page').innerHTML = `<span class="lk-chip">${k[0]}</span><h4>${b[1]}</h4><dl><div><dt>What it is</dt><dd>${b[6]}</dd></div><div><dt>Who can ask</dt><dd>${WHO.filter(w => b[5].includes(w[0])).map(w => w[1]).join(', ').replace(/, A/g, ', a').replace(/, Y/g, ', y')}</dd></div><div><dt>What you show</dt><dd>${b[7]}</dd></div><div><dt>If you ignore it</dt><dd>${b[8]}</dd></div></dl>`;
+    }
+    $('shelf').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { open = +b.dataset.i; draw(); } });
+    $('who').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; who = b.dataset.v === who ? '' : b.dataset.v; if (who && !BOOKS[open][5].includes(who)) open = BOOKS.findIndex(x => x[5].includes(who)); draw(); });
+    draw();
+
+    const SAY = [
+        ['We are certified to the NIST AI RMF.', false, 'NIST calls it guidance for voluntary use. A company can say that it follows the framework. The certificate belongs to ISO/IEC 42001.'],
+        ['We sit in Texas, so the EU AI Act does not concern us.', false, 'It can. Article 2 covers providers who sell into the EU, and companies elsewhere if the output of their AI is used in the EU.'],
+        ['ATLAS tells us how AI gets attacked, not what we must do.', true, 'A catalogue holds no duties. Use it to plan tests.'],
+        ['With ISO/IEC 42001 we also comply with the EU AI Act.', false, 'The certificate covers how you manage AI. The Act looks at each system, its class and its duties.'],
+        ['Your product makes us compliant.', false, 'A product supports a control and leaves evidence. Purpose, people and decisions stay with the customer.'],
+        ['An ISO auditor will want to see that our AI policy is lived.', true, 'A policy in a drawer is not enough. The standard asks for internal audits and reviews by the management.']
+    ];
+    let at = 0, right = 0, done = false;
+    function ask() { done = false; $('nr').textContent = `Sentence ${at + 1} of ${SAY.length}`; $('txt').textContent = '"' + SAY[at][0] + '"'; $('say').className = 'lk-result'; $('say').innerHTML = ''; $('next').disabled = true; $('yes').disabled = $('no').disabled = false; }
+    function answer(v) {
+        if (done) return; done = true; const [, truth, why] = SAY[at], ok = v === truth, last = at === SAY.length - 1; if (ok) right++;
+        $('say').className = 'lk-result ' + (ok ? 'is-good' : 'is-bad');
+        $('say').innerHTML = `<div><b>${ok ? 'Right' : 'Not quite'}: the sentence ${truth ? 'holds' : 'does not hold'}</b><p>${why}${last ? ` You had ${right} of ${SAY.length} right.` : ''}</p></div>`;
+        $('yes').disabled = $('no').disabled = true; $('next').disabled = false; $('next').textContent = last ? 'Start again' : 'Next sentence';
+    }
+    $('yes').onclick = () => answer(true); $('no').onclick = () => answer(false);
+    $('next').onclick = () => { at = (at + 1) % SAY.length; if (!at) { right = 0; $('next').textContent = 'Next sentence'; } ask(); };
+    ask();
+})();
+</script>
+{% endblock %}

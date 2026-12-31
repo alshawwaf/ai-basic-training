@@ -1,88 +1,92 @@
 {% extends "lesson_base.html" %}
 {% block content %}
-<div class="card">
-    <h3>Error Metrics for Regression</h3>
-    <p>After fitting a model, you need to quantify how wrong it is. Four metrics are standard:</p>
-    <table class="info-table">
-        <thead><tr><th>Metric</th><th>Units</th><th>Interpretation</th></tr></thead>
-        <tbody>
-            <tr><td><strong>MSE</strong></td><td>ms&sup2;</td><td>Penalises large errors heavily; hard to interpret directly</td></tr>
-            <tr><td><strong>RMSE</strong></td><td>ms</td><td>Same units as target; typical error, large misses count more</td></tr>
-            <tr><td><strong>MAE</strong></td><td>ms</td><td>Robust to outliers; typical error size</td></tr>
-            <tr><td><strong>R&sup2;</strong></td><td>none</td><td>Fraction of variance explained; 1.0 = perfect, below 0 = worse than always predicting the mean</td></tr>
-        </tbody>
-    </table>
-    <p><strong>For our server model:</strong> on the test set RMSE = 15.3 ms, the typical size of an error, and MAE = 12.2 ms, the plain average. R&sup2; = 0.979 means the model explains about 98% of response time variance.</p>
+{% include "s1_02/_lab.html" %}
+<style>@media (max-width: 700px) { .metrics > :last-child { grid-column: 1 / -1; } }</style>
+<div class="card lk">
+    <h3>How far off is the model?</h3>
+    <p>Three metrics judge the line on the 100 test rows. Now one sensor goes wrong: move the slider to add a delay to a single row, and see which metric reacts most.</p>
+    <div class="lk-controls">
+        <label class="lk-ctl"><span>Extra delay on one of the 100 rows</span><output id="badOut">0 ms</output><input type="range" id="bad" min="0" max="1000" step="20" value="0"></label>
+    </div>
+    <div class="lk-stats metrics">
+        <div class="lk-stat" id="rmseTile"><span class="lk-label">RMSE</span><b><span id="rmse"></span><small>ms</small></b><span>typical miss, large ones count more</span></div>
+        <div class="lk-stat"><span class="lk-label">MAE</span><b><span id="mae"></span><small>ms</small></b><span>plain average of the misses</span></div>
+        <div class="lk-stat"><span class="lk-label">R²</span><b id="r2"></b><span>share of the variation explained</span></div>
+    </div>
+    <div class="lk-result" id="badResult" role="status"></div>
 </div>
 
-<div class="card">
-    <h3>Key Code Pattern</h3>
-    <pre><code class="language-python">from sklearn.metrics import mean_squared_error, mean_absolute_error, r2_score
-import numpy as np
-
-y_pred = model.predict(X_test)
-
-mse  = mean_squared_error(y_test, y_pred)
-rmse = np.sqrt(mse)
-mae  = mean_absolute_error(y_test, y_pred)
-r2   = r2_score(y_test, y_pred)
-
-print(f"MSE:  {mse:.1f} ms²")
-print(f"RMSE: {rmse:.1f} ms")
-print(f"MAE:  {mae:.1f} ms")
-print(f"R²:   {r2:.3f}")
-
-# MSE:  234.9 ms²
-# RMSE: 15.3 ms
-# MAE:  12.2 ms
-# R²:   0.979</code></pre>
-</div>
-
-<div class="card">
-    <h3>Residual Analysis</h3>
-    <p>A <strong>residual</strong> is <code>actual &minus; predicted</code>. Examining residuals reveals model quality:</p>
-    <table class="info-table">
-        <thead><tr><th>Pattern</th><th>Meaning</th><th>Action</th></tr></thead>
-        <tbody>
-            <tr><td>Random around 0</td><td>Good fit</td><td>None needed</td></tr>
-            <tr><td>Systematic curve</td><td>Non-linear relationship</td><td>Try polynomial features</td></tr>
-            <tr><td>Fan shape</td><td>Heteroscedasticity</td><td>Transform target (log)</td></tr>
-            <tr><td>Large individual residuals</td><td>Outliers</td><td>Investigate those rows</td></tr>
-        </tbody>
-    </table>
-    <p>In security, <strong>large positive residuals</strong> (actual >> predicted) are the most interesting &mdash; the server is slower than expected.</p>
-</div>
-
-<div class="card">
-    <h3>Building a Security Baseline</h3>
-    <p>Turn the regression model into an anomaly detector in 4 steps:</p>
-    <ol>
-        <li><strong>Fit</strong> the model on historical normal traffic</li>
-        <li><strong>Compute residuals</strong> on new observations</li>
-        <li><strong>Calculate &sigma;</strong> (standard deviation of training residuals)</li>
-        <li><strong>Alert</strong> when residual &gt; k&sigma; (typically k=3)</li>
-    </ol>
-    <pre><code class="language-python"># Compute training residuals and threshold
-train_residuals = y_train - model.predict(X_train)
-sigma = np.std(train_residuals)
-threshold = 3 * sigma
-
-# Flag anomalies in test set
-test_residuals = y_test - y_pred
-anomalies = test_residuals > threshold
-print(f"Threshold (3σ): {threshold:.1f} ms")
-print(f"Anomalies: {anomalies.sum()} / {len(y_test)}")
-
-# Threshold (3σ): 45.0 ms
-# Anomalies: 0 / 100</code></pre>
-    <p>Under a normal distribution, only 0.3% of observations naturally fall beyond 3&sigma;, counting both sides. This detector looks at the upper side only, so expect 1 or 2 false alarms per 1,000 legitimate observations. In the lab the same threshold catches 34 of 50 simulated attacks.</p>
+<div class="card lk">
+    <h3>Set the alarm line</h3>
+    <p>Normal answers scatter around the line with a spread of σ = 15 ms. An alarm goes off when an answer lies more than k × σ above it. Choose k: how many attacks do you catch, and how many false alarms do you accept?</p>
+    <div class="lab-bench"><div class="lab-side">
+    <div class="lk-controls">
+        <label class="lk-ctl"><span>Alarm line: k</span><output id="kOut"></output><input type="range" id="k" min="0.5" max="6" step="0.1" value="3"></label>
+    </div>
+    <div class="lk-stats" role="status">
+        <div class="lk-stat is-good"><span class="lk-label">Attacks caught</span><b><span id="caught"></span><small>of 50</small></b><span id="missed"></span></div>
+        <div class="lk-stat" id="falseTile"><span class="lk-label">False alarms</span><b><span id="flagged"></span><small>of 100</small></b><span>normal test rows above the line</span></div>
+        <div class="lk-stat"><span class="lk-label">False alarms a day</span><b id="daily"></b><span>expected at one measurement a minute</span></div>
+    </div>
+    </div>
+    <figure class="lk-fig">
+        <div class="lk-legend"><span style="--c:var(--c1)">Normal answer (dot)</span><span style="--c:var(--bad)">Attack, caught (triangle)</span><span style="--c:var(--warn)">Attack, missed (open triangle)</span><span style="--c:var(--c3)">Expected</span></div>
+        <div class="lk-plot" style="--h:320px;--w:1000px"><canvas id="alarmPlot" role="img" aria-label="Normal answers and simulated attacks around the fitted line, with the alarm line above it"></canvas></div>
+        <figcaption><b>The dashed line is the alarm.</b> The 100 test rows and 50 simulated attacks of the lab. Each attack adds 20 to 120 ms.</figcaption>
+    </figure></div>
 </div>
 {% endblock %}
 
 {% block security %}
-<div class="security-callout">
-    <strong>Cybersecurity tie-in:</strong> This is exactly how statistical anomaly detection works in production.
-    Your IDS/IPS baselines network behaviour, then flags deviations. The k&sigma; threshold controls
-    the tradeoff between catching real attacks and drowning analysts in false positives.
-</div>
+<div class="lk-note lk-sec"><i></i><b>Security angle</b><p>Many anomaly detectors work like this one: learn normal, measure the spread, alarm beyond a limit. If an attacker was already active while the system learned, the attack is part of "normal".</p></div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(() => {
+    const $ = id => document.getElementById(id), k = $('k'), bad = $('bad');
+    const x = LAB.pick(LAB.x, LAB.train), y = LAB.pick(LAB.y, LAB.train), m = LAB.fit(x, y);
+    const expected = v => m.w * v + m.b, sigma = LAB.score(y, x.map(expected)).rmse;
+    const tx = LAB.pick(LAB.x, LAB.test), ty = LAB.pick(LAB.y, LAB.test), guess = tx.map(expected);
+
+    /* the delay goes to the row with the smallest miss, so that every step of the slider makes the miss larger */
+    const start = LAB.score(ty, guess), gap = ty.map((v, i) => Math.abs(v - guess[i])), row = gap.indexOf(Math.min(...gap));
+    function metrics() {
+        const s = LAB.score(ty.map((v, i) => i === row ? v + +bad.value : v), guess), big = s.rmse > start.rmse * 1.1, box = $('badResult');
+        $('badOut').textContent = bad.value + ' ms';
+        $('rmse').textContent = s.rmse.toFixed(1); $('mae').textContent = s.mae.toFixed(1); $('r2').textContent = s.r2.toFixed(3);
+        $('rmseTile').classList.toggle('is-bad', s.rmse > 30);
+        box.className = 'lk-result ' + (big ? 'is-warn' : 'is-good');
+        box.innerHTML = big ? '<div><b>RMSE is up ' + Math.round((s.rmse / start.rmse - 1) * 100) + '%, MAE only ' + Math.round((s.mae / start.mae - 1) * 100) + '%</b><p>RMSE squares each miss, so one bad row is enough. A wide gap between the two points to a few big misses.</p></div>'
+            : '<div><b>No big miss stands out</b><p>RMSE is only a little above MAE' + (+bad.value ? '. One delay of this size gets lost among 100 ordinary misses.' : ', so no row is far worse than the others.') + '</p></div>';
+    }
+    bad.addEventListener('input', metrics); metrics();
+
+    /* share of a bell curve that lies above k (Abramowitz and Stegun 26.2.17) */
+    const above = z => { const t = 1 / (1 + 0.2316419 * z); return Math.exp(-z * z / 2) / Math.sqrt(2 * Math.PI) * t * (0.31938153 + t * (-0.356563782 + t * (1.781477937 + t * (-1.821255978 + t * 1.330274429)))); };
+    const attacks = LAB.ax.map((v, i) => ({ x: v, y: LAB.ay[i], over: LAB.ay[i] - expected(v) }));
+    const normal = tx.map((v, i) => ({ x: v, y: ty[i], over: ty[i] - expected(v) }));
+    const limit = () => k.value * sigma;
+
+    const draw = LAB.chart('alarmPlot', () => {
+        const hit = attacks.filter(a => a.over > limit()), miss = attacks.filter(a => a.over <= limit());
+        return { data: { datasets: [
+            LAB.points(hit, '--bad', { pointStyle: 'triangle', pointRadius: 7, backgroundColor: LK.c('--bad', 0.9) }),
+            LAB.points(miss, '--warn', { pointStyle: 'triangle', pointRadius: 7, borderWidth: 2, borderColor: LK.c('--warn'), backgroundColor: 'transparent' }),
+            LAB.points(normal, '--c1', { pointRadius: 4, backgroundColor: LK.c('--c1', 0.75) }),
+            LAB.line(LAB.straight(m), '--c3'),
+            LAB.line(LAB.straight({ w: m.w, b: m.b + limit() }), '--bad', { borderDash: [9, 7], borderWidth: 2.5, fill: 'end', backgroundColor: LK.c('--bad', 0.07) })
+        ] }, options: LAB.options({ y1: 600 }) };
+    });
+    function show() {
+        const hit = attacks.filter(a => a.over > limit()).length, noise = normal.filter(a => a.over > limit()).length, day = above(+k.value) * 1440;
+        $('kOut').textContent = (+k.value).toFixed(1) + ' σ = ' + limit().toFixed(1) + ' ms';
+        $('caught').textContent = hit; $('missed').textContent = 50 - hit + ' look like normal traffic';
+        $('flagged').textContent = noise; $('daily').textContent = day < 0.1 ? 'under 0.1' : day < 10 ? day.toFixed(1) : Math.round(day);
+        $('falseTile').classList.toggle('is-warn', noise > 0);
+        draw();
+    }
+    k.addEventListener('input', show); show();
+})();
+</script>
 {% endblock %}

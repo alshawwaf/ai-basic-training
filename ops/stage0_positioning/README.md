@@ -7,7 +7,7 @@ Build the vocabulary, market awareness, and conversational skill to discuss AI i
 
 ## Why This Stage Comes First
 
-Stages 1-4 teach you **how AI works**. Stage 0 teaches you **how to talk about AI** in the context of security sales and architecture engagements.
+Stages 1-4 teach you **how AI works**. Stage 0 teaches you **how to talk about AI** in the context of security sales and architecture engagements. Stages 5 and 6 bring both together: AI factories, and Check Point's AI Security products.
 
 An architect who understands k-means clustering is useful. An architect who can say "their anomaly detection is k-means with a 30-day sliding window — here's why our approach handles concept drift better" wins deals.
 

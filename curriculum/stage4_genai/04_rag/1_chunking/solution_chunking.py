@@ -1,4 +1,4 @@
-# Exercise 1 — Document Chunking
+# Document Chunking
 #
 # Demonstrates three chunking strategies: fixed-size, overlap, and
 # sentence-based. Compares how each handles a security document.
@@ -139,4 +139,4 @@ for name, chunks in strategies.items():
     print(f"\n  [{name}] score={best_score}, all chunks: {[score for score, _ in scored]}")
     print(f"  {best_chunk[:150]}...")
 
-print("\n--- Exercise 1 complete. Move to ../2_retrieval/solution_retrieval.py ---")
+print("\nDone: you cut a document in three ways and compared the chunks.")

@@ -1,4 +1,4 @@
-# Exercise 3 — Categorical Encoding
+# Encode Categories
 #
 # Goal: Understand LabelEncoder vs OneHotEncoder, see why one-hot encoding
 #       is preferred for nominal categories, and learn the dummy variable trap.
@@ -11,7 +11,7 @@ from sklearn.model_selection import train_test_split
 from sklearn.metrics import accuracy_score
 
 # ── Rebuild the raw log with a binary label (self-contained) ─────────────────
-# The same 2,000 connections are used in all four exercises of this lesson
+# The same 2,000 connections are used in every lab of this lesson
 np.random.seed(42)
 n = 2000
 timestamps = pd.date_range('2024-01-15 08:00', periods=n, freq='45min')
@@ -67,7 +67,7 @@ for cls, idx in zip(le.classes_, range(len(le.classes_))):
 
 print(f"\nProblem: treats TCP ({le.transform(['TCP'])[0]}) as halfway between "
       f"ICMP ({le.transform(['ICMP'])[0]}) and "
-      f"UDP ({le.transform(['UDP'])[0]}) — meaningless!")
+      f"UDP ({le.transform(['UDP'])[0]}) — meaningless")
 print("A logistic regression would learn a coefficient for this number,")
 print("implying 'distance' between protocols that does not exist.")
 
@@ -147,4 +147,4 @@ print("\nNote: For tree-based models (Random Forest, Decision Tree) label encodi
 print("works fine because trees split on thresholds, not distances. But for linear")
 print("models and neural networks, always use one-hot encoding for nominal features.")
 
-print("\n--- Exercise 3 complete. Move to ../4_scaling_and_validation/solution_scaling_and_validation.py ---")
+print("\nDone: you encoded the protocol in two ways and compared the scores.")

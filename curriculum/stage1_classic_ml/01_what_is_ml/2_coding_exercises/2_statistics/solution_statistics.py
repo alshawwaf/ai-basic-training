@@ -1,4 +1,3 @@
-import numpy as np
 import pandas as pd
 from sklearn.datasets import load_digits
 
@@ -29,4 +28,4 @@ print("\nMissing values per column (showing first 5):")
 print(missing.head())
 print(f"\nTotal missing values: {df.isnull().sum().sum()}")
 
-print("\n--- Shape, Statistics, and Missing Values — complete ---")
+print("\nDone: you read the statistics of the pixels and found no missing values.")

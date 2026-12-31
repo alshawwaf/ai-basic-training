@@ -1,81 +1,123 @@
 {% extends "lesson_base.html" %}
 {% block content %}
-<div class="card">
-    <h3>From Embeddings to Search</h3>
-    <p>In <strong>Lesson 4.1</strong> you learned that embeddings place text into a high-dimensional space where similar meaning = nearby coordinates. In <strong>Lesson 4.2</strong> you encoded sentences and measured cosine similarity between them.</p>
-    <p>That works for comparing a handful of sentences. But what happens when you have <strong>millions</strong> of them and need to ask: <em>"which ones are nearest to this query?"</em></p>
-    <p>That is what a <strong>vector database</strong> is for &mdash; Pinecone, Weaviate, Qdrant, Chroma, FAISS, pgvector, and others all do the same thing: <strong>store vectors, find nearest neighbours, fast.</strong></p>
+<style>
+    .vd-bench { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); gap: 18px; align-items: stretch; }
+    .vd-map { width: 100%; }
+    .vd-map svg { display: block; width: 100%; height: auto; }
+    .vd-map .grid { stroke: var(--c-grid); stroke-width: 1; }
+    .vd-map .dot { fill: var(--c); opacity: 0.45; }
+    .vd-map .hit .dot { opacity: 1; stroke: var(--text); stroke-width: 2; }
+    .vd-map .link { stroke: var(--text-dim); stroke-width: 1.5; stroke-dasharray: 4 5; }
+    .vd-map .star { fill: var(--text); }
+    .vd-map text { font: 650 14px/1 var(--font-ui); fill: var(--text); }
+    .vd-map .no { font-size: 13px; fill: var(--bg-card); text-anchor: middle; }
+    .vd-list { display: grid; align-content: start; gap: 12px; padding: 20px; border: 1px solid var(--border); border-radius: 18px; background: var(--panel); min-height: 0; }
+    .vd-right { display: grid; grid-template-rows: auto 1fr; gap: 14px; min-width: 0; }
+    .vd-row { display: grid; grid-template-columns: 26px minmax(0, 1fr) 44px; gap: 3px 12px; align-items: baseline; font-size: 15px; line-height: 1.4; color: var(--text); }
+    .vd-row > b { font-family: var(--font-display); font-size: 16px; color: var(--stage-accent); }
+    .vd-row > output { text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }
+    .vd-row > i { grid-column: 2 / -1; height: 6px; border-radius: 3px; background: color-mix(in srgb, var(--text) 8%, transparent); overflow: hidden; }
+    .vd-row > i::before { content: ''; display: block; width: var(--v); height: 100%; border-radius: 3px; background: var(--c); }
+    .vd-off { opacity: 0.45; }
+    @media (max-width: 1000px) { .vd-bench { grid-template-columns: minmax(0, 1fr); } }
+</style>
+
+<div class="card lk">
+    <h3>Two ways to search 17 short documents</h3>
+    <p>Choose a query and search by keyword first. Then switch to vectors and compare. <b>Look for one query</b> where vectors win, and one where the keyword does.</p>
+    <div class="lk-controls">
+        <div class="lk-seg" id="qs" role="group" aria-label="Query"></div>
+        <div class="lk-seg" id="mode" role="group" aria-label="Kind of search"><button type="button" data-m="k" aria-pressed="true">Keyword</button><button type="button" data-m="v" aria-pressed="false">Vectors</button></div>
+        <label class="lk-ctl"><span>Nearest documents (top k)</span><output id="kOut">4</output><input id="k" type="range" min="1" max="6" step="1" value="4"></label>
+    </div>
+    <div class="vd-bench">
+        <figure class="lk-fig">
+            <div class="lk-legend"><span style="--c:var(--c1)">Attacks</span><span style="--c:var(--c2)">Network</span><span style="--c:var(--c3)">Vulnerabilities</span><span style="--c:var(--c4)">Canteen</span></div>
+            <div class="vd-map" id="map"></div>
+            <figcaption><b>One dot is one document.</b> In a vector search, the star is the query. The map presses 384 numbers into two. Some distance gets lost, so the ranking uses all 384.</figcaption>
+        </figure>
+        <div class="vd-right"><div class="lk-result" id="say" style="--room:112px" role="status"></div><div class="vd-list" id="list" aria-live="polite"></div></div>
+    </div>
 </div>
 
-<div class="card">
-    <h3>What Is a "Document"?</h3>
-    <p>In vector-DB land, a <strong>document</strong> is just <strong>one piece of text you want to be searchable</strong>. It is not necessarily a Word file or a PDF:</p>
-    <table class="info-table">
-        <thead><tr><th>Real thing</th><th>What gets stored as a "document"</th></tr></thead>
-        <tbody>
-            <tr><td>A 200-page playbook</td><td>Each <strong>paragraph</strong> or section becomes one document &mdash; chopping it up is called <em>chunking</em> (next step)</td></tr>
-            <tr><td>A SOC ticket</td><td>The ticket <strong>summary + description</strong> as a single document</td></tr>
-            <tr><td>A Slack message</td><td>One <strong>message</strong> = one document</td></tr>
-            <tr><td>A firewall log line</td><td>One <strong>log entry</strong> = one document</td></tr>
-            <tr><td>A knowledge-base article</td><td>Title + body as one document, or each section as its own</td></tr>
-        </tbody>
-    </table>
-    <p>The rule of thumb: a document is <em>whatever sized chunk of text you want the search to return as a single hit.</em></p>
-</div>
-
-<div class="card">
-    <h3>Step 1 &mdash; INDEX (done once)</h3>
-    <p>Every document is converted to a vector <strong>once</strong> by an embedding model and stored in the database. Documents that talk about the same thing land near each other <strong>automatically</strong>:</p>
-    <pre><code class="language-python"># Index time -- done once per document
-vec = embedding_model.encode("Ransomware encrypted the file server")
-vector_db.upsert(id="ticket-4291", vector=vec, metadata={"severity": "high"})</code></pre>
-    <p>Nobody told the database which documents describe threats. The clustering is a free side effect of the embedding model you already know from Lesson 4.2.</p>
-</div>
-
-<div class="card">
-    <h3>Step 2 &mdash; SEARCH (done every query)</h3>
-    <p>At query time the user's question gets encoded with the <strong>same</strong> embedding model and dropped onto the same map. The database returns the <strong>K closest vectors</strong> by distance &mdash; those are the most semantically similar documents:</p>
-    <pre><code class="language-python"># Query time -- done on every user question
-query_vec = embedding_model.encode("How do I detect ransomware on a host?")
-hits = vector_db.search(vector=query_vec, top_k=3)
-# [{"id": "ticket-4291", "score": 0.64, "metadata": {...}}, ...]</code></pre>
-    <p><strong>That is the entire idea.</strong> Two functions: <code>upsert</code> (write a vector) and <code>search</code> (find K nearest). Everything else &mdash; RAG, semantic cache, dedup &mdash; is built on these two calls.</p>
-</div>
-
-<div class="card">
-    <h3>Keyword Search vs Semantic Search</h3>
-    <p>A SQL <code>WHERE text LIKE '%ransomware%'</code> only finds documents containing the literal word. A vector database finds documents with <strong>similar meaning</strong>, even when the surface words are different:</p>
-    <table class="info-table">
-        <thead><tr><th>Document text</th><th>Contains "ransomware"?</th><th>Similarity to "ransomware"</th></tr></thead>
-        <tbody>
-            <tr><td>"Files were encrypted and a ransom note appeared"</td><td>No</td><td><strong>0.66</strong></td></tr>
-            <tr><td>"Encryption malware demanding bitcoin payment"</td><td>No</td><td><strong>0.59</strong></td></tr>
-            <tr><td>"Cryptolocker variant detected on host"</td><td>No</td><td>0.27</td></tr>
-            <tr><td>"Recipe for chocolate cake"</td><td>No</td><td>0.13</td></tr>
-        </tbody>
-    </table>
-    <p>This is the difference between <strong>keyword search</strong> and <strong>semantic search</strong> &mdash; and it is why RAG usually searches with vectors, not with a SQL <code>LIKE</code> query. The scores are real values from <code>all-MiniLM-L6-v2</code>. This small model hardly knows the name Cryptolocker: for names and CVE numbers, keyword search is often better, so many systems combine both (<strong>hybrid search</strong>).</p>
-</div>
-
-<div class="card">
-    <h3>When to Use a Vector Database</h3>
-    <table class="info-table">
-        <thead><tr><th>You have</th><th>Use a vector DB?</th></tr></thead>
-        <tbody>
-            <tr><td>50 internal policy PDFs and want a chatbot to answer questions</td><td><strong>Yes</strong> &mdash; this is the canonical use case (RAG)</td></tr>
-            <tr><td>10 million SOC tickets you want to find "things like this one" in</td><td><strong>Yes</strong> &mdash; semantic similarity over a huge corpus</td></tr>
-            <tr><td>A structured table with <code>user_id</code>, <code>email</code>, <code>last_login</code></td><td><strong>No</strong> &mdash; normal SQL query, no embeddings needed</td></tr>
-            <tr><td>Real-time stream of 100k events/sec for exact rule matching</td><td><strong>No</strong> &mdash; use a SIEM / Sigma rules; an exact rule needs no similarity</td></tr>
-        </tbody>
-    </table>
+<div class="card lk">
+    <h3>Two calls do all the work</h3>
+    <figure class="lk-code"><figcaption>Write once for each document, search once for each question</figcaption><pre class="language-python"><code class="language-python">db.upsert(id="ticket-4291", vector=model.encode(text))   # once
+hits = db.search(vector=model.encode(query), top_k=4)    # every time</code></pre></figure>
+    <p>Both calls use the same embedding model. Vectors from two different models do not fit on one map.</p>
 </div>
 {% endblock %}
 
 {% block security %}
-<div class="security-callout">
-    <strong>Cybersecurity tie-in:</strong> Vector search is at the heart of many security knowledge assistants.
-    When an analyst asks "how do we respond to ransomware?", the system encodes that question, finds the nearest
-    chunks in your indexed runbooks, and passes them to the LLM. The quality of that answer depends above all on
-    <strong>what was indexed</strong> and <strong>how it was chunked</strong> &mdash; which is what the next three steps teach you to build.
-</div>
+<div class="lk-note lk-sec"><i></i><b>Security angle</b><p>The vectors of confidential tickets are confidential too. Ask who may read the store, and whether a search respects the access rights of the original ticket.</p></div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+    const $ = id => document.getElementById(id);
+    // Measured with all-MiniLM-L6-v2. DOCS: text, group, place on the map (multidimensional scaling of the real distances).
+    const DOCS = [
+        ['Files were encrypted and a ransom note appeared', 1, .29, .345], ['Encryption malware demanding bitcoin payment', 1, .334, .151], ['Cryptolocker variant detected on host', 1, .423, 0], ['Ransomware exercise planned for the finance team', 1, .191, .149],
+        ['Phishing email impersonating IT', 1, .124, .653], ['User typed her password into a fake login page', 1, .23, .851], ['Stolen session tokens used from abroad', 1, .483, .584], ['Password hashes dumped from a server', 1, .383, .829],
+        ['VPN tunnel to the branch office is down', 2, .82, .516], ['Switch in rack 4 lost both uplinks', 2, .828, .835], ['BGP session with the provider dropped twice', 2, .675, .822], ['Users report slow Wi-Fi on floor 2', 2, .563, 1],
+        ['CVE-2021-44228 found on the web server', 3, .621, .173], ['CVE-2023-4966 found on the gateway', 3, .733, .248], ['CVE-2024-3400 found on the firewall', 3, .665, .069],
+        ['Recipe for chocolate cake', 4, 0, .473], ['Cafeteria menu for Monday', 4, 1, .393]];
+    const QUERIES = [
+        { t: 'ransomware', x: .181, y: .276, s: [.66, .59, .27, .75, .27, .18, .25, .26, .05, -.01, -.01, .04, .22, .14, .20, .13, .03],
+          k: ['is-warn', '1 hit, and it is only an exercise', 'Two real cases stay hidden, because they say "ransom note" and "encryption malware".'],
+          v: ['is-good', 'The real cases come up', 'The two reports without the word stand right behind the exercise.'] },
+        { t: 'stolen password', x: .289, y: .672, s: [.36, .23, .15, .20, .39, .52, .46, .48, .10, .13, .02, .06, .09, .11, .05, .05, .05],
+          k: ['is-bad', 'No hit', 'No document contains these two words side by side.'],
+          v: ['is-good', 'Three real cases on top', 'A fake login page, dumped hashes and stolen tokens. One of them does not even contain "password".'] },
+        { t: 'network outage', x: .895, y: .647, s: [.04, .06, .03, .05, -.02, -.04, .04, .12, .36, .23, .22, .24, .11, .21, .24, .06, .11],
+          k: ['is-bad', 'No hit', 'The reports say "down", "lost" and "dropped", but never "outage".'],
+          v: ['is-warn', 'Right on top, then it gets vague', 'The VPN report is first. A firewall vulnerability slips in between, with nearly the same score as the others.'] },
+        { t: 'CVE-2021-44228', x: .782, y: .116, s: [.17, .15, .22, .18, .11, 0, .09, .01, .20, .11, .06, .01, .73, .70, .64, -.02, .06],
+          k: ['is-good', 'Exactly the right hit', 'A CVE number is a name. The keyword finds it and nothing else.'],
+          v: ['is-warn', 'Nearly a tie between three numbers', 'To this model they all look like "some CVE". Many systems therefore run both searches.'] }];
+    let q = QUERIES[0], mode = 'k';
+
+    function ranking() {
+        if (mode === 'k') return DOCS.map((d, i) => i).filter(i => DOCS[i][0].toLowerCase().includes(q.t.toLowerCase()));
+        return q.s.map((s, i) => i).sort((a, b) => q.s[b] - q.s[a]).slice(0, +$('k').value);
+    }
+    function map(hits) {
+        const W = Math.round($('map').clientWidth); if (!W) return;
+        const H = Math.round(Math.max(280, Math.min(380, W * 0.58))), P = 24, x = v => P + v * (W - 2 * P), y = v => P + v * (H - 2 * P), s = [];
+        for (let i = 1; i < 6; i++) s.push(`<line class="grid" x1="${W * i / 6}" x2="${W * i / 6}" y1="0" y2="${H}"/>`);
+        for (let i = 1; i < 4; i++) s.push(`<line class="grid" x1="0" x2="${W}" y1="${H * i / 4}" y2="${H * i / 4}"/>`);
+        if (mode === 'v') hits.forEach(i => s.push(`<line class="link" x1="${x(q.x)}" y1="${y(q.y)}" x2="${x(DOCS[i][2])}" y2="${y(DOCS[i][3])}"/>`));
+        DOCS.map((d, i) => i).sort((a, b) => hits.includes(a) - hits.includes(b)).forEach(i => {
+            const d = DOCS[i], n = hits.indexOf(i);
+            s.push(`<g class="${n < 0 ? '' : 'hit'}" style="--c:var(--c${d[1]})"><title>${d[0]}</title><circle class="dot" cx="${x(d[2])}" cy="${y(d[3])}" r="${n < 0 ? 7 : 12}"/>${n < 0 ? '' : `<text class="no" x="${x(d[2])}" y="${y(d[3]) + 4.7}">${n + 1}</text>`}</g>`);
+        });
+        if (mode === 'v') {
+            const pts = Array.from({ length: 10 }, (_, i) => { const r = i % 2 ? 5 : 12, a = -Math.PI / 2 + i * Math.PI / 5; return (x(q.x) + r * Math.cos(a)).toFixed(1) + ',' + (y(q.y) + r * Math.sin(a)).toFixed(1); }).join(' ');
+            s.push(`<polygon class="star" points="${pts}"/>`);
+        }
+        $('map').innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Map of the 17 documents, with the hits numbered">${s.join('')}</svg>`;
+    }
+    function draw() {
+        const hits = ranking(), r = q[mode], ctl = $('k').closest('.lk-ctl');
+        $('k').disabled = mode === 'k'; ctl.classList.toggle('vd-off', mode === 'k');
+        $('kOut').textContent = $('k').value;
+        $('say').className = 'lk-result ' + r[0];
+        $('say').innerHTML = `<div><b>${r[1]}</b><p>${r[2]}</p></div>`;
+        $('list').innerHTML = `<span class="lk-label">${mode === 'k' ? 'Documents that contain the query' : 'Nearest documents, by similarity'}</span>` + (hits.length ? hits.map((i, n) =>
+            `<div class="vd-row" style="--c:var(--c${DOCS[i][1]});--v:${Math.max(0, q.s[i] * 100)}%"><b>${n + 1}</b><span>${DOCS[i][0]}</span>` + (mode === 'v' ? `<output>${q.s[i].toFixed(2)}</output><i></i>` : '') + '</div>').join('') : '<p>None.</p>');
+        map(hits);
+    }
+    $('qs').innerHTML = QUERIES.map((o, i) => `<button type="button" data-q="${i}" aria-pressed="${!i}">${o.t}</button>`).join('');
+    document.querySelectorAll('#qs, #mode').forEach(g => g.addEventListener('click', e => {
+        const b = e.target.closest('button'); if (!b) return;
+        g.querySelectorAll('button').forEach(o => o.setAttribute('aria-pressed', o === b));
+        if (b.dataset.m) mode = b.dataset.m; else q = QUERIES[+b.dataset.q];
+        draw();
+    }));
+    $('k').addEventListener('input', draw);
+    new ResizeObserver(() => map(ranking())).observe($('map'));
+    draw();
+})();
+</script>
 {% endblock %}

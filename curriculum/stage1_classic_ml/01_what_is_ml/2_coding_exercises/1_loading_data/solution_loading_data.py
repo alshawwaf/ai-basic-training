@@ -1,4 +1,3 @@
-import numpy as np
 import pandas as pd
 from sklearn.datasets import load_digits
 
@@ -33,4 +32,4 @@ print("##SECTION:Inspect a single sample##")
 print(f"\nFirst sample — label: {digits.target[0]}")
 print(f"First 10 pixel values: {digits.data[0, :10]}")
 
-print("\n--- Loading a Dataset — complete ---")
+print("\nDone: you loaded the digits and checked the shape of the table.")

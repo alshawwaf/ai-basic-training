@@ -1,72 +1,114 @@
 {% extends "lesson_base.html" %}
 {% block content %}
-<div class="card">
-    <h3>The ROC Curve</h3>
-    <p>The ROC (Receiver Operating Characteristic) curve plots performance at <strong>every possible threshold</strong>:</p>
-    <table class="info-table">
-        <thead><tr><th>Axis</th><th>Metric</th><th>Formula</th></tr></thead>
-        <tbody>
-            <tr><td>x-axis</td><td>False Positive Rate (FPR)</td><td>FP / (FP + TN)</td></tr>
-            <tr><td>y-axis</td><td>True Positive Rate (TPR = Recall)</td><td>TP / (TP + FN)</td></tr>
-        </tbody>
-    </table>
-    <p>Key points on the curve:</p>
-    <table class="info-table">
-        <thead><tr><th>Point</th><th>Threshold</th><th>Meaning</th></tr></thead>
-        <tbody>
-            <tr><td>(0, 0)</td><td>1.0</td><td>Predict nothing &mdash; no TP, no FP</td></tr>
-            <tr><td>(1, 1)</td><td>0.0</td><td>Predict everything &mdash; all TP, all FP</td></tr>
-            <tr><td>(0, 1)</td><td>&mdash;</td><td>Perfect classifier &mdash; all attacks, no false alarms</td></tr>
-            <tr><td>Diagonal</td><td>&mdash;</td><td>Random guessing (AUC = 0.5)</td></tr>
-        </tbody>
-    </table>
-    <p>A good classifier's curve bulges toward the <strong>upper-left corner</strong>.</p>
+{% include "s1_05/_lab.html" %}
+<div class="card lk">
+    <h3>Draw the curve, one threshold at a time</h3>
+    <p>Each threshold gives one point: false alarms to the right, catches upwards. Lower the threshold and the points become a curve.</p>
+    <div class="ev-bench"><div class="ev-side">
+        <div class="lk-controls">
+            <label class="lk-ctl"><span>Threshold</span><output id="tOut"></output><input id="t" type="range" min="0" max="1" step="0.01" value="0.5"></label>
+            <button class="btn btn-primary" type="button" id="play">Draw from 1 to 0</button>
+        </div>
+        <div class="lk-stats" aria-live="polite">
+            <div class="lk-stat"><span class="lk-label">Caught</span><b id="hit"></b><span>of 100 attacks</span></div>
+            <div class="lk-stat is-warn"><span class="lk-label">False alarms</span><b id="fa"></b><span id="faRate"></span></div>
+        </div>
+        <div class="lk-result" id="where" role="status"></div>
+    </div>
+    <figure class="lk-fig">
+        <div class="lk-legend"><span style="--c:var(--c2)">Logistic regression, drawn so far</span><span style="--c:var(--text-dim)">Guessing</span></div>
+        <div class="lk-plot" style="--h:360px"><canvas id="roc" role="img" aria-label="ROC curve of the logistic regression with the chosen threshold as a point"></canvas></div>
+        <figcaption><b>The area below the finished curve is the AUC: 0.983.</b> Guessing gives 0.5. The upper left corner would be perfect.</figcaption>
+    </figure></div>
 </div>
 
-<div class="card">
-    <h3>AUC: Area Under the Curve</h3>
-    <p>AUC summarises the entire ROC curve in a single number:</p>
-    <table class="info-table">
-        <thead><tr><th>AUC</th><th>Interpretation</th></tr></thead>
-        <tbody>
-            <tr><td>1.0</td><td>Perfect separation</td></tr>
-            <tr><td>0.9&ndash;0.99</td><td>Excellent</td></tr>
-            <tr><td>0.8&ndash;0.9</td><td>Good</td></tr>
-            <tr><td>0.7&ndash;0.8</td><td>Fair</td></tr>
-            <tr><td>0.5</td><td>Random &mdash; model has no discriminative power</td></tr>
-        </tbody>
-    </table>
-    <p>AUC is <strong>threshold-independent</strong> &mdash; useful for comparing models before choosing a deployment threshold.</p>
-</div>
-
-<div class="card">
-    <h3>Key Code Pattern</h3>
-    <pre><code class="language-python">from sklearn.metrics import roc_curve, roc_auc_score
-import matplotlib.pyplot as plt
-
-# Get probabilities
-probs = model.predict_proba(X_test)[:, 1]
-
-# Compute ROC curve
-fpr, tpr, thresholds = roc_curve(y_test, probs)
-auc = roc_auc_score(y_test, probs)
-
-# Plot
-plt.plot(fpr, tpr, label=f'Model (AUC={auc:.3f})')
-plt.plot([0, 1], [0, 1], 'k--', label='Random (AUC=0.5)')
-plt.xlabel('False Positive Rate')
-plt.ylabel('True Positive Rate (Recall)')
-plt.title('ROC Curve')
-plt.legend()
-plt.show()</code></pre>
+<div class="card lk">
+    <h3>The better AUC does not win everywhere</h3>
+    <p>The regression has the higher AUC, 0.983 against 0.938 for a decision tree. Set the false alarms your team accepts and see which model catches more.</p>
+    <div class="ev-bench"><div class="ev-side">
+        <div class="lk-controls"><label class="lk-ctl"><span>False alarms allowed, of 1,900</span><output id="bOut"></output><input id="b" type="range" min="1" max="38" step="1" value="6"></label></div>
+        <div class="lk-bars">
+            <div class="lk-bar is-info"><span>Regression</span><i id="bLR"></i><output id="nLR"></output></div>
+            <div class="lk-bar"><span>Tree</span><i id="bDT"></i><output id="nDT"></output></div>
+        </div>
+        <div class="lk-result" id="win" role="status"></div>
+    </div>
+    <figure class="lk-fig">
+        <div class="lk-legend"><span style="--c:var(--c2)">Logistic regression</span><span style="--c:var(--c1)">Decision tree</span></div>
+        <div class="lk-plot" style="--h:320px"><canvas id="zoom" role="img" aria-label="The left edge of both ROC curves, up to a false positive rate of 2 percent"></canvas></div>
+        <figcaption><b>The left edge, enlarged 50 times.</b> A lead of two or three attacks out of 100 can be luck. Test on more events before you decide.</figcaption>
+    </figure></div>
 </div>
 {% endblock %}
 
 {% block security %}
-<div class="security-callout">
-    <strong>Cybersecurity tie-in:</strong> ROC curves are perfect for comparing IDS/IPS models.
-    Plot both on the same axes: the curve closer to the upper-left corner wins.
-    But check the <strong>low-FPR region</strong> specifically &mdash; in production, you operate at FPR &lt; 1%,
-    not across the full range.
-</div>
+<div class="lk-note lk-sec"><i></i><b>Security angle</b><p>On a million benign events a day, a false positive rate of 1% means 10,000 false alarms. Ask vendors for the detection rate at 0.1%, not only for the AUC.</p></div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+    const $ = id => document.getElementById(id), N = 1900;
+    const pt = ([f, c]) => ({ x: f / N * 100, y: c });
+    const axes = (max, min) => ({
+        x: { type: 'linear', min: 0, max, title: { display: true, text: 'Benign events that raise an alert, %' } },
+        y: { min, max: 100, title: { display: true, text: 'Attacks caught, %' } }
+    });
+    const base = { animation: false, parsing: false, plugins: { tooltip: { enabled: false } }, events: [] };
+    const line = (data, color, more) => Object.assign({ data, borderColor: color, borderWidth: 2.5, pointRadius: 0, tension: 0 }, more);
+
+    let t = 0.5, timer = null;
+    const slider = $('t');
+    const roc = LK.chart($('roc'), () => {
+        const i = Math.round(t * 100), f = EV.fp[i], c = EV.tp[i];
+        const past = EV.rocLR.filter(p => p[0] <= f && p[1] <= c).map(pt).concat([pt([f, c])]);
+        return { type: 'line', data: { datasets: [
+            { data: [pt([f, c])], borderColor: LK.c('--bg-card'), backgroundColor: LK.c('--c2'), borderWidth: 3, pointRadius: 9, clip: false },
+            line(past, LK.c('--c2'), { borderWidth: 3, fill: 'start', backgroundColor: LK.c('--c2', 0.16) }),
+            line(EV.rocLR.map(pt), LK.c('--c2', 0.35), { borderWidth: 1.5, borderDash: [4, 4] }),
+            line([{ x: 0, y: 0 }, { x: 100, y: 100 }], LK.c('--text-dim'), { borderWidth: 1.5, borderDash: [6, 5] })
+        ] }, options: Object.assign({ scales: axes(100, 0) }, base) };
+    });
+    function update() {
+        const i = Math.round(t * 100), f = EV.fp[i], c = EV.tp[i], el = $('where');
+        $('tOut').textContent = t.toFixed(2); $('hit').textContent = c; $('fa').textContent = EV.n(f); $('faRate').textContent = (f / N * 100).toFixed(1) + '% of benign events';
+        const [cls, head, text] = t > 0.99 ? ['', 'Bottom left: silence', 'No alert at all, so no false alarm and no catch.']
+            : i === 0 ? ['is-bad', 'Top right: everything is an alert', 'Every attack is caught, and so is every benign event.']
+            : f <= 23 ? ['is-good', 'Climbing', 'Lowering the threshold brings many catches for a few false alarms.']
+            : f <= 105 ? ['is-warn', 'Near the bend', 'The last attacks get expensive: each new catch costs many false alarms.']
+            : ['is-bad', 'Moving right', 'Hardly any attacks are left to catch. You add false alarms only.'];
+        el.className = 'lk-result ' + cls; el.innerHTML = `<div><b>${head}</b><p>${text}</p></div>`;
+        roc();
+    }
+    const stop = () => { clearInterval(timer); timer = null; $('play').textContent = 'Draw from 1 to 0'; };
+    slider.addEventListener('input', () => { stop(); t = +slider.value; update(); });
+    $('play').addEventListener('click', () => {
+        if (timer) return stop();
+        t = 1; $('play').textContent = 'Stop';
+        timer = setInterval(() => { t = Math.max(0, Math.round(t * 100 - 1) / 100); slider.value = t; LK.fill(slider); update(); if (t === 0) stop(); }, 45);
+    });
+    update();
+
+    const best = (list, b) => Math.max(...list.filter(p => p[0] <= b).map(p => p[1]));
+    let budget = 6;
+    const zoom = LK.chart($('zoom'), () => {
+        const x = budget / N * 100, a = best(EV.rocLR, budget), d = best(EV.rocDT, budget);
+        const dot = (y, c) => ({ data: [{ x, y }], borderColor: LK.c('--bg-card'), backgroundColor: LK.c(c), borderWidth: 2, pointRadius: 7 });
+        return { type: 'line', data: { datasets: [dot(a, '--c2'), dot(d, '--c1'),
+            line(EV.rocLR.map(pt), LK.c('--c2')), line(EV.rocDT.map(pt), LK.c('--c1')),
+            line([{ x, y: 0 }, { x, y: 100 }], LK.c('--text-dim'), { borderWidth: 1.5, borderDash: [5, 5] })
+        ] }, options: Object.assign({ scales: axes(2, 30) }, base) };
+    });
+    function compare() {
+        const a = best(EV.rocLR, budget), d = best(EV.rocDT, budget), el = $('win');
+        $('bOut').textContent = budget; $('nLR').textContent = a; $('nDT').textContent = d;
+        $('bLR').style.setProperty('--v', a + '%'); $('bDT').style.setProperty('--v', d + '%');
+        el.className = 'lk-result ' + (d > a ? 'is-warn' : '');
+        el.innerHTML = `<div><b>${a === d ? 'A draw' : (a > d ? 'The regression' : 'The tree') + ' catches ' + Math.abs(a - d) + ' more'}</b><p>${d > a ? 'The model with the lower AUC is ahead at this point.' : a === d ? 'Here the AUC does not help you choose.' : 'Here AUC and result agree.'} The line is a false positive rate of ${(budget / N * 100).toFixed(2)}%.</p></div>`;
+        zoom();
+    }
+    $('b').addEventListener('input', e => { budget = +e.target.value; compare(); });
+    compare();
+})();
+</script>
 {% endblock %}

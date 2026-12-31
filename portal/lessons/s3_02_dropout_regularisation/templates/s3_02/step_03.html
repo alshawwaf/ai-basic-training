@@ -1,74 +1,150 @@
 {% extends "lesson_base.html" %}
 {% block content %}
-<div class="card">
-    <h3>Why early stopping?</h3>
-    <p>Setting <code>epochs=200</code> without early stopping means the model trains for the full 200 epochs -- even when <code>val_loss</code> stopped improving long before. In the lab's network the best epoch is about number 12. The more than 180 epochs after it waste computation and allow the model to slowly overfit as it memorises noise in the training data.</p>
-
-    <table class="info-table">
-        <thead><tr><th>Approach</th><th>Epochs trained</th><th>Risk</th></tr></thead>
-        <tbody>
-            <tr><td>Fixed epochs (too few)</td><td>1</td><td>Model has not converged -- underfitting</td></tr>
-            <tr><td>Fixed epochs (too many)</td><td>200</td><td>Model overfits past the optimum</td></tr>
-            <tr><td>Early stopping</td><td>10 (automatic, <code>patience=5</code>)</td><td>Low: stops soon after the best epoch and goes back to it</td></tr>
-        </tbody>
-    </table>
+<style>
+    .two .lk-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .es-meter { display: flex; gap: 4px; }
+    .es-meter i { flex: 0 1 22px; min-width: 0; height: 22px; border-radius: 5px; border: 1.5px solid var(--border-strong); transition: background 0.15s, border-color 0.15s; }
+    .es-meter i.on { background: var(--warn); border-color: var(--warn); }
+    .es-meter.full i { background: var(--bad); border-color: var(--bad); }
+    .es-count { display: grid; gap: 8px; }
+</style>
+<div class="card lk">
+    <h3>How long do you wait?</h3>
+    <p>The training may run for 200 epochs. A counter grows with every epoch that brings no new best validation loss. When it reaches your patience, training ends. What is the smallest patience that finds the best epoch?</p>
+    <div class="lk-controls">
+        <div class="lk-seg" role="group" aria-label="Network" id="net">
+            <button type="button" aria-pressed="true" data-n="do">With dropout</button>
+            <button type="button" aria-pressed="false" data-n="plain">Without dropout</button>
+        </div>
+        <label class="lk-ctl"><span>Patience</span><output id="pOut">5</output><input type="range" id="p" min="1" max="30" step="1" value="5"></label>
+        <button class="btn btn-primary" type="button" id="go">Start the run</button>
+    </div>
+    <div class="lk-split">
+    <figure class="lk-fig">
+        <div class="lk-legend"><span style="--c:var(--c2)">Validation loss</span><span style="--c:var(--good)">Best epoch</span><span style="--c:var(--bad)">Stop</span></div>
+        <div class="lk-plot" style="--h:290px"><canvas id="run" role="img" aria-label="Validation loss up to the epoch where training stops"></canvas></div>
+        <figcaption>Measured in the lab. The faint line is what would have followed.</figcaption>
+    </figure>
+    <div class="lk two">
+    <div class="es-count"><span class="lk-label" id="cLabel"></span><div class="es-meter" id="meter" aria-hidden="true"></div></div>
+    <div class="lk-stats">
+        <div class="lk-stat"><span class="lk-label" id="stopL"></span><b id="stop"></b><span>epochs of 200</span></div>
+        <div class="lk-stat is-good"><span class="lk-label">Keeps</span><b id="best"></b><span>the best epoch</span></div>
+        <div class="lk-stat is-good"><span class="lk-label">Its loss</span><b id="bestV"></b><span>with restored weights</span></div>
+        <div class="lk-stat"><span class="lk-label">Last loss</span><b id="lastV"></b><span>without restoring</span></div>
+    </div>
+    <div class="lk-result" id="note" role="status" style="--room:128px"></div>
+    </div>
+    </div>
 </div>
 
-<div class="card">
-    <h3>How EarlyStopping works</h3>
-    <p>Keras monitors a metric (typically <code>val_loss</code>) and counts consecutive epochs without improvement. When the count reaches <code>patience</code>, training stops.</p>
-
-    <pre><code class="language-python">early_stop = keras.callbacks.EarlyStopping(
-    monitor='val_loss',          # metric to watch
-    patience=5,                  # stop after 5 non-improving epochs
-    restore_best_weights=True,   # rewind to the best epoch's weights
-    min_delta=0.001,             # minimum change to count as improvement
-)
-
-history = model.fit(
-    X_train, y_train,
-    validation_split=0.2,
-    epochs=200,                  # set high -- early stopping controls actual count
-    batch_size=32,
-    callbacks=[early_stop],
-    verbose=0,
-)</code></pre>
+<div class="card lk">
+    <h3>Your setting as code</h3>
+    <figure class="lk-code"><figcaption>The callback goes into <code>fit</code> as a list</figcaption><pre class="language-python"><code class="language-python" id="code"></code></pre></figure>
 </div>
 
-<div class="card">
-    <h3>Key parameters</h3>
-    <table class="info-table">
-        <thead><tr><th>Parameter</th><th>Purpose</th><th>Recommended value</th></tr></thead>
-        <tbody>
-            <tr><td><code>monitor</code></td><td>Which metric to watch</td><td><code>'val_loss'</code> (most common)</td></tr>
-            <tr><td><code>patience</code></td><td>How many non-improving epochs to wait</td><td>5-20 (higher = more tolerant of plateaus)</td></tr>
-            <tr><td><code>restore_best_weights</code></td><td>Roll back to the best epoch when stopping</td><td><code>True</code> (always)</td></tr>
-            <tr><td><code>min_delta</code></td><td>Minimum improvement to reset the counter</td><td>0.001 (small improvements still count)</td></tr>
-        </tbody>
-    </table>
-</div>
-
-<div class="card">
-    <h3>Reading the training report</h3>
-    <p>After training with early stopping, inspect the history to understand what happened:</p>
-
-    <pre><code class="language-python"># How many epochs actually ran?
-actual_epochs = len(history.history['loss'])
-print(f"Trained for {actual_epochs} epochs (max was 200)")
-
-# Find the best epoch
-val_losses = history.history['val_loss']
-best_epoch = val_losses.index(min(val_losses)) + 1
-print(f"Best val_loss at epoch {best_epoch}: {min(val_losses):.4f}")
-
-# With restore_best_weights=True, the model already uses the best epoch's weights
-test_loss, test_acc = model.evaluate(X_test, y_test, verbose=0)
-print(f"Test loss of the restored model: {test_loss:.4f}")</code></pre>
-</div>
+<dialog class="lk-dialog is-good" id="done" aria-labelledby="doneT">
+    <h2 id="doneT"></h2><p id="doneP"></p>
+    <div class="lk-body"><div class="lk-pair">
+        <div class="lk-side"><span class="lk-label" id="dStopL"></span><span id="dStop"></span></div>
+        <div class="lk-side is-good"><span class="lk-label" id="dBestL"></span><span id="dBest"></span></div>
+    </div></div>
+    <footer><button class="btn btn-primary" type="button" data-close autofocus>Try another patience</button></footer>
+</dialog>
 {% endblock %}
 
 {% block security %}
-<div class="security-callout">
-    <strong>Cybersecurity tie-in:</strong> Early stopping is essential for security ML pipelines that retrain automatically. Without it, an automated nightly retrain of a phishing classifier could silently overfit -- performing perfectly on yesterday's phishing emails but <strong>missing tomorrow's new campaigns</strong>. Early stopping with <code>restore_best_weights=True</code> ensures every retrain produces the best-generalising model, not the most-memorised one.
-</div>
+<div class="lk-note lk-sec"><i></i><b>Security angle</b><p>A detection model that retrains every night has nobody watching its curves. Early stopping is the brake in that job. Log the best epoch of every night: if it jumps from 12 to 1, check last night's data before the model goes live.</p></div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+    const RUNS = {
+        "do": [0.2944,0.267,0.2606,0.2579,0.2481,0.2608,0.2517,0.2494,0.257,0.2526,0.2765,0.2443,0.2854,0.2655,0.2707,0.2479,0.2714,0.2833,0.2649,0.2776,0.2661,0.2627,0.2618,0.2706,0.276,0.2898,0.2711,0.2688,0.2909,0.2705,0.2883,0.322,0.2844,0.2807,0.3011,0.2927,0.3063,0.2996,0.3094,0.3273,0.301,0.3552,0.3372,0.3327,0.3162,0.3438,0.3197,0.3173,0.3256,0.3526,0.3425,0.3756,0.3577,0.3753,0.3736,0.3843,0.3481,0.3872,0.3828,0.3751,0.4172,0.419,0.3787,0.4498,0.4469,0.4218,0.3853,0.4218,0.4266,0.4356,0.4697,0.4668,0.4516,0.4355,0.4678,0.4695,0.5325,0.4405,0.4931,0.5288,0.4406,0.4536,0.479,0.4684,0.4523,0.4688,0.5128,0.5028,0.4642,0.5279,0.4471,0.5263,0.5285,0.526,0.4974,0.546,0.5218,0.5035,0.4941,0.5598,0.5531,0.5068,0.5502,0.5055,0.6119,0.6145,0.6086,0.6642,0.5368,0.5735,0.4936,0.4924,0.5452,0.5475,0.5554,0.5628,0.577,0.5545,0.5446,0.5861,0.5253,0.619,0.5094,0.5648,0.6104,0.6,0.5963,0.5946,0.605,0.5253,0.5011,0.5146,0.5297,0.5609,0.5589,0.5477,0.5569,0.5636,0.5389,0.5624,0.5772,0.5654,0.5728,0.6492,0.5981,0.6076,0.6439,0.5946,0.6076,0.6366,0.6088,0.6948,0.6453,0.5526,0.6195,0.6968,0.5766,0.5947,0.635,0.5967,0.641,0.6109,0.6594,0.6716,0.6671,0.645,0.6112,0.719,0.6255,0.5865,0.6712,0.6279,0.5683,0.5694,0.5839,0.5882,0.6166,0.6082,0.5877,0.5975,0.6465,0.6407,0.6053,0.6453,0.6077,0.6505,0.5938,0.6855,0.6102,0.6098,0.6619,0.6726,0.7158,0.6878,0.6279,0.7276,0.6627,0.6643,0.5938,0.575],
+        "plain": [0.2684,0.2453,0.2493,0.2581,0.2654,0.2714,0.2749,0.2816,0.2844,0.3055,0.3121,0.3196,0.3417,0.353,0.4254,0.3244,0.3798,0.3719,0.3728,0.387,0.3649,0.4273,0.4202,0.4592,0.4776,0.5128,0.5263,0.5443,0.5478,0.5974,0.6032,0.6674,0.5292,0.4564,0.5647,0.5439,0.5584,0.5489,0.5996,0.6547,0.6485,0.6487,0.6748,0.6871,0.7085,0.7256,0.7409,0.7553,0.7672,0.7792,0.79,0.8005,0.8098,0.8192,0.8283,0.8367,0.8449,0.8523,0.8602,0.867,0.8747,0.8814,0.8888,0.8945,0.9014,0.9074,0.9139,0.9193,0.9255,0.9304,0.9365,0.9415,0.9465,0.9516,0.9567,0.9614,0.967,0.9711,0.976,0.9803,0.9854,0.989,0.9937,0.9977,1.002,1.0059,1.0105,1.0142,1.0185,1.0223,1.026,1.0301,1.034,1.0375,1.0415,1.0448,1.0491,1.0521,1.056,1.0595,1.0631,1.0662,1.0699,1.0735,1.0766,1.0797,1.0831,1.0864,1.0897,1.0928,1.0962,1.0992,1.1023,1.1054,1.1088,1.1117,1.1148,1.1177,1.1206,1.1237,1.1266,1.1296,1.1329,1.1355,1.1383,1.1413,1.1441,1.1471,1.15,1.1527,1.1558,1.158,1.1615,1.1641,1.1668,1.1695,1.1723,1.1748,1.1776,1.1807,1.1834,1.186,1.1889,1.1913,1.1939,1.1969,1.1991,1.2018,1.2041,1.2075,1.2097,1.2123,1.2144,1.2173,1.2194,1.2223,1.2246,1.2272,1.2293,1.2322,1.2347,1.2373,1.2396,1.2423,1.2446,1.247,1.2493,1.252,1.2549,1.2569,1.2593,1.2619,1.2641,1.2668,1.2693,1.2713,1.2742,1.2762,1.2788,1.2814,1.2839,1.2858,1.2885,1.2908,1.2928,1.2958,1.2979,1.3003,1.3023,1.3048,1.3074,1.3097,1.3116,1.3142,1.3164,1.3188,1.3214,1.3238,1.3257,1.3281]
+    };
+    const $ = id => document.getElementById(id);
+    let net = 'do', patience = 5, upTo = 0, timer = null;
+
+    /* the rule of the callback: count epochs without a new lowest value, stop when the counter reaches the patience */
+    function follow(v, p, limit) {
+        let best = 0, wait = 0, i = 0;
+        for (i = 0; i < limit; i++) {
+            if (i === 0 || v[i] < v[best]) { best = i; wait = 0; } else wait++;
+            if (wait >= p) return { stop: i + 1, best: best + 1, wait, ended: true };
+        }
+        return { stop: limit, best: best + 1, wait, ended: limit >= v.length };
+    }
+
+    const marks = { id: 'marks', afterDatasetsDraw(c) {
+        const f = follow(RUNS[net], patience, upTo), a = c.chartArea, g = c.ctx, x = n => c.scales.x.getPixelForValue(n - 1), y = v => c.scales.y.getPixelForValue(v);
+        g.save(); g.font = '600 13px ' + getComputedStyle(document.body).fontFamily;
+        if (f.ended) {
+            g.fillStyle = LK.c('--warn', 0.12); g.fillRect(x(f.best), a.top, x(f.stop) - x(f.best), a.bottom - a.top);
+            g.strokeStyle = g.fillStyle = LK.c('--bad'); g.lineWidth = 2; g.setLineDash([5, 4]); g.beginPath(); g.moveTo(x(f.stop), a.top); g.lineTo(x(f.stop), a.bottom); g.stroke(); g.setLineDash([]);
+            const right = x(f.stop) > a.right - 130; g.textAlign = right ? 'right' : 'left'; g.fillText('stop: epoch ' + f.stop, x(f.stop) + (right ? -8 : 8), a.top + 14);
+        }
+        g.beginPath(); g.arc(x(f.best), y(RUNS[net][f.best - 1]), 7, 0, 7); g.fillStyle = LK.c('--good'); g.fill(); g.strokeStyle = LK.c('--bg-card'); g.lineWidth = 2; g.stroke();
+        g.restore();
+    } };
+    const draw = LK.chart($('run'), () => {
+        const v = RUNS[net], end = follow(v, patience, 200).stop, shown = Math.min(200, Math.max(40, Math.ceil((end + 12) / 10) * 10));
+        const all = v.slice(0, shown), running = !!timer;
+        return {
+            type: 'line',
+            data: { labels: all.map((_, i) => i + 1), datasets: [
+                { data: all.map((x, i) => i < upTo ? x : null), borderColor: LK.c('--c2'), borderWidth: 3, pointRadius: 0, tension: 0 },
+                { data: running ? [] : all.map((x, i) => i >= upTo - 1 ? x : null), borderColor: LK.c('--c2', 0.35), borderWidth: 1.8, pointRadius: 0, tension: 0 }
+            ] },
+            options: {
+                animation: false, interaction: { mode: 'index', intersect: false },
+                scales: { x: { title: { display: true, text: 'Epoch' }, grid: { display: false }, ticks: { autoSkip: false, maxRotation: 0, callback: (v, i) => i === 0 || (i + 1) % 10 === 0 ? i + 1 : null } }, y: { min: net === 'do' ? 0.22 : 0.2, max: net === 'do' ? 0.4 : 0.8, title: { display: true, text: 'Validation loss' } } },
+                plugins: { tooltip: { callbacks: { title: t => 'Epoch ' + t[0].label, label: t => t.parsed.y.toFixed(3) } } }
+            },
+            plugins: [marks]
+        };
+    });
+
+    function show() {
+        const v = RUNS[net], f = follow(v, patience, upTo), n = $('note');
+        $('pOut').textContent = patience;
+        $('meter').className = 'es-meter' + (f.wait >= patience ? ' full' : '');
+        $('meter').innerHTML = Array.from({ length: patience }, (_, i) => '<i class="' + (i < f.wait ? 'on' : '') + '"></i>').join('');
+        $('cLabel').textContent = 'Epochs without a new best: ' + f.wait + ' of ' + patience;
+        $('stopL').textContent = timer ? 'Trained so far' : 'Stops after'; $('stop').textContent = f.stop; $('best').textContent = f.best; $('bestV').textContent = v[f.best - 1].toFixed(3); $('lastV').textContent = v[f.stop - 1].toFixed(3);
+        const low = Math.min(...v), at = v.indexOf(low) + 1, found = f.best === at;
+        if (timer) { n.className = 'lk-result'; n.innerHTML = '<div><b>Training: epoch ' + f.stop + '</b><p>' + (f.wait ? 'No new best for ' + f.wait + (f.wait > 1 ? ' epochs.' : ' epoch.') : 'New best value. The counter goes back to 0.') + '</p></div>'; }
+        else {
+            n.className = 'lk-result ' + (found ? 'is-good' : 'is-warn');
+            n.innerHTML = '<div><b>' + (found ? 'You found the best epoch of the whole run' : 'You stopped before the best epoch') + '</b><p>'
+                + (found ? 'No epoch up to 200 beats ' + low.toFixed(3) + '. You trained ' + (f.stop - f.best) + ' epochs more than needed to be sure.'
+                         : 'Epoch ' + at + ' would have reached ' + low.toFixed(3) + ', which is ' + (v[f.best - 1] - low).toFixed(3) + ' lower. A longer patience finds it and costs more epochs.') + '</p></div>';
+        }
+        $('code').textContent = 'stop = keras.callbacks.EarlyStopping(\n    monitor=\'val_loss\',\n    patience=' + patience + ',\n    restore_best_weights=True   # go back to epoch ' + f.best + '\n)\nmodel.fit(X_train, y_train, validation_split=0.2,\n          epochs=200, callbacks=[stop])';
+        if (window.Prism && !timer) Prism.highlightElement($('code'));
+        draw();
+    }
+    const jump = () => { clearInterval(timer); timer = null; $('go').textContent = 'Start the run'; upTo = follow(RUNS[net], patience, 200).stop; show(); };
+    $('p').oninput = e => { patience = +e.target.value; jump(); };
+    $('net').onclick = e => { const b = e.target.closest('button'); if (!b) return; $('net').querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b)); net = b.dataset.n; jump(); };
+    $('go').onclick = () => {
+        if (timer) return jump();
+        const end = follow(RUNS[net], patience, 200).stop;
+        upTo = 1; $('go').textContent = 'Skip to the end';
+        timer = setInterval(() => {
+            if (upTo < end) { upTo++; if (upTo < end) return show(); }
+            jump();
+            const v = RUNS[net], f = follow(v, patience, 200);
+            $('doneT').textContent = 'Training ended after epoch ' + f.stop;
+            $('doneP').textContent = 'The callback skipped ' + (200 - f.stop) + ' epochs. Now it puts the best weights back.';
+            $('dStopL').textContent = 'Epoch ' + f.stop + ', the last one'; $('dStop').textContent = 'Validation loss ' + v[f.stop - 1].toFixed(3);
+            $('dBestL').textContent = 'Epoch ' + f.best + ', the one you keep'; $('dBest').textContent = 'Validation loss ' + v[f.best - 1].toFixed(3);
+            LK.open('done');
+        }, Math.max(70, Math.min(260, 6000 / end)));
+        show();
+    };
+    jump();
+})();
+</script>
 {% endblock %}

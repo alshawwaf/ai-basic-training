@@ -1,97 +1,73 @@
 {% extends "lesson_base.html" %}
 {% from "s6_01/_player.html" import tm_player, tm_scripts %}
+{% from "s6_01/_lab.html" import lab_style, lab_script %}
 {% block content %}
+{{ lab_style() }}
 <style>
-.s601-tables { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr)); gap: 16px; margin-top: 14px; }
-.s601-table { display: grid; grid-template-columns: repeat(6, 1fr); gap: 2px; margin-top: 6px; }
-.s601-table span { padding: 5px 0; border-radius: 4px; text-align: center; font-family: var(--font-mono); font-size: 12px; font-variant-numeric: tabular-nums; color: var(--text); background: color-mix(in srgb, var(--stage-accent) calc(var(--v) * 0.55%), var(--grid-bg)); }
+.s601-table { display: grid; grid-template-columns: repeat(6, 1fr); gap: 3px; }
+.s601-table span { padding: 7px 0; border-radius: 6px; text-align: center; font: 500 13px/1.3 var(--font-mono); font-variant-numeric: tabular-nums; color: var(--text); background: color-mix(in srgb, var(--stage-accent) calc(var(--v) * 0.5%), var(--panel)); }
+.s601-hex { white-space: pre-wrap; overflow-wrap: anywhere; min-height: 11em; }
 </style>
 {{ tm_player(
-    "Stage 5: export",
-    "Training is over. What it produced is one thing only: the setting of every knob. The text, the errors and the feedback did their job, and none of them is in the result. The settings are written into a file, and that file is the model.",
-    "Animation, stage 5 of 10. The 108 knob settings of the trained machine flow into a model file, table by table, while the training text, the errors and the feedback are crossed out. The file is rounded to 16 notches and shrinks. A blank machine of the same build loads the file, its knobs lock, and the same file is copied into more machines."
+    "Scene 5: export",
+    "Training is over. Its only product is the setting of every knob. The settings are written into a file, the file goes into a blank machine of the same build, and there the knobs lock.",
+    "Animation, scene 5 of 10. The 108 knob settings of the trained machine flow into a model file, table by table, while the training text, the errors and the feedback are crossed out. The file is rounded to 16 notches and shrinks. A blank machine of the same build loads the file, its knobs lock, and the same file is copied into more machines."
 ) }}
 
-<div class="card">
-    <h3>Try it: this is the whole model</h3>
-    <p>Below is the file of the trained toy: 108 settings in three tables. Each number is a knob, shown as the share of its tube, in percent. Now round the settings to fewer notches and see what the file loses and what the answers lose.</p>
-    <div class="s6k-kicker">Notches for each setting</div>
-    <div class="btn-group s6k-row s6k-gap" id="s601Notch" role="group" aria-label="Notches for each setting"></div>
-    <div class="s6k-grid s6k-tight s6k-gap">
-        <div class="metric-card"><div class="name">Bits for each setting</div><div class="val" id="s601Bits"></div></div>
-        <div class="metric-card"><div class="name">File of the toy</div><div class="val" id="s601Size"></div></div>
-        <div class="metric-card"><div class="name">Quizzes right</div><div class="val" id="s601Right"></div></div>
-        <div class="metric-card"><div class="name">Average error</div><div class="val" id="s601Err"></div></div>
+<div class="card lk">
+    <h3>Try it: shrink the model file</h3>
+    <p>These 108 settings are the whole model. Give each one fewer bits, and see what the file loses and what the answers lose.</p>
+    <div class="lk-controls"><div class="lk-seg" id="s601Notch" role="group" aria-label="Bits for each setting"></div></div>
+    <div class="lk-stats">
+        <div class="lk-stat"><span class="lk-label">Size of the file</span><b id="s601Size"></b><span id="s601Notches"></span></div>
+        <div class="lk-stat"><span class="lk-label">Largest change</span><b id="s601Move"></b><span>in the score of a right word</span></div>
+        <div class="lk-stat"><span class="lk-label">Quizzes right</span><b id="s601Right"></b><span>after loading this file</span></div>
     </div>
-    <div class="s601-tables" id="s601Tables" aria-label="The 108 settings of the model file, in three tables"></div>
-    <div class="s6k-out" id="s601Out" aria-live="polite"></div>
-    <p class="s6k-src">The rounding rule is the one the film uses: each setting moves to the nearest of the notches, spread evenly over the range of the dial. The film rounds to 16 notches.</p>
-</div>
-
-<div class="card">
-    <h3>What is in the file, and what is not</h3>
-    <div class="s6k-grid">
-        <div class="info-box green"><strong>The result</strong><br>The setting of every knob. Here 108 numbers, in a real model billions.</div>
-        <div class="info-box red"><strong>Not in the result</strong><br>The training text, the errors and the feedback.</div>
-    </div>
-    <p class="s6k-gap">Any machine with the same build can load the file. A new machine starts blank, the file sets every knob, and then the knobs are locked: at inference nothing turns. One file can be copied into as many machines as there are.</p>
-    <div class="info-box blue"><strong>Remember this turning point:</strong> training sets the knobs. Inference only runs them.</div>
+    <div class="lk-result" id="s601Out" role="status"></div>
+    <div class="lk-cols" id="s601Tables" style="--min: 250px" role="img" aria-label="The 108 settings of the model file in three tables of 36. Each number is the share of a tube in percent."></div>
+    <figure class="lk-code">
+        <figcaption>The file itself, byte by byte. Copy these characters and you have copied the model.</figcaption>
+        <pre class="s601-hex" id="s601Hex" tabindex="0"></pre>
+    </figure>
 </div>
 {% endblock %}
 
 {% block security %}
-<div class="security-callout">
-    <strong>Why a security engineer should care:</strong> the model is a file, and a file can be copied. Whoever has the file and a machine of the same build has the model. Where the file is stored, who may read it and how it travels to the GPU servers are ordinary data protection questions, for a very valuable file.
-</div>
+<div class="lk-note lk-sec"><i></i><b>Security angle</b><p>The model is a file, and a file can be copied. Where it is stored, who may read it and how it travels to the GPU servers are ordinary data protection questions, asked about a very valuable file.</p></div>
 {% endblock %}
 
 {% block scripts %}
 {{ tm_scripts([4]) }}
+{{ lab_script() }}
 <script>
 (function () {
-    var L = TMLab, F = L.trained(), notch = 65536;
-    var CHOICES = [[65536, '65,536 (as trained)'], [256, '256'], [16, '16 (the film)'], [4, '4'], [2, '2']];
-    var NAMES = ['Tokens to layer 1', 'Layer 1 to layer 2', 'Layer 2 to words'];
-    function rounded(k) {
-        return F.map(function (M) { return M.map(function (r) { return r.map(function (v) {
-            return TM.LO + Math.round((v - TM.LO) / (TM.HI - TM.LO) * (k - 1)) / (k - 1) * (TM.HI - TM.LO);
-        }); }); });
-    }
-    var box = document.getElementById('s601Notch'), tables = document.getElementById('s601Tables'), out = document.getElementById('s601Out');
-    CHOICES.forEach(function (c) {
-        var b = document.createElement('button');
-        b.type = 'button'; b.className = 'btn btn-sm'; b.textContent = c[1]; b.setAttribute('data-n', c[0]);
-        b.onclick = function () { notch = c[0]; render(); };
-        box.appendChild(b);
-    });
+    var S = S601, L = TMLab, F = L.trained(), bits = 16, NAMES = ['Tokens to layer 1', 'Layer 1 to layer 2', 'Layer 2 to words'];
+    /* each setting moves to the nearest notch, spread evenly over the range of the dial: the rule of the film */
+    function code(v, top) { return Math.round((v - TM.LO) / (TM.HI - TM.LO) * top); }
     function render() {
-        var th = rounded(notch), bits = Math.log(notch) / Math.LN2, bytes = 108 * bits / 8, ok = 0, moved = 0, n;
+        var top = Math.pow(2, bits) - 1, stream = '', ok = 0, moved = 0, n, hex = [];
+        var th = F.map(function (M) { return M.map(function (r) { return r.map(function (v) { var c = code(v, top); stream += c.toString(2).padStart(bits, '0'); return TM.LO + c / top * (TM.HI - TM.LO); }); }); });
         for (n = 1; n <= 6; n++) {
-            if (L.top(L.scores(th, n)) === L.target(n)) ok++;
-            moved = Math.max(moved, Math.abs(L.scores(th, n)[L.target(n)] - L.scores(F, n)[L.target(n)]) * 100);
+            var t = L.target(n);
+            if (L.top(L.scores(th, n)) === t) ok++;
+            moved = Math.max(moved, Math.abs(L.scores(th, n)[t] - L.scores(F, n)[t]) * 100);
         }
-        box.querySelectorAll('button').forEach(function (b) { var on = +b.getAttribute('data-n') === notch; b.classList.toggle('active', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); });
-        document.getElementById('s601Bits').textContent = bits;
-        document.getElementById('s601Size').textContent = (bytes % 1 ? bytes.toFixed(1) : bytes) + ' bytes';
-        document.getElementById('s601Right').textContent = ok + ' of 6';
-        document.getElementById('s601Err').textContent = L.meanError(th).toFixed(2);
-        var P = TM.probs(th);
-        tables.innerHTML = '';
-        P.forEach(function (M, l) {
-            var wrap = document.createElement('div'), head = document.createElement('div'), grid = document.createElement('div');
-            head.className = 's6k-kicker'; head.textContent = NAMES[l]; grid.className = 's601-table';
-            M.forEach(function (row) { row.forEach(function (v) {
-                var s = document.createElement('span'); s.textContent = Math.round(v * 100); s.style.setProperty('--v', (v * 100).toFixed(0)); grid.appendChild(s);
-            }); });
-            wrap.appendChild(head); wrap.appendChild(grid); tables.appendChild(wrap);
+        for (n = 0; n < stream.length; n += 8) hex.push(parseInt(stream.slice(n, n + 8).padEnd(8, '0'), 2).toString(16).padStart(2, '0'));
+        S.id('s601Hex').textContent = hex.join(' ');
+        S.id('s601Size').innerHTML = hex.length + '<small>bytes</small>';
+        S.id('s601Notches').textContent = S.num(top + 1) + ' notches on every knob';
+        S.id('s601Move').innerHTML = (bits === 16 ? '0' : moved < 0.1 ? moved.toFixed(2) : moved.toFixed(1)) + '<small>points</small>';
+        S.id('s601Right').innerHTML = ok + '<small>of 6</small>';
+        var box = S.id('s601Tables'); box.textContent = '';
+        TM.probs(th).forEach(function (M, l) {
+            var part = S.el('div', 's601-part'), grid = S.el('div', 's601-table');
+            M.forEach(function (row) { row.forEach(function (v) { var c = S.el('span', '', Math.round(v * 100)); c.style.setProperty('--v', Math.round(v * 100)); grid.appendChild(c); }); });
+            part.append(S.el('span', 'lk-label', NAMES[l]), grid); box.appendChild(part);
         });
-        out.style.setProperty('--tone', ok === 6 ? 'var(--green)' : 'var(--red)');
-        out.innerHTML = notch === 65536
-            ? '<h4>16 bits a setting: 216 bytes</h4><p>This is the file as training left it. In most rows one tube is wide open and the others are nearly shut.</p>'
-            : '<h4>' + bits + ' bits a setting: the file is ' + (16 / bits) + ' times smaller</h4>' +
-              '<p>The score of a right word moves by at most ' + moved.toFixed(1) + ' percentage points, and ' + ok + ' of 6 quizzes are still right. ' +
-              (notch <= 4 ? 'This toy survives even this, because training pushed its knobs to the two ends of the dial. Do not take that as a rule: how far a real model can be rounded has to be measured.' : 'The file shrinks, the answers barely move.') + '</p>';
+        S.say(S.id('s601Out'), ok === 6 ? 'good' : 'bad', '', bits === 16 ? 'The file as training left it' : 'The file is ' + 16 / bits + ' times smaller, and ' + (ok === 6 ? 'all six quizzes are' : 'only ' + ok + ' of 6 quizzes are') + ' still right',
+            bits === 16 ? 'In every row one tube is wide open and the other five are nearly shut.' : bits > 2 ? 'Rounding like this is called quantisation. The film uses 4 bits.' : 'The toy survives even this, because its knobs sit at the ends of the dial. For a real model you have to measure it.');
     }
+    S.seg(S.id('s601Notch'), [[16, '16 bits (as trained)'], [8, '8 bits'], [4, '4 bits (the film)'], [2, '2 bits']], bits, function (v) { bits = v; render(); });
     render();
 })();
 </script>

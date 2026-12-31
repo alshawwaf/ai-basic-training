@@ -9,7 +9,7 @@
         <button class="welcome-reset" onclick="resetLessonProgress('{{ lesson_id }}', event)" title="Reset progress for this lesson" aria-label="Reset progress for this lesson">&#8634;</button>
     </div>
 <h1>{{ lesson_title }}</h1>
-    <p class="tagline">What is Machine Learning?</p>
+    <p class="tagline">Teach a program with examples instead of rules. First look at 1,797 handwritten digits, then see why a detector can be 99% accurate and find nothing.</p>
 
     <div class="welcome-progress">
         <div class="welcome-progress-track">
@@ -18,9 +18,9 @@
         <div class="welcome-progress-meta">
             <span class="welcome-progress-pct" id="progPct">0%</span>
             <span class="welcome-progress-dot">&middot;</span>
-            <span id="progLabel">0 of 10 steps completed</span>
+            <span id="progLabel">0 of {{ steps | length }} steps completed</span>
             <span class="welcome-progress-dot">&middot;</span>
-            <span class="welcome-progress-sub">~100 min &middot; Learn by doing, not reading</span>
+            <span class="welcome-progress-sub">about 100 minutes</span>
         </div>
     </div>
 
@@ -42,8 +42,8 @@
 <script>
     const lessonId = '{{ lesson_id }}';
     const progress = JSON.parse(localStorage.getItem('portalProgress') || '{}');
-    const visited = progress[lessonId] || [];
     const total = {{ steps | length }};
+    const visited = (progress[lessonId] || []).filter(step => step < total);
     const count = visited.length;
 
     // Mark visited cards

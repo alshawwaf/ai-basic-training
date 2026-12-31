@@ -1,4 +1,4 @@
-# Exercise 4 — Anomaly Scoring
+# Anomaly Scoring
 #
 # Goal: Use distance to nearest K-Means centroid as an anomaly score,
 #       set a threshold to flag the top 5% most anomalous connections,
@@ -85,7 +85,7 @@ FEATURES = ['connection_rate', 'bytes_sent', 'bytes_received',
 X = df_full[FEATURES]
 true_labels = df_full['true_label'].values
 
-# Scale and fit K-Means (k=4) — reusing the chosen K from Exercise 3
+# Scale and fit K-Means (k=4) — with the K chosen in the lab Choosing K
 scaler = StandardScaler()
 X_scaled = scaler.fit_transform(X)
 
@@ -174,5 +174,4 @@ plt.savefig('lesson2_3_ex4_anomaly_hist.png')
 plt.show()
 print("Anomaly score histogram saved.")
 
-print("\n--- Exercise 4 complete. Lesson 2.3 workshop done! ---")
-print("--- Next: stage2_intermediate/04_overfitting_crossval/ ---")
+print("\nDone: you flagged the most unusual connections and checked them against the labels.")

@@ -1,6 +1,6 @@
 """
-Lesson 6.1 — The Token Machine
-Flask Blueprint: a language model explained as a machine of tubes and knobs, in ten animated stages.
+Lesson 5.1: The Token Machine
+Flask Blueprint: a language model explained as a machine of tubes and knobs, in ten animated scenes.
 The animation and the small model behind it are in portal/static/lecture_assets/token-machine.js.
 """
 
@@ -41,46 +41,46 @@ STEPS = [
      "sub": "Many servers, two kinds of traffic, and one door on every server",
      "icon": "f6-factory-door"},
     {"id": 8, "title": "Where the Game Simplifies",
-     "sub": "Six shortcuts of the picture, the story in six lines, and the sources",
+     "sub": "Six shortcuts of the picture, and the whole story in six lines",
      "icon": "f6-shortcuts"},
 ]
 
 CHALLENGES = {
     0: {
-        "q": "The machine gives \"mat\" 53% after the knobs are set right, and 10% with random knobs. The prompt and the tubes are the same in both cases. Where is the knowledge?",
-        "a": "In the <strong>knob settings</strong>, and nowhere else. The tubes (the build of the machine) and the prompt did not change. A knob is a weight: it sets how much of a number its tube lets through. The same build with other settings is a different model.",
+        "q": "The machine gives \"mat\" 9.9% with random knobs and 53% with the right settings. The prompt and the tubes are the same in both cases. Where is the knowledge?",
+        "a": "In the <strong>knob settings</strong>, and nowhere else. The tubes and the prompt did not change. A knob is a weight: it sets how much of a number its tube lets through. The same build with other settings is a different model, which is why the settings are the thing to protect.",
     },
     1: {
-        "q": "On the second quiz the untrained machine is right: it picks \"sat\" and the answer is \"sat\". Has it learned anything?",
-        "a": "No. With random knobs it picks \"sat\" on <strong>every</strong> quiz, so once it is right by luck. Look at the error, not at one right answer: the right word got less than 29%, so the error for that quiz is still 1.25, and the average over the six quizzes is 1.91.",
+        "q": "On the second quiz the untrained machine is right: it picks \"sat\", and the answer is \"sat\". Has it learned anything?",
+        "a": "No. With random knobs it puts \"sat\" on top in <strong>every</strong> quiz, so it has to be right once. The error tells the truth: the right word got only 29%, which is an error of 1.25, and the average over all six quizzes is 1.91. An even guess would reach 1.79.",
     },
     2: {
-        "q": "In the hands-on part the error falls fast, then stays almost flat for hundreds of rounds, then falls again. Is the flat part a sign that training is broken?",
-        "a": "No. The film says it too: the line falls steadily, levels off for many rounds, then drops again. During the flat part five of the six quizzes are right and the knobs still drift a little each round. Around round 1,130 the sixth quiz comes right, and from about round 1,300 the error falls again. A flat stretch is normal in training. Stopping in the middle of it would leave one quiz wrong.",
+        "q": "In the training run the error falls fast, then stays almost flat for hundreds of rounds, then falls again. Is the flat part a sign that training is broken?",
+        "a": "No. During the flat part five of six quizzes are right, and the knobs still drift a little in every round. Around round 1,130 the sixth quiz tips over, and soon after the error falls again. The average alone does not show which answer is still wrong. Before you stop a training run, look at the <strong>single cases</strong> as well.",
     },
     3: {
-        "q": "A company trains a model on confidential text and gives you the model file. Is the text in the file?",
-        "a": "The file holds <strong>only the setting of every knob</strong>: the text, the errors and the feedback are not written into it. But the settings were shaped by that text, and step 9 says where the game simplifies: in a real model what was learned is spread over billions of knobs. So the file is not a copy of the text, and it is still worth protecting: whoever has the file has the model.",
+        "q": "A customer trains a model on confidential documents and wants to share the model file with a partner. \"The documents are not in the file\", they say. What do you answer?",
+        "a": "It is true that the file holds <strong>only the settings</strong>, not the text. But the text shaped those settings, and researchers have drawn training text back out of real models by asking the right questions. So the file deserves the same protection as the documents. And whoever has the file has the model.",
     },
     4: {
         "q": "The same prompt can give two different answers. Which part of inference makes that possible, and which part is always the same?",
-        "a": "The <strong>pass</strong> is always the same: locked knobs and the same prompt give the same scores. The <strong>pick</strong> is where it can differ: the scores act as odds, a ball is dropped, and it does not always land on the top word. One pass and one pick for every token.",
+        "a": "The <strong>pass</strong> is always the same: locked knobs and the same prompt give the same scores. The <strong>pick</strong> can differ, because the scores act as odds and the ball does not always land on the top word. One different pick then changes every pass after it, because the picked word is now part of the context.",
     },
     5: {
-        "q": "DeepSeek-V3 stores 671 billion knobs and GPT-3 stores 175 billion. Which of the two does more work for one token?",
-        "a": "GPT-3. In GPT-3 one token means one pass through all of it: about one multiply-and-add for each of the 175 billion knobs. DeepSeek-V3 is split into expert groups and uses about <strong>37 billion</strong> knobs for each token. It stores more and calculates less per token. Storing is the price: all 671 billion still have to sit in memory.",
+        "q": "DeepSeek-V3 stores 671 billion knobs, GPT-3 stores 175 billion. Which of the two does more work for one token, and which needs more memory?",
+        "a": "GPT-3 does more work: every token uses all 175 billion knobs. DeepSeek-V3 is split into expert groups and uses about <strong>37 billion</strong> for each token. DeepSeek-V3 needs more memory, because all 671 billion must be ready: the next token may need another group. When you hear a large number, ask whether it is stored or used.",
     },
     6: {
-        "q": "The model is cut into slices inside one server and into blocks of layers across two servers. Why is it not cut into slices across the two servers as well?",
-        "a": "Because of how often the pieces have to trade numbers. Slices of one layer trade numbers <strong>at every layer</strong>, so they sit where the links are direct: between the GPUs of one server. Blocks of layers (1 to 48 here, 49 to 96 there) hand over only <strong>once per pass</strong>, so that hand-over can go over the cluster network between the servers. Every hop costs time, so the cut between servers is made where the numbers cross least often.",
+        "q": "The model is cut into slices inside one server and into blocks of layers between two servers. Why not use slices between the servers as well?",
+        "a": "Because of how often the pieces have to talk. Slices trade numbers <strong>at every layer</strong>, so they need the short, direct links inside one server. Blocks hand over <strong>once per pass</strong>, and the network between servers can carry that. Every hand-over adds a delay, so the cut goes where the numbers cross least often.",
     },
     7: {
-        "q": "A firewall on the DPU checks north-south traffic and costs no GPU time. What does it not see?",
-        "a": "The <strong>east-west</strong> traffic: the model's own numbers moving from GPU to GPU. In the picture that traffic runs on the eight SuperNICs of each server, not through the DPU. The DPU is the door for everything else: prompts in, tokens out, and data from storage. Lesson 6.3 looks at this boundary in detail.",
+        "q": "A customer says: \"We put a firewall on every DPU, so we see all traffic of the AI factory.\" What is right about that, and what is missing?",
+        "a": "It sees everything that enters or leaves a server through the DPU: prompts, answers, requests from other servers, and files from storage. It does not see the <strong>GPU-to-GPU traffic</strong>. The model's own numbers travel on the SuperNICs and never pass the DPU. So that network needs to be separate and closed. The lesson \"Protecting the AI Factory\" looks at this boundary.",
     },
     8: {
-        "q": "Someone says: \"So a language model keeps one number per word and the newest word matters most.\" Which two shortcuts of the game did they take for the real thing?",
-        "a": "Two of the six. In the game each token is <strong>one number</strong>; in a real model it is thousands of numbers (12,288 in GPT-3). In the game <strong>the newest token counts most</strong>; in a real model every layer works out which tokens matter. That is called attention, and lesson 4.1 shows it.",
+        "q": "Someone says: \"So a language model keeps one number per word, and the newest word matters most.\" Which two shortcuts of the game did they take for the real thing?",
+        "a": "In a real model each token is not <strong>one number</strong> but thousands: 12,288 in GPT-3. And <strong>the newest token</strong> has no fixed advantage. Every layer works out again which tokens matter. That is attention, which you met in the lesson \"How LLMs Work\".",
     },
 }
 
@@ -91,73 +91,83 @@ QUIZ = [
         "q": "In the token machine, what is a knob?",
         "options": [
             "A token of the prompt on its way down the board",
-            "A word the machine can say next, with its own bin at the bottom",
+            "A word the machine can say, with its own bin at the bottom",
             "A weight: it sets how much of a number its tube lets through",
             "One round of training with all six quizzes",
         ],
         "answer": 2,
-        "explanation": "Every tube has a knob, and the knob's setting is that tube's <strong>weight</strong>. A pass sends each number down every tube below it, scaled by the knob, and each node adds up what arrives. The toy has 108 knobs; GPT-3 has 175 billion.",
+        "explanation": "Every tube has a knob, and its setting is the tube's <strong>weight</strong>. A pass sends each number down every tube below it, scaled by the knob, and each node adds up what arrives. The toy has 108 knobs, GPT-3 has 175 billion.",
     },
     {
-        "q": "With random knobs the machine gives the right word \"cat\" a score of 17%. Its error for that quiz is 1.76. What does a big error mean?",
+        "q": "What does feedback do with the error during training?",
         "options": [
-            "The right word got a small score",
-            "The machine took a long time to answer",
-            "The prompt was too long",
-            "The machine picked a word that is not in its list",
-        ],
-        "answer": 0,
-        "explanation": "The error measures how little the <strong>right</strong> word got. A score near 100% gives an error near 0; a small score gives a big error. It does not matter for the error which wrong word the machine preferred.",
-    },
-    {
-        "q": "What does feedback do with the error?",
-        "options": [
-            "It adds the right answer to the model file",
-            "It deletes the tubes that carried the wrong word",
-            "It sends the prompt through the machine a second time with the same knobs, to check the result",
-            "It carries the error back up the tubes and tells every knob which way to turn",
+            "It writes the right answer into the model file",
+            "It removes the tubes that carried the wrong word",
+            "It runs the same prompt a second time to check the result",
+            "It tells every knob which way to turn, and by how much",
         ],
         "answer": 3,
-        "explanation": "The error travels back up the tubes the calculation came down. On the way each knob learns in which direction to turn, and every knob takes <strong>one small step</strong>. Training repeats this for every quiz in the text, round after round: 1,500 rounds for the toy.",
+        "explanation": "The error travels back up the tubes the calculation came down. On the way every knob gets a direction and a size, and then all knobs take <strong>one small step</strong>. Training repeats this round after round, 1,500 times for the toy.",
     },
     {
-        "q": "Training is over and the settings are exported. Which statement is true at inference?",
+        "q": "Training is over and a customer uses the model. Which statement is true?",
         "options": [
-            "The knobs keep turning a little with every prompt, so the model learns from its users",
-            "The knobs are locked: the machine only runs the calculation through them",
-            "The training text is loaded together with the file",
-            "The errors of training are replayed for every prompt",
+            "The knobs turn a little with every prompt, so the model learns from its users",
+            "The knobs are locked, and the machine only runs the calculation through them",
+            "The training text is loaded together with the model file",
+            "The errors of training are worked out again for every prompt",
         ],
         "answer": 1,
-        "explanation": "This is the turning point of the story: <strong>training sets the knobs, inference only runs them</strong>. The file holds the setting of every knob and nothing else. A blank machine of the same build loads it, the knobs lock, and one file can be copied into any number of machines.",
+        "explanation": "<strong>Training sets the knobs, inference only runs them.</strong> The model does not learn from a prompt by itself. The operator may store prompts and use them for a later training. That is a matter of the contract, so it is a good question to ask.",
     },
     {
         "q": "The prompt is \"the cat\" and the answer is \"sat on the mat\". How many passes did the machine make?",
         "options": [
             "One pass for the whole answer",
             "Four passes, one for each word",
-            "Five passes: one for each of the four words and one that picks stop",
-            "Six passes, one for each word of the sentence the machine was trained on",
+            "Five passes, one for each word and one that picks \"stop\"",
+            "Six passes, one for each word of the sentence it was trained on",
         ],
         "answer": 2,
-        "explanation": "Every token costs <strong>one pass and one pick</strong>. The picked token joins the context and the board runs again. The loop ends only when \"stop\" is picked, and that takes a pass of its own: four words out, five passes in total.",
+        "explanation": "Every token costs <strong>one pass and one pick</strong>. The picked token joins the context and the board runs again. The loop ends only when \"stop\" is picked, and that takes a pass of its own: four words out, five passes.",
     },
     {
-        "q": "At 16 bits a setting, GPT-3's 175 billion knobs need 350 GB. One GPU holds 80 GB. What follows?",
+        "q": "At 16 bits a setting, the 175 billion knobs of GPT-3 need 350 GB. One GPU holds 80 GB. What follows?",
         "options": [
-            "The model is rounded until it fits one GPU",
-            "Only the first 80 GB are loaded, and the rest is read from the disk whenever a pass needs it",
-            "The settings are kept on the DPU instead",
-            "The model is cut up and spread over several GPUs, which then have to trade numbers",
+            "The first 80 GB are loaded, and the rest is read from disk during a pass",
+            "The settings are kept in the memory of the DPU",
+            "One GPU runs the model, only more slowly",
+            "The model is spread over several GPUs, which have to trade numbers in every pass",
         ],
         "answer": 3,
-        "explanation": "The settings must sit in GPU memory while the model runs, so the board is cut: every layer is <strong>sliced across the eight GPUs</strong> of one server (44 GB apiece), and with two servers the stack of layers is cut into blocks. The pieces trade numbers at every layer inside a server and once per pass between servers. That traffic is the east-west traffic of an AI factory.",
+        "explanation": "The settings must sit in GPU memory while the model runs, so the board is cut. Every layer is <strong>sliced across the eight GPUs</strong> of a server, about 44 GB on each. The slices trade numbers at every layer. With two servers, blocks of layers hand over once per pass.",
+    },
+    {
+        "q": "A firewall runs on the DPU of every GPU server. Which traffic does it NOT see?",
+        "options": [
+            "The model's own numbers on their way from GPU to GPU",
+            "The prompts that arrive from users and apps",
+            "The model file that is read from storage",
+            "The tokens of the answer that go back to the user",
+        ],
+        "answer": 0,
+        "explanation": "GPU-to-GPU traffic has network cards of its own, the <strong>SuperNICs</strong>, and never reaches the DPU. Everything else passes the DPU: prompts, answers and files. The firewall uses the card's own processor, so it takes no time from the GPUs.",
     },
 ]
 
 _base = "curriculum/stage6_ai_factories/01_the_token_machine"
 
-MATERIALS = {n: [("lecture", "Full Lecture", f"{_base}/README.md")] for n in range(len(STEPS))}
+MATERIALS = {
+    0: [("lecture", "Full Lecture", f"{_base}/0_rules_of_the_game/lecture.md")],
+    1: [("lecture", "Full Lecture", f"{_base}/1_untrained/lecture.md")],
+    2: [("lecture", "Full Lecture", f"{_base}/2_feedback_and_training/lecture.md")],
+    3: [("lecture", "Full Lecture", f"{_base}/3_export/lecture.md")],
+    4: [("lecture", "Full Lecture", f"{_base}/4_inference_and_the_loop/lecture.md")],
+    5: [("lecture", "Full Lecture", f"{_base}/5_real_size/lecture.md")],
+    6: [("lecture", "Full Lecture", f"{_base}/6_across_gpus/lecture.md")],
+    7: [("lecture", "Full Lecture", f"{_base}/7_the_ai_factory/lecture.md")],
+    8: [("lecture", "Full Lecture", f"{_base}/8_where_the_game_simplifies/lecture.md")],
+}
 
 
 def base_ctx(step_num):

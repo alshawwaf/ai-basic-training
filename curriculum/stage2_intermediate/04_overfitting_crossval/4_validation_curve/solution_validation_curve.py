@@ -1,4 +1,4 @@
-# Exercise 4 — Validation Curve (Automatic Parameter Sweep)
+# Validation Curve
 #
 # Goal: Use sklearn's validation_curve() to automatically sweep
 #       max_depth for a decision tree and n_estimators for a random
@@ -171,4 +171,4 @@ plt.savefig('lesson2_4_ex4_val_curve_rf.png')
 plt.show()
 print("RandomForest validation curve plot saved.")
 
-print("\n--- Exercise 4 complete. Lesson 2.4 workshop done! ---")
+print("\nDone: you read the best depth from a validation curve.")

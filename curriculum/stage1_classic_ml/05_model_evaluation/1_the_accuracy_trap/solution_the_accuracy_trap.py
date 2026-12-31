@@ -1,6 +1,5 @@
 import sys
 import numpy as np
-import pandas as pd
 from sklearn.dummy import DummyClassifier
 from sklearn.linear_model import LogisticRegression
 from sklearn.model_selection import train_test_split
@@ -60,13 +59,13 @@ print("=" * 60)
 dummy = DummyClassifier(strategy='most_frequent', random_state=42)
 dummy.fit(X_train, y_train)
 dummy_acc = dummy.score(X_test, y_test)
-print(f"DummyClassifier accuracy: {dummy_acc:.3f}  ← looks good!")
+print(f"DummyClassifier accuracy: {dummy_acc:.3f}  ← looks good")
 y_pred_dummy = dummy.predict(X_test)
 print("\nClassification report:")
 print(classification_report(y_test, y_pred_dummy,
                              target_names=['benign', 'attack'],
                              zero_division=0))
-# Comment: recall for 'attack' = 0.00 — the model detected ZERO attacks!
+# Recall for 'attack' is 0.00: the model found none of the attacks
 
 print("\n" + "=" * 60)
 print("TASK 3 — DummyClassifier vs LogisticRegression")

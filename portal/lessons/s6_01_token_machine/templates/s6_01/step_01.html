@@ -1,100 +1,104 @@
 {% extends "lesson_base.html" %}
 {% from "s6_01/_player.html" import tm_player, tm_scripts %}
+{% from "s6_01/_lab.html" import lab_style, lab_script %}
 {% block content %}
+{{ lab_style() }}
+<style>
+.s601-svg .val { stroke: var(--bg-card); stroke-width: 6px; stroke-linejoin: round; paint-order: stroke; pointer-events: none; }
+</style>
 {{ tm_player(
-    "Stage 2: untrained",
-    "Before training, the knobs are set at random. To measure how bad that is, the machine is given a text and asked, at every position, for the next word. The text is one sentence: the cat sat on the mat. Each position is a quiz, and each quiz gets one number: the error.",
-    "Animation, stage 2 of 10. The sentence the cat sat on the mat is uncovered one word at a time. At each position the untrained machine scores the six words and picks sat. A bar on the left records the error of each quiz. The average over the six quizzes is 1.91."
+    "Scene 2: untrained",
+    "Before training, the knobs are set at random. How bad is that? One sentence becomes a quiz: at every position the machine has to give the next word. Each quiz ends in one number, the error.",
+    "Animation, scene 2 of 10. The sentence the cat sat on the mat is uncovered one word at a time. At each position the untrained machine scores the six words and picks sat. A bar on the left records the error of each quiz. The average over the six quizzes is 1.91."
 ) }}
 
-<div class="card">
-    <h3>Try it: the six quizzes</h3>
-    <p>These are the six quizzes of the film, worked out on this page with the same random knobs. Select a quiz to see the score of every word.</p>
-    <div class="s6k-scroll">
-        <table class="log-table" id="s601Quiz">
-            <thead><tr><th>Quiz</th><th>The machine sees</th><th>Right word</th><th>Its score</th><th>Machine's pick</th><th>Error</th></tr></thead>
-            <tbody></tbody>
-        </table>
+<div class="card lk">
+    <h3>Try it: six quizzes from one sentence</h3>
+    <p>Choose a quiz. The machine sees only the uncovered words, and its knobs are random.</p>
+    <div class="lk-controls"><div class="lk-seg" id="s601Quiz" role="group" aria-label="Quiz"></div></div>
+    <div class="s601-tokens" id="s601Text" aria-live="polite"></div>
+    <div class="lk-cols s601-two" style="--min: 330px">
+        <div class="s601-part"><span class="lk-label">Scores of the six words</span><div id="s601Bars"></div></div>
+        <div class="s601-part"><span class="lk-label">Error of each quiz</span><svg class="s601-svg" id="s601Errors" role="img" aria-label="Column chart with the error of the six quizzes: 1.76, 1.25, 1.44, 2.35, 2.31 and 2.33. A line marks 1.79, the error of an even guess."></svg></div>
     </div>
-    <div class="s6k-gap" id="s601Bars" aria-live="polite"></div>
-    <div class="s6k-out" id="s601Out"></div>
+    <div class="lk-result" id="s601Out" role="status"></div>
 </div>
 
-<div class="card">
+<div class="card lk">
     <h3>Try it: from a score to an error</h3>
-    <p>The error looks only at the right word. It is the negative natural logarithm of that word's score, so a score of 100% gives 0 and a small score gives a large number. Engineers call it the loss. Move the slider.</p>
-    <label class="s6k-field" for="s601P">Score of the right word: <output id="s601PV"></output></label>
-    <input type="range" class="s6k-range" id="s601P" min="1" max="100" step="0.01" value="17.14">
-    <div class="s6k-grid s6k-tight s6k-gap">
-        <div class="metric-card"><div class="name">Score of the right word</div><div class="val" id="s601S"></div></div>
-        <div class="metric-card"><div class="name">Error</div><div class="val" id="s601E"></div></div>
+    <p>The error looks at the score of the right word and at nothing else. Move the score and follow the curve.</p>
+    <div class="lk-controls">
+        <label class="lk-ctl"><span>Score of the right word</span><output id="s601PV"></output><input type="range" id="s601P" min="1" max="100" step="0.1" value="17.1"></label>
+        <div class="lk-seg" id="s601Marks" role="group" aria-label="Scores worth a look"></div>
     </div>
-    <div class="s6k-row s6k-gap" id="s601Marks" role="group" aria-label="Scores from the film">
-        <span class="s6k-note">From the film:</span>
-    </div>
-    <p class="s6k-src">One right answer says little. With random knobs the machine picks "sat" on every quiz, so it is right once by luck. The error still shows how unsure it was.</p>
+    <figure class="lk-fig">
+        <svg class="s601-svg" id="s601Curve" role="img" aria-label="Curve of the error against the score of the right word. It is steep for small scores and reaches 0 at a score of 100 percent."></svg>
+        <figcaption><b>Low scores cost most.</b> The dashed line is an even guess: every one of the six words gets the same 17%.</figcaption>
+    </figure>
+    <div class="lk-result" id="s601CurveOut" role="status"></div>
 </div>
 {% endblock %}
 
 {% block security %}
-<div class="security-callout">
-    <strong>Why a security engineer should care:</strong> a model is graded by a number over its whole text, not by one answer that looks right. Keep that in mind when a vendor shows one good reply as proof: ask for the measurement over many cases.
-</div>
+<div class="lk-note lk-sec"><i></i><b>Security angle</b><p>A model is graded over its whole text, not by one answer that looks right. When a vendor shows you one good reply as proof, ask for the figures over many cases.</p></div>
 {% endblock %}
 
 {% block scripts %}
 {{ tm_scripts([1]) }}
+{{ lab_script() }}
 <script>
 (function () {
-    var L = TMLab, th = L.random(), sel = 1;
-    var body = document.querySelector('#s601Quiz tbody'), bars = document.getElementById('s601Bars'), out = document.getElementById('s601Out');
-    function seen(n) { return L.TEXT.slice(0, n).join(' ').toLowerCase(); }
+    var S = S601, L = TMLab, th = L.random(), sel = 1, EVEN = Math.log(6), errs = [1, 2, 3, 4, 5, 6].map(function (n) { return L.error(th, n); });
+    var mark = S.seg(S.id('s601Quiz'), [1, 2, 3, 4, 5, 6].map(function (n) { return [n, 'Quiz ' + n]; }), sel, choose);
 
-    function table() {
-        body.innerHTML = '';
-        var sum = 0, right = 0;
-        for (var n = 1; n <= 6; n++) (function (n) {
-            var q = L.scores(th, n), t = L.target(n), p = L.top(q), e = L.error(th, n), tr = document.createElement('tr');
-            sum += e; if (p === t) right++;
-            var cells = [null, seen(n), L.WORDS[t], L.pct(q[t]), L.WORDS[p] + (p === t ? ' (right, by luck)' : ''), e.toFixed(2)];
-            cells.forEach(function (c, i) {
-                var td = document.createElement('td');
-                if (i === 0) {
-                    var b = document.createElement('button');
-                    b.type = 'button'; b.className = 'btn btn-sm' + (n === sel ? ' active' : ''); b.textContent = 'Quiz ' + n;
-                    b.setAttribute('aria-pressed', n === sel ? 'true' : 'false');
-                    b.onclick = function () { sel = n; table(); };
-                    td.appendChild(b);
-                } else td.textContent = c;
-                tr.appendChild(td);
-            });
-            body.appendChild(tr);
-        })(n);
-        var q = L.scores(th, sel), t = L.target(sel), p = L.top(q);
-        L.bars(bars, q, { right: t, pick: p });
-        out.style.setProperty('--tone', p === t ? 'var(--green)' : 'var(--red)');
-        out.innerHTML = '<h4>Quiz ' + sel + ': the error is ' + L.error(th, sel).toFixed(2) + '</h4>' +
-            '<p>The machine sees "' + seen(sel) + '". The right word is <strong>' + L.WORDS[t] + '</strong>, which got ' + L.pct(q[t]) + '. ' +
-            (p === t ? 'It is the top word here, but with a score this low the error is still large.' : 'The machine prefers <strong>' + L.WORDS[p] + '</strong>.') + '</p>' +
-            '<p>Over the six quizzes: <strong>' + right + ' of 6</strong> right, and an average error of <strong>' + (sum / 6).toFixed(2) + '</strong>. That average is what training works from.</p>';
-    }
-    table();
-
-    var slider = document.getElementById('s601P'), pv = document.getElementById('s601PV'), sv = document.getElementById('s601S'), ev = document.getElementById('s601E');
-    function calc() {
-        var p = +slider.value;
-        var shown = (p % 1 ? p.toFixed(1) : p.toFixed(0)) + '%';
-        pv.textContent = shown; sv.textContent = shown;
-        ev.textContent = (-Math.log(p / 100)).toFixed(2);
-    }
-    function score(set, n) { return Math.round(L.scores(set, n)[L.target(n)] * 10000) / 100; }
-    [[score(th, 1), 'cat, quiz 1'], [score(th, 5), 'mat, quiz 5'], [score(L.trained(), 5), 'mat, after training']].forEach(function (m) {
-        var b = document.createElement('button');
-        b.type = 'button'; b.className = 'btn btn-sm'; b.textContent = m[0].toFixed(1) + '% (' + m[1] + ')';
-        b.onclick = function () { slider.value = m[0]; calc(); };
-        document.getElementById('s601Marks').appendChild(b);
+    var columns = S.plot(S.id('s601Errors'), 208, function (add, w, h) {
+        var l = 34, b = h - 26, c = (w - l) / 6, bw = Math.min(46, c - 10);
+        function Y(v) { return b - (b - 22) * v / 2.6; }
+        [0, 1, 2].forEach(function (v) { add('line', { x1: l, x2: w, y1: Y(v), y2: Y(v), 'class': 'axis' }); add('text', { x: l - 10, y: Y(v) + 4, 'text-anchor': 'end' }, v); });
+        errs.forEach(function (e, i) {
+            var x = l + c * (i + 0.5), on = i + 1 === sel;
+            var r = add('rect', { x: x - bw / 2, y: Y(e), width: bw, height: b - Y(e), rx: 5, fill: on ? 'var(--stage-accent)' : 'color-mix(in srgb, var(--text-faint) 55%, transparent)' });
+            add('text', { x: x, y: h - 6, 'text-anchor': 'middle', 'class': on ? 'on' : '' }, L.WORDS[L.target(i + 1)]);
+            var hit = add('rect', { x: x - c / 2, y: 0, width: c, height: h, fill: 'transparent', 'class': 'go' });
+            hit.addEventListener('click', function () { mark(i + 1); choose(i + 1); });
+        });
+        add('line', { x1: l, x2: w, y1: Y(EVEN), y2: Y(EVEN), stroke: 'var(--text)', 'stroke-width': 1.5, 'stroke-dasharray': '5 5' });
+        /* the values last, on a rim in the colour of the card, so that the dashed line never strikes one through */
+        errs.forEach(function (e, i) { add('text', { x: l + c * (i + 0.5), y: Y(e) - 7, 'text-anchor': 'middle', 'class': 'val' + (i + 1 === sel ? ' on' : '') }, e.toFixed(2)); });
     });
-    slider.oninput = calc; calc();
+    function choose(n) {
+        sel = n; columns();
+        var box = S.id('s601Text'); box.textContent = '';
+        L.TEXT.forEach(function (w, i) { box.appendChild(S.el('span', i < n ? '' : i === n ? 'is-ask' : 'is-covered', i === n ? '?' : w.toLowerCase())); });
+        if (n === 6) box.appendChild(S.el('span', 'is-ask', '?'));
+        var q = L.scores(th, n), t = L.target(n), p = L.top(q), avg = L.meanError(th).toFixed(2);
+        S.words(S.id('s601Bars'), q, t, p);
+        S.say(S.id('s601Out'), '', errs[n - 1].toFixed(2), p === t ? 'Right, but by luck: this machine puts "sat" on top in every quiz' : 'The right word is "' + L.WORDS[t] + '", the machine prefers "' + L.WORDS[p] + '"',
+            'Average over all six quizzes: <strong>' + avg + '</strong>. An even guess (dashed line) would get ' + EVEN.toFixed(2) + ', so random knobs do worse than having no opinion.');
+    }
+    choose(1);
+
+    var slider = S.id('s601P');
+    function X(p, w) { return 38 + (w - 52) * p; }
+    function Y(e, h) { return 12 + (h - 42) * (1 - e / 4.7); }
+    var curve = S.plot(S.id('s601Curve'), 250, function (add, w, h) {
+        var d = '', i, p = slider.value / 100, e = -Math.log(p);
+        [0, 1, 2, 3, 4].forEach(function (v) { add('line', { x1: 38, x2: w - 14, y1: Y(v, h), y2: Y(v, h), 'class': 'axis' }); add('text', { x: 26, y: Y(v, h) + 4, 'text-anchor': 'end' }, v); });
+        [0, 0.5, 1].forEach(function (v) { add('text', { x: X(v, w), y: h - 6, 'text-anchor': v === 1 ? 'end' : 'middle' }, v * 100 + '%'); });
+        for (i = 1; i <= 100; i++) d += (d ? 'L' : 'M') + X(i / 100, w).toFixed(1) + ' ' + Y(-Math.log(i / 100), h).toFixed(1);
+        add('path', { d: 'M' + X(1 / 6, w) + ' ' + Y(0, h) + 'V' + Y(EVEN, h) + 'H38', fill: 'none', stroke: 'var(--text-dim)', 'stroke-width': 1.5, 'stroke-dasharray': '5 5' });
+        add('path', { d: d, fill: 'none', stroke: 'var(--c1)', 'stroke-width': 2.5, 'stroke-linejoin': 'round' });
+        add('line', { x1: X(p, w), x2: X(p, w), y1: Y(0, h), y2: Y(e, h), stroke: 'var(--stage-accent)', 'stroke-width': 1.5 });
+        add('circle', { cx: X(p, w), cy: Y(e, h), r: 7, fill: 'var(--stage-accent)', stroke: 'var(--bg-card)', 'stroke-width': 2.5 });
+    });
+    function calc() {
+        var p = +slider.value / 100, e = -Math.log(p), half = -Math.log(p / 2);
+        S.id('s601PV').textContent = (p * 100).toFixed(1).replace('.0', '') + '%'; curve();
+        S.say(S.id('s601CurveOut'), '', e.toFixed(2), 'Error for this score', p > 0.999 ? 'Full score for the right word, so there is nothing left to correct.' : 'With half the score the error would be ' + half.toFixed(2) + '. Each halving adds the same 0.69, wherever you start.');
+    }
+    var marks = S.seg(S.id('s601Marks'), [[1 / 6, 'Even guess'], [L.scores(th, 5)[L.target(5)], '"mat", untrained'], [L.scores(L.trained(), 5)[L.target(5)], '"mat", trained']], null, function (v) { slider.value = v * 100; LK.fill(slider); calc(); });
+    slider.oninput = function () { marks(null); calc(); };
+    calc();
 })();
 </script>
 {% endblock %}

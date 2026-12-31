@@ -1,0 +1,96 @@
+{% extends "lesson_base.html" %}
+{% block content %}
+<style>
+    .ag-row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+    .ag-run { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 16px 22px; align-items: stretch; }
+    .ag-plot { display: grid; gap: 12px; align-content: space-between; min-width: 0; padding: 18px 18px 14px; border: 1px solid var(--border); border-radius: 18px; background: var(--panel); }
+    .ag-cols { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 6px; align-items: end; height: 262px; }
+    .ag-turn { display: grid; justify-items: center; gap: 4px; font-size: 13px; font-variant-numeric: tabular-nums; color: var(--text-dim); }
+    .ag-turn > i { display: block; width: 100%; border-radius: 4px; }
+    .ag-turn > .new { height: calc(var(--v) * 1px); background: var(--c2); }
+    .ag-turn > .old { height: calc(var(--w) * 1px); background: color-mix(in srgb, var(--c1) 55%, var(--bg-card)); }
+    .ag-turn.off > .old { height: 100%; min-height: 5px; background: color-mix(in srgb, var(--text) 9%, transparent); }
+    .ag-log { display: grid; align-content: start; gap: 0; min-height: 330px; margin: 0; padding: 14px 18px; border: 1px solid var(--code-border); border-radius: 18px; background: var(--code-bg); color: var(--code-text); font: 400 13.5px/1.5 var(--font-mono); overflow-wrap: anywhere; list-style: none; }
+    .ag-log > div { padding: 5px 0; border-bottom: 1px solid var(--code-border); }
+    .ag-log > div:last-child { border-bottom: 0; }
+    .ag-log em { display: block; font-style: normal; color: var(--code-comment); }
+    @media (max-width: 800px) { .ag-run { grid-template-columns: minmax(0, 1fr); } .ag-cols { gap: 3px; } .ag-turn { font-size: 13px; } }
+</style>
+<div class="card lk">
+    <h3>Run an agent turn by turn</h3>
+    <p>The ticket: <em>Many failed logins from 198.51.100.23 on vpn-gw. Did anybody get in?</em> The model picks a tool, your program runs it, and the result joins the next call. Then break the login log, and see who ends the run.</p>
+    <div class="lk-controls">
+        <div class="lk-seg" id="health" role="group" aria-label="State of the login log"><button type="button" data-h="ok" aria-pressed="true">Login log works</button><button type="button" data-h="slow" aria-pressed="false">Too slow</button><button type="button" data-h="dead" aria-pressed="false">Never answers</button></div>
+        <label class="lk-ctl"><span>Turn limit</span><output id="limOut">8</output><input id="lim" type="range" min="2" max="12" value="8"></label>
+        <div class="lk-seg"><button type="button" id="same" aria-pressed="false">Stop at the third identical call</button></div>
+    </div>
+    <div class="ag-row"><button type="button" class="btn btn-primary" id="next">Next turn</button><button type="button" class="btn" id="all">Run to the end</button><button type="button" class="btn" id="again">Same ticket again</button></div>
+    <div class="lk-result" id="say" role="status" style="--room:104px"></div>
+    <div class="ag-run">
+        <div class="ag-plot"><span class="lk-label">Tokens in each call</span><div class="ag-cols" id="cols"></div><div class="lk-legend"><span style="--c:color-mix(in srgb, var(--c1) 55%, var(--bg-card))">sent before, sent again</span><span style="--c:var(--c2)">new in this turn</span></div></div>
+        <div class="ag-log" id="log" aria-live="polite"></div>
+    </div>
+    <div class="lk-stats">
+        <div class="lk-stat"><b id="sTurns"></b><span>calls of the model</span></div>
+        <div class="lk-stat"><b id="sLast"></b><span>tokens in the last call</span></div>
+        <div class="lk-stat"><b id="sSum"></b><span>tokens sent in total</span></div>
+        <div class="lk-stat"><b id="sCost"></b><span>dollars for 1,000 such tickets, input only</span></div>
+    </div>
+    <p class="lk-src">Prepared paths, with the token counts of the lab script. Price: 3 dollars per million input tokens (Claude Sonnet 4.6, December 2026).</p>
+</div>
+{% endblock %}
+
+{% block security %}
+<div class="lk-note lk-sec"><i></i><b>Security angle</b><p>A run that stops at its limit has not found "nothing". It is unfinished. A report must say so, or a dead log server looks like a quiet night.</p></div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+    const $ = id => document.getElementById(id);
+    // each entry: what the model writes, the size of call and result in tokens, the result in short
+    const REP = ['ip_reputation(198.51.100.23)', 38, 'malicious, password guessing'], FW = ['search_firewall_log(198.51.100.23, 24 h)', 46, '96 x drop, 2 x accept'],
+          LOG = ['search_login_log(vpn-gw, 24 h)', 359, '24 lines: j.weber SUCCESS at 01:52 and 01:57'], USER = ['user_info(j.weber)', 37, 'finance, at home this week'],
+          SLOW = ['search_login_log(vpn-gw, 24 h)', 39, 'ERROR: timeout, try 6 hours or less'], SIX = ['search_login_log(vpn-gw, 6 h)', 359, '24 lines: j.weber SUCCESS at 01:52 and 01:57'],
+          DEAD = ['search_login_log(vpn-gw, 24 h)', 31, 'ERROR: the log server does not answer'];
+    const PATHS = { ok: [[REP, FW, LOG, USER], [LOG], [LOG, USER]], slow: [[SLOW, SIX], [REP, SLOW, SIX, USER]], dead: [Array(20).fill(DEAD), [REP, FW].concat(Array(20).fill(DEAD))] };
+    const BASE = 204, SCALE = 215 / 700;
+    let health = 'ok', path = 0, turns = [], stop = '';
+    const steps = () => PATHS[health][path % PATHS[health].length];
+
+    function turn() {
+        if (stop) return;
+        if (turns.length >= +$('lim').value) { stop = 'limit'; return; }
+        const n = turns.length, old = n ? turns[n - 1].old + turns[n - 1].fresh : 0, fresh = n ? steps()[n - 1][1] : BASE, step = steps()[n];
+        turns.push({ old, fresh, step });
+        if (!step) { stop = 'answer'; return; }
+        if ($('same').getAttribute('aria-pressed') === 'true' && turns.filter(t => t.step && t.step[0] === step[0]).length >= 3) { stop = 'same'; return; }
+        if (turns.length >= +$('lim').value) stop = 'limit';
+    }
+    function draw() {
+        const lim = +$('lim').value, sum = turns.reduce((a, t) => a + t.old + t.fresh, 0), last = turns[turns.length - 1];
+        $('limOut').textContent = lim;
+        $('cols').innerHTML = Array.from({ length: 12 }, (_, i) => { const t = turns[i]; return t ? `<div class="ag-turn" style="--v:${(t.fresh * SCALE).toFixed(1)};--w:${(t.old * SCALE).toFixed(1)}"><span>${t.old + t.fresh}</span><i class="new"></i><i class="old"></i><span>${i + 1}</span></div>` : `<div class="ag-turn${i < lim ? ' off' : ''}">${i < lim ? '<i class="old"></i>' : ''}<span>${i < lim ? i + 1 : ''}</span></div>`; }).join('');
+        const shown = turns.map((t, i) => t.step ? `<div>${i + 1}. ${t.step[0]}<em>${stop === 'same' && t === last ? 'not run again' : t.step[2]}</em></div>` : `<div>${i + 1}. the answer<em>Yes, j.weber at 01:52 and 01:57</em></div>`);
+        $('log').innerHTML = shown.length > 6 ? `<div>${shown.length - 5} earlier turns<em>all of them are sent again</em></div>` + shown.slice(-5).join('') : shown.join('') || '<div><em>No turn yet.</em></div>';
+        $('sTurns').textContent = turns.length; $('sLast').textContent = last ? last.old + last.fresh : 0; $('sSum').textContent = sum.toLocaleString('en'); $('sCost').textContent = (sum * 3 / 1000).toFixed(2);
+        const say = stop === 'answer' ? ['is-good', 'The model ended the run: it has an answer', 'Yes, j.weber logged in twice. Run the same ticket again: the path can change.']
+            : stop === 'limit' ? ['is-warn', 'Your program ended the run: turn limit', health === 'dead' ? 'The model asked the dead server until the end. A person has to look at the ticket.' : 'The answer was not ready yet. This limit is too low for the task.']
+            : stop === 'same' ? ['is-warn', 'Your program ended the run: no progress', 'The same call for the third time will not help. This rule stops earlier than a turn limit.']
+            : !turns.length ? ['', 'The first call holds the instructions, the tools and the ticket', 'Press Next turn.']
+            : ['is-info', last.step[2].startsWith('ERROR') ? 'The tool failed, and the model can read why' : 'The result joins the conversation', 'The next call sends everything again, and this result as well.'];
+        $('say').className = 'lk-result ' + say[0]; $('say').innerHTML = `<div><b>${say[1]}</b><p>${say[2]}</p></div>`;
+        $('next').disabled = $('all').disabled = !!stop;
+    }
+    function fresh() { turns = []; stop = ''; draw(); }
+    const finish = () => { while (!stop) turn(); };
+    $('next').addEventListener('click', () => { turn(); draw(); });
+    $('all').addEventListener('click', () => { finish(); draw(); });
+    $('again').addEventListener('click', () => { path++; turns = []; stop = ''; finish(); draw(); });
+    $('health').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; $('health').querySelectorAll('button').forEach(o => o.setAttribute('aria-pressed', o === b)); health = b.dataset.h; path = 0; fresh(); });
+    $('same').addEventListener('click', () => { $('same').setAttribute('aria-pressed', $('same').getAttribute('aria-pressed') !== 'true'); fresh(); });
+    $('lim').addEventListener('input', fresh);
+    turn(); turn(); draw();
+})();
+</script>
+{% endblock %}

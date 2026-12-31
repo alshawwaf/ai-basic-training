@@ -1,18 +1,10 @@
-# Lab — Exercise 2: Train/Test Split
+# Lab: Train / Test Split
 
-> Follow each step in order. Write the code into your script file as you go. By the final step you will have a complete, runnable Python script.
+You score a model twice: first on the rows it was trained on, then on rows it has never seen. Add each block to the same file and run the file after each step.
 
----
+## Step 1: Set up the data
 
-## Step 1: Create your script file
-
-Create a new file called `02_train_test_split.py` in this folder.
-
----
-
-## Step 2: Add the imports and setup
-
-Add these imports to the top of your file:
+Create a file `02_train_test_split.py`:
 
 ```python
 import numpy as np
@@ -32,11 +24,11 @@ X = df[["requests_per_second"]]
 y = df["response_time_ms"]
 ```
 
----
+The double brackets in `X` matter. scikit-learn expects a table with rows and columns. With single brackets you get the error `Expected 2D array, got 1D array`.
 
-## Step 3: Evaluate on training data (the wrong way)
+## Step 2: Score the wrong way
 
-This step intentionally does it wrong: the model is scored on the same rows it was trained on, so the score cannot tell you how it handles new data. Add this to your file:
+Here the model is scored on the rows it learned from:
 
 ```python
 print("=" * 60)
@@ -49,41 +41,31 @@ r2 = model.score(X, y)
 print(f"R² on full dataset (train=test): {r2:.3f}")
 ```
 
-Run your file. You should see:
+The result is 0.980. It looks great, and it tells you nothing about new data.
 
-```text
-R² on full dataset (train=test): 0.980
-```
+## Step 3: Split the rows
 
----
-
-## Step 4: Perform the train/test split
-
-`train_test_split` shuffles the data randomly and holds out 20% for testing. Add this to your file:
+`train_test_split` shuffles the rows and returns four pieces: the inputs and the answers, each for training and for the test. Their order in the line is fixed, so do not swap them.
 
 ```python
 print("\n" + "=" * 60)
 print("TASK 2 — Train/test split shapes")
 print("=" * 60)
 
-X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.2, random_state=42)
+X_train, X_test, y_train, y_test = train_test_split(
+    X, y, test_size=0.2, random_state=42
+)
 print(f"X_train: {X_train.shape}   y_train: {y_train.shape}")
 print(f"X_test:  {X_test.shape}    y_test:  {y_test.shape}")
 total = len(X_train) + len(X_test)
 print(f"Total rows: {total} {'✓' if total == 500 else '✗'}")
 ```
 
-```text
-X_train: (400, 1)   y_train: (400,)
-X_test:  (100, 1)    y_test:  (100,)
-Total rows: 500 ✓
-```
+You should see 400 training rows, 100 test rows and a total of 500. If you leave out `random_state`, you get other rows and slightly other scores on each run.
 
----
+## Step 4: Compare the two scores
 
-## Step 5: Compare train vs test R²
-
-Train a fresh model on training data only, then evaluate on both sets. The gap reveals overfitting. Add this to your file:
+Train a fresh model on the 400 training rows only. The first model has already seen all 500 rows, so it cannot take an honest test any more. Then score the new model on both groups:
 
 ```python
 print("\n" + "=" * 60)
@@ -97,6 +79,8 @@ test_r2  = model2.score(X_test,  y_test)
 print(f"Training R²: {train_r2:.3f}")
 print(f"Test R²:     {test_r2:.3f}")
 print(f"Gap (overfit indicator): {abs(train_r2 - test_r2):.3f}")
+
+print("\nDone: you split the data and scored the model on rows it had not seen.")
 ```
 
 ```text
@@ -105,29 +89,18 @@ Test R²:     0.979
 Gap (overfit indicator): 0.002
 ```
 
-A gap of 0.002 is very small, so the model generalises well. (0.980 minus 0.979 looks like 0.001. The script subtracts first and rounds afterwards.)
+The script subtracts first and rounds afterwards, so the gap is 0.002 and not 0.001. It is tiny, because a line with two numbers cannot memorise 400 rows. The wrong way did no harm here, but you know that only because you checked.
 
-The score from step 3 was also 0.980, so the wrong way did almost no harm here. A straight line has only two numbers to learn, and it cannot memorise 400 rows. You only know that because you held out a test set and checked. A flexible model such as a deep decision tree can memorise its training rows, and then the wrong way hides a large gap.
+## Step 5: See a model memorise
 
----
-
-## Step 6: Add the completion message
+Extra task, not in the solution. This model answers with the closest training row:
 
 ```python
-print("\n--- Exercise 2 complete. Move to 03_fit_and_predict.py ---")
+from sklearn.neighbors import KNeighborsRegressor
+
+copycat = KNeighborsRegressor(n_neighbors=1).fit(X_train, y_train)
+print(f"Copycat, training R²: {copycat.score(X_train, y_train):.3f}")
+print(f"Copycat, test R²:     {copycat.score(X_test, y_test):.3f}")
 ```
 
----
-
-## Your completed script
-
-At this point your file contains all the working code. Compare it against the matching [solution_train_test_split.py](solution_train_test_split.py) file if anything looks different. It uses the same data and prints the same numbers.
-
----
-
-## Where next
-
-- **Read the lecture:** [Exercise 2: Train/Test Split](lecture.md)
-- **Solution script:** [solution_train_test_split.py](solution_train_test_split.py)
-- **Next exercise:** [Fit and Predict](../3_fit_and_predict/lecture.md)
-- **Lesson index:** [Lesson 1.2: Linear Regression](../README.md)
+It scores a perfect 1.000 on the training rows and 0.957 on the test rows. The line scored 0.980 and 0.979. On training scores alone, you would have picked the wrong model.

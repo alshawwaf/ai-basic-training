@@ -1,62 +1,128 @@
 {% extends "lesson_base.html" %}
 {% block content %}
-<div class="card">
-    <h3>Feature Scaling</h3>
-    <p>Logistic regression uses a numerical optimiser (a relative of gradient descent) to find the best weights. If features are on very different scales (e.g., <code>url_length</code> ranges 10&ndash;250 while <code>has_at_symbol</code> is 0/1), the optimiser converges slowly, and you cannot compare the weights with each other.</p>
-    <p><code>StandardScaler</code> transforms each feature to have <strong>mean=0 and std=1</strong>:</p>
-    <pre><code class="language-python">from sklearn.preprocessing import StandardScaler
+<style>
+    .wt { display: grid; gap: 4px; }
+    .wt-row { display: grid; grid-template-columns: minmax(118px, 160px) minmax(0, 1fr) 52px; gap: 16px; align-items: center; min-height: 32px; }
+    .wt-row code { font-size: 14px; color: var(--text); background: none; border: 0; padding: 0; }
+    .wt-row output { text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--text); }
+    .wt-row > span { position: relative; height: 32px; }
+    .wt-row > span::before { content: ''; position: absolute; left: 28%; top: 0; bottom: 0; border-left: 1.5px solid var(--border-strong); }
+    .wt-row i { position: absolute; top: 9px; height: 14px; left: 28%; width: calc(var(--v) * 1%); border-radius: 0 4px 4px 0; background: var(--c3); transition: width 0.4s var(--ease); }
+    .wt-row i.neg { left: auto; right: 72%; border-radius: 4px 0 0 4px; background: var(--c2); }
 
-scaler = StandardScaler()
-X_train_scaled = scaler.fit_transform(X_train)   # fit AND transform
-X_test_scaled  = scaler.transform(X_test)         # transform only!</code></pre>
-    <p><strong>Critical rule:</strong> fit the scaler on training data only. If you fit on the full dataset, you leak test distribution information into the model.</p>
+    .cm { display: grid; grid-template-columns: 84px repeat(2, minmax(0, 1fr)); gap: 12px; width: 100%; max-width: 940px; justify-self: center; }
+    .cm-h { align-self: end; font-size: 14px; font-weight: 600; color: var(--text-dim); }
+    .cm-r { align-self: center; font-size: 14px; font-weight: 600; line-height: 1.4; color: var(--text-dim); }
+    .cm-cell { --tone: var(--text-faint); display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; align-content: start; padding: 14px 18px 16px; border: 1.5px solid var(--border); border-radius: 16px; background: var(--bg-card); color: var(--text-dim); font-size: 14px; line-height: 1.45; transition: border-color 0.25s, background 0.25s; }
+    .cm-cell b { font: 650 17px/1.3 var(--font-display); color: var(--text); }
+    .cm-cell strong { grid-row: span 2; font: 700 34px/1 var(--font-display); letter-spacing: -0.03em; font-variant-numeric: tabular-nums; color: var(--text); }
+    .cm-dots { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 4px; margin-top: 12px; }
+    .cm-dots i { width: 9px; height: 9px; border-radius: 3px; border: 1.5px solid var(--tone); transition: background 0.25s, border-color 0.25s; }
+    .cm-cell.in { --tone: var(--stage-accent); border-color: color-mix(in srgb, var(--stage-accent) 55%, transparent); background: color-mix(in srgb, var(--stage-accent) 6%, var(--bg-card)); }
+    .cm-cell.hit .cm-dots i { background: var(--stage-accent); }
+    .cm-cell.hit { background: color-mix(in srgb, var(--stage-accent) 15%, var(--bg-card)); }
+    @media (max-width: 700px) {
+        .wt-row { grid-template-columns: 112px minmax(0, 1fr) 44px; gap: 10px; }
+        .wt-row code { font-size: 13px; }
+        .cm { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+        .cm-r, .cm-x { display: none; }
+        .cm-cell { padding: 12px; }
+        .cm-cell strong { font-size: 26px; }
+        .cm-dots i { width: 7px; height: 7px; }
+        .cm-dots { gap: 3px; }
+    }
+    .bench { display: grid; grid-template-columns: minmax(280px, 350px) minmax(0, 1fr); gap: 18px; align-items: start; }
+    .bench > div:not(.cm) { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; min-width: 0; }
+    .bench .lk-result { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+    .bench .lk-result > div { grid-column: 1; }
+    .bench #ask { display: grid; width: 100%; }
+    .bench #ask button { text-align: left; }
+    @media (max-width: 1100px) { .bench { grid-template-columns: minmax(0, 1fr); } }
+</style>
+
+<div class="card lk">
+    <h3>Which feature counts most?</h3>
+    <p>Training gives each feature a weight. The same data was used twice here: once with the raw numbers, once after scaling. Switch between the two and watch who leads.</p>
+    <div class="bench"><div>
+    <div class="lk-controls">
+        <div class="lk-seg" id="scale" role="group" aria-label="Input of the model">
+            <button type="button" data-m="raw" aria-pressed="true">Raw numbers</button>
+            <button type="button" data-m="scaled" aria-pressed="false">Scaled features</button>
+        </div>
+    </div>
+    <div class="lk-result" id="wtSay" role="status" style="--room:184px"></div>
+    </div><div>
+    <div class="lk-legend"><span style="--c:var(--c3)">Pushes towards phishing</span><span style="--c:var(--c2)">Pushes towards legitimate</span></div>
+    <div class="wt" id="weights"></div>
+    </div></div>
 </div>
 
-<div class="card">
-    <h3>Training the Classifier</h3>
-    <pre><code class="language-python">from sklearn.linear_model import LogisticRegression
-from sklearn.metrics import classification_report, confusion_matrix
-
-model = LogisticRegression(max_iter=1000, random_state=42)   # 42: same result every run
-model.fit(X_train_scaled, y_train)
-
-y_pred = model.predict(X_test_scaled)
-print(classification_report(y_test, y_pred,
-                            target_names=['Legitimate', 'Phishing']))</code></pre>
-</div>
-
-<div class="card">
-    <h3>Reading the Classification Report</h3>
-    <table class="info-table">
-        <thead><tr><th>Metric</th><th>What it measures</th><th>Security meaning</th></tr></thead>
-        <tbody>
-            <tr><td><strong>Precision</strong></td><td>Of those flagged as phishing, how many really are?</td><td>Low precision = too many false alarms</td></tr>
-            <tr><td><strong>Recall</strong></td><td>Of all actual phishing, how many did we catch?</td><td>Low recall = threats getting through</td></tr>
-            <tr><td><strong>F1</strong></td><td>Harmonic mean of precision and recall</td><td>Balanced overall score</td></tr>
-            <tr><td><strong>Accuracy</strong></td><td>Total correct / total predictions</td><td>Misleading when classes are imbalanced</td></tr>
-        </tbody>
-    </table>
-</div>
-
-<div class="card">
-    <h3>The Confusion Matrix</h3>
-    <p>A 2&times;2 table showing every possible outcome:</p>
-    <table class="info-table">
-        <thead><tr><th></th><th>Predicted: Legit</th><th>Predicted: Phishing</th></tr></thead>
-        <tbody>
-            <tr><td><strong>Actually Legit</strong></td><td style="color:var(--green);">True Negative (TN)</td><td style="color:var(--red);">False Positive (FP) &mdash; false alarm</td></tr>
-            <tr><td><strong>Actually Phishing</strong></td><td style="color:var(--red);">False Negative (FN) &mdash; missed threat</td><td style="color:var(--green);">True Positive (TP) &mdash; caught it</td></tr>
-        </tbody>
-    </table>
-    <p>In security, <strong>False Negatives are usually worse than False Positives</strong>. A missed phishing email can lead to a breach; a false alarm just wastes an analyst's time.</p>
-    <p>In the lab the model gets TN = 88, FP = 12, FN = 9 and TP = 91 on 200 test URLs: it catches 91 of 100 phishing URLs and raises 12 false alarms.</p>
+<div class="card lk">
+    <h3>200 test URLs, four outcomes</h3>
+    <p>Each square is one URL the model had never seen. Choose a question: the outlined boxes are counted, the filled squares are the answer.</p>
+    <div class="bench"><div>
+    <div class="lk-controls">
+        <div class="lk-seg" id="ask" role="group" aria-label="Question">
+            <button type="button" data-q="recall" aria-pressed="true">How much phishing is caught?</button>
+            <button type="button" data-q="precision" aria-pressed="false">How many alerts are real?</button>
+            <button type="button" data-q="accuracy" aria-pressed="false">How many calls are right?</button>
+        </div>
+    </div>
+    <div class="lk-result" id="answer" role="status" style="--room:184px"></div>
+    </div>
+    <div class="cm">
+        <span class="cm-x"></span><span class="cm-h">Model says legitimate</span><span class="cm-h">Model says phishing</span>
+        <span class="cm-r">Really legitimate</span>
+        <div class="cm-cell" id="TN"><b>Left alone</b><strong>88</strong><span>true negative</span><div class="cm-dots" aria-hidden="true"></div></div>
+        <div class="cm-cell" id="FP"><b>False alarm</b><strong>12</strong><span>false positive</span><div class="cm-dots" aria-hidden="true"></div></div>
+        <span class="cm-r">Really phishing</span>
+        <div class="cm-cell" id="FN"><b>Missed attack</b><strong>9</strong><span>false negative</span><div class="cm-dots" aria-hidden="true"></div></div>
+        <div class="cm-cell" id="TP"><b>Caught</b><strong>91</strong><span>true positive</span><div class="cm-dots" aria-hidden="true"></div></div>
+    </div></div>
 </div>
 {% endblock %}
 
 {% block security %}
-<div class="security-callout">
-    <strong>Cybersecurity tie-in:</strong> The confusion matrix is the language of security ML.
-    When a vendor claims "99% detection rate", ask: <em>what's the false positive rate?</em>
-    And at what threshold? Without these numbers, the claim is meaningless.
-</div>
+<div class="lk-note lk-sec"><i></i><b>Security angle</b><p>When a vendor claims a "99% detection rate", that is recall. Ask for the false alarms at the same setting: a filter that flags every URL detects 100%.</p></div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+    const $ = id => document.getElementById(id);
+    // Weights of the lab model, trained to the end on the raw and on the scaled training data.
+    const W = {
+        raw: { has_ip_address: 1.9001, num_hyphens: 1.0875, has_at_symbol: 1.0416, uses_https: -0.7113, num_dots: 0.7002, num_subdomains: 0.606, path_length: 0.0841, url_length: 0.0724 },
+        scaled: { url_length: 1.7768, path_length: 1.3235, num_dots: 1.2184, num_hyphens: 1.1554, num_subdomains: 0.779, has_ip_address: 0.6534, has_at_symbol: 0.3817, uses_https: -0.344 }
+    };
+    const SAY = {
+        raw: ['url_length comes last, which is misleading', 'Its 0.07 is the weight of one single character. An IP address is only ever 0 or 1, so its weight has to be large. The units differ, so the ranking means nothing.'],
+        scaled: ['url_length leads with 1.78', 'Every feature now has mean 0 and spread 1, so the weights share one unit and can be compared.']
+    };
+    function weights(mode) {
+        $('weights').innerHTML = Object.entries(W[mode]).map(([k, v]) => `<div class="wt-row"><code>${k}</code><span aria-hidden="true"><i class="${v < 0 ? 'neg' : ''}" style="--v:0"></i></span><output>${v.toFixed(2).replace('-', '\u2212')}</output></div>`).join('');
+        const bars = $('weights').querySelectorAll('i'); $('weights').offsetWidth;
+        Object.values(W[mode]).forEach((v, i) => bars[i].style.setProperty('--v', Math.abs(v) / 1.95 * 70));
+        $('wtSay').className = 'lk-result' + (mode === 'raw' ? ' is-warn' : ' is-good');
+        $('wtSay').innerHTML = `<div><b>${SAY[mode][0]}</b><p>${SAY[mode][1]}</p></div>`;
+        document.querySelectorAll('#scale button').forEach(b => b.setAttribute('aria-pressed', b.dataset.m === mode));
+    }
+    $('scale').addEventListener('click', e => { const b = e.target.closest('button'); if (b) weights(b.dataset.m); });
+
+    document.querySelectorAll('.cm-cell').forEach(c => { c.querySelector('.cm-dots').innerHTML = '<i></i>'.repeat(+c.querySelector('strong').textContent); });
+    const ASK = {
+        recall: { count: ['FN', 'TP'], hit: ['TP'], pct: '91%', head: 'This is recall: 91 of 100 phishing URLs', say: 'The other 9 reach a user. In security this is usually the costly mistake.' },
+        precision: { count: ['FP', 'TP'], hit: ['TP'], pct: '88%', head: 'This is precision: 91 of 103 alerts', say: 'The other 12 are false alarms. They cost analyst time and, over the months, trust.' },
+        accuracy: { count: ['TN', 'FP', 'FN', 'TP'], hit: ['TN', 'TP'], pct: '89.5%', head: 'This is accuracy: 179 of 200 URLs', say: 'Fair here, because half of the URLs are phishing. With one attack in a thousand it says almost nothing.' }
+    };
+    function ask(q) {
+        const a = ASK[q];
+        document.querySelectorAll('.cm-cell').forEach(c => { c.classList.toggle('in', a.count.includes(c.id)); c.classList.toggle('hit', a.hit.includes(c.id)); });
+        $('answer').innerHTML = `<strong>${a.pct}</strong><div><b>${a.head}</b><p>${a.say}</p></div>`;
+        document.querySelectorAll('#ask button').forEach(b => b.setAttribute('aria-pressed', b.dataset.q === q));
+    }
+    $('ask').addEventListener('click', e => { const b = e.target.closest('button'); if (b) ask(b.dataset.q); });
+    weights('raw'); ask('recall');
+})();
+</script>
 {% endblock %}

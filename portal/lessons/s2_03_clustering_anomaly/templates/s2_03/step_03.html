@@ -1,86 +1,116 @@
 {% extends "lesson_base.html" %}
 {% block content %}
-<div class="card">
-    <h3>Distance as Anomaly Score</h3>
-    <p>After K-Means assigns every sample to a cluster, the <strong>distance from its centroid</strong> becomes an anomaly score:</p>
-    <table class="info-table">
-        <thead><tr><th>Sample type</th><th>Centroid distance</th><th>Meaning</th></tr></thead>
-        <tbody>
-            <tr><td>Normal traffic</td><td>Low (median 1.05 in the lab)</td><td>Close to its cluster centre &mdash; typical behaviour</td></tr>
-            <tr><td>Borderline</td><td>Medium (around 2.75, the 95th percentile)</td><td>At the edge of a cluster &mdash; worth monitoring</td></tr>
-            <tr><td>Anomaly</td><td>High (the median attack scores 3.85, the highest score is 8.75)</td><td>Far from all centroids &mdash; investigate</td></tr>
-        </tbody>
-    </table>
-    <pre><code class="language-python">import numpy as np
+<style>
+    .bench { display: grid; grid-template-columns: minmax(280px, 350px) minmax(0, 1fr); gap: 18px; align-items: start; }
+    .bench > div { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; min-width: 0; }
+    .lk-legend [hidden] { display: none; }
+    .hist { width: 100%; min-height: 438px; }
+    .hist svg { display: block; width: 100%; height: auto; }
+    .hist text { font-family: var(--font-ui); font-size: 13px; fill: var(--text-dim); }
+    .hist .side { font-weight: 600; fill: var(--text); }
+    .hist .zone { fill: color-mix(in srgb, var(--stage-accent) 10%, transparent); }
+    .hist .cut { stroke: var(--stage-accent); stroke-width: 2.5; }
+    .hist .base { stroke: var(--border-strong); stroke-width: 1.5; }
+    .hist .n { fill: var(--c2); }
+    .hist .p { fill: var(--c4); }
+    .hist .a { fill: var(--bad); }
+    .bench .lk-result { grid-template-columns: minmax(0, 1fr); align-content: start; gap: 10px; }
+    .bench .lk-result > div { grid-column: 1; }
+    @media (max-width: 1100px) { .bench { grid-template-columns: minmax(0, 1fr); } }
+</style>
 
-# Distance from each sample to its nearest centroid
-distances = np.min(km.transform(X_scaled), axis=1)
-
-# km.transform() returns (n_samples, K) matrix of distances
-# np.min(..., axis=1) picks the nearest centroid's distance</code></pre>
+<div class="card lk">
+    <h3>Set the alarm, then let the network change</h3>
+    <p>The score of a connection is its distance to the nearest centre. Choose how much of the training week stays below the alarm. Then bring in a new app and watch the alerts.</p>
+    <div class="bench"><div>
+        <div class="lk-controls">
+            <label class="lk-ctl"><span>Stays below the alarm</span><output id="pOut"></output><input id="p" type="range" min="80" max="99.5" step="0.5" value="95"></label>
+            <div class="lk-seg" role="group" aria-label="Traffic"><button type="button" data-w="train" aria-pressed="true">Before</button><button type="button" data-w="drift" aria-pressed="false">New app</button><button type="button" data-w="retrained" aria-pressed="false">Retrained</button></div>
+        </div>
+        <div class="lk-stats" aria-live="polite">
+            <div class="lk-stat"><span class="lk-label">Alerts</span><b id="al"></b><span id="alS"></span></div>
+            <div class="lk-stat"><span class="lk-label">Caught</span><b id="tp"></b><span>of 90 attacks</span></div>
+            <div class="lk-stat"><span class="lk-label">False alarms</span><b id="fp"></b><span>to check for nothing</span></div>
+            <div class="lk-stat"><span class="lk-label">Precision</span><b id="pr"></b><span>of the alerts are real</span></div>
+        </div>
+        <div class="lk-result" role="status" id="say" style="--room:190px"></div>
+    </div>
+    <figure class="lk-fig">
+        <div class="lk-legend"><span style="--c:var(--c2)">Normal</span><span style="--c:var(--bad)">Attack</span><span style="--c:var(--c4)" id="lApp" hidden>New video app</span></div>
+        <div class="hist" id="hist"></div>
+        <figcaption><b>Attacks lie on both sides of the line.</b> The lower half is enlarged, because attacks are only 3% of the lab traffic.</figcaption>
+    </figure></div>
 </div>
 
-<div class="card">
-    <h3>Setting a Threshold</h3>
-    <p>A threshold converts continuous anomaly scores into binary alerts. Common approaches:</p>
-    <table class="info-table">
-        <thead><tr><th>Method</th><th>Threshold</th><th>Tradeoff</th></tr></thead>
-        <tbody>
-            <tr><td>Percentile</td><td>95th percentile of distances</td><td>Flags top 5% &mdash; manageable alert volume</td></tr>
-            <tr><td>Standard deviations</td><td>mean + 2&sigma;</td><td>Statistically principled; assumes normality</td></tr>
-            <tr><td>Manual</td><td>Domain expert picks a value</td><td>Tuned to SOC capacity</td></tr>
-        </tbody>
-    </table>
-    <pre><code class="language-python"># Percentile-based threshold
-threshold = np.percentile(distances, 95)
-anomaly_mask = distances > threshold
-
-print(f"Threshold: {threshold:.2f}")
-print(f"Flagged:   {anomaly_mask.sum()} / {len(distances)}")
-# Lab data: Threshold: 2.75, Flagged: 150 / 3000
-
-# Show the flagged connections
-anomalies = X[anomaly_mask]</code></pre>
-</div>
-
-<div class="card">
-    <h3>Verifying Against True Labels</h3>
-    <p>If you have ground truth labels (even partial), check how well the anomaly flags overlap:</p>
-    <pre><code class="language-python"># y: 1 = attack, 0 = normal traffic
-# How many flagged samples are actually attacks?
-flagged_attacks = y[anomaly_mask].sum()
-total_attacks = y.sum()
-
-precision = flagged_attacks / anomaly_mask.sum()
-recall = flagged_attacks / total_attacks
-
-print(f"Precision: {precision:.2f}")  # of flagged, how many are real attacks?
-print(f"Recall:    {recall:.2f}")     # of real attacks, how many did we flag?
-# Lab data: Precision: 0.42, Recall: 0.70</code></pre>
-    <p>High recall means you are catching most attacks. High precision means you are not overwhelming analysts with false positives.</p>
-    <p>In the lab the 150 flagged connections contain 63 of the 90 attacks and 87 false alarms. That is far better than chance: only 3% of all connections are attacks, so 150 random picks would contain about 5.</p>
-</div>
-
-<div class="card">
-    <h3>Limitations of K-Means Anomaly Detection</h3>
-    <table class="info-table">
-        <thead><tr><th>Limitation</th><th>Why it matters</th><th>Mitigation</th></tr></thead>
-        <tbody>
-            <tr><td>Assumes spherical clusters</td><td>Real traffic groups may be elongated or irregular</td><td>Use DBSCAN or Gaussian Mixture Models</td></tr>
-            <tr><td>Sensitive to K choice</td><td>Wrong K merges or splits real groups</td><td>Use elbow + silhouette together</td></tr>
-            <tr><td>Misses quiet attacks</td><td>An attack that copies normal traffic sits inside a cluster and scores low (27 of 90 in the lab)</td><td>Combine it with rules and supervised models</td></tr>
-            <tr><td>Static baseline</td><td>Network behaviour changes over time</td><td>Retrain periodically on recent data</td></tr>
-            <tr><td>Feature scale dependent</td><td>Unscaled features produce meaningless distances</td><td>Always apply StandardScaler first</td></tr>
-        </tbody>
-    </table>
+<div class="card lk">
+    <h3>The score in two lines</h3>
+    <figure class="lk-code"><figcaption>transform() returns the distance to every centre. The smallest one is the score.</figcaption><pre class="language-python"><code class="language-python">anomaly_scores = np.min(kmeans.transform(X_scaled), axis=1)
+flagged = anomaly_scores > np.percentile(anomaly_scores, 95)</code></pre></figure>
 </div>
 {% endblock %}
 
 {% block security %}
-<div class="security-callout">
-    <strong>Cybersecurity tie-in:</strong> Distance-based anomaly scoring is the foundation of <strong>UEBA (User and Entity
-    Behaviour Analytics)</strong>. Production SIEM platforms like Microsoft Sentinel use the same principle: learn a
-    baseline of normal entity behaviour, then flag deviations. The threshold is tuned to match the SOC's capacity to
-    investigate alerts.
-</div>
+<div class="lk-note lk-sec"><i></i><b>Security angle</b><p>Retrain on traffic you have looked at. If an intruder is already active in that week, the model learns the intruder as part of normal.</p></div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+    const $ = id => document.getElementById(id);
+    // Scores of the lab model, counted in bins of 0.25. "at" holds, for each percentile from 80 to 99.5
+    // in steps of 0.5, the threshold, the alerts and the attacks among them. The video app is 600
+    // made-up connections, scored by the lab model and again by a model retrained with K = 5.
+    const WEEKS = {
+        train: { total: 3000, normal: [0,11,422,898,554,405,147,245,88,42,11,29,30,11,3,1,3,6,4,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0], app: [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0], attack: [0,0,0,4,4,7,1,3,5,0,3,3,4,6,4,6,5,4,8,3,3,3,2,3,4,2,0,0,1,0,0,0,1,0,0,1,0,0,0],
+          at: [[1.664,600,74],[1.697,585,74],[1.721,570,74],[1.74,555,74],[1.754,540,73],[1.77,525,73],[1.787,510,73],[1.812,495,73],[1.839,480,73],[1.844,465,73],[1.853,450,73],[1.865,435,73],[1.874,420,72],[1.887,405,72],[1.897,390,72],[1.908,375,72],[1.924,360,71],[1.946,345,71],[1.96,330,71],[1.981,315,71],[1.998,300,71],[2.017,285,71],[2.051,270,70],[2.085,255,70],[2.131,240,70],[2.185,225,67],[2.22,210,66],[2.325,195,66],[2.386,180,66],[2.479,165,66],[2.749,150,63],[2.901,135,60],[2.98,120,60],[3.1,105,58],[3.216,90,57],[3.353,75,54],[3.653,60,46],[4.2,45,35],[4.598,30,28],[5.46,15,15]] },
+        drift: { total: 3600, normal: [0,11,422,898,554,405,147,245,88,42,11,29,30,11,3,1,3,6,4,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0], app: [0,0,0,0,0,0,0,0,0,0,0,0,0,1,2,1,3,6,10,15,33,23,45,54,49,71,57,57,31,45,29,24,15,11,6,6,5,1,0], attack: [0,0,0,4,4,7,1,3,5,0,3,3,4,6,4,6,5,4,8,3,3,3,2,3,4,2,0,0,1,0,0,0,1,0,0,1,0,0,0],
+          at: [[1.664,1200,74],[1.697,1185,74],[1.721,1170,74],[1.74,1155,74],[1.754,1140,73],[1.77,1125,73],[1.787,1110,73],[1.812,1095,73],[1.839,1080,73],[1.844,1065,73],[1.853,1050,73],[1.865,1035,73],[1.874,1020,72],[1.887,1005,72],[1.897,990,72],[1.908,975,72],[1.924,960,71],[1.946,945,71],[1.96,930,71],[1.981,915,71],[1.998,900,71],[2.017,885,71],[2.051,870,70],[2.085,855,70],[2.131,840,70],[2.185,825,67],[2.22,810,66],[2.325,795,66],[2.386,780,66],[2.479,765,66],[2.749,750,63],[2.901,735,60],[2.98,720,60],[3.1,705,58],[3.216,690,57],[3.353,675,54],[3.653,658,46],[4.2,639,35],[4.598,613,28],[5.46,526,15]] },
+        retrained: { total: 3600, normal: [0,0,476,623,628,607,314,135,70,26,20,5,6,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0], app: [0,0,14,88,172,150,59,46,29,21,12,0,2,6,0,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0], attack: [0,0,1,6,3,6,6,0,6,3,4,6,6,5,4,2,9,3,5,3,2,0,1,3,1,2,1,1,0,0,1,0,0,0,0,0,0,0,0],
+          at: [[1.56,720,73],[1.568,702,73],[1.575,684,73],[1.582,666,73],[1.593,648,73],[1.607,630,73],[1.615,612,73],[1.625,594,71],[1.635,576,70],[1.649,558,70],[1.657,540,70],[1.668,522,69],[1.686,504,69],[1.705,486,69],[1.721,468,68],[1.747,450,68],[1.765,432,68],[1.784,414,68],[1.813,396,68],[1.84,378,68],[1.867,360,68],[1.896,342,68],[1.928,324,68],[1.952,306,68],[1.979,288,68],[1.997,270,68],[2.014,252,68],[2.037,234,67],[2.078,216,66],[2.156,198,62],[2.212,180,62],[2.248,162,62],[2.307,144,60],[2.418,126,59],[2.508,108,59],[2.593,90,59],[2.835,72,54],[3.122,54,45],[3.739,36,35],[4.53,18,18]] }
+    };
+    const slider = $('p'), box = $('hist'), BIN = 0.25;
+    let week = 'train';
+    const cur = () => WEEKS[week].at[Math.round((+slider.value - 80) * 2)];
+
+    function draw() {
+        const W = Math.round(box.clientWidth); if (W < 120) return;   // hidden, or still folding away: nothing to draw into
+        const w = WEEKS[week], [t] = cur(), P = 8, T = 26, up = 230, down = 104, base = T + up, low = base + 24, H = low + down + 34, s = [];
+        const x = v => P + v / 9.75 * (W - 2 * P), bw = x(BIN) - x(0) - 1.5;
+        const all = w.normal.map((v, i) => v + w.app[i]), hi = Math.max(...all), lo = Math.max(...w.attack);
+        const cutX = x(t);
+        s.push(`<defs><clipPath id="under"><rect x="0" y="0" width="${cutX}" height="${H}"/></clipPath><clipPath id="over"><rect x="${cutX}" y="0" width="${W}" height="${H}"/></clipPath></defs>`);
+        s.push(`<rect class="zone" x="${cutX}" y="${T - 6}" width="${W - P - cutX}" height="${H - 28 - T}"/>`);
+        const bars = [];
+        w.normal.forEach((v, i) => {
+            const X = (x(i * BIN) + 0.75).toFixed(1), hN = v / hi * up, hA = w.app[i] / hi * up, hT = w.attack[i] / lo * down;
+            if (v) bars.push(`<rect class="n" x="${X}" y="${(base - hN).toFixed(1)}" width="${bw.toFixed(1)}" height="${hN.toFixed(1)}"/>`);
+            if (hA) bars.push(`<rect class="p" x="${X}" y="${(base - hN - hA).toFixed(1)}" width="${bw.toFixed(1)}" height="${hA.toFixed(1)}"/>`);
+            if (hT) bars.push(`<rect class="a" x="${X}" y="${low}" width="${bw.toFixed(1)}" height="${hT.toFixed(1)}"/>`);
+        });
+        s.push(`<g clip-path="url(#under)" opacity="0.42">${bars.join('')}</g><g clip-path="url(#over)">${bars.join('')}</g>`);
+        s.push(`<line class="base" x1="${P}" x2="${W - P}" y1="${base}" y2="${base}"/>`);
+        for (let v = 0; v <= 9; v++) s.push(`<text x="${x(v)}" y="${base + 17}" text-anchor="${v ? 'middle' : 'start'}">${v}</text>`);
+        s.push(`<line class="cut" x1="${cutX}" x2="${cutX}" y1="${T - 6}" y2="${base}"/><line class="cut" x1="${cutX}" x2="${cutX}" y1="${low - 2}" y2="${H - 34}"/>`);
+        s.push(`<text class="side" x="${cutX + 8}" y="14">alert above ${t.toFixed(2)}</text><text x="${W / 2}" y="${H - 8}" text-anchor="middle">Distance to the nearest centre</text>`);
+        box.innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Normal connections above the axis and attacks below it, by distance, with the alarm threshold as a line">${s.join('')}</svg>`;
+    }
+    function update() {
+        const w = WEEKS[week], [, alerts, hit] = cur(), p = +slider.value, added = alerts - WEEKS.train.at[Math.round((p - 80) * 2)][1], share = alerts / w.total * 100;
+        $('pOut').textContent = p + '%'; $('al').textContent = alerts; $('alS').textContent = `${share.toFixed(1)}% of ${w.total.toLocaleString('en-GB')}`;
+        $('tp').textContent = hit; $('fp').textContent = alerts - hit; $('pr').innerHTML = Math.round(hit / alerts * 100) + '<small>%</small>';
+        $('lApp').hidden = week === 'train';
+        document.querySelectorAll('[data-w]').forEach(b => b.setAttribute('aria-pressed', b.dataset.w === week));
+        const say = $('say'); say.className = 'lk-result' + (week === 'drift' ? ' is-bad' : week === 'retrained' ? ' is-good' : '');
+        const [n, head, body] = week === 'drift' ? [share.toFixed(0) + ' %', 'The model is out of date', `${added === 600 ? 'All 600' : added + ' of the 600'} connections of the new video app raise an alarm. Not one more attack is found. This is concept drift.`]
+            : week === 'retrained' ? [share.toFixed(0) + ' %', 'The new app has a centre of its own', 'The model learned the new week with five groups, and the alarm was set again at your share. Compare the attacks caught.']
+            : [90 - hit, 'attacks stay below the line', p < 92 ? 'A low alarm costs many checks and finds few extra attacks. The last ones copy normal traffic too well.' : p <= 96 ? 'They copy normal traffic closely. A lower alarm would find only a few of them and cost many more checks.' : 'The alerts are clean now, but you pay with missed attacks.'];
+        say.innerHTML = `<strong>${n}</strong><div><b>${head}</b><p>${body}</p></div>`;
+        draw();
+    }
+    slider.addEventListener('input', update);
+    document.querySelectorAll('[data-w]').forEach(b => b.addEventListener('click', () => { week = b.dataset.w; update(); }));
+    new ResizeObserver(draw).observe(box);
+    update();
+})();
+</script>
 {% endblock %}

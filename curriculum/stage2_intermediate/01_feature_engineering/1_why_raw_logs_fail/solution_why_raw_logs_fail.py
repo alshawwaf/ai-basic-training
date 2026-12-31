@@ -1,4 +1,4 @@
-# Exercise 1 — Why Raw Logs Fail
+# The Raw Log and Transformation Plan
 #
 # Goal: See why raw firewall/NetFlow logs cannot be fed directly to sklearn,
 #       what errors you get, and why feature engineering is necessary.
@@ -21,7 +21,7 @@ print("=" * 60)
 print("TASK 1 — Generate and display the raw log")
 print("=" * 60)
 
-# The same 2,000 connections are used in all four exercises of this lesson
+# The same 2,000 connections are used in every lab of this lesson
 np.random.seed(42)
 n = 2000
 timestamps = pd.date_range('2024-01-15 08:00', periods=n, freq='45min')
@@ -88,7 +88,7 @@ raw_features = raw_df[['bytes_sent', 'bytes_received', 'protocol', 'packets']]
 try:
     model = LogisticRegression(max_iter=200)
     model.fit(raw_features, y)
-    print("Model fit succeeded (unexpected!)")
+    print("Model fit succeeded (unexpected)")
 except ValueError as e:
     print(f"ValueError: {e}")
     print("Column that caused failure: protocol (a string column)")
@@ -158,4 +158,4 @@ print(f"Public source IPs:  {(~raw_df['src_is_private']).sum()} / {len(raw_df)}"
 print("\nSample with new column:")
 print(raw_df[['src_ip', 'src_is_private']].head(10).to_string())
 
-print("\n--- Exercise 1 complete. Move to ../2_numeric_feature_extraction/solution_numeric_feature_extraction.py ---")
+print("\nDone: you found the columns a model cannot read and planned a fix for each.")

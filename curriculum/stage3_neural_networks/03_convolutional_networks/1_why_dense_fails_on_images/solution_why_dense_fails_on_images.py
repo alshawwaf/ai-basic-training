@@ -1,9 +1,9 @@
-# Exercise 1 — Why Dense Fails on Images
+# Why Dense Fails on Images
 #
 # Flattening a 28x28 image to 784 pixels destroys spatial structure.
 # Dense layers still get ~91% here (~96% when trained on all 60,000 images),
-# but they use massive parameter counts and have zero spatial awareness.
-# The proof: shuffling all pixels randomly barely changes Dense accuracy.
+# but they need many parameters and have no spatial awareness.
+# The test: shuffling all pixels randomly barely changes Dense accuracy.
 #
 # Prerequisite: pip install tensorflow matplotlib
 
@@ -16,7 +16,7 @@ import tensorflow as tf
 from tensorflow import keras
 
 print("=" * 60)
-print("EXERCISE 1 — Why Dense Fails on Images")
+print("Why Dense Fails on Images")
 print("=" * 60)
 
 keras.utils.set_random_seed(42)                  # Python, NumPy and TensorFlow seeds
@@ -60,7 +60,7 @@ model_dense.compile(
     metrics=['accuracy']
 )
 
-# Train for just 3 epochs — Dense learns fast on MNIST
+# Train for 3 epochs — Dense learns fast on MNIST
 model_dense.fit(X_train_flat, y_train, epochs=3, batch_size=128,
                 validation_split=0.1, verbose=1)
 
@@ -69,7 +69,7 @@ print(f"\nDense baseline test accuracy (3 epochs): {dense_acc:.4f}")
 
 # ── TASK 2 — Count Dense Parameters ─────────────────────────────────────────────
 # (784 x 128) + 128 = 100,480 parameters in the first layer alone.
-# This massive count is the cost of not using spatial structure.
+# This large count is the cost of not using spatial structure.
 # The model is already trained, so summary() also counts 203,542 values that
 # Adam keeps. Compare with "Trainable params", not with "Total params".
 print("\n" + "=" * 60)
@@ -108,7 +108,7 @@ axes[0].imshow(sample_image, cmap='gray')
 axes[0].set_title(f'28x28 Image (digit: {y_train[sample_idx]})')
 axes[0].axis('off')
 
-# Right: flat vector — just 784 numbers, no spatial meaning
+# Right: flat vector — 784 numbers, no spatial meaning
 axes[1].bar(range(784), sample_flat, width=1.0, color='steelblue')
 axes[1].set_xlabel('Pixel Index (0-783)')
 axes[1].set_ylabel('Pixel Value')
@@ -122,7 +122,7 @@ print("Dense sees the right plot — 784 numbers with no spatial relationship.")
 
 # ── TASK 4 (BONUS) — Shuffle Pixels ─────────────────────────────────────────────
 # Apply a random permutation to all pixels (same permutation for train + test).
-# Dense accuracy barely changes — proving it has zero spatial awareness.
+# Dense accuracy barely changes: it has no spatial awareness.
 # A CNN trained on shuffled data loses its advantage because its filters
 # need pixels that are real neighbours.
 print("\n" + "=" * 60)
@@ -159,7 +159,7 @@ _, shuffled_acc = model_shuffled.evaluate(X_test_shuffled, y_test, verbose=0)
 print(f"Dense on normal pixels:   {dense_acc:.4f}")
 print(f"Dense on shuffled pixels: {shuffled_acc:.4f}")
 print(f"Difference:               {abs(dense_acc - shuffled_acc):.4f}")
-print("Nearly identical — Dense truly has no spatial awareness.")
+print("Nearly identical — Dense has no spatial awareness.")
 print("Pixel positions are arbitrary to it.")
 
-print("\n--- Exercise 1 complete. Move to ../2_conv_and_pooling/solution_conv_and_pooling.py ---")
+print("\nDone: you trained a dense network on images and shuffled their pixels.")

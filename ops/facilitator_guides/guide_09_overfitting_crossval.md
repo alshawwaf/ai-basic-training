@@ -1,13 +1,15 @@
-# Facilitator Guide — Session 2.4: Overfitting & Cross-Validation
+# Facilitator Guide — Session 2.4: Cross-Validation & Overfitting
 
 > **Stage:** 2  |  **Week:** 6  |  **Lecture deck:** `Lecture-9-Overfitting-CrossValidation.pptx`  |  **Total time:** 60 min
+>
+> **Steps of the lesson (4):** Train, Validation, Test · Bias and Variance · K-Fold Cross-Validation · Validation Curve
 
 ---
 
 ## Pre-Session Checklist
 
-- [ ] Reviewed the lecture slides and all 4 exercise guides
-- [ ] Run through the overfitting demo — confirmed the train/validation divergence plot renders correctly
+- [ ] Reviewed the lecture slides and the 4 labs of the lesson
+- [ ] Run through the lab Train, Validation, Test — confirmed the train/validation divergence plot renders correctly
 - [ ] Prepared the bias-variance diagram: underfitting (high bias) on the left, overfitting (high variance) on the right, sweet spot in the middle
 - [ ] Reviewed k-fold cross-validation and can draw the fold diagram (k blocks, one held out per iteration)
 
@@ -18,10 +20,10 @@
 | Time | Section | Activity |
 |------|---------|----------|
 | 0:00 – 0:05 | Bridge | "We've built decision trees, random forests, and clustering models. Every time we checked 'training accuracy' vs 'test accuracy.' Today we formalise why those numbers differ and how to make sure your model works on data it's never seen." |
-| 0:05 – 0:15 | Overfitting curve | Demo Exercise 1 live. Plot training accuracy and validation accuracy against model complexity (tree depth). Walk through three zones: underfitting (both low), sweet spot (both high), overfitting (training high, validation drops). Ask: "Where would you deploy your model?" |
+| 0:05 – 0:15 | Overfitting curve | Demo the lab Train, Validation, Test live. Plot training accuracy and validation accuracy against model complexity (tree depth). Walk through three zones: underfitting (both low), sweet spot (both high), overfitting (training high, validation drops). Ask: "Where would you deploy your model?" |
 | 0:15 – 0:25 | Bias-variance trade-off | Draw the bias-variance diagram on the whiteboard. High bias = model too simple, misses real patterns. High variance = model too complex, memorises noise. Every model choice is a position on this spectrum. Connect to security: a simple model misses subtle attacks (bias); an overfit model triggers on training noise (variance). |
 | 0:25 – 0:35 | K-fold cross-validation | Draw the k-fold diagram: 5 blocks of data, 5 iterations, each block serves as validation once. Explain why this is better than a single train/test split: every data point is validated exactly once, the score is an average of 5 estimates, and it wastes no data. Demo the variance in fold scores — some folds score higher than others. |
-| 0:35 – 0:50 | Hands-on exercises | Participants work through Exercises 2-4: bias-variance exploration, k-fold cross-validation, validation curve. Circulate and help — the validation curve exercise ties everything together. |
+| 0:35 – 0:50 | Hands-on exercises | Participants work through the labs Bias and Variance, K-Fold Cross-Validation, and Validation Curve. Circulate and help — the Validation Curve ties everything together. |
 | 0:50 – 0:55 | Regularisation and production reality | Reconvene. Briefly cover regularisation techniques: max_depth for trees, alpha for linear models, dropout for neural networks (preview). Connect to concept drift: "Your model was trained on last year's threats. This year's attacks look different. What happens?" |
 | 0:55 – 1:00 | Wrap-up | Summarise Stage 2. "You can now engineer features, build ensembles, detect anomalies, and validate that your models generalise. Stage 3 introduces neural networks — but every concept from today carries forward. Overfitting doesn't care what algorithm you use." |
 
@@ -58,9 +60,9 @@ A: Concept drift means the relationship between features and outcomes changes ov
 
 ## Facilitator Notes
 
-- The overfitting demo (Exercise 1) is the emotional anchor. The moment participants see validation accuracy drop while training accuracy keeps climbing, the concept clicks. Project the plot large and trace both lines with your finger. Ask: "Which depth would you choose? Why?"
+- The overfitting demo (the step Train, Validation, Test) is the emotional anchor. The moment participants see validation accuracy drop while training accuracy keeps climbing, the concept clicks. Project the plot large and trace both lines with your finger. Ask: "Which depth would you choose? Why?"
 - The bias-variance diagram should stay on the whiteboard for the entire session. Every subsequent topic refers back to it: regularisation moves you left (toward bias), adding complexity moves you right (toward variance), cross-validation tells you where you currently sit.
-- The k-fold exercise (Exercise 3) is procedural — participants follow steps. The real learning happens when they examine the fold-by-fold scores. If one fold is significantly worse, pause and discuss: "What might be in that fold that's different?" This teaches participants to interrogate their results, not just accept an average number.
+- The lab K-Fold Cross-Validation is procedural — participants follow steps. The real learning happens when they examine the fold-by-fold scores. If one fold is significantly worse, pause and discuss: "What might be in that fold that's different?" This teaches participants to interrogate their results, not just accept an average number.
 - Concept drift often generates the best discussion of Stage 2. Security professionals instinctively understand that threats evolve. Connecting this intuition to "model performance degrades over time" makes the ML concept concrete. Ask: "How often would you retrain a phishing classifier? A malware classifier? A network anomaly model?"
 
 ---

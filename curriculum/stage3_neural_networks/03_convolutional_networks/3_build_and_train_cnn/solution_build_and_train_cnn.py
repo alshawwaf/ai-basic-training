@@ -1,4 +1,4 @@
-# Exercise 3 — Build and Train a Full CNN on MNIST
+# Build and Train a CNN
 #
 # Combines two Conv2D+MaxPooling2D blocks with a Dense classifier head.
 # Block 1 (32 filters) detects low-level features like edges.
@@ -16,7 +16,7 @@ import tensorflow as tf
 from tensorflow import keras
 
 print("=" * 60)
-print("EXERCISE 3 — Build and Train a Full CNN on MNIST")
+print("Build and Train a CNN")
 print("=" * 60)
 
 keras.utils.set_random_seed(42)                  # Python, NumPy and TensorFlow seeds
@@ -35,7 +35,7 @@ X_test  = X_test[..., np.newaxis]
 print(f"Training images: {X_train.shape}")
 print(f"Test images:     {X_test.shape}")
 
-# Dense baseline accuracy from Exercise 1 (for comparison)
+# Dense baseline accuracy from the lab Why Dense Fails on Images (for comparison)
 DENSE_BASELINE_ACC = 0.907
 
 # ── TASK 1 — Build and compile the CNN ────────────────────────────────────────
@@ -65,7 +65,7 @@ model.summary()
 
 # ── TASK 2 — Train and compare to Dense baseline ─────────────────────────────
 # 5 epochs on 6,000 images are enough for the CNN to reach ~97% on MNIST.
-# The Dense baseline from Exercise 1 reached ~91% in 3 epochs.
+# The Dense baseline reached ~91% in 3 epochs.
 # CNN wins because it exploits spatial structure (edges, curves, etc.).
 print("\n" + "=" * 60)
 print("TASK 2 — Train and compare to Dense baseline")
@@ -137,4 +137,4 @@ _, deep_acc = model_deep.evaluate(X_test, y_test, verbose=0)
 print(f"2-conv CNN accuracy: {cnn_acc:.4f}")
 print(f"3-conv CNN accuracy: {deep_acc:.4f}")
 
-print("\n--- Exercise 3 complete. Move to ../4_malware_visualisation_context/solution_malware_visualisation_context.py ---")
+print("\nDone: you trained a CNN and compared it with the dense network.")

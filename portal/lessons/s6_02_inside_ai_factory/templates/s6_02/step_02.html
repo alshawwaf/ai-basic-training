@@ -1,144 +1,158 @@
 {% extends "lesson_base.html" %}
+{% from "s6_02/_help.html" import js %}
 {% block content %}
-<link rel="stylesheet" href="/static/lecture_assets/stage6.css">
 <style>
-button.s6k-bar { width: 100%; padding: 8px 10px; border: 1px solid transparent; border-radius: var(--radius-sm, 10px); background: transparent; color: var(--text); font: inherit; font-size: 14px; text-align: left; cursor: pointer; }
-button.s6k-bar:hover { background: var(--card-hover); }
-button.s6k-bar:focus-visible { outline: 2px solid var(--stage-accent); outline-offset: 2px; }
-button.s6k-bar.active { border-color: color-mix(in srgb, var(--stage-accent) 55%, transparent); background: color-mix(in srgb, var(--stage-accent) 9%, transparent); }
-.s602-racks { display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: 20px; align-items: center; }
-.s602-cab { display: grid; gap: 3px; padding: 8px; height: 190px; border: 2px solid var(--stage-accent); border-radius: 8px; background: color-mix(in srgb, var(--stage-accent) 8%, transparent); }
-.s602-cab i { border-radius: 2px; background: color-mix(in srgb, var(--stage-accent) var(--heat, 50%), transparent); transition: background 0.3s; }
-.s602-old { display: flex; flex-wrap: wrap; gap: 5px; }
-.s602-old i { width: 22px; height: 38px; border-radius: 3px; border: 1.5px dashed var(--border-strong); }
-.s602-old i.sure { border: 1.5px solid var(--cyan); background: color-mix(in srgb, var(--cyan) 28%, transparent); }
-.s602-axis { position: relative; display: grid; gap: 8px; }
-.s602-wait { display: grid; grid-template-columns: minmax(90px, 200px) minmax(0, 1fr); gap: 10px; align-items: center; font-size: 14px; }
-.s602-wait .lane { position: relative; height: 22px; border-radius: 5px; background: repeating-linear-gradient(90deg, var(--border) 0 1px, transparent 1px 12.5%), var(--grid-bg); }
-.s602-wait .lane i { position: absolute; top: 4px; bottom: 4px; left: var(--a); width: calc(var(--b) - var(--a)); min-width: 9px; border-radius: 4px; background: var(--tone, var(--stage-accent)); }
-.s602-wait .scale { display: flex; justify-content: space-between; font-size: 12px; color: var(--text-faint); font-variant-numeric: tabular-nums; }
-@media (max-width: 700px) { .s602-racks { grid-template-columns: 74px minmax(0, 1fr); gap: 14px; } .s602-old i { width: 17px; height: 30px; } }
+.f2-bill { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 32px; align-items: center; }
+.f2-lines { display: grid; gap: 4px; }
+.f2-line { display: grid; grid-template-columns: minmax(0, 1fr) 112px 96px; gap: 16px; align-items: center; width: 100%; min-height: 46px; padding: 0 16px; border: 1px solid transparent; border-bottom-color: var(--border); border-radius: 0; background: none; color: var(--text); font: 600 15.5px/1.25 var(--font-ui); text-align: left; cursor: pointer; }
+.f2-line span:nth-child(2) { color: var(--text-dim); font-weight: 500; text-align: right; }
+.f2-line output { font-family: var(--font-display); font-size: 18px; font-weight: 700; font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
+.f2-line:hover { background: var(--panel); }
+.f2-line[aria-pressed="true"] { border-color: var(--stage-accent); border-radius: 12px; background: color-mix(in srgb, var(--stage-accent) 12%, transparent); }
+.f2-hundred { display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 4px; width: min(100%, 300px); justify-self: center; }
+.f2-hundred i { aspect-ratio: 1; border-radius: 4px; background: color-mix(in srgb, var(--text) 13%, transparent); transition: background 0.25s; }
+.f2-hundred i.is-rest { background: none; box-shadow: inset 0 0 0 1px var(--border-strong); }
+.f2-hundred i.is-on { background: var(--stage-accent); box-shadow: none; }
+.f2-racks { display: grid; grid-template-columns: 116px minmax(0, 1fr); gap: 34px; align-items: center; width: 100%; }
+.f2-cab { display: grid; gap: 4px; height: 210px; padding: 9px; border: 2px solid var(--stage-accent); border-radius: 10px; }
+.f2-cab i { border-radius: 3px; background: color-mix(in srgb, var(--stage-accent) var(--v, 50%), transparent); transition: background 0.3s; }
+.f2-old { display: flex; flex-wrap: wrap; align-content: center; gap: 7px; min-height: 210px; }
+.f2-old i { width: 37px; height: 64px; border: 1.5px dashed var(--border-strong); border-radius: 4px; }
+.f2-old i.is-sure { border: 1.5px solid var(--c2); background: repeating-linear-gradient(0deg, color-mix(in srgb, var(--c2) 34%, transparent) 0 5px, transparent 5px 8px); }
+.f2-lanes { display: grid; gap: 10px; }
+.f2-lane { display: grid; grid-template-columns: 230px minmax(0, 1fr) 118px; gap: 18px; align-items: center; font-size: 15px; color: var(--text); }
+.f2-lane > i { position: relative; height: 24px; border-radius: 7px; background: linear-gradient(90deg, color-mix(in srgb, var(--text) 13%, transparent) var(--b), transparent 0), repeating-linear-gradient(90deg, var(--border) 0 1px, transparent 1px 12.5%); overflow: hidden; }
+.f2-lane > i::before { content: ''; position: absolute; inset: 0 auto 0 0; width: min(var(--v), var(--b)); border-radius: 7px; background: var(--stage-accent); }
+.f2-lane > i.has-range::after { content: ''; position: absolute; top: 0; bottom: 0; left: var(--a); right: calc(100% - var(--b)); border-left: 2px dashed var(--bg-card); }
+.f2-lane > span:last-child { font-weight: 600; font-size: 14px; color: var(--text-dim); }
+.f2-lane.is-here > i::before { background: var(--good); }
+.f2-lane.is-here > span:last-child { color: var(--good); }
+.f2-axis { position: relative; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); font-size: 13px; color: var(--text-dim); font-variant-numeric: tabular-nums; }
+.f2-axis span:not(:first-child, :last-child) { transform: translateX(-0.35em); }
+.f2-axis span:last-child { position: absolute; right: 0; }
+@media (max-width: 900px) { .f2-bill { grid-template-columns: minmax(0, 1fr); justify-items: center; gap: 20px; } .f2-lines { width: 100%; } }
+@media (max-width: 700px) {
+    .f2-line { grid-template-columns: minmax(0, 1fr) 66px 76px; gap: 8px; padding: 0 8px; font-size: 14.5px; }
+    .f2-line output { font-size: 16px; }
+    .f2-racks { grid-template-columns: 74px minmax(0, 1fr); gap: 16px; }
+    .f2-old i { width: 19px; height: 34px; }
+    .f2-lane { grid-template-columns: minmax(0, 1fr) auto; gap: 5px 10px; }
+    .f2-lane > i { grid-column: 1 / -1; grid-row: 2; }
+    .f2-lane.f2-foot > span:not(.f2-axis) { display: none; }
+    .f2-lane .f2-axis { grid-column: 1 / -1; }
+}
+/* room for the longest result, so nothing below it moves */
+#f2Out { --room: 114px; }
+@media (max-width: 1400px) { #f2MonOut { --room: 114px; } }
+@media (max-width: 700px) { .lk-result { align-content: center; } #f2Out { --room: 220px; } #f2MonOut { --room: 222px; } }
 </style>
 
-<div class="card">
+<div class="card lk">
     <h3>What a gigawatt buys</h3>
-    <p>The size of an AI factory is given in power, not in floor space. One <strong>gigawatt</strong> (GW) is 1,000 megawatts. Running all year, it is the electricity of about 840,000 average American homes. This is the bill for the equipment and buildings that use one gigawatt: about <strong>35 billion dollars</strong>. Click a line.</p>
-    <div class="s6k-bars s6k-gap" id="s602-bill" role="group" aria-label="Lines of the bill">
-        <button type="button" class="s6k-bar" data-i="0"><span>GPUs</span><span class="s6k-track"><i class="s6k-fill" style="--w:39%"></i></span><span class="s6k-val">39%</span></button>
-        <button type="button" class="s6k-bar" data-i="1"><span>Power gear</span><span class="s6k-track"><i class="s6k-fill" style="--w:33%"></i></span><span class="s6k-val">about &#8531;</span></button>
-        <button type="button" class="s6k-bar" data-i="2"><span>Networking</span><span class="s6k-track"><i class="s6k-fill" style="--w:13%"></i></span><span class="s6k-val">13%</span></button>
-        <button type="button" class="s6k-bar" data-i="3"><span>Cooling</span><span class="s6k-track"><i class="s6k-fill" style="--w:4%"></i></span><span class="s6k-val">4%</span></button>
-        <button type="button" class="s6k-bar" data-i="4"><span>CPUs</span><span class="s6k-track"><i class="s6k-fill" style="--w:3%"></i></span><span class="s6k-val">3%</span></button>
+    <p>An AI factory is measured in power. One gigawatt is 1,000 megawatts and costs about 35 billion dollars to equip. Set the size your customer names, then choose a line of the bill.</p>
+    <div class="lk-controls">
+        <label class="lk-ctl"><span>Size of the site</span><output id="f2SizeO"></output><input type="range" id="f2Size" min="50" max="2000" step="50" value="1000"></label>
+        <p class="lk-src" id="f2Homes"></p>
     </div>
-    <div class="s6k-out" id="s602-bill-out" aria-live="polite"></div>
-    <p class="s6k-src">Bernstein's estimate, November 2025, for racks of the GB200 generation; all shares approximate. The dollar figures are our arithmetic on those shares. The five lines add up to about 92%; storage is another 1 to 1.5%. Newer totals per gigawatt: Bernstein 34.6 to 39.5 billion dollars (October 2026), Morgan Stanley about 49 billion for a Vera Rubin site (November 2026), NVIDIA about 60 billion (August 2026). Homes: our arithmetic, 8.76 billion kilowatt-hours a year &divide; about 10,400 for each home (US Energy Information Administration, May 2025).</p>
-</div>
-
-<div class="card">
-    <h3>Who pays</h3>
-    <p>Most of the money comes from four companies. This is their expected capital spending for 2026: what they put into buildings and equipment.</p>
-    <div class="s6k-scroll">
-        <table class="info-table">
-            <thead><tr><th>Buyer</th><th>2026, billion dollars</th><th>Note</th></tr></thead>
-            <tbody>
-                <tr><td><strong>Amazon</strong></td><td>about 220</td><td>Cash capital spending</td></tr>
-                <tr><td><strong>Alphabet</strong></td><td>195 to 205</td><td>Company guidance</td></tr>
-                <tr><td><strong>Microsoft</strong></td><td>about 170</td><td>Its fiscal year, which ends in June</td></tr>
-                <tr><td><strong>Meta</strong></td><td>135 to 145</td><td>With finance leases</td></tr>
-                <tr><td><strong>Together</strong></td><td><strong>about 730</strong></td><td>220 + 200 + 170 + 140, with the middle of each range</td></tr>
-            </tbody>
-        </table>
-    </div>
-    <p class="s6k-gap">In 2025 the same four spent about 416 billion, so this is about 75% more in one year. Read the total with care: it is our sum, and because Microsoft's year ends in June, the four periods do not match exactly. All four say that 2027 will be higher.</p>
-    <p class="s6k-src">Company guidance as of November 2026. The 2025 total: Platformonomics, February 2026. The International Energy Agency (IEA) also reports a rise of 75% in 2026 for big technology companies.</p>
-</div>
-
-<div class="card">
-    <h3>One cabinet, counted in old racks</h3>
-    <p>A server room was built for racks that draw 5 to 10 kilowatts (kW). Pick a generation of NVIDIA's 72-GPU cabinet and see how many of those old racks would use the same power.</p>
-    <div class="btn-group s6k-gap" id="s602-gen" role="group" aria-label="Rack generation">
-        <button type="button" class="btn btn-sm" data-g="0">Traditional rack</button>
-        <button type="button" class="btn btn-sm" data-g="1">GB200 NVL72</button>
-        <button type="button" class="btn btn-sm" data-g="2">GB300 NVL72</button>
-        <button type="button" class="btn btn-sm" data-g="3">Vera Rubin NVL72</button>
-    </div>
-    <div class="s602-racks s6k-gap">
-        <div><div class="s602-cab" id="s602-cab" aria-hidden="true">{% for i in range(12) %}<i></i>{% endfor %}</div></div>
-        <div>
-            <p><span class="s6k-num" id="s602-kw"></span> <span class="s6k-note" id="s602-kwn"></span></p>
-            <div class="s602-old s6k-gap" id="s602-old" aria-hidden="true"></div>
-            <p class="s6k-note s6k-gap">Filled: old racks of 10 kW. Dashed: how many more it takes when each draws only 5 kW.</p>
+    <div class="f2-bill">
+        <div class="f2-lines" id="f2Lines" role="group" aria-label="Lines of the bill">
+            {% for name, share in [("GPUs", "39%"), ("Electrical and mechanical systems", "about a third"), ("Networking", "13%"), ("Cooling", "4%"), ("CPUs", "3%"), ("Storage and the rest", "about 8%")] %}
+            <button type="button" class="f2-line" data-v="{{ loop.index0 }}" aria-pressed="false"><span>{{ name }}</span><span>{{ share }}</span><output></output></button>
+            {% endfor %}
         </div>
+        <div class="f2-hundred" id="f2Hundred" role="img" aria-label="One hundred squares, one for each percent of the bill. The squares of the chosen line are filled.">{% for i in range(100) %}<i></i>{% endfor %}</div>
     </div>
-    <div class="s6k-out" id="s602-gen-out" aria-live="polite"></div>
-    <p class="s6k-src">Traditional rack: Data Center Knowledge, August 2026. GB200 and GB300: NVIDIA's figures. Vera Rubin: estimate by SemiAnalysis, February 2026; NVIDIA has published no total. The division is our arithmetic.</p>
+    <div class="lk-result" id="f2Out" role="status"></div>
+    <p class="lk-src">One square is 1%. Bernstein's estimate for GB200 racks, November 2025; newer totals reach 60 billion. Shares are approximate, other site sizes our arithmetic. Homes: US Energy Information Administration, May 2025.</p>
 </div>
 
-<div class="card">
-    <h3>Chips take months, the grid takes years</h3>
-    <p>You can order chips and have them in months. The connection to the power grid is what makes the buyer wait.</p>
-    <div class="s602-axis s6k-gap" role="img" aria-label="Waiting times on a scale from 0 to 8 years: chips months; a large load before 2022, 12 to 18 months; large transformers 2 to 4 years; a 100 megawatt connection today about 4 years on average in the United States and about 7 years in Northern Virginia">
-        <div class="s602-wait"><span>Chips</span><span class="lane"><i style="--a:0%;--b:2%;--tone:var(--green)"></i></span></div>
-        <div class="s602-wait"><span>Grid, large load, before about 2022</span><span class="lane"><i style="--a:12.5%;--b:18.75%;--tone:var(--cyan)"></i></span></div>
-        <div class="s602-wait"><span>Large transformers</span><span class="lane"><i style="--a:25%;--b:50%;--tone:var(--violet)"></i></span></div>
-        <div class="s602-wait"><span>Grid today, 100 MW, US average</span><span class="lane"><i style="--a:0%;--b:50%"></i></span></div>
-        <div class="s602-wait"><span>Grid today, Northern Virginia</span><span class="lane"><i style="--a:0%;--b:87.5%"></i></span></div>
-        <div class="s602-wait"><span></span><span class="scale"><span>0</span><span>2</span><span>4</span><span>6</span><span>8 years</span></span></div>
-    </div>
-    <p class="s6k-gap">Every month in the queue is capacity the buyer cannot sell. So buyers go around the grid:</p>
-    <div class="s6k-grid">
-        <div class="card"><h3>Restart a reactor</h3><p>Crane is the former Three Mile Island Unit 1. Its 835 megawatts go to Microsoft for 20 years. It should run again in the second half of 2027.</p></div>
-        <div class="card"><h3>Sign for nuclear power</h3><p>Meta signed for up to 6.6 GW of new and existing nuclear power by 2035. Amazon takes 1.92 GW from the company Talen.</p></div>
-        <div class="card"><h3>Make power on site</h3><p>About a third of the planned US data centres make their own power on their side of the electricity meter, mostly with gas.</p></div>
-    </div>
-    <p class="s6k-src">Waiting times: Construction Owners, July 2026; the two figures for the grid today are JLL's. Agreements: World Nuclear News and ANS Nuclear Newswire, 2025 and 2026. On-site power: E&amp;E News, February 2026. World demand of data centres: 485 terawatt-hours in 2025, about 950 expected by 2030 (IEA).</p>
+<div class="card lk">
+    <h3>One cabinet, counted in old racks</h3>
+    <p>Server rooms were built for racks of 5 to 10 kilowatts. Choose a cabinet with 72 GPUs and see how many of those use the same power.</p>
+    <div class="lk-controls"><div class="lk-seg" id="f2Gen" role="group" aria-label="Generation of the cabinet"><button type="button" data-v="0" aria-pressed="false">GB200 NVL72</button><button type="button" data-v="1" aria-pressed="false">GB300 NVL72</button><button type="button" data-v="2" aria-pressed="true">Vera Rubin NVL72</button></div></div>
+    <div class="lk-result" id="f2GenOut" role="status"></div>
+    <figure class="lk-fig">
+        <div class="f2-racks"><div class="f2-cab" id="f2Cab" aria-hidden="true">{% for i in range(14) %}<i></i>{% endfor %}</div><div class="f2-old" id="f2Old" aria-hidden="true"></div></div>
+        <figcaption>Filled: old racks of 10 kilowatts. Dashed: the extra ones if each draws only 5. The Vera Rubin figure is an estimate by SemiAnalysis, the others are NVIDIA's.</figcaption>
+    </figure>
 </div>
 
-<div class="card">
-    <h3>The heat must leave again</h3>
-    <p>Almost every watt that enters a rack comes out as heat, and air can no longer carry it away: cold plates on the chips take 70 to 90% of it into a liquid, and Vera Rubin is cooled by liquid only, with water of 45&nbsp;&deg;C. The overhead is measured as <strong>PUE</strong>, the power the whole building draws for each watt that reaches the computers: the industry average is 1.52, Google's fleet runs at 1.09.</p>
-    <p class="s6k-src">Data Center Knowledge, August 2026. NVIDIA, March 2026. Uptime Institute survey, 2026. Google, 2025 figure.</p>
+<div class="card lk">
+    <h3>Order everything today</h3>
+    <p>Chips take months, the grid takes years. Move the calendar and see what has arrived.</p>
+    <div class="lk-controls"><label class="lk-ctl"><span>Time since the order</span><output id="f2MonO"></output><input type="range" id="f2Mon" min="0" max="96" step="6" value="24"></label></div>
+    <div class="lk-result" id="f2MonOut" role="status"></div>
+    <div class="f2-lanes" id="f2Lanes">
+        <div class="f2-lane" data-a="12" data-b="12"><span>Chips</span><i></i><span></span></div>
+        <div class="f2-lane" data-a="24" data-b="48"><span>Large transformers</span><i class="has-range"></i><span></span></div>
+        <div class="f2-lane" data-a="48" data-b="48"><span>Grid, 100 MW, US average</span><i></i><span></span></div>
+        <div class="f2-lane" data-a="84" data-b="84"><span>Grid, 100 MW, Northern Virginia</span><i></i><span></span></div>
+        <div class="f2-lane f2-foot"><span></span><span class="f2-axis"><span>0</span><span>2</span><span>4</span><span>6</span><span>8 years</span></span><span></span></div>
+    </div>
+    <p class="lk-src">Grid: JLL, 2026. The dashed mark is the earliest date for transformers. Chips are drawn as one year at most; sources say only "months".</p>
 </div>
 {% endblock %}
 
 {% block security %}
-<div class="security-callout">
-    <strong>Security view:</strong> The money explains the pressure on security. The GPUs are the largest line, and a gigawatt that waits earns nothing. A control that slows the GPUs or takes compute away from them will meet resistance. A control that runs beside them is easier to accept.
-</div>
+<div class="lk-note lk-sec"><i></i><b>Security angle</b><p>GPUs are the largest line of the bill, and a site that waits earns nothing. A control that slows the GPUs will meet resistance. A control that runs beside them, on the network card, is easier to accept.</p></div>
 {% endblock %}
 
 {% block scripts %}
 <script>
-(function(){
-    var $ = function(id){ return document.getElementById('s602-' + id); };
-    var B = [
-        ['GPUs: about 13.7 billion dollars', '39% \u00d7 35 billion. This is the largest line. NVIDIA\'s gross profit alone is about 29% of the whole bill. Gross profit is what stays after the cost of making the product.'],
-        ['Power gear: about 11.7 billion dollars', 'One third \u00d7 35 billion. This is the surprise of the bill: generators (6% of the whole bill), transformers (5%), UPS (4%) and switchgear. A UPS bridges a short power failure. Together they cost more than twice as much as the entire network.'],
-        ['Networking: about 4.6 billion dollars', '13% \u00d7 35 billion. Switches, network cards (NICs and DPUs) and copper cable. The next step shows what these wires do.'],
-        ['Cooling: about 1.4 billion dollars', '4% \u00d7 35 billion. Air and liquid cooling. A small line, but the racks cannot run without it.'],
-        ['CPUs: about 1.1 billion dollars', '3% \u00d7 35 billion. The host processors that work beside the GPUs in each server.']
+{{ js() }}
+(function () {
+    const { $, n, say, pick, press } = S602;
+    const B = [
+        [39, 'GPUs', 'The largest line. Everything else on the bill exists to keep these chips busy.'],
+        [100 / 3, 'Electrical and mechanical systems', 'The surprise of the bill, at more than twice the cost of the network. Of the whole bill, generators and turbines are about 6%, transformers 5% and the batteries for a power failure 4%.'],
+        [13, 'Networking', 'Switches, network cards and copper cable. The next step, "The Rack and Its Wires", shows what they carry.'],
+        [4, 'Cooling', 'A small line, but the top racks do not run without it. The published summary does not say whether the line above already contains it.'],
+        [3, 'CPUs', 'The host processors that work beside the GPUs in each server.'],
+        [23 / 3, 'Storage and the rest', 'Storage is about 1 to 1.5%. The published summary does not name the remainder.']
     ];
-    var bars = document.querySelectorAll('#s602-bill .s6k-bar');
-    function bill(i){ bars.forEach(function(b, k){ b.classList.toggle('active', k === i); b.setAttribute('aria-pressed', k === i); }); $('bill-out').innerHTML = '<h4>' + B[i][0] + '</h4><p>' + B[i][1] + '</p>'; }
-    bars.forEach(function(b){ b.addEventListener('click', function(){ bill(+b.dataset.i); }); }); bill(1);
-
-    var G = [
-        {n: 'Traditional rack', lo: 5, hi: 10, t: '5 to 10 kW', s: 'what server rooms were built for', heat: 14},
-        {n: 'GB200 NVL72', lo: 120, hi: 120, t: 'about 120 kW', s: 'NVIDIA\'s figure', heat: 50},
-        {n: 'GB300 NVL72', lo: 142, hi: 142, t: 'up to 142 kW', s: 'NVIDIA\'s figure', heat: 62},
-        {n: 'Vera Rubin NVL72', lo: 180, hi: 220, t: '180 to 220 kW', s: 'estimate by SemiAnalysis', heat: 95}
-    ];
-    var gb = document.querySelectorAll('#s602-gen .btn'), f = function(x){ return (Math.round(x * 10) / 10).toString(); };
-    function gen(i){
-        var g = G[i], a = g.lo / 10, b = g.hi / 5, h = '';
-        gb.forEach(function(x, k){ x.classList.toggle('active', k === i); x.setAttribute('aria-pressed', k === i); });
-        $('kw').textContent = g.t; $('kwn').textContent = g.s; $('cab').style.setProperty('--heat', g.heat + '%');
-        if (!i) { a = 1; b = 1; }
-        for (var k = 1; k <= Math.round(b); k++) h += '<i class="' + (k <= Math.round(a) ? 'sure' : '') + '"></i>';
-        $('old').innerHTML = h;
-        $('gen-out').innerHTML = i ? '<h4>' + g.n + ': the power of ' + f(a) + ' to ' + f(b) + ' old racks</h4><p>Against old racks of 10 kW: ' + g.lo + ' \u00f7 10 = ' + f(a) + '. Against old racks of 5 kW: ' + g.hi + ' \u00f7 5 = ' + f(b) + '. The cabinet did not get bigger. The power inside it did.</p>' : '<h4>This is the unit</h4><p>One old rack draws 5 to 10 kW. Pick one of the other three to compare.</p>';
+    const squares = [...document.querySelectorAll('#f2Hundred i')], lines = [...document.querySelectorAll('.f2-line')];
+    const ends = [39, 72, 85, 89, 92, 100];
+    const money = x => x >= 1 ? '$' + Math.round(x * 10) / 10 + ' bn' : '$' + n(x * 1000) + ' m';
+    let line = 1;
+    function bill() {
+        const mw = +$('f2Size').value, total = 35 * mw / 1000;
+        $('f2SizeO').textContent = n(mw) + ' MW';
+        $('f2Homes').innerHTML = 'About <b>' + money(total) + '</b> to equip. Running all year, it uses the electricity of about <b>' + n(840 * mw / 1000) + ',000</b> American homes.';
+        lines.forEach((l, i) => { l.querySelector('output').textContent = money(total * B[i][0] / 100); });
+        squares.forEach((s, i) => { s.className = (i >= 92 ? 'is-rest' : '') + (i < ends[line] && i >= (line ? ends[line - 1] : 0) ? ' is-on' : ''); });
+        press($('f2Lines'), line);
+        say($('f2Out'), '', money(total * B[line][0] / 100), B[line][1], B[line][2]);
     }
-    gb.forEach(function(x){ x.addEventListener('click', function(){ gen(+x.dataset.g); }); }); gen(3);
+    pick($('f2Lines'), v => { line = +v; bill(); });
+    $('f2Size').addEventListener('input', bill); bill();
+
+    const G = [['GB200 NVL72', 120, 120, 'about 120', 45], ['GB300 NVL72', 142, 142, 'up to 142', 62], ['Vera Rubin NVL72', 180, 220, '180 to 220', 95]];
+    function gen(i) {
+        const g = G[i], a = Math.round(g[1] / 10), b = Math.round(g[2] / 5);
+        $('f2Cab').style.setProperty('--v', g[4] + '%');
+        $('f2Old').innerHTML = Array.from({ length: b }, (_, k) => '<i' + (k < a ? ' class="is-sure"' : '') + '></i>').join('');
+        say($('f2GenOut'), '', g[3] + ' kW', 'The power of ' + a + ' to ' + b + ' old racks', 'The cabinet did not get bigger, the power inside did. Almost all of it leaves again as heat, through liquid cooling.');
+    }
+    pick($('f2Gen'), v => gen(+v)); gen(2);
+
+    const lanes = [...document.querySelectorAll('.f2-lane[data-a]')];
+    lanes.forEach(l => { l.style.setProperty('--a', l.dataset.a / 96 * 100 + '%'); l.style.setProperty('--b', l.dataset.b / 96 * 100 + '%'); });
+    function months() {
+        const m = +$('f2Mon').value, y = m / 12;
+        $('f2MonO').textContent = m === 0 ? 'today' : m % 12 ? m + ' months' : y + (y === 1 ? ' year' : ' years');
+        lanes.forEach(l => {
+            const a = +l.dataset.a, b = +l.dataset.b;
+            l.style.setProperty('--v', m / 96 * 100 + '%');
+            l.classList.toggle('is-here', m >= b);
+            l.lastElementChild.textContent = m >= b ? 'here' : m >= a ? 'may be here' : 'you wait';
+        });
+        const o = $('f2MonOut');
+        if (m < 12) say(o, 'bad', '0 MW', 'Nothing runs yet', 'The chips are on their way. The request for the grid connection stands in a queue.');
+        else if (m < 48) say(o, 'bad', '0 MW', 'The chips are here, the power is not', 'Hardware that waits earns nothing. This is why buyers restart reactors, sign for nuclear power or make electricity on site.');
+        else if (m < 84) say(o, 'warn', '100 MW', 'An average US site can start', 'In Northern Virginia, the same connection still takes until about year seven.');
+        else say(o, 'good', '100 MW', 'Now Northern Virginia is connected too', 'The grid took about seven years. The chips of the first order are seven years old by now.');
+    }
+    $('f2Mon').addEventListener('input', months); months();
 })();
 </script>
 {% endblock %}

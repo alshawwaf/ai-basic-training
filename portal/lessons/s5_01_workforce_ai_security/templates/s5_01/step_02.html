@@ -1,139 +1,91 @@
 {% extends "lesson_base.html" %}
 {% block content %}
-<div class="card">
-    <h3>The six policy actions</h3>
-    <p>Workforce AI Security has six policy actions. Data protection rules, for what people type, paste or upload, offer all six. Access rules offer Allow, Ask and Block. Security rules offer Prevent and Detect. Select an action to see what happens to a sample prompt.</p>
-
-    <div class="info-box blue" style="margin-bottom:16px;">
-        <strong>Sample prompt:</strong>
-        <span style="font-family:var(--font-mono); font-size:13px;" id="sample-prompt">
-            "Hi Claude, please review this code: def auth(user, pwd='EXAMPLE-PASSWORD'): api_key = 'sk-EXAMPLE-NOT-A-KEY'"
-        </span>
+{% include "s5_01/_ws.html" %}
+<style>
+    .ac-path { align-items: stretch; }
+    .ac-path .lk-node { min-height: 200px; display: flex; flex-direction: column; gap: 8px; padding: 15px 17px; font-size: 15px; }
+    .ac-path .lk-label { display: block; }
+    .ac-path .ws-text { font-size: 14px; }
+    .ac-path textarea { width: 100%; height: 52px; padding: 6px 10px; resize: none; }
+    .ac-path p { margin: 0; line-height: 1.5; }
+    .ac-rules { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+    .ac-rules div { padding: 10px 14px; border: 1px solid var(--border); border-radius: 12px; font-size: 14px; line-height: 1.4; color: var(--text-dim); }
+    .ac-rules b { display: block; font-size: 14.5px; }
+    .ac-rules div.on { border-color: var(--stage-accent); background: color-mix(in srgb, var(--stage-accent) 10%, transparent); }
+    .ac-rules div.on b { color: var(--text); }
+    @media (max-width: 900px) { .ac-rules { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    @media (max-width: 700px) { .ac-path .lk-node { min-height: auto; } }
+    @media (max-width: 700px) { .ac-path #mid { min-height: 178px; } .ac-path #ai { min-height: 142px; } #out { --room: 162px; } }
+</style>
+<div class="card lk">
+    <h3>One prompt, six endings</h3>
+    <p>A developer wants a review of her login script and leaves two secrets in the prompt. Choose an action and follow the text to the AI service.</p>
+    <div class="lk-controls"><div class="lk-seg" id="act" role="group" aria-label="Policy action">
+        <button type="button" data-v="Allow" aria-pressed="true">Allow</button><button type="button" data-v="Detect" aria-pressed="false">Detect</button><button type="button" data-v="Ask" aria-pressed="false">Ask</button><button type="button" data-v="Redact" aria-pressed="false">Redact</button><button type="button" data-v="Prevent" aria-pressed="false">Prevent</button><button type="button" data-v="Block" aria-pressed="false">Block</button></div></div>
+    <div class="lk-flow ac-path">
+        <div class="lk-node"><span class="lk-label">She types</span><p class="ws-text" id="typed"></p></div>
+        <div class="lk-node" id="mid"></div>
+        <div class="lk-node" id="ai"></div>
     </div>
+    <div class="lk-result" id="out" role="status"></div>
+    <span class="lk-label">Rules that offer this action</span>
+    <div class="ac-rules" id="rules"></div>
+</div>
 
-    <div style="display:grid; grid-template-columns:repeat(3, 1fr); gap:10px; margin-bottom:20px;">
-        <button class="btn btn-tone" onclick="applyAction('allow')" id="btn-allow" style="--tone:var(--green);">&#10004; Allow</button>
-        <button class="btn btn-tone" onclick="applyAction('prevent')" id="btn-prevent" style="--tone:var(--red);">&#10008; Prevent</button>
-        <button class="btn btn-tone" onclick="applyAction('redact')" id="btn-redact" style="--tone:var(--orange);">&#9986; Redact</button>
-        <button class="btn btn-tone" onclick="applyAction('detect')" id="btn-detect" style="--tone:var(--cyan);">&#128065; Detect</button>
-        <button class="btn btn-tone" onclick="applyAction('block')" id="btn-block" style="--tone:var(--violet);">&#128683; Block</button>
-        <button class="btn btn-tone" onclick="applyAction('ask')" id="btn-ask" style="--tone:var(--accent);">&#10067; Ask</button>
-    </div>
-
-    <div id="action-result" style="min-height:120px;"></div>
-
-    <div class="card" style="margin-top:16px;">
-        <h3>Action comparison</h3>
-        <table class="log-table" style="font-size:13px;">
-            <thead><tr><th>Action</th><th>Prompt sent?</th><th>Data modified?</th><th>User notified?</th><th>Logged?</th></tr></thead>
-            <tbody>
-                <tr><td style="color:var(--green); font-weight:600;">Allow</td><td>Yes</td><td>No</td><td>No</td><td>Yes</td></tr>
-                <tr><td style="color:var(--red); font-weight:600;">Prevent</td><td>No</td><td>N/A</td><td>Yes (blocked)</td><td>Yes</td></tr>
-                <tr><td style="color:var(--orange); font-weight:600;">Redact</td><td>Yes (modified). Not for files</td><td>Sensitive parts removed or masked</td><td>Yes (redacted)</td><td>Yes</td></tr>
-                <tr><td style="color:var(--cyan); font-weight:600;">Detect</td><td>Yes</td><td>No</td><td>No</td><td>Yes (an alert is a separate setting)</td></tr>
-                <tr><td style="color:var(--violet); font-weight:600;">Block</td><td>No (in an access rule: no use of the app)</td><td>N/A</td><td>Yes (blocked)</td><td>Yes</td></tr>
-                <tr><td style="color:#6366f1; font-weight:600;">Ask</td><td>If justified</td><td>No</td><td>Yes (justification prompt)</td><td>Yes + reason</td></tr>
-            </tbody>
-        </table>
-    </div>
+<div class="card lk">
+    <h3>Your comparison</h3>
+    <p>Each action you try fills one row. Three questions separate the six: does the secret leave, is the person stopped, and does the work go on?</p>
+    <div class="lk-table"><table>
+        <thead><tr><th>Action</th><th>Secret leaves</th><th>Person is stopped</th><th>Work goes on</th></tr></thead>
+        <tbody id="cmp"></tbody>
+    </table></div>
 </div>
 {% endblock %}
 
 {% block security %}
-<div class="security-callout">
-    <strong>Cybersecurity tie-in:</strong> The six actions map to a <strong>graduated response</strong> model —
-    the same principle as firewall rules. You don't need a single policy for everything;
-    you need the right action for the right data type in the right context.
-</div>
+<div class="lk-note lk-sec"><i></i><b>Security angle</b><p>A firewall rule often ends in accept or drop. Here the data can be cleaned, or the person can answer for it. Use the room between yes and no, and keep Prevent for what must never leave.</p></div>
 {% endblock %}
 
 {% block scripts %}
 <script>
-    const originalPrompt = "Hi Claude, please review this code: def auth(user, pwd='EXAMPLE-PASSWORD'): api_key = 'sk-EXAMPLE-NOT-A-KEY'";
-
-    const actions = {
-        allow: {
-            color: 'var(--green)',
-            icon: '&#10004;',
-            title: 'ALLOWED — Prompt sent as-is',
-            body: `<div style="font-family:var(--font-mono); font-size:13px; padding:12px; background:var(--grid-bg); border-radius:6px; margin:8px 0;">
-                ${originalPrompt}
-            </div>
-            <div style="color:var(--text-dim); font-size:13px;">The full prompt — including the password and API key — is sent to the AI service. If the service is compromised, retains data, or trains on it, these credentials are exposed.</div>`,
-        },
-        prevent: {
-            color: 'var(--red)',
-            icon: '&#10008;',
-            title: 'PREVENTED — Prompt blocked',
-            body: `<div style="padding:16px; background:rgba(244,63,94,0.08); border:2px solid var(--red); border-radius:8px; text-align:center; margin:8px 0;">
-                <div style="font-size:24px;">&#128683;</div>
-                <div style="font-weight:600; color:var(--red); margin:8px 0;">This interaction has been blocked</div>
-                <div style="font-size:13px; color:var(--text-dim);">Reason: Credentials detected (API key, password)<br>Policy: Prevent — no sensitive credentials may be sent to external AI services</div>
-            </div>
-            <div style="color:var(--text-dim); font-size:13px;">The user sees a block notification. The submit option may be disabled too. The data does not reach the AI service. The event is logged for security review.</div>`,
-        },
-        redact: {
-            color: 'var(--orange)',
-            icon: '&#9986;',
-            title: 'REDACTED — Sensitive data stripped',
-            body: `<div style="font-family:var(--font-mono); font-size:13px; padding:12px; background:var(--grid-bg); border-radius:6px; margin:8px 0;">
-                Hi Claude, please review this code: def auth(user, pwd='<span style="background:var(--orange); color:#fff; padding:1px 4px; border-radius:3px;">[REDACTED]</span>'): api_key = '<span style="background:var(--orange); color:#fff; padding:1px 4px; border-radius:3px;">[REDACTED]</span>'
-            </div>
-            <div style="color:var(--text-dim); font-size:13px;">The prompt is sent, but credentials are removed or masked, shown here as [REDACTED]. The user can still get a code review — just without exposing secrets. The AI receives the structure but not the sensitive values.</div>`,
-        },
-        detect: {
-            color: 'var(--cyan)',
-            icon: '&#128065;',
-            title: 'DETECTED — Sent but flagged',
-            body: `<div style="font-family:var(--font-mono); font-size:13px; padding:12px; background:var(--grid-bg); border-radius:6px; margin:8px 0;">
-                ${originalPrompt}
-            </div>
-            <div style="padding:10px; background:rgba(6,182,212,0.08); border-left:4px solid var(--cyan); border-radius:4px; margin:8px 0;">
-                <strong>&#128221; Event logged:</strong> Credentials detected in AI prompt<br>
-                <span style="font-size:12px; color:var(--text-dim);">User: j.smith@example.com | App: Claude | Types: API key, password | Severity: Critical</span>
-            </div>
-            <div style="color:var(--text-dim); font-size:13px;">The prompt is sent unchanged and the event is logged. Alerts to the security team are a separate setting in the rule. Useful during initial deployment to understand usage patterns before enforcing restrictions.</div>`,
-        },
-        block: {
-            color: 'var(--violet)',
-            icon: '&#128683;',
-            title: 'BLOCKED — An access rule keeps the user out',
-            body: `<div style="padding:16px; background:rgba(124,58,237,0.08); border:2px solid var(--violet); border-radius:8px; text-align:center; margin:8px 0;">
-                <div style="font-size:24px;">&#128683;</div>
-                <div style="font-weight:600; color:var(--violet); margin:8px 0;">Access to Claude is blocked</div>
-                <div style="font-size:13px; color:var(--text-dim);">This AI application is not approved for use.<br>Contact IT Security for approved alternatives.</div>
-            </div>
-            <div style="color:var(--text-dim); font-size:13px;">This is Block in an access rule: the user cannot use the application at all, so no prompt analysis is needed. In a data rule, Block rejects the data and stops the action, much like Prevent.</div>`,
-        },
-        ask: {
-            color: '#6366f1',
-            icon: '&#10067;',
-            title: 'ASK — User must justify',
-            body: `<div style="padding:16px; background:rgba(99,102,241,0.08); border:2px solid #6366f1; border-radius:8px; margin:8px 0;">
-                <div style="font-weight:600; color:#6366f1; margin-bottom:8px;">&#9888; Sensitive content detected</div>
-                <div style="font-size:13px; color:var(--text);">Your prompt contains <strong>credentials</strong> (API key, password). Please provide a business justification to continue:</div>
-                <div style="margin-top:10px;">
-                    <textarea style="width:100%; height:50px; background:var(--input-bg); border:1px solid var(--border); border-radius:6px; padding:8px; font-size:13px; color:var(--text); resize:none;" placeholder="e.g., Testing authentication flow for security audit #SEC-2024-089"></textarea>
-                </div>
-                <div style="margin-top:8px; display:flex; gap:8px; justify-content:flex-end;">
-                    <button class="btn" style="background:var(--border); font-size:12px; padding:6px 14px;">Cancel</button>
-                    <button class="btn" style="font-size:12px; padding:6px 14px;">Submit & Continue</button>
-                </div>
-            </div>
-            <div style="color:var(--text-dim); font-size:13px;">The user can proceed only after providing a justification. This creates an audit trail linking sensitive data exposure to a business reason — useful for compliance reviews.</div>`,
-        },
+(function () {
+    const $ = id => document.getElementById(id);
+    const HEAD = 'Hi Claude, please review my login script. It signs in with the password ', A = 'EXAMPLE-PASSWORD', M = ' and the API key ', B = 'sk-EXAMPLE-NOT-A-KEY';
+    const text = (a, b, c) => `<p class="ws-text">${HEAD}<mark style="--c:var(${c})">${a}</mark>${M}<mark style="--c:var(${c})">${b}</mark></p>`;
+    const full = text(A, B, '--bad'), clean = text('[REDACTED]', '[REDACTED]', '--good'), none = '<b>Nothing arrives</b><p>The prompt stays on her device.</p>';
+    $('typed').outerHTML = full;
+    const ACT = {
+        Allow: { mid: '<b>No message</b><p>She notices nothing. The prompt goes through unchanged.</p>', ai: full, tone: 'bad', t: 'Both secrets are outside the company', p: 'Allow fits harmless content in an approved tool. For this prompt it is the wrong choice.', row: ['Yes', 'No', 'Yes'] },
+        Detect: { mid: '<b>No message</b><p>She notices nothing. The rule writes an event: who, which tool, which kind of data.</p>', ai: full, tone: 'bad', t: 'The secrets are gone, but now you know', p: 'Detect is made for the first weeks. It alerts nobody by itself, notifications are a separate setting.', row: ['Yes, with an event', 'No', 'Yes'] },
+        Ask: { tone: 'warn', t: 'The decision is hers', p: 'Try both ways: cancel, or give a reason and continue. The reason is logged.', row: ['Only if she confirms', 'For a moment', 'Yes'] },
+        Redact: { mid: '<b>Secrets removed</b><p>The product takes the values out or masks them before the prompt goes on.</p>', ai: clean, tone: 'good', t: 'The review works, the secrets stay', p: 'The model still sees that the script holds two secrets. Redact does not work for files, so uploads need another action.', row: ['No', 'No', 'Yes'] },
+        Prevent: { mid: '<b>Message: credentials found</b><p>The prompt is stopped, and the button to send it may be disabled.</p>', ai: none, tone: 'good', t: 'The secrets stay, the review has to wait', p: 'She can remove the two values and send again. This is the right action for credentials in every tool.', row: ['No', 'Yes', 'After she removes it'] },
+        Block: { mid: '<b>Message: this tool is not approved</b><p>Shown here as an access rule: she cannot open Claude at all.</p>', ai: none, tone: 'warn', t: 'The door is closed, and so is the tool', p: 'Good for tools you do not want. In a data rule Block is narrower: it rejects this one message, much like Prevent.', row: ['No', 'Yes', 'Not with this tool'] }
     };
-
-    function applyAction(action) {
-        const a = actions[action];
-        document.querySelectorAll('.btn').forEach(b => b.style.opacity = '0.5');
-        document.getElementById('btn-' + action).style.opacity = '1';
-
-        document.getElementById('action-result').innerHTML = `
-            <div style="border-left:4px solid ${a.color}; padding-left:16px; margin-top:8px;">
-                <div style="font-weight:700; color:${a.color}; font-size:15px; margin-bottom:8px;">${a.icon} ${a.title}</div>
-                ${a.body}
-            </div>`;
+    const RULES = [['Access', 'who may use which tool', 'Allow Ask Block'], ['Data', 'what is typed, pasted, uploaded', 'Allow Detect Ask Redact Prevent Block'], ['Tools and MCP', 'what agents may do', 'Allow Block'], ['Attacks, harmful content', 'injection and content rules', 'Prevent Detect']];
+    const tried = new Set(); let now = 'Allow';
+    function table() {
+        $('cmp').innerHTML = Object.keys(ACT).map(k => { if (!tried.has(k)) return `<tr><td>${k}</td><td colspan="3">not tried yet</td></tr>`;
+            const r = ACT[k].row; return `<tr class="${k === now ? 'is-here' : ''}"><td>${k}</td><td data-label="Secret leaves">${r[0]}</td><td data-label="Person is stopped">${r[1]}</td><td data-label="Work goes on">${r[2]}</td></tr>`; }).join('');
     }
+    function pick(k) {
+        now = k; tried.add(k); const a = ACT[k];
+        const mid = $('mid'), ai = $('ai');
+        if (k === 'Ask') {
+            mid.innerHTML = '<span class="lk-label">The rule: Ask</span><b>Credentials found. Continue?</b><textarea id="why" aria-label="Your reason" placeholder="Reason, for example: test script, both values are dummies"></textarea><div class="ws-row"><button class="btn btn-sm" type="button" id="no">Cancel</button><button class="btn btn-sm btn-primary" type="button" id="yes">Continue</button></div>';
+            ai.innerHTML = '<span class="lk-label">The AI service receives</span><b>Waiting for her answer</b>'; ai.className = 'lk-node'; mid.className = 'lk-node is-here';
+            $('no').onclick = () => { ai.innerHTML = '<span class="lk-label">The AI service receives</span>' + none; ai.className = 'lk-node is-good'; WS.say($('out'), 'good', 'She stopped it herself', 'One question was enough. Many people did not notice the secret until they were asked.'); };
+            $('yes').onclick = () => { const w = $('why').value.trim(); if (!w) { $('why').focus(); return WS.say($('out'), 'warn', 'A reason is needed', 'Type one, then continue.'); }
+                ai.innerHTML = '<span class="lk-label">The AI service receives</span>' + full; ai.className = 'lk-node is-bad'; WS.say($('out'), 'bad', 'The secrets leave, and the reason stays', 'Logged with the event: ' + WS.esc(w)); };
+        } else {
+            mid.innerHTML = `<span class="lk-label">The rule: ${k}</span>${a.mid}`; mid.className = 'lk-node is-here';
+            ai.innerHTML = '<span class="lk-label">The AI service receives</span>' + a.ai; ai.className = 'lk-node ' + (a.ai === full ? 'is-bad' : 'is-good');
+        }
+        WS.say($('out'), a.tone, a.t, a.p);
+        $('rules').innerHTML = RULES.map(([n, d, l]) => { const on = l.split(' ').includes(k); return `<div class="${on ? 'on' : ''}"><b>${n}: ${on ? 'yes' : 'no'}</b>${d}</div>`; }).join('');
+        table();
+    }
+    WS.seg($('act'), pick); pick('Allow');
+})();
 </script>
 {% endblock %}

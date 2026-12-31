@@ -1,4 +1,4 @@
-# Exercise 2 — Train a Random Forest
+# Train a Random Forest
 #
 # Goal: Train a RandomForestClassifier on PE file features, compare it
 #       to a single tree, read the classification report, and explore
@@ -134,4 +134,4 @@ for i, (_, row) in enumerate(malware_results.head(5).iterrows()):
     print(f"  {i+1}. entropy={row['file_entropy']:.2f}, packer={int(row['has_packer_sig'])}, "
           f"vsize_ratio={row['virtual_size_ratio']:.1f}, P(malware)={row['p_malware']:.3f}")
 
-print("\n--- Exercise 2 complete. Move to ../3_feature_importance/solution_feature_importance.py ---")
+print("\nDone: you trained a random forest and looked at the files it gets wrong.")

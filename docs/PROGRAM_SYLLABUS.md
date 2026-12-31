@@ -8,7 +8,7 @@
 
 The AI Ninja Program is a 15-week cohort-based training program that takes security professionals from zero AI/ML knowledge to building AI-powered security tools and positioning Check Point's AI Security products with technical depth. Graduates earn tiered certification and walk away with a portable customer demo they can use in sales engagements immediately.
 
-This is not a passive course. Every week includes hands-on coding, every stage ends with an assessment gate, and the program culminates in a live capstone presentation to a review panel.
+This is not a passive course. Stages 1 to 4 include hands-on coding every week, four assessment gates check the progress, and the program culminates in a live capstone presentation to a review panel.
 
 **Duration:** 15 weeks
 **Format:** Self-paced modules + weekly live sessions
@@ -26,7 +26,7 @@ By the end of this program, participants will be able to:
 3. **Build** working ML classifiers for security use cases (phishing detection, intrusion detection, anomaly scoring)
 4. **Design** and critique neural network architectures for security applications
 5. **Demonstrate** a RAG-based security assistant live to a customer audience
-6. **Position** Check Point's AI Security products (Workforce AI Security, AI Agent Security, AI Guardrails) with technical depth
+6. **Position** Check Point's AI Security products (Workforce AI Security, AI Guardrails, AI Agent Security) with technical depth
 7. **Lead** AI-driven technical discussions in sales engagements and architecture reviews
 
 ---
@@ -63,7 +63,7 @@ The program awards progressive certifications. Each tier builds on the previous 
 
 | Tier | Name | Weeks | Capability |
 |------|------|-------|------------|
-| **3** | **AI Ninja** | 11–13 | Can build AI-powered security tools and lead AI-driven engagements |
+| **3** | **AI Ninja** | 11–15 | Can build AI-powered security tools and lead AI-driven engagements |
 | **2** | **AI Practitioner** | 8–10 | Can prototype a neural network and assess AI solution architectures |
 | **1** | **AI Foundations** | 1–7 | Can explain AI/ML to a customer and evaluate vendor AI claims |
 
@@ -73,7 +73,7 @@ The program awards progressive certifications. Each tier builds on the previous 
 |------|-----------------|------------------|------------|
 | **Tier 1 — AI Foundations** | Stages 0, 1, 2 | Gates 1 + 2 | AI Foundations Certified |
 | **Tier 2 — AI Practitioner** | + Stage 3 | + Gate 3 | AI Practitioner Certified |
-| **Tier 3 — AI Ninja** | + Stages 4, 5 | + Gate 4 (live demo) | AI Ninja |
+| **Tier 3 — AI Ninja** | + Stages 4, 5, 6 | + Gate 4 (live demo) | AI Ninja |
 
 ---
 
@@ -101,7 +101,7 @@ The program awards progressive certifications. Each tier builds on the previous 
 |-----|-----------|------|
 | Mon-Tue | Stage 0.1: The AI Landscape in Cybersecurity | 1 hr |
 | Wed-Thu | Stage 0.2: How Competitors Position AI | 1 hr |
-| Fri | Lesson 1.1: What is Machine Learning? (lecture + exercises 1-3) | 2 hrs |
+| Fri | Lesson 1.1: What is Machine Learning? (first five steps) | 2 hrs |
 
 | Live Session | Duration | Content |
 |-------------|----------|---------|
@@ -113,7 +113,7 @@ The program awards progressive certifications. Each tier builds on the previous 
 |-----|-----------|------|
 | Mon | Stage 0.3: AI Objection Handling | 1 hr |
 | Tue | Stage 0.4: Discovery Questions for AI Use Cases | 1 hr |
-| Wed | Lesson 1.1: Exercises 4-5 (complete) | 1 hr |
+| Wed | Lesson 1.1: the last four steps (complete) | 1 hr |
 | Thu | Lesson 1.2: Linear Regression (full lesson) | 2 hrs |
 | Fri | Lesson 1.3: Logistic Regression (full lesson) | 2 hrs |
 
@@ -164,8 +164,8 @@ The program awards progressive certifications. Each tier builds on the previous 
 
 | Day | Self-Paced | Time |
 |-----|-----------|------|
-| Mon-Tue | Lesson 2.3: Clustering & Anomaly Detection | 2 hrs |
-| Wed-Thu | Lesson 2.4: Overfitting & Cross-Validation | 2 hrs |
+| Mon-Tue | Lesson 2.3: k-Means Clustering | 2 hrs |
+| Wed-Thu | Lesson 2.4: Cross-Validation & Overfitting | 2 hrs |
 | Fri | Stage 2 Capstone: Intrusion Detector | 2 hrs |
 
 | Live Session | Duration | Content |
@@ -202,9 +202,9 @@ The program awards progressive certifications. Each tier builds on the previous 
 
 | Day | Self-Paced | Time |
 |-----|-----------|------|
-| Mon | Lesson 3.2: Dropout & Regularisation | 2 hrs |
-| Tue-Wed | Lesson 3.3: Convolutional Networks | 2 hrs |
-| Thu | Lesson 3.4: Hyperparameter Tuning | 2 hrs |
+| Mon | Lesson 3.2: Deeper Networks & Dropout | 2 hrs |
+| Tue-Wed | Lesson 3.3: Convolutional Neural Networks | 2 hrs |
+| Thu | Lesson 3.4: Hyperparameters & Tuning | 2 hrs |
 | Fri | Stage 3 Capstone: Packet Classifier | 2 hrs |
 
 | Live Session | Duration | Content |
@@ -229,7 +229,7 @@ The program awards progressive certifications. Each tier builds on the previous 
 
 | Day | Self-Paced | Time |
 |-----|-----------|------|
-| Mon-Tue | Lesson 4.1: How LLMs Work (tokenisation, embeddings, attention) | 2 hrs |
+| Mon-Tue | Lesson 4.1: How LLMs Work (tokens, embeddings, attention, pretraining, types of LLMs) | 2 hrs |
 | Wed-Thu | Lesson 4.2: HuggingFace Pre-trained Models | 2 hrs |
 | Fri | Experiment: try different HuggingFace models on security text | 1 hr |
 
@@ -247,35 +247,50 @@ The program awards progressive certifications. Each tier builds on the previous 
 
 | Live Session | Duration | Content |
 |-------------|----------|---------|
-| Week 12 Q&A | 60 min | Demo prep workshop — structuring your 5-minute capstone presentation |
+| Week 12 Q&A | 60 min | Demo prep workshop — structuring your 7-minute capstone presentation |
 
 ---
 
-### Weeks 14–15 — Stage 5: Check Point AI Security
-
-#### Week 14: Workforce AI Security + AI Agent Security
+### Week 13 — Stage 5: AI Factories + Catch-Up
 
 | Day | Self-Paced | Time |
 |-----|-----------|------|
-| Mon-Tue | Session 5.1: Workforce AI Security — dashboard, policy actions, data classification | 2 hrs |
-| Wed | Docker setup for labs (cp-agentic-mcp-playground + ai-guardrails-demo) | 1 hr |
-| Thu-Fri | Session 5.2: AI Agent Security + MCP — agent architecture, MCP servers, hands-on lab | 3 hrs |
+| Mon | Session 5.1: The Token Machine — training, inference and the token loop in one picture | 45 min |
+| Tue | Session 5.2: Inside the AI Factory — one question followed through the factory | 1 hr |
+| Wed | Session 5.3: Protecting the AI Factory — the firewall on the network card | 1 hr |
+| Thu-Fri | Catch-up buffer: open exercises and the Stage 4 capstone | 2 hrs |
 
 | Live Session | Duration | Content |
 |-------------|----------|---------|
-| Week 14 Q&A | 90 min | MCP playground walkthrough — build a threat investigation workflow live |
+| Week 13 Q&A | 60 min | Where a firewall can stand in an AI factory, and what each place does not see |
 
-#### Week 15: AI Guardrails + Positioning + Demo Day
+---
+
+### Weeks 14–15 — Stage 6: Check Point AI Security
+
+#### Week 14: Workforce AI Security + AI Guardrails
 
 | Day | Self-Paced | Time |
 |-----|-----------|------|
-| Mon-Tue | Session 5.3: AI Guardrails — LLM threat landscape, hands-on with ai-guardrails-demo | 3 hrs |
-| Wed | Session 5.4: Positioning Check Point AI Security — competitive matrix, demo prep | 2 hrs |
+| Mon-Tue | Session 6.1: Workforce AI Security — dashboard, policy actions, data classification | 2 hrs |
+| Wed-Thu | Session 6.2: AI Guardrails — LLM threat landscape, setup of ai-guardrails-demo | 2 hrs |
+| Fri | Docker setup for the lab of Session 6.3 (cp-agentic-mcp-playground, a private repository: ask the program lead for access early) | 1 hr |
+
+| Live Session | Duration | Content |
+|-------------|----------|---------|
+| Week 14 lab | 90 min | AI Guardrails playground — attack a protected model and discuss what got through |
+
+#### Week 15: AI Agent Security + Positioning + Demo Day
+
+| Day | Self-Paced | Time |
+|-----|-----------|------|
+| Mon-Tue | Session 6.3: AI Agent Security + MCP — agent architecture, MCP servers, hands-on lab | 3 hrs |
+| Wed | Session 6.7: Positioning Check Point AI Security — customer concerns, competitors, demo prep | 2 hrs |
 | Thu-Fri | Final demo preparation — integrate Check Point AI Security into capstone narrative | 2 hrs |
 
 | Live Session | Duration | Content |
 |-------------|----------|---------|
-| Week 15 Q&A | 60 min | Role-play: position Check Point AI Security against Microsoft Purview + Zscaler |
+| Week 15 Q&A | 90 min | MCP playground walkthrough, then role-play: position Check Point AI Security against Microsoft Purview + Zscaler |
 
 ---
 
@@ -312,7 +327,7 @@ Each participant presents their Security Analyst Assistant AND Check Point AI Se
 | Self-paced modules (lectures + exercises) | 4-6 | Core learning — non-negotiable |
 | Live Q&A session | 1 | Recorded for async access |
 | Peer review / pair work | 0.5-1 | Cross-region partner collaboration |
-| **Total** | **5.5-8** | Heaviest in Weeks 1-3 and 11-12 |
+| **Total** | **5.5-8** | Heaviest in Weeks 1-3, 11-12 and 15 |
 
 ---
 
@@ -348,9 +363,9 @@ If you fall more than one week behind:
 ### Every Graduate Receives
 
 - **Tiered certification** — Tier 1, 2, or 3 based on gates passed
-- **Complete code portfolio** — 67 exercises + 4 capstone projects, all in your own repository
+- **Complete code portfolio** — 74 exercises + 4 capstone projects, all in your own repository
 - **Customer demo kit** — the RAG security assistant, pre-loaded with curated threat data, with a presentation script
-- **Check Point AI Security expertise** — hands-on experience with Workforce AI Security, AI Guardrails (ai-guardrails-demo), and AI Agent Security (MCP playground)
+- **Check Point AI Security expertise** — hands-on experience with Workforce AI Security, AI Guardrails (ai-guardrails-demo) and AI Agent Security (MCP playground)
 - **AI vocabulary cheat sheet** — terms and definitions mapped to security contexts
 - **Alumni network access** — persistent channel for ongoing knowledge sharing
 
@@ -398,9 +413,9 @@ Each participant is assigned a partner from a different region for the duration 
 | 10 | TBD | **Gate 3 assessment** | 45 min proctored | **Gate 3** |
 | 11 | TBD | Lessons 4.1-4.2 | 60 min Q&A | — |
 | 12 | TBD | Lessons 4.3-4.4 + capstone prep | 60 min demo prep | — |
-| 13 | TBD | Buffer / catch-up week | 60 min Q&A | — |
-| 14 | TBD | Sessions 5.1-5.2 (Workforce AI + Agent Security) | 90 min lab session | — |
-| 15 | TBD | Sessions 5.3-5.4 + **Gate 4: Capstone Demo Day** | Full session | **Gate 4** |
+| 13 | TBD | Sessions 5.1-5.3 (AI Factories) + catch-up | 60 min Q&A | — |
+| 14 | TBD | Sessions 6.1-6.2 (Workforce AI + Guardrails) | 90 min lab session | — |
+| 15 | TBD | Sessions 6.3 and 6.7 (Agent Security + Positioning) + **Gate 4: Capstone Demo Day** | Full session | **Gate 4** |
 
 ---
 
@@ -410,7 +425,7 @@ Each participant is assigned a partner from a different region for the duration 
 |-------|---------------|
 | Technical setup problems | Post in cohort channel — facilitator or peers will help |
 | Falling behind on schedule | Notify program lead directly |
-| Assessment retake request | Program lead — one retake per gate, scheduled within 1 week |
+| Assessment retake request | Program lead — one retake per gate, scheduled within 2 weeks |
 | Content feedback or errors | Post in cohort channel or open a GitHub issue on the repo |
 
 ---
@@ -429,4 +444,4 @@ Each cohort is led by a facilitator (the program tech lead or a Tier 3 graduate 
 
 ### Facilitator Guides
 
-A standardised facilitator guide is provided for each lecture. See `facilitator_guides/` for the template and per-lesson notes including timing, discussion prompts, common questions, and key points to emphasise.
+A standardised facilitator guide is provided for every session except the three on AI Factories (Stage 5). See `ops/facilitator_guides/` for the template and per-lesson notes including timing, discussion prompts, common questions, and key points to emphasise.

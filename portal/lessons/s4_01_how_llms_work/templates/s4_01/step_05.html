@@ -1,98 +1,80 @@
 {% extends "lesson_base.html" %}
+{% from "s4_01/_parts.html" import parts_style, parts_script %}
 {% block content %}
-<div class="card">
-    <h3>Measuring meaning with cosine similarity</h3>
-    <p>Cosine similarity measures how similar two vectors are: <strong>1.0 = same direction</strong>, <strong>0.0 = unrelated</strong>, <strong>-1.0 = opposite direction</strong>. Pick two words to compare. The scores come from the hand-written toy matrix, so they are more extreme than in a real model: there, related words rarely come close to 1 (<code>all-MiniLM-L6-v2</code> gives malicious and suspicious 0.55), and opposites do not reach -1 (malicious and benign: 0.40).</p>
-
-    <div class="controls">
-        <label>Word A:
-            <select id="wordA" onchange="comparePair()">
-                {% for w in words %}{% if w not in ['<UNK>', '<EOS>', 'the', 'is'] %}
-                <option value="{{ w }}" {{ 'selected' if w == 'malicious' }}>{{ w }}</option>
-                {% endif %}{% endfor %}
-            </select>
-        </label>
-        <label>Word B:
-            <select id="wordB" onchange="comparePair()">
-                {% for w in words %}{% if w not in ['<UNK>', '<EOS>', 'the', 'is'] %}
-                <option value="{{ w }}" {{ 'selected' if w == 'suspicious' }}>{{ w }}</option>
-                {% endif %}{% endfor %}
-            </select>
-        </label>
+{{ parts_style() }}
+<style>
+.at-stage { display: grid; gap: 0; }
+.at-stage svg { display: block; width: 100%; height: 116px; overflow: visible; }
+.at-stage path { fill: none; stroke: var(--stage-accent); vector-effect: non-scaling-stroke; transition: stroke-width 0.3s; }
+.at-words { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.at-words .hw-tok { justify-self: center; min-width: 118px; font-size: 18px; }
+.at-words .hw-tok small { font-size: 14px; }
+.at-grid { display: grid; grid-template-columns: 96px repeat(5, minmax(0, 1fr)); gap: 4px; }
+.at-grid > span { align-self: center; min-width: 0; font-size: 14px; font-weight: 600; color: var(--text-dim); }
+.at-grid > .top { text-align: center; }
+.at-grid > button { min-height: 40px; padding: 0; border: 0; border-radius: 7px; background: color-mix(in srgb, var(--stage-accent) calc(var(--v) * 0.6), var(--panel)); font: 600 15px/1 var(--font-ui); font-variant-numeric: tabular-nums; color: var(--text); cursor: pointer; }
+.at-grid > .is-on { color: var(--text); }
+.at-grid > button.is-on { box-shadow: inset 0 0 0 2px var(--stage-accent); }
+@media (max-width: 900px) { .at-stage svg { display: none; } .at-words { display: flex; flex-wrap: wrap; gap: 8px; } .at-words .hw-tok { min-width: 0; font-size: 16px; } }
+@media (max-width: 700px) { .at-grid { grid-template-columns: 78px repeat(5, minmax(0, 1fr)); gap: 3px; } .at-grid > span { font-size: 13px; } .at-grid > .top { writing-mode: vertical-rl; transform: rotate(180deg); justify-self: center; text-align: left; } }
+</style>
+<div class="card lk">
+    <h3>Who looks at whom?</h3>
+    <p>Every word has a budget of 1 to spend on the words that matter to it. Select a word and see where its budget goes. A thicker line means a higher weight.</p>
+    <div class="lk-seg hw-alone" role="group" aria-label="Kind of model" id="kind">
+        <button type="button" data-v="both" aria-pressed="true">Reads both ways</button>
+        <button type="button" data-v="left" aria-pressed="false">Writes, cannot look ahead</button>
     </div>
-
-    <div id="sim-display" style="margin-top:20px; text-align:center;"></div>
-
-    <div class="card" style="margin-top:16px;">
-        <h3>Similarity heatmap</h3>
-        <div style="overflow-x:auto;">
-            <table class="log-table" id="sim-table" style="font-size:11px;"></table>
+    <div class="at-stage">
+        <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true" id="arcs"></svg>
+        <div class="at-words" id="words" role="group" aria-label="Word that looks">
+            {% for w in attn_sentence %}<button type="button" class="hw-tok" data-v="{{ loop.index0 }}" aria-pressed="false">{{ w }}<small></small></button>{% endfor %}
         </div>
     </div>
+    <div class="lk-split">
+        <div class="hw-part"><span class="lk-label" id="barHead"></span><div class="lk-bars" id="bars"></div></div>
+        <div class="lk-result" role="status" id="say" style="--room:180px"></div>
+    </div>
+</div>
+
+<div class="card lk">
+    <h3>All five budgets in one table</h3>
+    <p>The row is the word that looks, the column is the word it looks at. Each row adds up to 1. Select a row to load it above.</p>
+    <div class="at-grid" id="grid"></div>
+    <p class="lk-src">The weights are written by hand to show the idea. A real model has one such table for each head in each layer.</p>
 </div>
 {% endblock %}
 
 {% block security %}
-<div class="security-callout">
-    <strong>Cybersecurity tie-in:</strong> Cosine similarity is the foundation of <strong>semantic search</strong> in security.
-    When you search "credential theft" in a threat intel database, the system also finds text about
-    "password dumping" (0.45 with <code>all-MiniLM-L6-v2</code>), although the two share no word. An unrelated text such as
-    "quarterly budget report" scores 0.04.
-</div>
+<div class="lk-note lk-sec"><i></i><b>Security angle</b><p>Attention does not know who wrote a word. A hidden line in an email competes for weight with your own instructions, and that makes prompt injection possible. Treat every text an LLM reads as untrusted input.</p></div>
 {% endblock %}
 
 {% block scripts %}
+{{ parts_script() }}
 <script>
-    const simMatrix = {{ sim_matrix | tojson }};
-    const allWords = {{ words | tojson }};
-    const vocab = {};
-    allWords.forEach((w, i) => vocab[w] = i);
-    const skipWords = new Set(['<UNK>', '<EOS>', 'the', 'is']);
-    const activeWords = allWords.filter(w => !skipWords.has(w));
-
-    function comparePair() {
-        const a = document.getElementById('wordA').value;
-        const b = document.getElementById('wordB').value;
-        const sim = simMatrix[vocab[a]][vocab[b]];
-
-        const color = sim > 0.7 ? 'var(--green)' : sim > 0.3 ? 'var(--cyan)' : sim > -0.3 ? 'var(--text-dim)' : 'var(--red)';
-        const label = sim > 0.7 ? 'Very similar' : sim > 0.3 ? 'Somewhat similar' : sim > -0.3 ? 'Unrelated' : 'Opposite';
-
-        document.getElementById('sim-display').innerHTML = `
-            <div style="font-size:16px;color:var(--text);">
-                <strong>"${a}"</strong> &harr; <strong>"${b}"</strong>
-            </div>
-            <div style="font-size:42px;font-weight:700;color:${color};margin:12px 0;">${sim.toFixed(3)}</div>
-            <div style="font-size:14px;color:${color};">${label}</div>
-            <div style="max-width:300px;margin:12px auto;height:12px;background:var(--grid-bg);border-radius:6px;overflow:hidden;">
-                <div style="width:${Math.max(0,(sim+1)/2*100)}%;height:100%;background:${color};border-radius:6px;transition:width 0.3s;"></div>
-            </div>
-        `;
+(function () {
+    const $ = HW.id, S = {{ attn_sentence | tojson }}, W = {{ attn_weights | tojson }};
+    const WHY = ['"the" carries little meaning, so it keeps most of its budget for itself.', 'A firewall is easy to understand alone. Most of its budget stays with the word itself.',
+        'It asks who blocked and what was blocked, so the weight goes to the other words, and almost none to "the".', 'It says what kind of thing we talk about, and it keeps most of its budget.', 'It looks at the action and at the word that describes it.'];
+    let at = 2, kind = 'both';
+    // A model that writes: later words get 0, and the rest is scaled so that the row adds up to 1 again
+    const row = i => { if (kind === 'both') return W[i]; const r = W[i].map((v, j) => j <= i ? v : 0), sum = r.reduce((a, b) => a + b, 0); return r.map(v => v / sum); };
+    function draw() {
+        const r = row(at), x = j => 10 + j * 20;
+        HW.press($('words'), at);
+        [...$('words').children].forEach((b, j) => b.querySelector('small').textContent = r[j].toFixed(2));
+        $('arcs').innerHTML = r.map((v, j) => j === at || v < 0.005 ? '' : `<path d="M${x(at)} 96 C${x(at)} ${66 - 22 * Math.abs(j - at)}, ${x(j)} ${66 - 22 * Math.abs(j - at)}, ${x(j)} 96" stroke-width="${(1.5 + v * 26).toFixed(1)}" stroke-opacity="${(0.4 + v * 0.6).toFixed(2)}"/>`).join('');
+        $('barHead').textContent = 'The budget of "' + S[at] + '"';
+        $('bars').innerHTML = S.map((w, j) => `<div class="lk-bar"><span>${w}</span><i style="--v:${(r[j] * 100).toFixed(0)}%"></i><output>${r[j].toFixed(2)}</output></div>`).join('');
+        const top = r.indexOf(Math.max(...r));
+        if (kind === 'both') HW.say($('say'), '', r[top].toFixed(2), '"' + S[at] + '" looks most at ' + (top === at ? 'itself' : '"' + S[top] + '"'), WHY[at]);
+        else HW.say($('say'), '', r[top].toFixed(2), '"' + S[at] + '" looks most at ' + (top === at ? 'itself' : '"' + S[top] + '"'), at === 4 ? 'The last word sees the whole sentence, so nothing changes for it.' : 'The words after "' + S[at] + '" do not exist yet while the model writes. They get 0, and the budget is shared among the rest.');
+        $('grid').innerHTML = '<span></span>' + S.map(w => `<span class="top">${w}</span>`).join('') + S.map((w, i) => `<span class="${i === at ? 'is-on' : ''}">${w}</span>` + row(i).map((v, j) => `<button type="button" data-row="${i}" class="${i === at ? 'is-on' : ''}" style="--v:${(v * 100).toFixed(0)}%" aria-label="${w} looks at ${S[j]}: ${v.toFixed(2)}">${v.toFixed(2)}</button>`).join('')).join('');
     }
-
-    // Build heatmap
-    function buildHeatmap() {
-        const table = document.getElementById('sim-table');
-        let html = '<thead><tr><th></th>';
-        activeWords.forEach(w => html += `<th style="writing-mode:vertical-lr;transform:rotate(180deg);padding:4px 2px;">${w}</th>`);
-        html += '</tr></thead><tbody>';
-
-        activeWords.forEach(w1 => {
-            html += `<tr><td><strong>${w1}</strong></td>`;
-            activeWords.forEach(w2 => {
-                const sim = simMatrix[vocab[w1]][vocab[w2]];
-                const r = sim > 0 ? Math.round(sim * 100) : 0;
-                const g = sim < 0 ? Math.round(-sim * 100) : 0;
-                const bg = sim > 0 ? `rgba(16,185,129,${Math.abs(sim)*0.6})` : `rgba(244,63,94,${Math.abs(sim)*0.6})`;
-                html += `<td style="background:${bg};color:var(--text);text-align:center;font-size:10px;padding:3px;" title="${w1} ↔ ${w2}: ${sim.toFixed(3)}">${sim.toFixed(1)}</td>`;
-            });
-            html += '</tr>';
-        });
-        html += '</tbody>';
-        table.innerHTML = html;
-    }
-
-    comparePair();
-    buildHeatmap();
+    HW.seg($('words'), v => { at = +v; draw(); });
+    HW.seg($('kind'), v => { kind = v; draw(); });
+    $('grid').addEventListener('click', e => { const b = e.target.closest('[data-row]'); if (!b) return; const n = [...$('grid').children].indexOf(b); at = +b.dataset.row; draw(); $('grid').children[n].focus({ preventScroll: true }); });
+    draw();
+})();
 </script>
 {% endblock %}

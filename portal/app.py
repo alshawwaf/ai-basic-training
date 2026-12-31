@@ -8,6 +8,7 @@ Open:  http://localhost:5000
 import importlib
 import json
 import os
+import re
 import warnings
 
 import markdown
@@ -72,6 +73,7 @@ def add_security_headers(response):
 
 registered_lessons = []
 lesson_steps = {}          # lesson id -> number of steps, for the progress bars of the home page
+lesson_quiz = {}           # lesson id -> number of quiz questions
 
 for stage in STAGES:
     for lesson in stage["lessons"]:
@@ -85,6 +87,7 @@ for stage in STAGES:
                 app.register_blueprint(bp, url_prefix=f"/lesson/{lesson['id']}")
                 registered_lessons.append(lesson["id"])
                 lesson_steps[lesson["id"]] = len(getattr(mod, "STEPS", []) or [])
+                lesson_quiz[lesson["id"]] = len(getattr(mod, "QUIZ", []) or [])
         except Exception as e:
             print(f"  [!] Could not load lesson {folder}: {e}")
 
@@ -102,6 +105,24 @@ for _stage in STAGES:
             "lesson_title": _lesson["title"],
         }
 
+# The course as one list, in the order of config.STAGES: never sort it by id. The browser reads it as window.COURSE
+# (app.js) to work out what comes next for this learner.
+COURSE = [{"id": l["id"], "no": f'{s["num"]}.{l["num"]}', "title": l["title"],
+           "stage": s["id"], "stageNo": s["num"], "stageTitle": s["title"],
+           "steps": lesson_steps[l["id"]], "quiz": lesson_quiz[l["id"]]}
+          for s in STAGES for l in s["lessons"] if l["id"] in lesson_steps]
+
+# Where the quiz leads: the next lesson, after the last lesson of a stage the next stage, at the very end the home page.
+for _i, _here in enumerate(COURSE):
+    _next = COURSE[_i + 1] if _i + 1 < len(COURSE) else None
+    if _next is None:
+        _label, _href = "See your progress", "/"
+    elif _next["stage"] == _here["stage"]:
+        _label, _href = f'Next lesson: {_next["no"]} {_next["title"]}', f'/lesson/{_next["id"]}/'
+    else:
+        _label, _href = f'Next stage: {_next["stageTitle"]}', f'/stage/{_next["stage"]}'
+    _LESSON_STAGE_INDEX[_here["id"]].update(after_label=_label, after_href=_href)
+
 
 # Ask a first-time visitor for a display name? Off by default, so learners
 # go straight to the training; their progress is then kept in the browser
@@ -112,14 +133,15 @@ ASK_NAME = os.environ.get("PORTAL_ASK_NAME", "").strip().lower() in ("1", "true"
 
 @app.context_processor
 def _inject_lesson_breadcrumb():
-    """Expose `get_lesson_crumbs(lesson_id)`, `ask_name` and `nav_stages` to every template."""
+    """Expose `get_lesson_crumbs(lesson_id)`, `ask_name`, `nav_stages` and `course` to every template."""
     def get_lesson_crumbs(lesson_id):
         return _LESSON_STAGE_INDEX.get(lesson_id)
     # The stage tiles of the top bar: each stage with its lessons and their number of steps.
     nav_stages = [{"id": s["id"], "num": s["num"], "title": s["title"],
                    "lessons": {l["id"]: lesson_steps.get(l["id"], 0) for l in s["lessons"]}}
                   for s in STAGES]
-    return {"get_lesson_crumbs": get_lesson_crumbs, "ask_name": ASK_NAME, "nav_stages": nav_stages}
+    return {"get_lesson_crumbs": get_lesson_crumbs, "ask_name": ASK_NAME, "nav_stages": nav_stages,
+            "course": COURSE}
 
 
 # ── Portal routes ───────────────────────────────────────────────────────────
@@ -182,6 +204,31 @@ REPO_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 MD_EXTENSIONS = ["fenced_code", "tables", "toc", "nl2br", "sane_lists"]
 
 
+_LECTURE_PNG = re.compile(r'<img\b([^>]*?)\bsrc="(/static/lecture_assets/[^"]+)\.png"([^>]*?)\s*/?>')
+
+
+def _pictures_for_both_looks(html):
+    """Give a lecture picture its twin for the dark look.
+
+    A picture "x.png" may have a file "x.dark.png" next to it. Then the page
+    gets both, marked with data-look, and the style sheet shows the one that
+    fits the look. Without the twin the picture stays as it is.
+    """
+    static_root = os.path.join(os.path.dirname(os.path.abspath(__file__)), "static")
+
+    def twin(m):
+        before, stem, after = m.group(1), m.group(2), m.group(3)
+        if stem.endswith(".dark"):
+            return m.group(0)
+        dark_file = os.path.join(static_root, *(stem[len("/static/"):] + ".dark.png").split("/"))
+        if not os.path.isfile(dark_file):
+            return m.group(0)
+        return (f'<img{before}src="{stem}.png"{after} data-look="light" loading="lazy">'
+                f'<img{before}src="{stem}.dark.png"{after} data-look="dark" loading="lazy">')
+
+    return _LECTURE_PNG.sub(twin, html)
+
+
 @app.route("/api/content")
 def api_content():
     """Return rendered markdown or raw source for a file in the repo."""
@@ -205,7 +252,7 @@ def api_content():
         raw = f.read()
 
     if ext == ".md":
-        html = markdown.markdown(raw, extensions=MD_EXTENSIONS)
+        html = _pictures_for_both_looks(markdown.markdown(raw, extensions=MD_EXTENSIONS))
         return jsonify({"type": "markdown", "html": html, "raw": raw, "path": rel_path})
     else:
         return jsonify({"type": "python", "raw": raw, "path": rel_path})

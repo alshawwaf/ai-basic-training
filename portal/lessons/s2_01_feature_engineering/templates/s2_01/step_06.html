@@ -1,156 +1,121 @@
 {% extends "lesson_base.html" %}
 {% block content %}
-<div class="card">
-    <h3>Which features help the model?</h3>
-    <p>Toggle features on and off. The model retrains in real time — watch which features make the biggest difference.</p>
+<style>
+    .lk-controls { align-items: center; }
+    .fi { display: grid; grid-template-columns: minmax(280px, 0.85fr) minmax(0, 1.4fr); gap: 20px; align-items: start; }
+    .fi > * { min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
+    .fi-set { display: grid; gap: 6px; margin: 0; padding: 0; border: 0; }
+    .fi-set legend { padding: 0 0 7px; }
+    .fi-t { display: flex; align-items: center; gap: 11px; min-height: 36px; padding: 4px 13px; border: 1px solid var(--border); border-radius: 11px; background: var(--panel); color: var(--text-dim); font: 500 14px/1.3 var(--font-mono); cursor: pointer; transition: background 0.2s, color 0.2s, border-color 0.2s; }
+    .fi-t:hover { background: var(--card-hover); color: var(--text); }
+    .fi-t input { width: 16px; height: 16px; margin: 0; accent-color: var(--stage-accent); }
+    .fi-t:has(:checked) { border-color: color-mix(in srgb, var(--stage-accent) 55%, transparent); background: color-mix(in srgb, var(--stage-accent) 13%, transparent); color: var(--text); }
+    .fi-dots { display: grid; gap: 8px; }
+    .fi-dots > div { display: flex; flex-wrap: wrap; gap: 4px; }
+    .fi-dots i { width: 13px; height: 13px; border-radius: 4px; border: 1.5px solid color-mix(in srgb, var(--text) 26%, transparent); transition: background 0.35s, border-color 0.35s; }
+    .fi-dots i.hit { border-color: var(--good); background: var(--good); }
+    .fi-dots i.false { border-color: var(--warn); background: var(--warn); border-radius: 50%; }
+    .fi-dots #alarms { min-height: 30px; align-content: start; }
+    @media (max-width: 1100px) { .fi { grid-template-columns: minmax(0, 1fr); } }
+    @media (max-width: 700px) { .lk-stats > .lk-stat:last-child:nth-child(odd) { grid-column: 1 / -1; } }
+</style>
 
-    <div class="feature-toggles" id="feature-toggles">
-        <div class="ft-group">
-            <div class="ft-label">Raw columns</div>
-            {% for f in ['bytes_sent', 'bytes_received', 'packets', 'duration'] %}
-            <label class="ft-toggle">
-                <input type="checkbox" value="{{ f }}" checked onchange="retrain()">
-                <span class="ft-name">{{ f }}</span>
-            </label>
-            {% endfor %}
+<div class="card lk">
+    <h3>Which features earn their place?</h3>
+    <p>Switch features on and off. The model retrains in real time and is tested on 400 connections it has not seen. 123 of them were blocked. The two protocol columns always take part.</p>
+    <div class="lk-controls"><div class="lk-seg" id="presets" role="group" aria-label="Feature sets">
+        <button type="button" data-s="raw">Raw columns</button>
+        <button type="button" data-s="four">Four engineered</button>
+        <button type="button" data-s="all">All ten</button>
+    </div></div>
+    <div class="fi">
+        <div id="feature-toggles">
+            <fieldset class="fi-set"><legend class="lk-label">From the log</legend>
+                {% for f in ['bytes_sent', 'bytes_received', 'packets', 'duration'] %}<label class="fi-t"><input type="checkbox" value="{{ f }}" checked>{{ f }}</label>{% endfor %}
+            </fieldset>
+            <fieldset class="fi-set"><legend class="lk-label">Engineered</legend>
+                {% for f in ['bytes_per_second', 'packet_rate', 'bytes_ratio', 'port_risk_score', 'hour_of_day', 'is_business_hours'] %}<label class="fi-t"><input type="checkbox" value="{{ f }}">{{ f }}</label>{% endfor %}
+            </fieldset>
         </div>
-        <div class="ft-group">
-            <div class="ft-label">Engineered features</div>
-            {% for f in ['bytes_per_second', 'packet_rate', 'bytes_ratio', 'port_risk_score', 'hour_of_day', 'is_business_hours'] %}
-            <label class="ft-toggle">
-                <input type="checkbox" value="{{ f }}" onchange="retrain()">
-                <span class="ft-name">{{ f }}</span>
-            </label>
-            {% endfor %}
+        <div>
+            <div class="lk-stats">
+                <div class="lk-stat"><span class="lk-label">Accuracy</span><b id="sAcc">–</b><span>always ALLOW: 69.3%</span></div>
+                <div class="lk-stat is-good"><span class="lk-label">Blocked found</span><b id="sHit">–</b><span>of 123</span></div>
+                <div class="lk-stat is-warn"><span class="lk-label">False alarms</span><b id="sFalse">–</b><span>of 277 allowed</span></div>
+            </div>
+            <div class="lk-result" id="info" role="status" data-empty="Training the first model."></div>
+            <div class="fi-dots" aria-hidden="true">
+                <span class="lk-label">The 123 blocked connections: filled is found</span><div id="hits"></div>
+                <span class="lk-label">False alarms</span><div id="alarms"></div>
+            </div>
+            <figure class="lk-fig">
+                <div class="lk-legend"><span style="--c:var(--c1)">Accuracy of your runs</span><span style="--c:var(--text-dim)">Always ALLOW</span></div>
+                <div class="lk-plot" style="--w:100%;--h:168px"><canvas id="runs" role="img" aria-label="Accuracy of the last runs against the baseline"></canvas></div>
+                <figcaption>Your last ten runs. The axis starts at 65%.</figcaption>
+            </figure>
         </div>
-    </div>
-
-    <div class="controls" style="margin-top:12px;">
-        <button class="btn" onclick="presetRaw()">Raw only</button>
-        <button class="btn" onclick="presetAll()">All features</button>
-        <button class="btn" onclick="presetDerived()">Derived only</button>
-    </div>
-
-    <div class="metrics-row" id="metric-cards" style="margin-top:20px;">
-        <div class="metric-card" id="mc-acc"><div class="name">Accuracy</div><div class="val">—</div></div>
-        <div class="metric-card" id="mc-prec"><div class="name">Precision</div><div class="val">—</div></div>
-        <div class="metric-card" id="mc-rec"><div class="name">Recall</div><div class="val">—</div></div>
-        <div class="metric-card" id="mc-f1"><div class="name">F1 Score</div><div class="val">—</div></div>
-    </div>
-
-    <div class="info-box" id="feature-info" style="margin-top:16px;"></div>
-
-    <div class="card" style="margin-top:16px;">
-        <h3>Comparison</h3>
-        <div class="chart-wrap"><canvas id="compare-chart"></canvas></div>
     </div>
 </div>
 {% endblock %}
 
 {% block security %}
-<div class="security-callout">
-    <strong>Cybersecurity tie-in:</strong> In SOC ML pipelines, adding <strong>bytes_per_second</strong> and
-    <strong>port_risk_score</strong> often matters more than tuning the model algorithm. Feature engineering
-    is where domain expertise meets machine learning — and where security engineers have the advantage.
-</div>
+<div class="lk-note lk-sec"><i></i><b>Security angle</b><p>Next to the accuracy, ask for two counts: blocked connections found, and false alarms. Each missed connection is a possible incident, and each false alarm is work. Accuracy hides which of the two you get.</p></div>
 {% endblock %}
 
 {% block scripts %}
 <script>
-    const getCSS = v => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
-    const precomputed = {{ precomputed | tojson }};
-    let compareChart = null;
-    const history = [];
+(function () {
+    const $ = id => document.getElementById(id), boxes = [...document.querySelectorAll('#feature-toggles input')];
+    const SETS = { raw: ['bytes_sent', 'bytes_received', 'packets', 'duration'], four: ['bytes_per_second', 'packet_rate', 'bytes_ratio', 'port_risk_score'], all: {{ all_features | tojson }} };
+    const BLOCKED = 123, ROWS = 400, runs = [];
+    $('hits').innerHTML = '<i></i>'.repeat(BLOCKED);
 
-    function getSelectedFeatures() {
-        const checks = document.querySelectorAll('#feature-toggles input[type="checkbox"]:checked');
-        return Array.from(checks).map(c => c.value);
+    const redraw = LK.chart($('runs'), () => ({
+        type: 'line',
+        data: { labels: runs.map(r => r.name).concat(Array(Math.max(0, 6 - runs.length)).fill('')), datasets: [
+            { data: runs.map(r => r.acc * 100), borderColor: LK.c('--c1'), backgroundColor: LK.c('--c1'), borderWidth: 2.5, pointRadius: 6, pointHoverRadius: 8 },
+            { data: Array(Math.max(6, runs.length)).fill(69.3), borderColor: LK.c('--text-dim'), borderWidth: 1.5, borderDash: [6, 5], pointRadius: 0, pointHoverRadius: 0 }] },
+        options: { animation: { duration: 250 }, layout: { padding: { right: 12, top: 6 } }, plugins: { tooltip: { filter: c => c.datasetIndex === 0, callbacks: { label: c => c.parsed.y.toFixed(1) + '% with ' + runs[c.dataIndex].features.join(', ') } } },
+            scales: { x: { offset: true, grid: { display: false }, ticks: { font: { size: 13 } } }, y: { min: 65, max: 90, ticks: { stepSize: 5, font: { size: 13 }, callback: v => v + '%' } } } }
+    }));
+
+    // The change against the run before, told as one sentence
+    function compare(now, before) {
+        if (!before) return 'Now switch on an engineered feature, or remove a raw one.';
+        const added = now.features.filter(f => !before.features.includes(f)), gone = before.features.filter(f => !now.features.includes(f)), d = now.hit - before.hit, a = now.wrong - before.wrong;
+        const what = added.length + gone.length === 1 ? (added.length ? added[0] + ' added' : gone[0] + ' removed') : 'Against the run before';
+        const part = (n, one, many) => (n === 0 ? 'no change in ' + many : Math.abs(n) + (n > 0 ? ' more ' : ' fewer ') + (Math.abs(n) === 1 ? one : many));
+        return `${what}: ${part(d, 'attack found', 'attacks found')}, ${part(a, 'false alarm', 'false alarms')}.${Math.abs(d) + Math.abs(a) && Math.abs(d) + Math.abs(a) < 5 ? ' So few cases may be chance.' : ''}`;
     }
-
-    function updateCards(m) {
-        const names = ['Accuracy', 'Precision', 'Recall', 'F1 Score'];
-        const ids = ['mc-acc', 'mc-prec', 'mc-rec', 'mc-f1'];
-        const keys = ['acc', 'prec', 'rec', 'f1'];
-        keys.forEach((k, i) => {
-            const el = document.getElementById(ids[i]);
-            const val = m[k];
-            el.querySelector('.val').textContent = (val * 100).toFixed(0) + '%';
-            el.className = 'metric-card ' + (val < 0.5 ? 'bad' : val < 0.75 ? 'warn' : 'ok');
-        });
-    }
-
+    let ask = 0, count = 0;
     async function retrain() {
-        const features = getSelectedFeatures();
-        if (features.length === 0) {
-            document.getElementById('feature-info').className = 'info-box red';
-            document.getElementById('feature-info').innerHTML = 'Select at least one feature.';
+        const features = boxes.filter(b => b.checked).map(b => b.value), mine = ++ask;
+        document.querySelectorAll('#presets button').forEach(b => { const s = SETS[b.dataset.s]; b.setAttribute('aria-pressed', s.length === features.length && s.every(f => features.includes(f))); });
+        if (!features.length) {
+            $('info').className = 'lk-result is-warn'; $('info').innerHTML = '<div><b>No feature chosen</b><p>Switch on at least one. The figures above belong to the run before.</p></div>';
             return;
         }
-
         const res = await fetch(urlPrefix + '/api/train', {
             method: 'POST',
             headers: {'Content-Type': 'application/json'},
             body: JSON.stringify({features}),
         });
         const m = await res.json();
-
-        updateCards(m);
-
-        const label = features.length <= 3 ? features.join('+') : features.length + ' features';
-        history.push({label, ...m});
-        if (history.length > 8) history.shift();
-
-        updateCompareChart();
-
-        const info = document.getElementById('feature-info');
-        info.className = 'info-box blue';
-        info.innerHTML = `Training with <strong>${m.n_features}</strong> features (${features.length} selected + protocol one-hot columns).`;
+        if (mine !== ask) return;                          // a newer choice is on its way
+        const hit = Math.round(m.rec * BLOCKED), wrong = ROWS - Math.round(m.acc * ROWS) - (BLOCKED - hit);
+        const run = { name: 'Run ' + (++count), acc: m.acc, hit, wrong, features };
+        $('sAcc').innerHTML = (m.acc * 100).toFixed(1) + '<small>%</small>'; $('sHit').textContent = hit; $('sFalse').textContent = wrong;
+        [...$('hits').children].forEach((i, k) => { i.className = k < hit ? 'hit' : ''; });
+        $('alarms').innerHTML = '<i class="false"></i>'.repeat(wrong);
+        $('info').className = 'lk-result';
+        const size = `Training with <strong>${m.n_features}</strong> columns: your ${features.length} and two for the protocol`;
+        $('info').innerHTML = `<div><b>${size}</b><p>${compare(run, runs[runs.length - 1])}</p></div>`;
+        runs.push(run); if (runs.length > 10) runs.shift();
+        redraw();
     }
-
-    function updateCompareChart() {
-        if (compareChart) compareChart.destroy();
-        compareChart = new Chart(document.getElementById('compare-chart'), {
-            type: 'bar',
-            data: {
-                labels: history.map(h => h.label),
-                datasets: [
-                    {label: 'Accuracy', data: history.map(h => h.acc), backgroundColor: '#10b981'},
-                    {label: 'Precision', data: history.map(h => h.prec), backgroundColor: '#06b6d4'},
-                    {label: 'Recall', data: history.map(h => h.rec), backgroundColor: '#f43f5e'},
-                    {label: 'F1', data: history.map(h => h.f1), backgroundColor: '#f59e0b'},
-                ],
-            },
-            options: {
-                responsive: true,
-                scales: {
-                    y: {min: 0, max: 1.05, ticks: {color: getCSS('--text-dim')}, grid: {color: getCSS('--border')}},
-                    x: {ticks: {color: getCSS('--text-dim')}, grid: {display: false}},
-                },
-                plugins: {
-                    legend: {labels: {color: getCSS('--text'), font: {family: "'Instrument Sans', 'Segoe UI', sans-serif"}}},
-                },
-            },
-        });
-    }
-
-    function setCheckboxes(names) {
-        document.querySelectorAll('#feature-toggles input[type="checkbox"]').forEach(cb => {
-            cb.checked = names.includes(cb.value);
-        });
-        retrain();
-    }
-
-    function presetRaw() {
-        setCheckboxes(['bytes_sent', 'bytes_received', 'packets', 'duration']);
-    }
-    function presetAll() {
-        setCheckboxes({{ all_features | tojson }});
-    }
-    function presetDerived() {
-        setCheckboxes(['bytes_per_second', 'packet_rate', 'bytes_ratio', 'port_risk_score']);
-    }
-
-    // Initial train with raw features
+    $('feature-toggles').addEventListener('change', retrain);
+    $('presets').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { boxes.forEach(x => { x.checked = SETS[b.dataset.s].includes(x.value); }); retrain(); } });
     retrain();
+})();
 </script>
 {% endblock %}

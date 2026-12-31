@@ -1,24 +1,16 @@
 """
-Generate visuals for the four Linear Regression lectures (Stage 1.2).
+Generate visuals for the Linear Regression lectures (Stage 1.2).
     python portal/static/lecture_assets/_generate_linear_regression.py
+
+Every picture is written for both looks of the site: "x.png" and "x.dark.png".
 """
-from pathlib import Path
 import numpy as np
 import matplotlib.pyplot as plt
-from matplotlib.patches import FancyArrowPatch
+from matplotlib.patches import FancyBboxPatch
 from sklearn.linear_model import LinearRegression
 from sklearn.model_selection import train_test_split
 
-OUT = Path(__file__).resolve().parent
-
-DPI = 140
-SAVE = dict(dpi=DPI, bbox_inches="tight", facecolor="white")
-ACCENT = "#0891b2"
-VIOLET = "#8b5cf6"
-RED = "#dc2626"
-ORANGE = "#f59e0b"
-GREEN = "#16a34a"
-DIM = "#9ca3af"
+from _look import each_look, save
 
 # ── Shared synthetic dataset (EXACTLY matches the labs) ───────────────────
 # Reproduces solution_understanding_regression.py:
@@ -37,287 +29,252 @@ X_train, X_test, y_train, y_test = train_test_split(
 model = LinearRegression().fit(X_train, y_train)
 slope = model.coef_[0]
 intercept = model.intercept_
+residuals = y_train - model.predict(X_train)
+sigma = residuals.std()
+
+# Random draws for pictures 5 and 9: once, in this order, so both looks show the same
+np.random.seed(7)
+sample_idx = np.random.choice(len(X_train), 30, replace=False)
+anomalies = [(x, slope * x + intercept + 3.5 * sigma + np.random.uniform(5, 25))
+             for x in (70, 120, 160)]
+
+XLINE = np.linspace(0, 200, 200).reshape(-1, 1)
+YLINE = model.predict(XLINE).flatten()
+
+
+def axis_names(ax):
+    ax.set_xlabel("requests_per_second")
+    ax.set_ylabel("response_time_ms")
+
+
+def legend_box(P):
+    """A legend that stays readable on top of points."""
+    return dict(frameon=True, facecolor=P.card, edgecolor=P.line, framealpha=0.92)
 
 
 # ── 1. Regression vs Classification ────────────────────────────────────────
-fig, axes = plt.subplots(1, 2, figsize=(9, 3.4))
+def draw_reg_vs_class(P):
+    # side by side: the lecture speaks of "left" and "right"
+    fig, axes = plt.subplots(1, 2, figsize=(6.6, 2.9), gridspec_kw=dict(wspace=0.1))
+    fig.subplots_adjust(left=0, right=1, bottom=0, top=0.84)
 
-# Left: regression — number line with predicted/actual ticks
-ax = axes[0]
-ax.set_xlim(0, 300)
-ax.set_ylim(-1, 2)
-ax.axis("off")
-ax.hlines(0, 0, 300, color="#444", linewidth=2)
-for x in [0, 50, 100, 150, 200, 250, 300]:
-    ax.vlines(x, -0.1, 0.1, color="#444", linewidth=1)
-    ax.text(x, -0.45, f"{x} ms", ha="center", fontsize=8, family="monospace", color="#666")
-# predicted and actual marks
-ax.plot(145.2, 0, "o", color=ACCENT, markersize=12, zorder=5)
-ax.plot(148.0, 0, "o", color=GREEN, markersize=12, zorder=5)
-ax.text(145.2, 0.45, "predicted\n145.2", ha="center", fontsize=8,
-        family="monospace", color=ACCENT, weight="bold")
-ax.text(148.0, 0.85, "actual\n148.0", ha="center", fontsize=8,
-        family="monospace", color=GREEN, weight="bold")
-ax.annotate("", xy=(148.0, 1.4), xytext=(145.2, 1.4),
-            arrowprops=dict(arrowstyle="<->", color=RED, lw=1.5))
-ax.text(146.6, 1.55, "error = 2.8 ms", ha="center", fontsize=8,
-        family="monospace", color=RED, weight="bold")
-ax.set_title("REGRESSION  -  output is a number on a line",
-             fontsize=10, family="monospace", color=ACCENT)
+    # Left: regression = a position on a number line
+    ax = axes[0]
+    ax.set_xlim(-22, 322)
+    ax.set_ylim(-0.9, 2.5)
+    ax.axis("off")
+    ax.set_title("REGRESSION\na number on a line")
+    ax.hlines(0, 0, 300, color=P.dim, linewidth=2)
+    for x in (0, 100, 200, 300):
+        ax.vlines(x, -0.12, 0.12, color=P.dim, linewidth=1.4)
+        ax.text(x, -0.5, f"{x} ms", ha="center", va="center", fontsize=10.5, color=P.dim)
+    ax.plot([145.2, 145.2], [0, 1.35], color=P.c1, linewidth=2)
+    ax.plot([148.0, 148.0], [0, 1.35], color=P.c2, linewidth=2)
+    ax.plot(145.2, 0, "o", color=P.c1, markersize=7, zorder=5)
+    ax.plot(148.0, 0, "o", color=P.c2, markersize=7, zorder=5)
+    ax.text(136, 0.88, "predicted\n145.2", ha="right", va="center", fontsize=12.5,
+            color=P.c1, fontweight="bold")
+    ax.text(157, 0.88, "actual\n148.0", ha="left", va="center", fontsize=12.5,
+            color=P.info, fontweight="bold")
+    ax.text(146.6, 1.75, "error = 2.8 ms", ha="center", va="center", fontsize=13,
+            fontweight="bold")
 
-# Right: classification — two buckets
-ax = axes[1]
-ax.set_xlim(0, 10)
-ax.set_ylim(0, 6)
-ax.axis("off")
-# Two big bucket boxes
-from matplotlib.patches import FancyBboxPatch
-box1 = FancyBboxPatch((0.7, 1.5), 3.6, 3,
-                     boxstyle="round,pad=0.05,rounding_size=0.2",
-                     facecolor=ACCENT, edgecolor="#055e76", linewidth=2)
-ax.add_patch(box1)
-ax.text(2.5, 3.0, "BENIGN", ha="center", va="center",
-        fontsize=14, color="white", family="monospace", weight="bold")
-
-box2 = FancyBboxPatch((5.7, 1.5), 3.6, 3,
-                     boxstyle="round,pad=0.05,rounding_size=0.2",
-                     facecolor=RED, edgecolor="#7f1d1d", linewidth=2)
-ax.add_patch(box2)
-ax.text(7.5, 3.0, "ATTACK", ha="center", va="center",
-        fontsize=14, color="white", family="monospace", weight="bold")
-
-# A sample point landing in ATTACK
-ax.annotate("predicted:\nATTACK", xy=(7.5, 4.7), xytext=(7.5, 5.6),
-            ha="center", fontsize=8, family="monospace",
-            color=RED, weight="bold",
-            arrowprops=dict(arrowstyle="->", color=RED, lw=1.4))
-ax.set_title("CLASSIFICATION  -  output is one of N buckets",
-             fontsize=10, family="monospace", color=RED)
-
-plt.tight_layout()
-plt.savefig(OUT / "regression_vs_classification.png", **SAVE)
-plt.close(fig)
+    # Right: classification = one of N buckets
+    ax = axes[1]
+    ax.set_xlim(0, 10)
+    ax.set_ylim(-0.9, 2.5)
+    ax.axis("off")
+    ax.set_title("CLASSIFICATION\none of N buckets")
+    for x, name, tone in [(0.2, "BENIGN", P.c2), (5.2, "ATTACK", P.bad)]:
+        ax.add_patch(FancyBboxPatch((x, -0.65), 4.6, 1.6,
+                                    boxstyle="round,pad=0,rounding_size=0.2",
+                                    facecolor=P.soft(tone, 0.16), edgecolor=tone, linewidth=2))
+        ax.text(x + 2.3, 0.15, name, ha="center", va="center", fontsize=15,
+                color=P.info if tone == P.c2 else tone, fontweight="bold")
+    ax.annotate("predicted: ATTACK", xy=(7.5, 1.0), xytext=(7.0, 1.8), ha="center",
+                va="center", fontsize=12.5, color=P.bad, fontweight="bold",
+                arrowprops=dict(arrowstyle="-|>", color=P.bad, lw=1.8, relpos=(0.6, 0)))
+    save(fig, "regression_vs_classification", P)
 
 
-# ── 2. Server scatter plot — the synthetic dataset ────────────────────────
-fig, ax = plt.subplots(figsize=(7.5, 4))
-ax.scatter(X, y, alpha=0.45, color=ACCENT, s=18, edgecolor="none")
-ax.set_xlabel("requests_per_second", family="monospace")
-ax.set_ylabel("response_time_ms", family="monospace")
-ax.set_title("Server response time vs load (500 samples)",
-             fontsize=11, family="monospace")
-ax.grid(alpha=0.3)
-plt.tight_layout()
-plt.savefig(OUT / "lr_scatter_raw.png", **SAVE)
-plt.close(fig)
+# ── 2. Server scatter plot: the synthetic dataset ─────────────────────────
+def draw_scatter(P):
+    fig, ax = plt.subplots(figsize=(6.6, 3.8))
+    ax.scatter(X, y, alpha=0.6, color=P.c2, s=22, edgecolor="none")
+    axis_names(ax)
+    save(fig, "lr_scatter_raw", P)
+
+
+def draw_points(ax, P, small=1.0):
+    ax.scatter(X_train, y_train, alpha=0.5, color=P.c2, s=20 * small, edgecolor="none",
+               label=f"train ({len(X_train)} rows)")
+    ax.scatter(X_test, y_test, color=P.c4, s=38 * small, marker="D", edgecolor=P.card,
+               linewidth=0.6, label=f"test ({len(X_test)} rows)", zorder=3)
 
 
 # ── 3. Train/Test split visualisation ─────────────────────────────────────
-fig, ax = plt.subplots(figsize=(8, 4))
-# Plot all data first (faded), then train (cyan) and test (orange)
-ax.scatter(X_train, y_train, alpha=0.55, color=ACCENT, s=22,
-           edgecolor="none", label=f"train  ({len(X_train)} rows, 80%)")
-ax.scatter(X_test, y_test, alpha=0.85, color=ORANGE, s=32,
-           edgecolor="#222", linewidth=0.4, label=f"test   ({len(X_test)} rows, 20%)")
-ax.set_xlabel("requests_per_second", family="monospace")
-ax.set_ylabel("response_time_ms", family="monospace")
-ax.set_title("train_test_split(test_size=0.2, random_state=42)",
-             fontsize=11, family="monospace")
-ax.legend(loc="upper left", fontsize=9, framealpha=0.95)
-ax.grid(alpha=0.3)
-plt.tight_layout()
-plt.savefig(OUT / "lr_train_test_split.png", **SAVE)
-plt.close(fig)
+def draw_split(P):
+    fig, ax = plt.subplots(figsize=(6.6, 3.9))
+    draw_points(ax, P)
+    axis_names(ax)
+    ax.legend(loc="upper left", fontsize=11.5, markerscale=1.4, **legend_box(P))
+    save(fig, "lr_train_test_split", P)
 
 
-# ── 4. Data leakage — fit on full vs train only ────────────────────────────
-# This shows the mean line shifting due to "seeing" extreme test values
-fig, axes = plt.subplots(1, 2, figsize=(9, 3.8), sharey=True)
-for ax, title, color, fit_X, fit_y in [
-    (axes[0], "WRONG: fit on FULL dataset", RED, X, y),
-    (axes[1], "RIGHT: fit on TRAIN only", GREEN, X_train, y_train),
-]:
-    ax.scatter(X_train, y_train, alpha=0.4, color=ACCENT, s=15,
-               edgecolor="none", label="train")
-    ax.scatter(X_test, y_test, alpha=0.8, color=ORANGE, s=25,
-               edgecolor="#222", linewidth=0.3, label="test")
-    m = LinearRegression().fit(fit_X, fit_y)
-    xline = np.linspace(0, 200, 100).reshape(-1, 1)
-    ax.plot(xline, m.predict(xline), color=color, linewidth=2.5,
-            label="fitted line")
-    ax.set_xlabel("requests_per_second", family="monospace", fontsize=9)
-    ax.set_title(title, fontsize=10, family="monospace", color=color)
-    ax.legend(loc="upper left", fontsize=7, framealpha=0.9)
-    ax.grid(alpha=0.3)
-axes[0].set_ylabel("response_time_ms", family="monospace", fontsize=9)
-fig.suptitle("Data leakage in action — left peeked at test rows during fit",
-             fontsize=10, family="monospace")
-plt.tight_layout()
-plt.savefig(OUT / "lr_data_leakage.png", **SAVE)
-plt.close(fig)
+# ── 4. Data leakage: fit on full vs train only ─────────────────────────────
+def draw_leakage(P):
+    fig, axes = plt.subplots(1, 2, figsize=(6.6, 3.7), sharey=True,
+                             gridspec_kw=dict(wspace=0.08))
+    for ax, title, colour, fit_X, fit_y in [
+        (axes[0], "WRONG: fit on\nFULL dataset", P.bad, X, y),
+        (axes[1], "RIGHT: fit on\nTRAIN only", P.good, X_train, y_train),
+    ]:
+        draw_points(ax, P, small=0.7)
+        m = LinearRegression().fit(fit_X, fit_y)
+        ax.plot(XLINE, m.predict(XLINE), color=colour, linewidth=3, zorder=4)
+        ax.set_xlabel("requests_per_second")
+        ax.set_title(title, color=colour)
+    axes[0].set_ylabel("response_time_ms")
+    handles, names = axes[0].get_legend_handles_labels()
+    fig.legend(handles, ["train points", "test points"], loc="upper center",
+               bbox_to_anchor=(0.5, -0.02), ncol=2, fontsize=11, markerscale=1.6)
+    save(fig, "lr_data_leakage", P)
 
 
-# ── 5. The fitting process — scatter + line + residuals ───────────────────
-fig, ax = plt.subplots(figsize=(8, 4.4))
-# Use a smaller subset so the residual lines are visible
-np.random.seed(7)
-sample_idx = np.random.choice(len(X_train), 30, replace=False)
-xs = X_train[sample_idx]
-ys = y_train[sample_idx]
-ax.scatter(xs, ys, alpha=0.85, color=ACCENT, s=40,
-           edgecolor="#055e76", linewidth=1, zorder=3, label="actual")
-xline = np.linspace(0, 200, 100).reshape(-1, 1)
-ax.plot(xline, model.predict(xline), color=RED, linewidth=2.5,
-        label=f"y = {slope:.2f}x + {intercept:.1f}")
-# Draw residual lines
-for xi, yi in zip(xs.flatten(), ys):
-    yi_pred = slope * xi + intercept
-    ax.plot([xi, xi], [yi, yi_pred], color=DIM, linewidth=1, zorder=1)
-ax.set_xlabel("requests_per_second", family="monospace")
-ax.set_ylabel("response_time_ms", family="monospace")
-ax.set_title("LinearRegression.fit() — minimise the sum of (vertical gaps)²",
-             fontsize=11, family="monospace")
-ax.legend(loc="upper left", fontsize=9, framealpha=0.95)
-ax.grid(alpha=0.3)
-plt.tight_layout()
-plt.savefig(OUT / "lr_fit_residuals.png", **SAVE)
-plt.close(fig)
+# ── 5. The fitting process: scatter + line + residuals ────────────────────
+def draw_fit(P):
+    fig, ax = plt.subplots(figsize=(6.6, 4.0))
+    xs, ys = X_train[sample_idx].flatten(), y_train[sample_idx]
+    ax.vlines(xs, slope * xs + intercept, ys, color=P.dim, linewidth=1.6, zorder=2,
+              label="residual (gap)")
+    ax.plot(XLINE, YLINE, color=P.c3, linewidth=2.5, zorder=2.5,
+            label=f"y = {slope:.2f}x + {intercept:.1f}")
+    ax.scatter(xs, ys, color=P.c2, s=48, edgecolor=P.card, linewidth=0.8, zorder=3,
+               label="actual")
+    axis_names(ax)
+    ax.legend(loc="upper left", fontsize=11.5)
+    save(fig, "lr_fit_residuals", P)
 
 
 # ── 6. Slope and intercept annotated on the line ──────────────────────────
-fig, ax = plt.subplots(figsize=(8, 4.4))
-xline = np.linspace(0, 200, 100).reshape(-1, 1)
-yline = model.predict(xline).flatten()
-ax.plot(xline, yline, color=RED, linewidth=2.5, zorder=3)
+def draw_slope(P):
+    fig, ax = plt.subplots(figsize=(6.6, 4.1))
+    ax.plot(XLINE, YLINE, color=P.c3, linewidth=2.5, zorder=3)
 
-# Intercept marker
-ax.plot(0, intercept, "o", color=VIOLET, markersize=14, zorder=5)
-ax.annotate(f"intercept = {intercept:.1f} ms\n(y when x=0)",
-            xy=(0, intercept), xytext=(35, intercept - 35),
-            fontsize=9, family="monospace", color=VIOLET, weight="bold",
-            arrowprops=dict(arrowstyle="->", color=VIOLET, lw=1.4))
+    x1, x2 = 100, 150
+    y1, y2 = slope * x1 + intercept, slope * x2 + intercept
+    ax.fill([x1, x2, x2], [y1, y1, y2], color=P.soft(P.c2, 0.18), zorder=1)
+    ax.plot([x1, x2, x2], [y1, y1, y2], "--", color=P.c2, linewidth=2)
+    ax.text((x1 + x2) / 2, y1 - 10, "+50 rps", ha="center", va="top", fontsize=12,
+            color=P.info, fontweight="bold")
+    ax.text(x2 + 4, (y1 + y2) / 2, f"+{slope * 50:.1f} ms", ha="left", va="center",
+            fontsize=12, color=P.info, fontweight="bold")
+    ax.text(178, 95, f"slope = {slope:.2f}\nms per rps", ha="center", va="center",
+            fontsize=12, color=P.info, fontweight="bold")
 
-# Slope triangle
-x1, x2 = 100, 150
-y1 = slope * x1 + intercept
-y2 = slope * x2 + intercept
-ax.plot([x1, x2], [y1, y1], "--", color=ACCENT, linewidth=1.5)
-ax.plot([x2, x2], [y1, y2], "--", color=ACCENT, linewidth=1.5)
-ax.text((x1 + x2) / 2, y1 - 18, f"+50 rps",
-        ha="center", fontsize=9, family="monospace", color=ACCENT, weight="bold")
-ax.text(x2 + 5, (y1 + y2) / 2, f"+{slope*50:.1f} ms",
-        ha="left", va="center", fontsize=9, family="monospace",
-        color=ACCENT, weight="bold")
-ax.text(170, 80, f"slope = {slope:.2f}\nms per rps",
-        ha="center", fontsize=9, family="monospace", color=ACCENT, weight="bold",
-        bbox=dict(boxstyle="round,pad=0.4", facecolor="white",
-                  edgecolor=ACCENT, linewidth=1.2))
-
-ax.set_xlabel("requests_per_second", family="monospace")
-ax.set_ylabel("response_time_ms", family="monospace")
-ax.set_title("Slope and intercept of the fitted line",
-             fontsize=11, family="monospace")
-ax.set_xlim(-10, 210)
-ax.set_ylim(-10, max(yline) + 30)
-ax.grid(alpha=0.3)
-plt.tight_layout()
-plt.savefig(OUT / "lr_slope_intercept.png", **SAVE)
-plt.close(fig)
+    ax.plot(0, intercept, "o", color=P.c1, markersize=13, zorder=5, clip_on=False)
+    ax.annotate(f"intercept = {intercept:.1f} ms\n(y when x = 0)",
+                xy=(2.5, intercept + 5), xytext=(4, 235), va="center",
+                fontsize=12, color=P.c1, fontweight="bold",
+                arrowprops=dict(arrowstyle="-|>", color=P.c1, lw=1.6,
+                                relpos=(0.12, 0), shrinkB=5))
+    axis_names(ax)
+    ax.set_xlim(-6, 208)
+    ax.set_ylim(0, YLINE.max() + 20)
+    save(fig, "lr_slope_intercept", P)
 
 
 # ── 7. Predictions at specific values ─────────────────────────────────────
-fig, ax = plt.subplots(figsize=(8, 4.4))
-xline = np.linspace(0, 200, 100).reshape(-1, 1)
-ax.plot(xline, model.predict(xline), color=RED, linewidth=2.5, zorder=2)
-
-for x_target in [50, 100, 150]:
-    y_target = slope * x_target + intercept
-    ax.plot([x_target, x_target], [0, y_target], "--", color=ACCENT, linewidth=1)
-    ax.plot([0, x_target], [y_target, y_target], "--", color=ACCENT, linewidth=1)
-    ax.plot(x_target, y_target, "o", color=ACCENT, markersize=11, zorder=5)
-    ax.text(x_target + 4, y_target - 18, f"{y_target:.1f} ms",
-            fontsize=9, family="monospace", color=ACCENT, weight="bold")
-
-ax.set_xlabel("requests_per_second", family="monospace")
-ax.set_ylabel("response_time_ms", family="monospace")
-ax.set_title("model.predict([[50]]), predict([[100]]), predict([[150]])",
-             fontsize=10, family="monospace")
-ax.set_xlim(-5, 210)
-ax.set_ylim(0, max(model.predict(xline).flatten()) + 30)
-ax.grid(alpha=0.3)
-plt.tight_layout()
-plt.savefig(OUT / "lr_predict_points.png", **SAVE)
-plt.close(fig)
+def draw_predict(P):
+    fig, ax = plt.subplots(figsize=(6.6, 4.1))
+    ax.plot(XLINE, YLINE, color=P.c3, linewidth=2.5, zorder=2)
+    for xt in [50, 100, 150]:
+        yt = slope * xt + intercept
+        ax.plot([xt, xt, 0], [0, yt, yt], "--", color=P.c2, linewidth=1.4)
+        ax.plot(xt, yt, "o", color=P.c2, markersize=11, zorder=5)
+        ax.text(xt + 5, yt - 9, f"{yt:.1f} ms", va="top", fontsize=12.5,
+                color=P.info, fontweight="bold")
+    axis_names(ax)
+    ax.set_xlim(0, 208)
+    ax.set_ylim(0, YLINE.max() + 20)
+    ax.set_xticks([0, 50, 100, 150, 200])
+    save(fig, "lr_predict_points", P)
 
 
 # ── 8. Residuals histogram ────────────────────────────────────────────────
-y_pred_train = model.predict(X_train)
-residuals = y_train - y_pred_train
-
-fig, axes = plt.subplots(1, 2, figsize=(9, 3.6))
-
-# Left: histogram
-ax = axes[0]
-ax.hist(residuals, bins=30, color=ACCENT, edgecolor="#055e76", linewidth=0.6)
-ax.axvline(0, color=RED, linewidth=2, linestyle="--", label="zero error")
-ax.set_xlabel("residual (ms)  =  actual - predicted", family="monospace", fontsize=9)
-ax.set_ylabel("count", family="monospace", fontsize=9)
-ax.set_title("Residuals are centred and roughly normal",
-             fontsize=10, family="monospace")
-ax.legend(fontsize=8, framealpha=0.9)
-ax.grid(alpha=0.3)
-
-# Right: residual vs fitted (scatter)
-ax = axes[1]
-ax.scatter(y_pred_train, residuals, alpha=0.5, color=ACCENT, s=18, edgecolor="none")
-ax.axhline(0, color=RED, linewidth=2, linestyle="--")
-ax.set_xlabel("predicted (ms)", family="monospace", fontsize=9)
-ax.set_ylabel("residual (ms)", family="monospace", fontsize=9)
-ax.set_title("Residuals scatter randomly — good fit",
-             fontsize=10, family="monospace")
-ax.grid(alpha=0.3)
-
-plt.tight_layout()
-plt.savefig(OUT / "lr_residuals.png", **SAVE)
-plt.close(fig)
+def draw_residuals(P):
+    fig, axes = plt.subplots(1, 2, figsize=(6.6, 3.5), gridspec_kw=dict(wspace=0.38))
+    ax = axes[0]
+    ax.hist(residuals, bins=30, color=P.c2, edgecolor=P.card, linewidth=0.5)
+    ax.axvline(0, color=P.text, linewidth=1.8, linestyle="--")
+    ax.set_xlabel("residual (ms)")
+    ax.set_ylabel("count")
+    ax.set_title("Centred on zero")
+    ax = axes[1]
+    ax.scatter(model.predict(X_train), residuals, alpha=0.55, color=P.c2, s=16, edgecolor="none")
+    ax.axhline(0, color=P.text, linewidth=1.8, linestyle="--")
+    ax.set_xlabel("predicted (ms)")
+    ax.set_ylabel("residual (ms)")
+    ax.set_title("No pattern left")
+    save(fig, "lr_residuals", P)
 
 
 # ── 9. The 3σ security baseline ───────────────────────────────────────────
-sigma = residuals.std()
-fig, ax = plt.subplots(figsize=(8.5, 4.6))
-ax.scatter(X_train, y_train, alpha=0.4, color=ACCENT, s=15,
-           edgecolor="none", label="normal traffic")
-
-xline = np.linspace(0, 200, 200).reshape(-1, 1)
-yline = model.predict(xline).flatten()
-
-# Bands
-ax.fill_between(xline.flatten(), yline - 3 * sigma, yline + 3 * sigma,
-                color=GREEN, alpha=0.12, label="±3σ normal zone")
-ax.fill_between(xline.flatten(), yline + 2 * sigma, yline + 3 * sigma,
-                color=ORANGE, alpha=0.18, label="+2σ to +3σ warning")
-ax.plot(xline, yline + 3 * sigma, color=RED, linewidth=1.5, linestyle="--",
-        label=f"alert threshold (+3σ = +{3*sigma:.1f} ms)")
-ax.plot(xline, yline, color="#222", linewidth=2, label="baseline (model)")
-
-# Synthetic anomaly points above the +3σ line
-anomalies_x = [70, 120, 160]
-for ax_x in anomalies_x:
-    base = slope * ax_x + intercept
-    anomaly_y = base + 3.5 * sigma + np.random.uniform(5, 25)
-    ax.plot(ax_x, anomaly_y, "X", color=RED, markersize=14,
-            markeredgecolor="#7f1d1d", markeredgewidth=1.5, zorder=10)
-ax.plot([], [], "X", color=RED, markersize=10, label="anomaly!")
-
-ax.set_xlabel("requests_per_second", family="monospace")
-ax.set_ylabel("response_time_ms", family="monospace")
-ax.set_title(f"Security baseline — flag any point > 3σ above the line",
-             fontsize=11, family="monospace")
-ax.legend(loc="upper left", fontsize=8, framealpha=0.95)
-ax.grid(alpha=0.3)
-plt.tight_layout()
-plt.savefig(OUT / "lr_security_baseline.png", **SAVE)
-plt.close(fig)
+def draw_baseline(P):
+    fig, ax = plt.subplots(figsize=(6.6, 4.3))
+    xf = XLINE.flatten()
+    ax.fill_between(xf, YLINE - 3 * sigma, YLINE + 2 * sigma, linewidth=0,
+                    color=P.soft(P.good, 0.20), label="normal zone", zorder=0.9)
+    ax.fill_between(xf, YLINE + 2 * sigma, YLINE + 3 * sigma, linewidth=0,
+                    color=P.soft(P.c4, 0.55), label="warning: +2σ to +3σ", zorder=0.9)
+    ax.scatter(X_train, y_train, alpha=0.55, color=P.c2, s=13, edgecolor="none")
+    ax.plot(xf, YLINE, color=P.text, linewidth=2, label="baseline (model)")
+    ax.plot(xf, YLINE + 3 * sigma, color=P.bad, linewidth=2, linestyle="--",
+            label=f"alert above +3σ (+{3 * sigma:.1f} ms)")
+    for k, (ax_x, ax_y) in enumerate(anomalies):
+        ax.plot(ax_x, ax_y, "X", color=P.bad, markersize=13, markeredgecolor=P.card,
+                markeredgewidth=0.9, zorder=10, linestyle="none",
+                label="anomaly" if k == 0 else None)
+    axis_names(ax)
+    ax.set_ylim(-20, 560)
+    ax.set_xlim(-3, 203)
+    ax.legend(loc="upper left", fontsize=10.5, ncol=2, columnspacing=1.4)
+    save(fig, "lr_security_baseline", P)
 
 
-print("Wrote 9 linear-regression images")
+# ── 10. Two pairs of numbers, two lines ───────────────────────────────────
+# The lecture "What Is a Model?" uses all 500 rows, as its lab script does.
+def rmse(weight, bias):
+    return np.sqrt(np.mean((y - (weight * rps + bias)) ** 2))
+
+
+def draw_two_lines(P):
+    best = LinearRegression().fit(X, y)
+    pairs = [(best.coef_[0], best.intercept_, "Best line", P.c3, P.s4, "-", (112, 338)),
+             (0.5, 120, "Badly set line", P.c4, P.warn, "--", (205, 128))]
+    fig, ax = plt.subplots(figsize=(6.6, 4.1))
+    ax.scatter(rps, y, alpha=0.42, color=P.c2, s=20, edgecolor="none")
+    xs = np.array([0, 205])
+    for weight, bias, name, colour, ink, style, place in pairs:
+        ax.plot(xs, weight * xs + bias, style, color=colour, linewidth=3, zorder=3)
+        ax.text(*place, f"{name}\nweight {weight:.2f}, bias {bias:.0f}\nRMSE {rmse(weight, bias):.1f} ms",
+                ha="right", va="center", fontsize=12, color=ink, fontweight="bold", linespacing=1.35)
+    axis_names(ax)
+    ax.set_xlim(-3, 208)
+    ax.set_ylim(0, 425)
+    save(fig, "lr_two_lines", P)
+
+
+for P in each_look():
+    draw_two_lines(P)
+    draw_reg_vs_class(P)
+    draw_scatter(P)
+    draw_split(P)
+    draw_leakage(P)
+    draw_fit(P)
+    draw_slope(P)
+    draw_predict(P)
+    draw_residuals(P)
+    draw_baseline(P)
+
+print("Wrote 10 linear-regression images in both looks")

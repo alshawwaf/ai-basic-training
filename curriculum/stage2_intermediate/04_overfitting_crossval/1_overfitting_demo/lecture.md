@@ -1,123 +1,54 @@
-# Overfitting Demo
+# Train, Validation, Test
 
-> Back to [Lesson 2.4: Cross-Validation & Overfitting](../README.md)
+You try twenty versions of a detector and keep the one with the best score. How good is it on new traffic? Probably a little worse than that score says, because part of the winner's lead was luck. The remedy is a third set of data that no decision has ever touched.
 
----
+## Why two sets are not enough
 
-## What You Will Learn
+One split into training and test data is enough as long as there is nothing to choose. But a decision tree has a setting called `max_depth`: how many questions it may ask in a row. You fix it before the training starts. Such a setting is a **hyperparameter**, and somebody has to pick its value.
 
-- How to generate an overfitting diagnostic plot (train vs validation accuracy vs depth)
-- At which depth the model transitions from generalising to memorising
-- Why the validation curve peaks before training accuracy does
-- How to identify the overfitting point programmatically
+The natural way is to try several depths and compare them on data the tree has not seen. From that moment on, this data is no longer neutral. You did not train on it, but you used it to choose.
 
----
+An extreme case shows the effect. Let 1,000 detectors toss a coin for each of 100 alerts. Every one of them is right about 50 times on average, but the best of the 1,000 reaches about 66. On the next 100 alerts it falls back to about 50. Nothing about it was ever good. It was selected.
 
-## Concept: The Train/Validation Split for Hyperparameter Selection
+## Three sets with three jobs
 
-When tuning hyperparameters (like tree depth), you cannot use the test set — that would make the test set information influence your model selection (a form of leakage). Instead:
-
-- **Training set** (60%): the model learns from this
-- **Validation set** (20%): used to choose hyperparameters
-- **Test set** (20%): final evaluation ONLY — never touched during tuning
-
-This three-way split ensures the test set truly measures generalisation to unseen data.
+The lab cuts its 2,000 connections into three parts. The picture shows their sizes and jobs.
 
 <div class="lecture-visual">
-  <img src="/static/lecture_assets/cv_three_way_split.png" alt="Horizontal stacked bar chart split into three coloured segments. Cyan train segment 1200 samples labelled 'fit the model'; orange validation segment 400 samples labelled 'tune hyperparameters'; red test segment 400 samples labelled 'final evaluation only'. Title: Three-way split: train / validation / test.">
-  <div class="vis-caption">Each slice has exactly one job. The test set is sealed in an envelope until the very end — touch it during tuning and you no longer know how the model will behave on new data.</div>
+  <img src="/static/lecture_assets/cv_three_way_split.png" alt="One bar cut into three parts: train 60% with 1,200 samples to fit the model, validation 20% with 400 samples to tune the settings, test 20% with 400 samples for the final evaluation only">
+  <div class="vis-caption">The split of the lab. Each part has one job, and the job of the test set comes last.</div>
 </div>
 
-> **Want to go deeper?** [Overfitting (Wikipedia)](https://en.wikipedia.org/wiki/Overfitting)
+scikit-learn has no function for three parts, so you call `train_test_split` twice:
 
----
-
-## Concept: Reading the Divergence
-
-The diagnostic plot shows:
-
-- Training accuracy (blue): rises monotonically with depth
-- Validation accuracy (red): rises to a peak, then plateaus or drops
-
-| Curve | At depth 1 | As depth grows |
-|:--|:--|:--|
-| **Training accuracy** | 0.767 | Rises at every step and reaches 1.000 at depth 20 |
-| **Validation accuracy** | 0.787 | Peaks at 0.863 at depth 5, then drops to 0.787 at depth 20 |
-
-A growing gap between the two curves is overfitting. In the lab the gap is 0.019 at depth 5, 0.126 at depth 10 and 0.213 at depth 20. The sweet spot is depth 5, where validation accuracy is highest. A depth-20 tree is perfect on its training data, yet it does no better on new data than a tree with a single split.
-
-The lab data makes this happen for realistic reasons. Benign and attack traffic overlap, and about 10% of the labels are wrong. A deep tree keeps splitting until it has memorised those wrong labels too.
-
-<div class="lecture-visual">
-  <img src="/static/lecture_assets/cv_overfit_curve.png" alt="Line chart of accuracy versus max_depth from 1 to 20. The cyan training-accuracy line rises from 0.767 at depth 1 to 1.000 at depth 20. The red validation-accuracy line rises to a peak of 0.863 at depth 5 and then falls back to 0.787 at depth 20. A green dashed vertical line marks the sweet spot at depth 5. An orange double-headed arrow at depth 20 labels the train-val gap as 0.21.">
-  <div class="vis-caption">The numbers from <code>solution_overfitting_demo.py</code>. Training accuracy climbs to 1.000 at depth 20, validation peaks at depth 5 and falls back to where it started. The widening gap on the right is overfitting in plain sight.</div>
-</div>
-
-The **overfitting point** is where the gap between training and validation becomes "too large" — typically where validation accuracy starts to decline or plateau while training continues to rise.
-
----
-
-## What Each Task Asks You to Do
-
-### Task 1: Three-Way Split
-
-Split the intrusion detection dataset into 60% train, 20% validation, 20% test. Print sizes.
-
-### Task 2: Depth Sweep
-
-Sweep max_depth 1–20. Record train accuracy and validation accuracy for each. Print table.
-
-### Task 3: Plot and Identify Overfitting Point
-
-Plot the two curves. Identify the depth where validation accuracy is highest. Mark it on the plot.
-
-### Task 4 (BONUS) — Report the Gap at Key Depths
-
-Print the train-val gap at depths 1, 5, 10, and 20. See how the gap grows.
-
----
-
-## Expected Outputs
-
-```text
-TASK 1 — Three-way split
-Train size:      1200 (60%)
-Validation size: 400  (20%)
-Test size:       400  (20%)
-...
-TASK 2 — Depth sweep
-Depth |   Train |     Val |    Gap
------------------------------------
-    1 |   0.767 |   0.787 | -0.020
-    2 |   0.823 |   0.828 | -0.004
-...
-    5 |   0.882 |   0.863 |  0.019
-...
-   10 |   0.951 |   0.825 |  0.126
-...
-   20 |   1.000 |   0.787 |  0.213
-...
-TASK 3 — Overfitting plot
-Best validation accuracy at depth=5: 0.863
+```python
+X_temp, X_test, y_temp, y_test = train_test_split(
+    X, y, test_size=0.2, random_state=42, stratify=y)
+X_train, X_val, y_train, y_val = train_test_split(
+    X_temp, y_temp, test_size=0.25, random_state=42, stratify=y_temp)
 ```
 
-The gap is slightly negative at depths 1 and 2 because this validation set happened to be a little easier than the training set. A single split always carries some luck of this kind.
+The second call takes 25% of the remaining 80%, which is 20% of everything. The option `stratify=y` keeps the share of attacks equal in all parts. Without it, a rare attack type could land in one part only.
 
----
+## What the validation set shows you
 
-## Common Mistakes
+In the lesson Decision Trees you saw that a deep tree can memorise. The validation set makes this visible. In the picture, watch the distance between the two lines.
 
-| Mistake                                     | Consequence                                    | Fix                                          |
-|:--------------------------------------------|:-----------------------------------------------|:---------------------------------------------|
-| Using test set to pick depth                | Leakage — final evaluation is optimistic       | Use validation set for hyperparameter tuning |
-| Overfitting to the validation set           | Same problem, smaller scale                    | Use cross-validation (Exercise 3)            |
-| Mistaking training curve plateau for "good" | Training always reaches 100% with enough depth | Focus on the validation curve                |
+<div class="lecture-visual">
+  <img src="/static/lecture_assets/cv_overfit_curve.png" alt="Accuracy for tree depths 1 to 20. The training line rises from 0.767 to 1.000. The validation line peaks at 0.863 at depth 5 and falls back to 0.787 at depth 20. The gap at depth 20 is 0.21">
+  <div class="vis-caption">Results of the lab. Training accuracy never stops rising. Validation accuracy peaks at depth 5 and ends where it began.</div>
+</div>
 
----
+A growing gap between the two lines is **overfitting**. It is 0.019 at depth 5, 0.126 at depth 10 and 0.213 at depth 20. The lab data invites it: benign and attack traffic overlap, and about 10% of the labels are wrong. A deep tree keeps splitting until it has learned those wrong labels too.
 
-## Where next
+So depth 5 wins with 0.863. Now, and only now, you open the test set. The same tree scores 0.848 there. Nothing broke: 0.863 was the score of a winner, 0.848 is the score you report.
 
-- **Do the lab:** [Lab 1: Overfitting Demo](handson.md)
-- **Solution script:** [solution_overfitting_demo.py](solution_overfitting_demo.py)
-- **Next exercise:** [Bias-Variance Tradeoff](../2_bias_variance/lecture.md)
-- **Lesson index:** [Lesson 2.4: Cross-Validation & Overfitting](../README.md)
+## When the validation set wears out
+
+Every comparison uses the validation set a little. Twenty depths do little harm. Thousands of combinations tried by a script are another matter: some will fit those 400 rows by chance. Two habits help. Average over several validation sets, which is the subject of K-Fold Cross-Validation. And keep the test set closed until all choices are made, however tempting a quick look is.
+
+> **Security angle:** The same thing happens in a proof of concept. If every vendor receives the malware samples in advance, those samples become a tuning set. Keep back a second batch, best collected after the products were installed, and run it last. For your own model, let the test set hold the newest traffic. Attackers change their tools, and next week is what counts.
+
+<!-- -->
+
+> **Takeaway:** Learn from the training set, choose with the validation set, and report the test set. A test score counts only as long as no decision was based on it.

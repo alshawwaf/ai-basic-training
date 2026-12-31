@@ -1,4 +1,3 @@
-import numpy as np
 import pandas as pd
 import matplotlib.pyplot as plt
 from sklearn.datasets import load_digits
@@ -50,4 +49,4 @@ plt.tight_layout()
 plt.savefig("average_digits.png")
 plt.show()
 
-print("\n--- Visualising Your Data — complete ---")
+print("\nDone: you drew every digit, a second example of each and the average images.")

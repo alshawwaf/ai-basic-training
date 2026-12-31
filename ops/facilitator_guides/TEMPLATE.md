@@ -1,13 +1,15 @@
 # Facilitator Guide — Lecture [N]: [Title]
 
-> **Stage:** [0-4]  |  **Week:** [N]  |  **Lecture deck:** `Lecture-N-Title.pptx`  |  **Total time:** 60 min
+> **Stage:** [0-6]  |  **Week:** [N]  |  **Lecture deck:** `Lecture-N-Title.pptx`  |  **Total time:** 60 min
+>
+> **Steps of the lesson ([N]):** [Step 1] · [Step 2] · [Step 3]
 
 ---
 
 ## Pre-Session Checklist
 
 - [ ] Reviewed the lecture slides (all [N] slides)
-- [ ] Ran at least 2 of the exercise solution files to confirm they work
+- [ ] Ran at least 2 of the lab solution files to confirm they work
 - [ ] Opened the cohort channel — checked for questions posted during the week
 - [ ] Prepared screen share with slides + terminal ready for live demos
 
@@ -19,7 +21,7 @@
 |------|---------|--------|----------|
 | 0:00 – 0:05 | Welcome + recap | — | Quick check-in: "What clicked this week? What's still fuzzy?" |
 | 0:05 – 0:20 | Core concepts | [N–N] | Walk through key slides, pause for questions |
-| 0:20 – 0:35 | Live demo / walkthrough | — | Run one exercise live, narrate your thought process |
+| 0:20 – 0:35 | Live demo / walkthrough | — | Run one lab live, narrate your thought process |
 | 0:35 – 0:50 | Discussion / group exercise | — | Use the discussion prompts below |
 | 0:50 – 0:55 | Preview next week | — | What they'll learn, what to start before next session |
 | 0:55 – 1:00 | Open Q&A | — | Anything unresolved |

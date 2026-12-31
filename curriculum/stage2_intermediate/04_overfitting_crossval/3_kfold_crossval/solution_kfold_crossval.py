@@ -1,4 +1,4 @@
-# Exercise 3 — K-Fold Cross-Validation
+# K-Fold Cross-Validation
 #
 # Goal: See why cross-validation gives a more reliable performance
 #       estimate than a single train/test split, compare 5-fold vs
@@ -91,7 +91,7 @@ for cv_k in [5, 10]:
 # ============================================================
 # Sweep max_depth 1-15 using 5-fold CV. Plot mean +/- 1 std to find
 # the depth that generalises best. This replaces the manual
-# train/val split from Exercise 1.
+# train/val split from the lab Train, Validation, Test.
 print("\n" + "=" * 60)
 print("TASK 3 — 5-fold CV across depths")
 print("=" * 60)
@@ -150,4 +150,4 @@ for i, (train_idx, val_idx) in enumerate(skf.split(X_train_all, y_train_all)):
     fold_rate = y_train_all.iloc[val_idx].mean()
     print(f"   {i + 1} | {fold_rate:.3f}")
 
-print("\n--- Exercise 3 complete. Move to ../4_validation_curve/solution_validation_curve.py ---")
+print("\nDone: you scored the model on several folds and chose a depth with them.")

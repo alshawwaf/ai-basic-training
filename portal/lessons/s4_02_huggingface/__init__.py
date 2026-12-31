@@ -18,89 +18,107 @@ LESSON_TITLE = "HuggingFace Pre-trained Models"
 
 STEPS = [
     {"id": 0, "title": "Zero-Shot Classification",
-     "sub": "Classify security logs with no training data",
+     "sub": "Sort log lines into labels you invent, and check the answers",
      "icon": "zero-shot"},
     {"id": 1, "title": "Sentence Embeddings",
-     "sub": "Encode sentences as vectors for semantic comparison",
+     "sub": "Turn a whole sentence into one vector and compare topics",
      "icon": "embedding-vector"},
     {"id": 2, "title": "Semantic Search",
-     "sub": "Build a search engine over a security knowledge base",
+     "sub": "Search security documents by meaning, and know when to say no",
      "icon": "semantic-search"},
+    {"id": 3, "title": "Can You Trust This Model?",
+     "sub": "Check a model file from a stranger before you load it",
+     "icon": "model-parcel"},
 ]
 
 # ── Quiz ────────────────────────────────────────────────────────────────────
 
 QUIZ = [
     {
-        "q": "What's the killer feature of <strong>zero-shot classification</strong> for security teams?",
+        "q": "A log line describes stolen passwords read from LSASS memory. Zero-shot calls it 'system anomaly'. With 'Attack detected:' in front it says 'malicious activity'. Why?",
         "options": [
-            "It's faster than supervised learning",
-            "You can classify text against any set of labels you invent &mdash; without training a model or labelling a single example",
-            "It always achieves 100% accuracy",
-            "It runs on the CPU",
+            "The second call uses a larger model",
+            "The model learned from the first call",
+            "The model reads the words of the text. It does not know what the event means",
+            "The scores are random and change with every call",
         ],
-        "answer": 1,
-        "explanation": "Zero-shot classification uses a pre-trained NLI model that judges whether one sentence follows from another. You give it text and a list of candidate labels (e.g. 'phishing', 'C2 traffic', 'normal'), and it ranks them. <strong>No training data needed</strong> to start. You still need some labelled examples to check the answers: the model always picks one of your labels, also when none of them fits.",
+        "answer": 2,
+        "explanation": "The event is the same in both calls, only the words changed. Zero-shot works on text that already says what happened, such as an alert title. On raw log lines it found only 4 of 10 attacks in our test. The same weakness lets <strong>an attacker who can write into the log steer the label</strong>.",
     },
     {
-        "q": "What does a <strong>sentence embedding</strong> capture about a sentence?",
+        "q": "With <code>all-MiniLM-L6-v2</code>, 'The host is infected' and 'The host is not infected' score <strong>0.95</strong>. What does the number tell you?",
         "options": [
-            "Its spelling and punctuation",
-            "Its semantic meaning compressed into a fixed-length vector, so semantically similar sentences have similar vectors",
-            "The length of the sentence",
-            "Its language",
+            "Both sentences are about the same topic",
+            "Both sentences say the same thing",
+            "95 of 100 letters are equal",
+            "The model is 95% sure that the host is infected",
         ],
-        "answer": 1,
-        "explanation": "A sentence embedding turns 'User logged in from VPN' and 'Employee accessed system remotely via VPN' into similar vectors (cosine similarity 0.69) despite using different words. This is the foundation of semantic search &mdash; <strong>matching by meaning rather than keywords</strong>.",
+        "answer": 0,
+        "explanation": "Cosine similarity compares the direction of two vectors. Sentences about the same topic point in a similar direction, also when they state the opposite. So similarity <strong>finds related texts, but it does not decide</strong> what is true or dangerous.",
     },
     {
-        "q": "What can semantic search do in a SOC knowledge base that keyword search cannot?",
+        "q": "A customer wants to change the embedding model of a search system that already holds 100,000 documents. What has to happen?",
         "options": [
-            "Semantic search uses fewer servers",
-            "It matches paraphrases and synonyms; a query for 'how to detect credential dumping' will surface chunks about Mimikatz and LSASS even if those exact words aren't in the query",
-            "Keyword search is illegal",
-            "Semantic search runs on the GPU only",
+            "Nothing, all embedding models share the same space",
+            "Only the questions have to use the new model",
+            "The old vectors must be cut to the new length",
+            "All documents must be encoded again with the new model",
         ],
-        "answer": 1,
-        "explanation": "Keyword search misses paraphrases. Semantic search converts both query and documents to vectors, then matches by meaning &mdash; in the lab, 'how to stop credential theft' finds the Mimikatz document first (0.4074), although its text never says 'theft'. For exact strings such as CVE numbers, IP addresses and hashes, <strong>keyword search is the better tool</strong>.",
+        "answer": 3,
+        "explanation": "Vectors from two models have nothing to do with each other, even if they have the same length. Documents and questions must come from the <strong>same model</strong>, so a change means building the whole index again.",
     },
     {
-        "q": "An attacker who knows your zero-shot labels could use that knowledge to evade detection. How?",
+        "q": "An analyst looks for reports that mention one exact file hash. Which search fits?",
         "options": [
-            "By guessing the model's password",
-            "By crafting log entries phrased to push classification toward 'normal activity' or away from threat labels &mdash; an adversarial NLI evasion",
-            "By overloading the API",
-            "By renaming files",
+            "Semantic search, because it understands the hash",
+            "Semantic search with a high minimum score",
+            "Keyword search, because the exact string counts",
+            "Zero-shot classification with the hash as a label",
         ],
-        "answer": 1,
-        "explanation": "<strong>Label design controls model output</strong>. If your candidate labels are public, an attacker can phrase malicious activity in language that your NLI classifier scores as 'normal'. Defense: keep label sets internal, add ensemble checks, and combine with other detection layers.",
+        "answer": 2,
+        "explanation": "A hash, an IP address or a CVE number says almost nothing to a model that learned from sentences. When we searched 20 lines for their CVE numbers, keyword search was right every time and semantic search at most 3 times. Many products run both kinds: <strong>hybrid search</strong>.",
     },
     {
-        "q": "Cosine similarity between 'User logged in from VPN' and 'Employee accessed system remotely via VPN' is <strong>0.69</strong> with <code>all-MiniLM-L6-v2</code>. What does this number mean?",
+        "q": "Somebody asks a security knowledge base for pizza restaurants, and semantic search returns an article on network segmentation. What prevents this?",
         "options": [
-            "69% accuracy",
-            "The vectors point in a similar direction in embedding space &mdash; the sentences are about the same thing",
-            "69 of 100 words match",
-            "The first sentence is 69% as long",
+            "A minimum score, chosen with test questions",
+            "A larger number of results",
+            "Encoding the question twice",
+            "Removing the article on network segmentation",
+        ],
+        "answer": 0,
+        "explanation": "A search ranks what it has, so something is always first. A minimum score lets it say 'nothing found'. In our test 0.2 rejected all 8 off-topic questions and kept 17 of 18 good answers, while 0.4 lost half of them. <strong>The right number depends on the model and the documents</strong>, so test it.",
+    },
+    {
+        "q": "A new model page shows 240,000 downloads in one day. The weights are in <code>safetensors</code>, the scan found nothing, and the text asks you to run <code>loader.py</code> first. What do you make of it?",
+        "options": [
+            "Safe, because safetensors files cannot run code",
+            "Do not run it: the script runs with your rights, whatever format the weights have",
+            "Safe, because so many people cannot be wrong",
+            "Safe, as long as you pin the revision before you run the script",
         ],
         "answer": 1,
-        "explanation": "<strong>Cosine similarity</strong> measures the angle between two vectors. 1.0 means they point the same way, about 0 means unrelated. 'Pizza delivery at noon' gets only 0.04 with the first sentence. A high score means the <strong>same topic</strong>, not the same statement: 'The host is infected' and 'The host is not infected' score 0.95.",
+        "explanation": "The format protects you only from the weight file. A script in the same repository is <strong>an ordinary program from a stranger</strong>. A real case in May 2026 looked like this, and its downloads were probably inflated. Pinning makes sure that you get the same file again, also when that file is harmful.",
     },
 ]
 
 
 CHALLENGES = {
     0: {
-        "q": "Classify 'DNS query to known C2 domain at 3 AM from accounting workstation' using candidate labels: data exfiltration, lateral movement, C2 communication, normal activity. Which label wins? Now add 'scheduled backup' as a fifth label -- does the ranking change?",
-        "a": "<strong>C2 communication</strong> wins with 0.62, because the text itself says 'C2'. Lateral movement is second (0.35). With 'scheduled backup' as a fifth label C2 still wins (0.60), and the ranking stays the same. Now replace 'known C2 domain' with 'rare domain': the model picks lateral movement (0.84), although nothing in the text points to it. So <strong>the wording of the log and your choice of labels control the output</strong>. An attacker who understands your labels could craft log entries that push classification toward 'normal activity' -- this is an adversarial evasion technique against NLI-based classifiers.",
+        "q": "The line 'DNS query to known C2 domain at 3 AM from accounting workstation' gets the label 'C2 communication' with 0.62. The other labels are 'lateral movement', 'data exfiltration' and 'normal activity'. If you write 'rare domain' instead of 'known C2 domain', the model answers 'lateral movement' with 0.84. A customer wants to label raw DNS logs this way. What do you tell them?",
+        "a": "The first answer looks clever, but the label was already in the text: the line says 'C2'. Without that word the model guesses, and <strong>the wrong answer has the higher score</strong>. Raw DNS logs never say 'C2', so they are the second case. Zero-shot fits text that already describes what happened, such as alert titles or tickets. For raw logs use a detection rule or a model trained on labelled logs. In both cases, measure first: take lines with known answers and count the attacks found and the false alarms.",
     },
     1: {
-        "q": "Encode these two sentences: 'User logged in from VPN' and 'Employee accessed system remotely via VPN'. What is their cosine similarity? Now encode 'Pizza delivery at noon'. How does its similarity compare to the first two?",
-        "a": "With <code>all-MiniLM-L6-v2</code> the VPN sentences score <strong>0.69</strong>, because they say almost the same thing in different words. The pizza sentence scores only <strong>0.04</strong> and <strong>0.09</strong> with them. Compare scores with each other: there is no fixed number that means 'the same'. This is the foundation of semantic search: <strong>matching by meaning</strong>. A keyword search for 'logged in' would miss the second sentence entirely, but embeddings capture the shared meaning.",
+        "q": "A colleague wants to raise an alert whenever a new event scores above 0.7 against a list of known attack descriptions. What goes wrong, and what is similarity good for instead?",
+        "a": "'Administrator created a new user account on DC-01' scores <strong>0.79</strong> with the same sentence about an attacker, so normal work raises alerts all day. At the same time an attack in unusual words stays below the limit: 'The server is not responding' and 'The host is down' mean the same and reach only 0.44. The score measures the <strong>topic</strong>, not the intent. It is good for grouping duplicate tickets, for finding past incidents that resemble this one, and for collecting candidates that a rule or a person then judges.",
     },
     2: {
-        "q": "Your knowledge base has 50 security advisories. A SOC analyst queries 'how to detect credential dumping'. The top result is about Mimikatz and LSASS. But the second result is about password spraying. Is this a retrieval failure? Why or why not?",
-        "a": "Not a failure -- it is a <strong>semantic neighbourhood effect</strong>. Password spraying and credential dumping are both credential-theft techniques, so their embeddings can be close in vector space. In the example above, a phishing sentence takes second place (0.351) right behind Mimikatz (0.380). In a security context, this is actually <strong>useful</strong>: related techniques surface together. However, for precise retrieval you might need to <strong>re-rank</strong> results or use hybrid search (semantic + keyword) to separate closely related but distinct techniques.",
+        "q": "The knowledge base holds a ransomware playbook. Somebody asks 'someone encrypted our file server, what now?', and the playbook comes last of six documents with a score of 0.05. What would you change?",
+        "a": "Look at what was encoded. The text of the playbook lists phases and never says 'ransomware' or 'encrypted'. Three changes help. <strong>Encode the title with the text</strong>: the playbook moves to place 2 (0.25). <strong>Add a sentence in the words of the user</strong>, such as 'Files are encrypted and attackers demand money', right after the title: it moves to place 1 (0.34). And <strong>keep a list of test questions with known answers</strong>, so that you notice such gaps before a user does. A lower minimum score alone would not help, because five other documents would still rank higher.",
+    },
+    3: {
+        "q": "A data team at a customer downloads models from a public hub straight to its servers. 'It is fine,' they say, 'the hub scans everything, and we only take safetensors.' What is right about that, what is missing, and which two rules would you suggest first?",
+        "a": "Right: a safetensors file holds numbers and no instructions, and a scan finds known malware. Missing: <strong>the scripts next to the weights</strong>, the setting that runs code from the repository, a name that only looks familiar, the licence, and a version that can change overnight. In May 2026 a copied model page reached the top of the trends with a script that stole passwords. Two rules to start with: servers load models only from <strong>an internal copy that somebody has approved</strong>, and every model is named with its <strong>pinned revision and hash</strong> in one list. That list also answers the auditor who asks which AI you run.",
     },
 }
 
@@ -118,6 +136,9 @@ MATERIALS = {
     2: [("lecture", "Lecture", f"{_base}/3_semantic_search/lecture.md"),
         ("lab", "Hands-on Lab", f"{_base}/3_semantic_search/handson.md"),
         ("solution", "Solution", f"{_base}/3_semantic_search/solution_semantic_search.py")],
+    3: [("lecture", "Lecture", f"{_base}/4_can_you_trust_this_model/lecture.md"),
+        ("lab", "Hands-on Lab", f"{_base}/4_can_you_trust_this_model/handson.md"),
+        ("solution", "Solution", f"{_base}/4_can_you_trust_this_model/solution_can_you_trust_this_model.py")],
 }
 
 

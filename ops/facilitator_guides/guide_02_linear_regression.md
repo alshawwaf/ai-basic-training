@@ -1,12 +1,14 @@
 # Facilitator Guide — Session 1.2: Linear Regression
 
 > **Stage:** 1  |  **Week:** 2  |  **Lecture deck:** `Lecture-2-Linear-Regression.pptx`  |  **Total time:** 60 min
+>
+> **Steps of the lesson (5):** Understanding Regression · What Is a Model? · Train / Test Split · Fit and Predict · Evaluate and Detect
 
 ---
 
 ## Pre-Session Checklist
 
-- [ ] Reviewed the lecture slides (22 slides) and all 4 exercise guides
+- [ ] Reviewed the lecture slides (22 slides) and the 5 labs of the lesson
 - [ ] Run through the train/test split and fitting exercises yourself — confirmed outputs match expected results
 - [ ] Prepared a whiteboard-friendly example of y = mx + b (e.g., "more firewall rules → longer processing time")
 - [ ] Checked that participants completed Session 1.1 exercises successfully
@@ -21,7 +23,7 @@
 | 0:05 – 0:15 | Regression vs classification | Draw the distinction: regression predicts a number, classification predicts a category. Ask: "Is predicting a risk score regression or classification?" |
 | 0:15 – 0:25 | The equation y = mx + b | Walk through the line equation on the whiteboard. Show how fitting a line means finding the best m (slope) and b (intercept). Use a concrete example: incident count vs response time. |
 | 0:25 – 0:35 | Evaluation metrics | Cover MSE and R-squared. Draw a scatter plot with a line — show what residuals are. Ask: "An R-squared of 0.7 means what, in plain English?" |
-| 0:35 – 0:50 | Hands-on exercises | Participants work through Exercises 1-4: understanding regression, train/test split, fit and predict, evaluate regression. Circulate and help. |
+| 0:35 – 0:50 | Hands-on exercises | Participants work through the labs Understanding Regression, What Is a Model?, Train / Test Split, Fit and Predict, and Evaluate and Detect. Circulate and help. |
 | 0:50 – 0:55 | Security applications | Discuss: "Where in security would you predict a continuous value?" Examples: mean time to respond, risk score, expected alert volume, estimated breach cost. |
 | 0:55 – 1:00 | Wrap-up | Preview Session 1.3 (logistic regression). Key bridge: "What if instead of predicting a number, we need a yes/no answer — phishing or not phishing?" |
 

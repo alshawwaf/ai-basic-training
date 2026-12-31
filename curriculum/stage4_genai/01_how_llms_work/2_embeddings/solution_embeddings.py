@@ -1,7 +1,7 @@
-# Exercise 2 — Embeddings: Tokens as Vectors
+# Embeddings and Comparing Embeddings
 #
 # Shows how token IDs are converted to dense vectors (embeddings) and
-# how cosine similarity measures semantic distance between words.
+# how cosine similarity measures how similar two words are.
 #
 # pip install numpy
 
@@ -14,7 +14,7 @@ print("=" * 60)
 print("  TASK 1: Build a Toy Embedding Matrix")
 print("=" * 60)
 
-# Same 20-token vocabulary from Exercise 1
+# Same 20-token vocabulary as in the lab Tokenisation
 words = [
     "<UNK>", "the", "network", "connection", "is", "suspicious",
     "malicious", "benign", "port", "scan", "firewall",
@@ -145,4 +145,4 @@ for query in ["attack", "network"]:
     for rank, (word, score) in enumerate(most_similar(query), 1):
         print(f"  {rank}. {word:<12} {score:.4f}")
 
-print("\n--- Exercise 2 complete. Next: Exercise 3, attention ---")
+print("\nDone: you looked up word vectors and compared them with cosine similarity.")

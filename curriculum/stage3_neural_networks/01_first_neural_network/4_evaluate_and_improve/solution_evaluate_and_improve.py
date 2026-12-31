@@ -1,4 +1,4 @@
-# Exercise 4 — Evaluate and Improve
+# Neural Net vs Baseline
 #
 # Demonstrates model.evaluate vs model.predict, converting sigmoid
 # probabilities to class labels, reading classification_report on
@@ -9,7 +9,6 @@
 import os
 os.environ['TF_ENABLE_ONEDNN_OPTS'] = '0'   # set before importing tensorflow: fewer differences between PCs
 
-import numpy as np
 import matplotlib.pyplot as plt
 import tensorflow as tf
 from tensorflow import keras
@@ -20,7 +19,7 @@ from sklearn.metrics import classification_report, roc_auc_score
 from sklearn.linear_model import LogisticRegression
 
 print("=" * 60)
-print("EXERCISE 4 — Evaluate and Improve")
+print("Neural Net vs Baseline")
 print("=" * 60)
 
 keras.utils.set_random_seed(42)                  # Python, NumPy and TensorFlow seeds
@@ -171,4 +170,4 @@ plt.savefig('lesson3_1_ex4_evaluate.png')
 plt.show()
 print("\nPlot saved to lesson3_1_ex4_evaluate.png")
 
-print("\n--- Lesson 3.1 done. All exercises complete! ---")
+print("\nDone: you compared the network with a simpler model.")

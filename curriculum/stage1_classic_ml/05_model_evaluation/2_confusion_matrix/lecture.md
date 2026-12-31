@@ -1,165 +1,56 @@
 # Confusion Matrix
 
-> Back to [Lesson 1.5: Model Evaluation](../README.md)
+Your detector judged 2,000 events and made 29 mistakes. Which 29? A false alarm costs an analyst a few minutes. A missed attack can cost a network. One number cannot tell them apart, so you count the answers in four boxes. That table is the confusion matrix, and all the scores in this lesson are read from it.
 
----
+## Two questions, four boxes
 
-## What You Will Learn
+For each event, ask two things: what did the model say, and what was it really? Two answers to each question give four boxes. "Positive" means that the model raised an alert. "True" means that it was right.
 
-- What TP, TN, FP, and FN mean in a security context
-- How to compute a confusion matrix manually and with sklearn
-- How to interpret and visualise a confusion matrix heatmap
-- How to derive accuracy, precision, recall, and F1 directly from the matrix
-
----
-
-## Concept: The Four Outcomes
-
-> **Want to go deeper?** [Confusion matrix — Wikipedia](https://en.wikipedia.org/wiki/Confusion_matrix)
-
-Every prediction for a binary security classifier falls into one of four cells:
-
-|  | Predicted: Benign | Predicted: Attack |
+| | Model says benign | Model says attack |
 |:--|:--|:--|
-| **Actual: Benign** | TN (True Negative) | FP (False Positive) |
-| **Actual: Attack** | FN (False Negative) | TP (True Positive) |
+| **Really benign** | True negative (TN): ignored, rightly | False positive (FP): a false alarm |
+| **Really an attack** | False negative (FN): a missed attack | True positive (TP): an attack caught |
 
-| Outcome | Security meaning | Cost |
-|:--|:--|:--|
-| **TP** (True Positive) | Attack correctly flagged | Low, this is what we want |
-| **TN** (True Negative) | Benign traffic correctly passed | Low, no action needed |
-| **FP** (False Positive) | Legitimate traffic falsely blocked | Medium, analyst time wasted |
-| **FN** (False Negative) | Attack missed entirely | High, user/system compromised |
+Read each name from the back. A false negative is a "negative" that was false: the model stayed silent, and it should not have. This is the box that never opens a ticket. You learn about it from the incident, not from the console.
 
-In security, FN cost >> FP cost. A missed attack is almost always more damaging than a false alarm.
+## Every score is a slice of the table
 
----
+Here are the results of the lab. A logistic regression judged 1,900 benign events and 100 attacks. The two dashed frames in the picture show which boxes the two most important scores use.
 
-## Concept: Deriving All Metrics from the Matrix
+<div class="lecture-visual"><img src="/static/lecture_assets/me_metric_zones.png" alt="The four boxes with the lab results: TN 1,894, FP 6, FN 23, TP 77. One frame marks the row of real attacks for recall, another the column of alerts for precision."><div class="vis-caption">Recall reads the row of the real attacks. Precision reads the column of the alerts. The 77 caught attacks are part of both.</div></div>
 
-Once you have TP, TN, FP, FN, every metric follows:
+| Score | Question it answers | From the lab | Result |
+|:--|:--|:--|--:|
+| Accuracy | How many of all answers are right? | (1,894 + 77) / 2,000 | 0.986 |
+| Precision | How many alerts are real? | 77 / (77 + 6) | 0.928 |
+| Recall | How many attacks are caught? | 77 / (77 + 23) | 0.770 |
+| Specificity | How many benign events stay quiet? | 1,894 / (1,894 + 6) | 0.997 |
+| False positive rate | How many benign events raise an alert? | 6 / (6 + 1,894) | 0.003 |
 
-**Confusion matrix with metric zones: the result of the lab**
+Precision and recall share the number on top, the 77 caught attacks. The number below the line makes the difference: it says which group you are talking about, the alerts or the attacks.
 
-|                   | Predicted **Benign** | Predicted **Attack** |
-|:------------------|:---------------------|:---------------------|
-| **Actual Benign** | TN = 1,894           | FP = 6               |
-| **Actual Attack** | FN = 23              | TP = 77              |
+## The mistake that is easy to make
 
-- **Precision** uses the *Predicted Attack* column → `TP / (FP + TP)`
-- **Recall** uses the *Actual Attack* row → `TP / (FN + TP)`
-- **Accuracy** uses the diagonal → `(TN + TP) / total`
+"The false positive rate is 0.3%" sounds as if 3 alerts in 1,000 were false. It does not say that. It counts from all **benign events**. Of the **alerts**, 6 out of 83 are false, and that is 7%. Both figures describe the same six events.
 
-<div class="lecture-visual">
-  <img src="/static/lecture_assets/me_metric_zones.png" alt="Diagram of the 2x2 confusion matrix. Top-left TN=1,894 (cyan), top-right FP=6 (orange), bottom-left FN=23 (red), bottom-right TP=77 (green). A red dashed rectangle outlines the bottom row labelled Recall = TP/(TP+FN). A violet dashed rectangle outlines the right column labelled Precision = TP/(TP+FP)">
-  <div class="vis-caption">Real lab numbers laid out as a confusion matrix. Each metric uses a different slice — recall reads the <em>actual attack</em> row, precision reads the <em>predicted attack</em> column.</div>
-</div>
+The gap grows when attacks are rare, because the benign events are so many. So when somebody quotes a "false positive rate", ask: per event, or per alert? The analyst feels the second one.
 
-| Metric               | Formula                                       |
-|:---------------------|:----------------------------------------------|
-| Accuracy             | (TP + TN) / (TP + TN + FP + FN)               |
-| Precision            | TP / (TP + FP)                                |
-| Recall (Sensitivity) | TP / (TP + FN)                                |
-| Specificity          | TN / (TN + FP)                                |
-| F1                   | 2 × Precision × Recall / (Precision + Recall) |
-| False Positive Rate  | FP / (FP + TN)                                |
+## Read the numbers, not the colours
 
-**Example:** With TP=77, TN=1894, FP=6, FN=23:
+A heatmap is the usual way to draw the matrix. With classes of about the same size, a good model shows a strong diagonal. With rare attacks it does not. Only the box with the 1,894 true negatives has a strong colour, and the 77 catches look almost the same as the mistakes.
 
-- Accuracy = (77+1894) / 2000 = 0.986
-- Precision = 77 / (77+6) = 0.928
-- Recall = 77 / (77+23) = 0.770
+<div class="lecture-visual"><img src="/static/lecture_assets/me_confusion_heatmap.png" alt="Heatmap of the lab results. The box TN = 1,894 stands out in a strong colour, the boxes FP = 6, FN = 23 and TP = 77 look almost the same."><div class="vis-caption">The strong colour only says that benign traffic is common. It says nothing about how well the attacks are found.</div></div>
 
----
-
-## Concept: Visualising the Confusion Matrix
-
-A heatmap makes the matrix easier to read at a glance. Color intensity indicates the magnitude of each cell. When both classes are about the same size, a good model gives a dark diagonal (TN, TP) and light errors (FP, FN).
-
-With rare attacks only TN is dark. In the lab, TP = 77 is almost as pale as the errors, because the color scale runs up to TN = 1,894. That is no sign of a bad model: read the numbers. To compare the colors, give each row as a share of its own total with `confusion_matrix(y_test, y_pred, normalize='true')` and `fmt='.2f'`. The attack row then shows 0.23 missed and 0.77 caught.
-
-Using seaborn:
+To compare the rows fairly, let scikit-learn give each row as shares of its own total. The attack row then reads 0.23 missed and 0.77 caught:
 
 ```python
-import seaborn as sns
-cm = confusion_matrix(y_test, y_pred)
-sns.heatmap(cm, annot=True, fmt='d',
-            xticklabels=['Benign', 'Attack'],
-            yticklabels=['Benign', 'Attack'],
-            cmap='Blues')
+cm = confusion_matrix(y_test, y_pred, normalize='true')
 ```
 
-<div class="lecture-visual">
-  <img src="/static/lecture_assets/me_confusion_heatmap.png" alt="Confusion matrix heatmap from the trained LogisticRegression. Top-left TN=1,894 is dark blue. The other three cells are almost white: top-right FP=6, bottom-left FN=23, bottom-right TP=77. Each cell is labelled with its security meaning">
-  <div class="vis-caption">Real <code>confusion_matrix(y_test, y_pred)</code> rendered as a heatmap. Only TN is dark, because benign events are 95% of the data. The 77 caught attacks are as pale as the errors, so read the numbers, not the colors.</div>
-</div>
+One more habit helps. In scikit-learn the rows are the truth and the columns are the predictions. Other tools and books turn the table around, so look at the labels before you read a number.
 
----
+> **Security angle:** Two IDS vendors both claim good detection. Do not compare their accuracy. Ask each of them for the four counts, measured on the same traffic. Then look at the missed attacks first and at the false alarms second. If one of the four numbers is missing, ask for FN by name. It is the hardest one to know in real life, because nobody reports an attack that nobody saw.
 
-## What Each Task Asks You to Do
+<!-- keeps the two boxes apart -->
 
-### Task 1: Compute Manually
-
-From the test predictions, manually extract TP, TN, FP, FN using boolean masking (no sklearn). Print each value with a label and security interpretation.
-
-### Task 2: Verify with sklearn
-
-Use `confusion_matrix(y_test, y_pred)` to get the matrix. Verify it matches your manual calculation. Print the matrix with labelled rows/columns.
-
-### Task 3: Derive Metrics from the Matrix
-
-Using only TP, TN, FP, FN (not sklearn.metrics functions), compute accuracy, precision, recall, specificity, and F1. Print each with its formula as a comment.
-
-### Task 4 (BONUS) — Confusion Matrix Heatmap
-
-Create a seaborn heatmap of the confusion matrix. Annotate with both counts and percentages.
-
----
-
-## Expected Outputs
-
-```text
-TASK 1 — Manual confusion matrix values
-True Negatives  (TN) = 1894  — benign correctly ignored
-False Positives (FP) =    6  — benign falsely flagged (alert fatigue)
-False Negatives (FN) =   23  — ATTACKS MISSED! (most dangerous)
-True Positives  (TP) =   77  — attacks correctly caught
-
-Total: 2000 (should be 2000)
-
-TASK 2 — sklearn confusion matrix
-              Predicted Benign  Predicted Attack
-Actual Benign        1894                 6
-Actual Attack          23                77
-
-Matches manual calculation: True ✓
-
-TASK 3 — Metrics derived from confusion matrix
-Accuracy    = (TP+TN)/(TP+TN+FP+FN) = 0.986
-Precision   = TP/(TP+FP)             = 0.928
-Recall      = TP/(TP+FN)             = 0.770
-Specificity = TN/(TN+FP)             = 0.997
-F1          = 2*P*R/(P+R)            = 0.842
-```
-
-> **Errors in both directions:** The model raises 6 false alarms and misses 23 attacks. Accuracy is 0.986 all the same, because 1,900 of the 2,000 events are benign. Only recall (0.770) shows the missed attacks.
-
----
-
-## Common Mistakes
-
-| Mistake                                   | Consequence                                        | Fix                                                                                                   |
-|:------------------------------------------|:---------------------------------------------------|:------------------------------------------------------------------------------------------------------|
-| sklearn confusion matrix row/column order | Row 0 = class 0 (benign), row 1 = class 1 (attack) | Print with explicit labels to confirm                                                                 |
-| Confusing precision and recall            | Wrong metric optimised                             | Precision = of what we flagged, how many were real; Recall = of all real attacks, how many we flagged |
-| Reading FP as missed attacks              | FP are false alarms; FN are missed attacks         | FN = actual attacks predicted as benign                                                               |
-| Ignoring TN count                         | TN also matters for specificity                    | Report specificity (TN rate) for completeness                                                         |
-
----
-
-## Where next
-
-- **Do the lab:** [Lab 2: Confusion Matrix](handson.md)
-- **Solution script:** [solution_confusion_matrix.py](solution_confusion_matrix.py)
-- **Next exercise:** [Precision, Recall, and F1](../3_precision_recall_f1/lecture.md)
-- **Lesson index:** [Lesson 1.5: Model Evaluation](../README.md)
+> **Takeaway:** Four counts say more than any single score. Ask for all four, and check whether a rate is counted per event or per alert.

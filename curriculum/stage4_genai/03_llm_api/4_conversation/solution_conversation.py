@@ -1,4 +1,4 @@
-# Exercise 4 — Multi-Turn Conversation
+# Multi-Turn Conversation
 #
 # Demonstrates how to maintain conversation history across API calls,
 # building a progressive incident investigation with context retention.
@@ -127,5 +127,4 @@ if __name__ == "__main__":
         repl_messages.append({"role": "assistant", "content": reply})
         print(f"Analyst: {reply}")
 
-print("\n--- Exercise 4 complete. Workshop finished! ---")
-print("--- Next: stage4_genai/04_rag/ ---")
+print("\nDone: you held a conversation by sending the history with every call.")

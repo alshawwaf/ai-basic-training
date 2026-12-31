@@ -1,12 +1,12 @@
 # Gate 4 Assessment — Capstone Demo Day
 
-> **Week:** 13  |  **Duration:** 10 min per participant (5 min demo + 5 min Q&A)  |  **Format:** Live presentation  |  **Passing:** Average score of 3.0/5.0 across all criteria
+> **Week:** 15  |  **Duration:** 12 min per participant (7 min demo + 5 min Q&A)  |  **Format:** Live presentation  |  **Passing:** Average score of 3.0/5.0 across all criteria
 
 ---
 
 ## Overview
 
-Each participant presents their Security Analyst Assistant (the Stage 4 capstone project) to a review panel. This is the final gate — it simulates presenting AI capabilities to a customer. You must demonstrate both technical depth and the ability to communicate AI value clearly.
+Each participant presents their Security Analyst Assistant (the Stage 4 capstone project) and one Check Point AI Security product from Stage 6 to a review panel. This is the final gate — it simulates presenting AI capabilities to a customer. You must demonstrate both technical depth and the ability to communicate AI value clearly.
 
 ---
 
@@ -22,7 +22,7 @@ Build and customise the Stage 4 Security Analyst Assistant. At minimum, your ass
 4. **Generate** a grounded answer using an LLM API (Claude, OpenAI, Gemini, or Ollama)
 5. **Demonstrate grounding** — the answer should clearly reference the retrieved context, not hallucinate
 
-### Your Presentation (5 minutes)
+### Your Presentation (7 minutes)
 
 Structure your demo as a customer-facing narrative:
 
@@ -32,6 +32,7 @@ Structure your demo as a customer-facing narrative:
 | 0:30 - 1:30 | **How It Works** | Explain the RAG pipeline in plain language: chunking, embedding, retrieval, generation. Use terms from the program. |
 | 1:30 - 4:00 | **Live Demo** | Run 2-3 pre-selected queries. Show the retrieved context alongside the generated answer. Show at least one query where the system correctly says "I don't have enough context to answer." |
 | 4:00 - 5:00 | **Value and Next Steps** | What value does this deliver? How would you extend this for a real customer deployment? |
+| 5:00 - 7:00 | **Check Point AI Security** | Position one product with one thing to show: the Workforce AI Security dashboard, an attack blocked by AI Guardrails, or an MCP workflow. Start with the customer's concern. |
 
 ### Q&A Preparation (5 minutes)
 
@@ -121,7 +122,7 @@ The review panel scores each criterion on a 1-5 scale.
 
 | Item | Details |
 |------|---------|
-| **Schedule** | Each participant gets a 10-min slot (5 demo + 5 Q&A). With 12-16 participants, plan 3-4 hours with breaks. |
+| **Schedule** | Each participant gets a 12-min slot (7 demo + 5 Q&A). With 12-16 participants, plan 3-4 hours with breaks. |
 | **Setup** | Participants share their screen. Have a backup plan (pre-recorded demo) in case of connectivity issues. |
 | **Scoring** | Each panelist scores independently on the rubric. Final score is the average across panelists. |
 | **Feedback** | Each participant receives written feedback within 48 hours: scores per criterion + 2 strengths + 2 areas for improvement. |

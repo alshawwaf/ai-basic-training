@@ -1,156 +1,130 @@
 {% extends "lesson_base.html" %}
 {% block content %}
-<div class="card">
-    <h3>Build your policy matrix</h3>
-    <p>Design a real policy: for each combination of <strong>AI tool</strong> and <strong>data type</strong>, choose a policy action. Click cells to cycle through actions.</p>
-
-    <div style="overflow-x:auto;">
-        <table class="log-table" id="policy-table" style="font-size:12px;">
-            <thead>
-                <tr>
-                    <th>Data Type \ AI Tool</th>
-                    <th>ChatGPT</th>
-                    <th>GitHub Copilot</th>
-                    <th>Claude</th>
-                    <th>Gemini (Shadow)</th>
-                </tr>
-            </thead>
-            <tbody id="policy-body"></tbody>
-        </table>
+{% include "s5_01/_ws.html" %}
+<style>
+    .mx { display: grid; grid-template-columns: minmax(150px, 0.9fr) repeat(4, minmax(0, 1fr)); gap: 6px; }
+    .mx button { border: 1px solid transparent; border-radius: 10px; font: 600 15px/1.3 var(--font-ui); color: var(--text); cursor: pointer; }
+    .mx-head { padding: 7px 12px; background: var(--panel); text-align: left; }
+    .mx-head:hover { border-color: var(--border-strong) !important; }
+    .mx-head small { display: block; font-size: 13px; font-weight: 500; color: var(--text-dim); }
+    .mx-cell { display: grid; place-content: center; justify-items: center; min-height: 40px; padding: 4px 8px; background: color-mix(in srgb, var(--c) 17%, transparent); }
+    .mx button.mx-cell { border-color: color-mix(in srgb, var(--c) 48%, transparent); }
+    .mx button.mx-cell:hover { border-color: var(--c); }
+    .mx-cell small { font-size: 13px; font-weight: 500; color: var(--text-dim); }
+    .mx-cell .tool { display: none; }
+    .mx button.mx-cell.differs { border-style: dashed; border-width: 2px; }
+    .mx-hint { align-self: center; font-size: 13px; line-height: 1.35; color: var(--text-dim); }
+    .mx-brush button { display: inline-flex; align-items: center; gap: 8px; }
+    .mx-brush button::before { content: ''; width: 10px; height: 10px; border-radius: 3px; background: var(--c); }
+    .mx-checks { display: grid; gap: 9px; margin: 0; padding: 0; list-style: none; }
+    .mx-checks { grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); column-gap: 28px; }
+    .mx-checks li { display: grid; grid-template-columns: 90px minmax(0, 1fr); gap: 14px; align-items: start; margin: 0; padding: 0; font-size: 15px; line-height: 1.45; color: var(--text-dim); }
+    .mx-checks li::before { content: none; }
+    .mx-checks li.is-done { color: var(--text); }
+    .mx-checks .lk-chip { justify-content: center; }
+    .mx-checks li:not(.is-done) .lk-chip { --tone: var(--text-dim); }
+    @media (max-width: 700px) {
+        .mx { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+        .mx-hint, .mx-head.col { display: none; }
+        .mx-head.row { grid-column: 1 / -1; margin-top: 8px; }
+        .mx-cell .tool { display: block; }
+    }
+    @media (max-width: 700px) { #out { --room: 200px; } }
+</style>
+<div class="card lk">
+    <h3>Paint your policy</h3>
+    <p>Choose an action, then click the cells where it belongs. A click on a heading paints the whole row or column. Every cell starts on Detect, which is the discovery mode.</p>
+    <div class="lk-controls ws-mid">
+        <div class="lk-seg mx-brush" id="brush" role="group" aria-label="Action to paint with"></div>
+        <button class="btn btn-primary" type="button" id="judge">Check my matrix</button>
+        <button class="btn" type="button" id="base" aria-pressed="false">Compare with a baseline</button>
+        <button class="btn" type="button" id="clear">Start again</button>
     </div>
-
-    <div style="display:flex; gap:8px; margin-top:12px; flex-wrap:wrap; font-size:11px;">
-        <span style="padding:2px 8px; border-radius:4px; background:rgba(16,185,129,0.15); color:var(--green);">Allow</span>
-        <span style="padding:2px 8px; border-radius:4px; background:rgba(244,63,94,0.15); color:var(--red);">Prevent</span>
-        <span style="padding:2px 8px; border-radius:4px; background:rgba(217,119,6,0.15); color:var(--orange);">Redact</span>
-        <span style="padding:2px 8px; border-radius:4px; background:rgba(8,145,178,0.15); color:var(--cyan);">Detect</span>
-        <span style="padding:2px 8px; border-radius:4px; background:rgba(124,58,237,0.15); color:var(--violet);">Block</span>
-        <span style="padding:2px 8px; border-radius:4px; background:rgba(99,102,241,0.15); color:#6366f1;">Ask</span>
-    </div>
-
-    <div class="info-box blue" style="margin-top:16px;" id="policy-analysis"></div>
-
-    <div class="card" style="margin-top:16px;">
-        <h3>Recommended baseline</h3>
-        <p style="font-size:13px; color:var(--text-dim);">Click <strong>"Show Recommended"</strong> to see a best-practice policy and compare with yours.</p>
-        <button class="btn" onclick="showRecommended()" style="margin-top:8px;">Show Recommended</button>
-        <div id="recommended" style="display:none; margin-top:12px;"></div>
-    </div>
+    <div class="mx" id="mx"></div>
+    <div class="ws-stack" id="bar" aria-hidden="true"></div>
+    <div class="ws-key" id="key"></div>
+    <div class="lk-result" id="out" role="status"></div>
+    <span class="lk-label">Five checks for every matrix</span>
+    <ul class="mx-checks" id="vL"></ul>
+    <p class="lk-src">Copilot: the product describes its data rules for chat services. Test which of these actions you can apply to a coding assistant before you promise one.</p>
 </div>
+
+<dialog class="lk-dialog" id="verdict" aria-labelledby="vT">
+    <h2 id="vT"></h2><p id="vP"></p>
+    <div class="lk-body"><div class="lk-note" id="vN"><b id="vF"></b><p id="vA"></p></div></div>
+    <footer><button class="btn btn-primary" type="button" data-close autofocus>Back to the matrix</button></footer>
+</dialog>
 {% endblock %}
 
 {% block security %}
-<div class="security-callout">
-    <strong>Cybersecurity tie-in:</strong> Policy design is the bridge between technology and governance.
-    A CISO doesn't need to understand embeddings — they need a clear matrix showing which data types
-    are protected, which tools are governed, and what action is taken in each case.
-</div>
+<div class="lk-note lk-sec"><i></i><b>Security angle</b><p>A CISO does not need embeddings to approve this page: kinds of data, tools, one action in each cell. Give each exception an owner and an end date, as in a firewall rule base.</p></div>
 {% endblock %}
 
 {% block scripts %}
 <script>
-    const tools = ['ChatGPT', 'GitHub Copilot', 'Claude', 'Gemini (Shadow)'];
-    const dataTypes = ['PII', 'Credentials', 'Source Code', 'Financial', 'Medical/PHI', 'General queries'];
-    const actionCycle = ['Allow', 'Prevent', 'Redact', 'Detect', 'Block', 'Ask'];
-    const actionColors = {
-        Allow: {bg: 'rgba(16,185,129,0.15)', fg: 'var(--green)'},
-        Prevent: {bg: 'rgba(244,63,94,0.15)', fg: 'var(--red)'},
-        Redact: {bg: 'rgba(217,119,6,0.15)', fg: 'var(--orange)'},
-        Detect: {bg: 'rgba(8,145,178,0.15)', fg: 'var(--cyan)'},
-        Block: {bg: 'rgba(124,58,237,0.15)', fg: 'var(--violet)'},
-        Ask: {bg: 'rgba(99,102,241,0.15)', fg: '#6366f1'},
-    };
-
-    // Initial state: all Detect (monitoring mode)
-    const policy = {};
-    dataTypes.forEach(dt => {
-        policy[dt] = {};
-        tools.forEach(t => policy[dt][t] = 'Detect');
-    });
-
-    const recommended = {
-        'PII':              ['Redact',  'Redact',  'Redact',  'Block'],
-        'Credentials':      ['Prevent', 'Prevent', 'Prevent', 'Block'],
-        'Source Code':      ['Ask',     'Allow',   'Ask',     'Block'],
-        'Financial':        ['Prevent', 'Prevent', 'Prevent', 'Block'],
-        'Medical/PHI':      ['Prevent', 'Prevent', 'Prevent', 'Block'],
-        'General queries':  ['Allow',   'Allow',   'Allow',   'Block'],
-    };
-
-    function renderTable() {
-        const body = document.getElementById('policy-body');
-        body.innerHTML = dataTypes.map(dt => {
-            const cells = tools.map((t, ti) => {
-                const action = policy[dt][t];
-                const c = actionColors[action];
-                return `<td onclick="cycleAction('${dt}', '${t}')"
-                    style="cursor:pointer; text-align:center; font-weight:600; background:${c.bg}; color:${c.fg}; user-select:none;">
-                    ${action}
-                </td>`;
-            }).join('');
-            return `<tr><td><strong>${dt}</strong></td>${cells}</tr>`;
-        }).join('');
-        analysePolicy();
-    }
-
-    function cycleAction(dt, tool) {
-        const current = policy[dt][tool];
-        const idx = actionCycle.indexOf(current);
-        policy[dt][tool] = actionCycle[(idx + 1) % actionCycle.length];
-        renderTable();
-    }
-
-    function analysePolicy() {
-        let prevents = 0, allows = 0, redacts = 0, blocks = 0, asks = 0, detects = 0;
-        dataTypes.forEach(dt => tools.forEach(t => {
-            const a = policy[dt][t];
-            if (a === 'Prevent') prevents++;
-            else if (a === 'Allow') allows++;
-            else if (a === 'Redact') redacts++;
-            else if (a === 'Block') blocks++;
-            else if (a === 'Ask') asks++;
-            else detects++;
-        }));
-        const total = dataTypes.length * tools.length;
-        const strictness = ((prevents + blocks) / total * 100).toFixed(0);
-
-        let assessment;
-        if (strictness > 60) assessment = 'Your policy is <strong>very restrictive</strong>. Effective for compliance, but may drive users to personal devices (shadow IT).';
-        else if (strictness > 30) assessment = 'Your policy is <strong>balanced</strong>. Good mix of protection and productivity.';
-        else assessment = 'Your policy is <strong>permissive</strong>. Great for adoption, but sensitive data may still leak.';
-
-        document.getElementById('policy-analysis').innerHTML =
-            `<strong>Policy analysis:</strong> ${prevents + blocks} blocked, ${redacts} redacted, ${asks} conditional, ${allows} allowed, ${detects} monitoring.
-            <br>Strictness score: <strong>${strictness}%</strong>. ${assessment}`;
-    }
-
-    function showRecommended() {
-        const div = document.getElementById('recommended');
-        div.style.display = 'block';
-
-        let html = '<table class="log-table" style="font-size:12px;"><thead><tr><th>Data Type</th>';
-        tools.forEach(t => html += `<th>${t}</th>`);
-        html += '</tr></thead><tbody>';
-
-        dataTypes.forEach(dt => {
-            html += `<tr><td><strong>${dt}</strong></td>`;
-            recommended[dt].forEach(action => {
-                const c = actionColors[action];
-                html += `<td style="text-align:center; font-weight:600; background:${c.bg}; color:${c.fg};">${action}</td>`;
-            });
-            html += '</tr>';
+(function () {
+    const $ = id => document.getElementById(id);
+    const TOOLS = [['ChatGPT', 'company account'], ['ChatGPT', 'private account'], ['GitHub Copilot', 'company licence'], ['Unknown tool', 'nobody approved it']];
+    const DATA = ['Credentials', 'Personal data', 'Health data', 'Financial data', 'Source code', 'General questions'];
+    const COL = { Allow: '--good', Detect: '--info', Ask: '--warn', Redact: '--c1', Prevent: '--bad', Block: '--neutral' }, RANK = { Allow: 0, Detect: 1, Ask: 2, Redact: 2, Prevent: 3, Block: 3 };
+    const BASE = [['Prevent', 'Block', 'Prevent', 'Block'], ['Redact', 'Block', 'Redact', 'Block'], ['Prevent', 'Block', 'Prevent', 'Block'], ['Prevent', 'Block', 'Prevent', 'Block'], ['Ask', 'Block', 'Allow', 'Block'], ['Allow', 'Block', 'Allow', 'Block']];
+    let grid, brush = 'Prevent', compare = false, checked = false;
+    const fresh = () => DATA.map(() => TOOLS.map(() => 'Detect'));
+    $('brush').innerHTML = Object.keys(COL).map(a => `<button type="button" data-v="${a}" aria-pressed="${a === brush}" style="--c:var(${COL[a]})">${a}</button>`).join('');
+    $('mx').innerHTML = '<span class="mx-hint">Data in the rows,<br>tools in the columns</span>' + TOOLS.map(([n, d], c) => `<button type="button" class="mx-head col" data-c="${c}">${n}<small>${d}</small></button>`).join('')
+        + DATA.map((n, r) => `<button type="button" class="mx-head row" data-r="${r}">${n}</button>` + TOOLS.map((t, c) => `<button type="button" class="mx-cell" data-r="${r}" data-c="${c}"></button>`).join('')).join('');
+    function draw() {
+        $('mx').querySelectorAll('.mx-cell').forEach(b => {
+            const r = +b.dataset.r, c = +b.dataset.c, a = grid[r][c], d = compare && a !== BASE[r][c];
+            b.style.setProperty('--c', `var(${COL[a]})`); b.classList.toggle('differs', d);
+            b.innerHTML = `<small class="tool">${TOOLS[c][0]}, ${TOOLS[c][1]}</small>${a}${d ? `<small>baseline: ${BASE[r][c]}</small>` : ''}`;
         });
-        html += '</tbody></table>';
-        html += `<div class="info-box green" style="margin-top:8px;">
-            <strong>Key principle:</strong> Shadow/unmanaged apps get <strong>Block</strong> by default.
-            Credentials are <strong>always prevented</strong>. PII is <strong>redacted</strong> (not blocked) to preserve productivity.
-            Source code uses <strong>Ask</strong> — developers can justify, creating an audit trail.
-            <br><strong>Check before you promise:</strong> Redact is not supported for files, and the administration guide describes data rules
-            for chat-based AI services, so test in the portal what you can apply to a coding assistant like GitHub Copilot.
-        </div>`;
-        div.innerHTML = html;
+        list();
+        const n = {}; Object.keys(COL).forEach(a => n[a] = grid.flat().filter(x => x === a).length);
+        $('bar').innerHTML = Object.keys(COL).filter(a => n[a]).map(a => `<i style="--v:${n[a]};--c:var(${COL[a]})"></i>`).join('');
+        $('key').innerHTML = Object.keys(COL).map(a => `<span style="--c:var(${COL[a]})">${a} <b>${n[a]}</b></span>`).join('');
+        const stop = n.Prevent + n.Block, open = n.Allow + n.Detect, diff = grid.flat().filter((a, i) => a !== BASE.flat()[i]).length, say = (...x) => WS.say($('out'), ...x);
+        if (compare) say('', diff ? `${diff} of 24 cells differ from the baseline` : 'Your matrix is the baseline', diff ? 'The baseline is a starting point, not a law. Can you give a reason for each dashed cell?' : 'Next question: which cell would your customer change, and why?', diff);
+        else if (n.Detect === 24) say('', 'Discovery mode: you see everything and stop nothing', 'Right for the first weeks. Credentials are the exception, stop them from the first day.');
+        else if (stop > 18) say('bad', 'Nearly everything is stopped', 'It looks safe on a slide. What does the user do next? Many take out a private phone, where you see nothing.', stop);
+        else if (!stop) say('bad', 'No cell stops anything', 'Not even a password. Begin with the row for credentials.', 0);
+        else say('', `${stop} cells stop, ${n.Ask + n.Redact} find a middle way, ${open} let the data through`, 'Ask of each cell: what does the user do next? Then check the matrix.', stop);
     }
-
-    renderTable();
+    $('mx').addEventListener('click', e => {
+        const b = e.target.closest('button'); if (!b) return;
+        const r = b.dataset.r, c = b.dataset.c;
+        DATA.forEach((x, i) => TOOLS.forEach((y, j) => { if ((r === undefined || +r === i) && (c === undefined || +c === j)) grid[i][j] = brush; }));
+        draw();
+    });
+    WS.seg($('brush'), a => brush = a);
+    $('base').addEventListener('click', () => { compare = !compare; $('base').setAttribute('aria-pressed', compare); $('base').textContent = compare ? 'Hide the baseline' : 'Compare with a baseline'; draw(); });
+    $('clear').addEventListener('click', () => { grid = fresh(); checked = false; draw(); });
+    /* passed, the check, what is wrong when it fails, how to repair it */
+    function checks() {
+        const col = c => grid.map(r => r[c]), own = col(0), priv = col(1);
+        return [
+            [grid[0].every(a => RANK[a] === 3), 'Credentials are stopped in every column', 'A credential can still leave in at least one column', 'Paint the row for credentials with Prevent. No honest task needs a real password in a prompt.'],
+            [priv.every((a, i) => RANK[a] >= RANK[own[i]]) && priv.some((a, i) => RANK[a] > RANK[own[i]]), 'The private account is stricter than the company account', 'The private account is not stricter than the company account', 'It is the same website, but the company has no contract, no administrator and no log there. Paint its column with Block.'],
+            [col(3).every(a => a === 'Block'), 'The unknown tool is closed: one access rule instead of six cells', 'The unknown tool is still open in part', 'Paint the last column with Block. One access rule then does the work of six cells.'],
+            [[0, 2].some(c => RANK[grid[5][c]] < 2), 'Harmless questions pass in an approved tool', 'People cannot even ask a harmless question', 'Leave general questions on Allow or Detect in an approved tool. Otherwise the work moves to private phones.'],
+            [grid.flat().includes('Ask'), 'One cell trusts the person: Ask, with a logged reason', 'No cell uses Ask, where the person knows best', 'Try Ask for source code on the company account. The developer knows whether the function is a secret.']
+        ];
+    }
+    function list() {
+        $('vL').innerHTML = checks().map(([y, a, b]) => checked ? `<li class="is-done"><span class="lk-chip ${y ? 'is-good' : 'is-bad'}">${y ? 'Yes' : 'No'}</span><span>${y ? a : b}</span></li>` : `<li><span class="lk-chip">Not yet</span><span>${a}</span></li>`).join('');
+    }
+    $('judge').addEventListener('click', () => {
+        checked = true; list();
+        const all = checks(), ok = all.filter(c => c[0]).length, first = all.find(c => !c[0]);
+        $('verdict').className = 'lk-dialog' + (ok === 5 ? ' is-good' : ok < 3 ? ' is-bad' : ' is-warn');
+        $('vT').textContent = `${ok} of 5 checks passed`;
+        $('vP').textContent = first ? 'There is no single right matrix, but this point comes up in every review.' : 'You could show this matrix to a CISO.';
+        $('vN').className = 'lk-note ' + (first ? 'is-bad' : 'is-good');
+        $('vF').textContent = first ? first[2] : 'Expect one question: what happens on a phone?';
+        $('vA').textContent = first ? first[3] : 'Your answer: a private phone stays out of view, so offer a company account that people like to use.';
+        LK.open('verdict');
+    });
+    grid = fresh(); draw();
+})();
 </script>
 {% endblock %}

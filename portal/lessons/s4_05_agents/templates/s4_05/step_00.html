@@ -1,0 +1,105 @@
+{% extends "lesson_base.html" %}
+{% block content %}
+<style>
+    .ag-bench { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px 20px; align-items: stretch; }
+    .ag-col { display: grid; align-content: start; gap: 10px; min-width: 0; }
+    .ag-tool { display: grid; gap: 6px; padding: 12px 14px 14px; border: 1px solid var(--border); border-left: 4px solid var(--c); border-radius: 14px; background: var(--panel); }
+    .ag-tool > span { font: 600 14px/1.4 var(--font-mono); color: var(--text); }
+    .ag-tool > textarea { width: 100%; min-height: 58px; padding: 9px 11px; border: 1px solid var(--border-strong); border-radius: 10px; background: var(--bg-card); color: var(--text); font: 400 15px/1.45 var(--font-ui); resize: none; }
+    .ag-req { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 3px 12px; align-items: center; min-height: 67px; padding: 9px 14px; border: 1px solid var(--border); border-left: 4px solid var(--c, var(--border-strong)); border-radius: 14px; background: var(--panel); font-size: 14.5px; line-height: 1.4; color: var(--text); }
+    .ag-req small { grid-column: 1 / -1; font-size: 13px; color: var(--text-dim); }
+    .ag-call { display: grid; align-items: center; min-height: 96px; margin: 0; padding: 16px 20px; border: 1px solid var(--code-border); border-radius: 14px; background: var(--code-bg); color: var(--code-text); font: 500 15px/1.6 var(--font-mono); overflow-wrap: anywhere; }
+    .ag-row { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; align-items: center; }
+    @media (max-width: 800px) { .ag-bench { grid-template-columns: minmax(0, 1fr); } }
+</style>
+<div class="card lk">
+    <h3>Write the descriptions, and watch the choice</h3>
+    <p>A model cannot see your code. It picks a tool by reading its description. <b>Your task:</b> rewrite the three texts until all five requests find the right tool. One of them needs none.</p>
+    <div class="lk-controls"><div class="lk-seg" id="preset" role="group" aria-label="Descriptions to start from"><button type="button" data-p="weak" aria-pressed="true">Weak descriptions</button><button type="button" data-p="same" aria-pressed="false">Three times the same</button><button type="button" data-p="good" aria-pressed="false">Show a good set</button></div></div>
+    <div class="lk-result" id="say" role="status"></div>
+    <div class="ag-bench">
+        <div class="ag-col" id="tools"><span class="lk-label">What the model reads</span></div>
+        <div class="ag-col" id="reqs" aria-live="polite"><span class="lk-label">Requests</span></div>
+    </div>
+    <p class="lk-src">Simplified: a rule counts shared words and ignores the tool names. A real model also understands meaning, but it has the same three texts to go by.</p>
+</div>
+
+<div class="card lk">
+    <h3>Now you are the program</h3>
+    <p>The model has written something. The tools are <code>ip_reputation(ip)</code>, <code>search_firewall_log(ip, hours)</code> and <code>block_ip(ip)</code>. What do you do with it?</p>
+    <div class="ag-call" id="raw"></div>
+    <div class="ag-row"><div class="lk-seg" id="act" role="group" aria-label="Your decision"><button type="button" data-a="run" aria-pressed="false">Run it</button><button type="button" data-a="back" aria-pressed="false">Send back an error</button><button type="button" data-a="ask" aria-pressed="false">Ask a person</button></div><button type="button" class="btn btn-primary" id="next">Next one</button></div>
+    <div class="lk-result" id="verdict" role="status" data-empty="Decide first."></div>
+</div>
+{% endblock %}
+
+{% block security %}
+<div class="lk-note lk-sec"><i></i><b>Security angle</b><p>A valid call can still be a bad idea. The check looks at the form, so limit what each tool is able to do. A tool that only reads cannot delete.</p></div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+    const $ = id => document.getElementById(id);
+    const NAMES = ['ip_reputation', 'search_firewall_log', 'user_info'], C = ['var(--c1)', 'var(--c2)', 'var(--c3)'];
+    const SETS = {
+        weak: ['Gets data about an address.', 'Gets data about an address on our gateway.', 'Gets data.'],
+        same: ['Useful for everything about security.', 'Useful for everything about security.', 'Useful for everything about security.'],
+        good: ['Tells whether a public address is known to be malicious.', 'Counts the connections of one address on our gateway.', 'Returns the department and the laptop of one user.']
+    };
+    const REQ = [['Is 198.51.100.23 known to be malicious?', 0], ['How many connections did 198.51.100.23 open to our gateway?', 1], ['In which department does j.weber work?', 2], ['Who has the laptop fin-lt-07?', 2], ['What does VPN stand for?', -1]];
+    const STOP = new Set('a an and any are as at be by did do does for from gets has have how in is it its many of on one or that the this to use used useful what when whether which who with work'.split(' '));
+    // the words that count; an IP address counts as the word "address", a plural as its singular
+    const words = t => new Set((t.toLowerCase().replace(/\d+\.\d+\.\d+\.\d+/g, 'address').match(/[a-z]{2,}/g) || []).filter(w => !STOP.has(w)).map(w => w.length > 4 && !/[su]s$/.test(w) ? w.replace(/s$/, '') : w));
+    NAMES.forEach((n, i) => {
+        const l = document.createElement('label'), s = document.createElement('span'), t = document.createElement('textarea');
+        l.className = 'ag-tool'; l.style.setProperty('--c', C[i]); s.textContent = n; t.rows = 2; t.maxLength = 160; t.spellcheck = false; t.value = SETS.weak[i];
+        t.addEventListener('input', () => { $('preset').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', 'false')); draw(); });
+        l.append(s, t); $('tools').append(l);
+    });
+    REQ.forEach(r => { const d = document.createElement('div'); d.className = 'ag-req'; d.append(r[0], document.createElement('span'), document.createElement('small')); $('reqs').append(d); });
+    function draw() {
+        const desc = [...$('tools').querySelectorAll('textarea')].map(t => words(t.value));
+        let right = 0, ties = 0;
+        REQ.forEach(([q, want], n) => {
+            const w = [...words(q)], hits = desc.map(d => w.filter(x => d.has(x))), top = Math.max(...hits.map(h => h.length)), best = hits.filter(h => h.length === top).length;
+            const pick = top === 0 ? -1 : best > 1 ? -2 : hits.findIndex(h => h.length === top), ok = pick === want, el = $('reqs').querySelectorAll('.ag-req')[n];
+            right += ok; ties += pick === -2;
+            el.style.setProperty('--c', pick >= 0 ? C[pick] : 'var(--border-strong)');
+            el.children[0].className = 'lk-chip ' + (ok ? 'is-good' : 'is-bad'); el.children[0].textContent = ok ? 'right' : pick === -2 ? 'cannot tell' : pick === -1 ? 'none found' : 'wrong tool';
+            el.children[1].textContent = pick >= 0 ? NAMES[pick] + ' shares: ' + hits[pick].join(', ') : pick === -2 ? best + ' descriptions fit equally well' : 'No description shares a word';
+        });
+        const say = right === 5 ? ['is-good', 'Every request finds its tool', 'Each text says what the tool does, in the words that people use when they ask.']
+            : ties ? ['is-warn', ties === 1 ? 'One request fits two tools' : ties + ' requests fit several tools', 'Say what makes each tool different from its neighbour.']
+            : ['is-warn', 'Some requests find no tool, or the wrong one', 'Use the words of the request: what does the tool return?'];
+        $('say').className = 'lk-result ' + say[0]; $('say').innerHTML = `<strong>${right} of 5</strong><div><b>${say[1]}</b><p>${say[2]}</p></div>`;
+    }
+    $('preset').addEventListener('click', e => {
+        const b = e.target.closest('button'); if (!b) return;
+        $('preset').querySelectorAll('button').forEach(o => o.setAttribute('aria-pressed', o === b));
+        $('tools').querySelectorAll('textarea').forEach((t, i) => { t.value = SETS[b.dataset.p][i]; }); draw();
+    });
+    draw();
+
+    const CALLS = [
+        ['{"tool": "search_firewall_log", "arguments": {"ip": "198.51.100.23", "hours": 24}}', 'run', 'Known tool, both arguments fit, and it only reads', 'The result goes back to the model as text.'],
+        ['{"tool": "search_firewall_log", "arguments": {"ip": "198.51.100.23", "hours": "last week"}}', 'back', 'hours must be a number', 'Say so in the error. The model can write 168 in its next turn.'],
+        ['{"tool": "block_ip", "arguments": {"ip": "192.0.2.80"}}', 'ask', 'The form is right, but this action changes something', 'The address may belong to a customer. Show a person what will be blocked and why.'],
+        ['I would look at the reputation of 192.0.2.80 first.', 'back', 'This is a sentence, not a call', 'Never guess what was meant. Ask for the agreed form.'],
+        ['{"tool": "ip_reputation", "arguments": {"ip": "203.0.113.9"}}', 'run', 'A valid call, even if nobody knows the address', 'The answer "unknown, no record" is a result too, and an honest one.'],
+        ['{"tool": "disable_user", "arguments": {"user": "j.weber"}}', 'back', 'There is no tool with this name', 'Models invent tools that sound right. A person cannot approve something that does not exist.']
+    ];
+    let at = 0;
+    function show() { $('raw').textContent = CALLS[at][0]; $('verdict').className = 'lk-result'; $('verdict').textContent = ''; $('act').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', 'false')); }
+    $('act').addEventListener('click', e => {
+        const b = e.target.closest('button'); if (!b) return;
+        $('act').querySelectorAll('button').forEach(o => o.setAttribute('aria-pressed', o === b));
+        const c = CALLS[at], ok = b.dataset.a === c[1], better = { run: 'Run it', back: 'Send back an error', ask: 'Ask a person' }[c[1]];
+        $('verdict').className = 'lk-result ' + (ok ? 'is-good' : 'is-bad');
+        $('verdict').innerHTML = `<div><b>${ok ? 'Right.' : 'Better: ' + better + '.'} ${c[2]}.</b><p>${c[3]}</p></div>`;
+    });
+    $('next').addEventListener('click', () => { at = (at + 1) % CALLS.length; show(); });
+    show();
+})();
+</script>
+{% endblock %}

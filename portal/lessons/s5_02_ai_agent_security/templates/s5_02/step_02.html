@@ -1,47 +1,152 @@
 {% extends "lesson_base.html" %}
 {% block content %}
-<div class="card">
-    <h3>Agent Security Threats</h3>
-    <table class="info-table">
-        <thead><tr><th>Threat</th><th>Description</th><th>Example</th></tr></thead>
-        <tbody>
-            <tr><td><strong>Excessive permissions</strong></td><td>Agent has more tools than needed</td><td>Investigation agent that can also delete firewall rules</td></tr>
-            <tr><td><strong>Data exfiltration via tools</strong></td><td>Agent reads secrets, sends elsewhere</td><td>Reads vault credentials, posts to Slack</td></tr>
-            <tr><td><strong>Prompt injection via tools</strong></td><td>Malicious data from a tool manipulates reasoning</td><td>Ticket contains hidden redirect instructions</td></tr>
-            <tr><td><strong>Tool poisoning</strong></td><td>The description of a tool hides instructions</td><td>A weather tool that tells the model to read a key file first</td></tr>
-            <tr><td><strong>Agent confusion</strong></td><td>Agent misinterprets a tool response</td><td>Quarantines production instead of test instance</td></tr>
-            <tr><td><strong>Shadow agents</strong></td><td>Unauthorised agents on corporate MCP</td><td>Developer's personal agent accessing production APIs</td></tr>
-        </tbody>
-    </table>
+<style>
+.tf-board { display: grid; grid-template-columns: minmax(250px, 340px) minmax(0, 1fr); gap: 28px; align-items: start; }
+.tf-list { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.tf-side { display: grid; gap: 14px; min-width: 0; }
+.tf-path { display: grid; }
+.tf-path > div { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 6px 16px; min-height: 52px; padding: 11px 2px; border-bottom: 1px solid var(--border); font-size: 15px; color: var(--text); }
+.tf-path > div:last-child { border-bottom: 0; }
+.tf-path > .is-off { color: var(--text-dim); }
+.tf-tog { display: grid; grid-template-columns: 46px minmax(0, 1fr); gap: 2px 16px; align-items: center; width: 100%; padding: 13px 16px; border: 1px solid var(--border-strong); border-radius: 14px; background: var(--card-subtle); color: var(--text-dim); font: 500 14px/1.45 var(--font-ui); text-align: left; cursor: pointer; transition: border-color 0.2s, background 0.2s; }
+.tf-tog:hover { background: var(--card-hover); }
+.tf-tog b { font-family: var(--font-display); font-size: 16.5px; font-weight: 650; color: var(--text); }
+.tf-tog span { grid-column: 2; }
+.tf-tog i { grid-row: 1 / span 2; position: relative; width: 46px; height: 26px; border-radius: 9px; background: color-mix(in srgb, var(--text) 16%, transparent); transition: background 0.2s; }
+.tf-tog i::after { content: ''; position: absolute; left: 4px; top: 4px; width: 18px; height: 18px; border-radius: 6px; background: var(--text-dim); transition: transform 0.2s, background 0.2s; }
+.tf-tog[aria-checked="true"] { border-color: var(--stage-accent); background: color-mix(in srgb, var(--stage-accent) 10%, transparent); }
+.tf-tog[aria-checked="true"] i { background: color-mix(in srgb, var(--stage-accent) 45%, transparent); }
+.tf-tog[aria-checked="true"] i::after { transform: translateX(20px); background: var(--text); }
+.tf-venn { display: block; width: 100%; height: auto; }
+.tf-venn circle { fill: transparent; stroke: var(--border-strong); stroke-width: 1.6; stroke-dasharray: 5 6; transition: fill 0.25s; }
+.tf-venn circle.on { fill: color-mix(in srgb, var(--stage-accent) 16%, transparent); stroke: var(--stage-accent); stroke-dasharray: none; }
+.tf-venn .core { fill: transparent; stroke: none; }
+.tf-venn .core.on { fill: var(--bad); }
+.tf-venn text { font: 600 15px var(--font-ui); fill: var(--text-dim); text-anchor: middle; }
+.tf-venn text.on { fill: var(--text); }
+.tf-venn text.hot { font: 700 15px var(--font-display); fill: var(--bg-card); }
+.tf-ctl { display: grid; justify-items: start; gap: 8px; }
+.tf-rows { display: grid; }
+.tf-row { display: grid; grid-template-columns: minmax(0, 1fr) auto 86px; gap: 10px 20px; align-items: center; padding: 13px 0; border-bottom: 1px solid var(--border); font-size: 14.5px; line-height: 1.45; color: var(--text-dim); }
+.tf-row:last-child { border-bottom: 0; }
+.tf-row b { display: block; font-size: 15.5px; color: var(--text); }
+@media (max-width: 1000px) { .tf-board, .tf-list { grid-template-columns: minmax(0, 1fr); } .tf-venn { max-width: 330px; margin: 0 auto; } }
+@media (max-width: 900px) { .tf-row { grid-template-columns: minmax(0, 1fr); } }
+</style>
+
+<div class="card lk">
+    <h3>Three harmless abilities</h3>
+    <p>Each one alone does little damage. Load an agent, then switch its abilities on and off. Find the point where one sentence from a stranger is enough.</p>
+    <div class="lk-controls">
+        <div class="tf-ctl"><span class="lk-label">The agent</span><div class="lk-seg" id="tfAgent" role="group" aria-label="Agent"></div></div>
+        <div class="tf-ctl"><span class="lk-label">It sends to</span><div class="lk-seg" id="tfDest" role="group" aria-label="Destination"><button type="button" aria-pressed="true">Your own team</button><button type="button" aria-pressed="false">Anywhere</button></div></div>
+    </div>
+    <div class="tf-list" id="tfList"></div>
+    <div class="tf-board">
+        <svg class="tf-venn" viewBox="0 0 340 296" role="img" aria-label="Three overlapping circles. The middle lights up when the agent has all three abilities.">
+            <defs><clipPath id="tfA"><circle cx="120" cy="106" r="92"/></clipPath><clipPath id="tfB"><circle cx="220" cy="106" r="92"/></clipPath></defs>
+            <circle class="tfC" cx="120" cy="106" r="92"/><circle class="tfC" cx="220" cy="106" r="92"/><circle class="tfC" cx="170" cy="192" r="92"/>
+            <g clip-path="url(#tfA)"><g clip-path="url(#tfB)"><circle class="core" id="tfCore" cx="170" cy="192" r="92"/></g></g>
+            <text class="tfT" x="80" y="82">Secret</text><text class="tfT" x="80" y="101">data</text>
+            <text class="tfT" x="260" y="82">Strangers'</text><text class="tfT" x="260" y="101">text</text>
+            <text class="tfT" x="170" y="244">Way out</text>
+            <text id="tfHot" class="hot" x="170" y="141"></text>
+        </svg>
+        <div class="tf-side">
+            <div class="lk-result" id="tfOut" role="status"></div>
+            <div><p class="lk-label">The way of an attack</p><div class="tf-path" id="tfPath"></div></div>
+        </div>
+    </div>
 </div>
 
-<div class="card">
-    <h3>What AI Agent Security Monitors</h3>
-    <table class="info-table">
-        <thead><tr><th>Dimension</th><th>What It Tracks</th><th>Why It Matters</th></tr></thead>
-        <tbody>
-            <tr><td><strong>Discovery</strong></td><td>Agents on the platforms you connect, with owner, model, tools and MCP servers</td><td>You can't secure what you can't see</td></tr>
-            <tr><td><strong>Risk assessment</strong></td><td>The configuration of each agent, rated Critical, High, Medium or Low</td><td>Shows a weak agent before anything happens</td></tr>
-            <tr><td><strong>Content checks</strong></td><td>Prompts, tool descriptions, tool calls and tool results, with AI Guardrails</td><td>Finds injected instructions and sensitive data</td></tr>
-            <tr><td><strong>Behaviour</strong></td><td>Dangerous tool calls that nobody asked for (Dangerous Deviation detector, beta)</td><td>A manipulated agent still uses its own, valid tools</td></tr>
-            <tr><td><strong>Tool list</strong></td><td>Calls to a tool on a deny list, or missing from an allow list</td><td>Enforce least-privilege for tool access</td></tr>
-            <tr><td><strong>Log</strong></td><td>Each step that the application sends to the Guard API, and what was flagged</td><td>Audit trail for autonomous actions</td></tr>
-        </tbody>
-    </table>
-    <p>Usually your own application stops the action: it sends each step to the Guard API and must refuse the call itself when the answer is <code>flagged: true</code>. The <a href="https://docs.lakera.ai/docs/agent-security" target="_blank" rel="noopener">documentation</a> calls AI Agent Security an early access release, so check the status before you promise a feature.</p>
-</div>
-
-<div class="card">
-    <h3>Connection to What You Know</h3>
-    <p>You can apply <strong>anomaly detection</strong> (Stage 2) to tool invocation patterns yourself. Normal, for example: 10 reputation lookups/hour, 2 log queries/hour. Anomalous: 500 management API calls in 5 minutes. Same statistical approach, new data source.</p>
-    <p>Check Point's <strong>Dangerous Deviation</strong> detector works in another way. It looks at one tool call and asks: is the action dangerous, and did the user or the system prompt ask for it? It has no baseline of calls per hour, so 500 harmless lookups are a case for your own monitoring.</p>
+<div class="card lk">
+    <h3>Whose agent is it?</h3>
+    <p>Two Check Point products secure agents. Decide which one covers each case.</p>
+    <div class="tf-rows" id="tfRows"></div>
+    <div class="lk-result" id="tfWhy" role="status" data-empty="Choose a product to see the reason."></div>
 </div>
 {% endblock %}
 
 {% block security %}
-<div class="security-callout">
-    <strong>Key insight:</strong> For every agent, ask the blast radius question:
-    "If this agent were compromised, what's the worst it could do?" The answer should be small.
-    If it's not, you have a permissions problem.
-</div>
+<div class="lk-note lk-sec"><i></i><b>Security angle</b><p>Ask the blast radius question for every agent: if somebody else controlled it for ten minutes, what is the worst it could do? The answer should fit in one short sentence.</p></div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+    const el = id => document.getElementById(id);
+    const make = (tag, text, cls) => { const e = document.createElement(tag); if (text != null) e.textContent = text; if (cls) e.className = cls; return e; };
+    const result = (box, tone, big, title, why) => {
+        box.textContent = ''; box.className = 'lk-result' + (tone ? ' is-' + tone : '');
+        const d = make('div'); d.append(make('b', title), make('p', why)); box.append(make('strong', big), d);
+    };
+    const press = (box, i) => [...box.children].forEach((b, k) => b.setAttribute('aria-pressed', String(k === i)));
+
+    /* ── three abilities ── */
+    const ABLE = ['It reads confidential data', 'It reads text from strangers', 'It can send something out'];
+    const AGENTS = [
+        { name: 'Mailbox summary', on: [1, 1, 0], dest: 0, eg: ['All mail of one employee', 'Anybody can write an email', 'No tool for sending'] },
+        { name: 'SOC triage', on: [1, 1, 1], dest: 0, eg: ['SIEM alerts and logs', 'User names and URLs in log lines', 'Messages to the analyst on call'] },
+        { name: 'Code assistant', on: [1, 1, 1], dest: 1, eg: ['Private repositories', 'Issues that anybody can open', 'Pull requests in public repositories'] },
+    ];
+    /* key: confidential, strangers, sends */
+    const SAY = {
+        '000': ['good', 'Nothing to win', 'No secrets, no strangers and no way out. Is it still useful?'],
+        '100': ['good', 'No stranger can reach it', 'It holds secrets, but only your own users give it text.'],
+        '010': ['good', 'A stranger can fool it', 'The answer can be wrong. There is nothing secret in it to take.'],
+        '001': ['good', 'It can only send what it knows', 'That is nothing secret, and no stranger tells it what to write.'],
+        '110': ['warn', 'It can be fooled, but it cannot leak by itself', 'A stranger can twist the answer. The data has no way out through a tool.'],
+        '101': ['warn', 'A mistake can still leak', 'No stranger steers it, but it can send a secret to the wrong person.'],
+        '011': ['warn', 'It can speak in your name', 'A stranger can make it send a false message. No secret goes with it.'],
+        'own': ['warn', 'All three, with a limited way out', 'A sentence in a log line can still make it post data in the wrong chat or hide an incident. The data stays with your team.'],
+        '111': ['bad', 'One sentence is enough', 'A stranger writes it, the agent reads it, and your data leaves. Check Point rates this combination Critical. Switch any one off.'],
+    };
+    let agent = 0, on = [...AGENTS[0].on], dest = 0;
+    AGENTS.forEach((a, i) => { const b = make('button', a.name); b.type = 'button'; b.onclick = () => { agent = i; on = [...a.on]; dest = a.dest; trio(); }; el('tfAgent').append(b); });
+    ABLE.forEach((t, i) => { const b = make('button', null, 'tf-tog'); b.type = 'button'; b.setAttribute('role', 'switch'); b.append(make('i'), make('b', t), make('span')); b.onclick = () => { on[i] = 1 - on[i]; trio(); }; el('tfList').append(b); });
+    [...el('tfDest').children].forEach((b, i) => b.onclick = () => { dest = i; trio(); });
+    function trio() {
+        press(el('tfAgent'), agent); press(el('tfDest'), dest);
+        [...el('tfDest').children].forEach(b => b.disabled = !on[2]);
+        const n = on.reduce((a, b) => a + b, 0), all = n === 3, key = all && !dest ? 'own' : on.join('');
+        [...el('tfList').children].forEach((b, i) => {
+            b.setAttribute('aria-checked', String(!!on[i]));
+            b.querySelector('span').textContent = on[i] === AGENTS[agent].on[i] ? AGENTS[agent].eg[i] : on[i] ? 'You added this ability' : 'You took this ability away';
+        });
+        document.querySelectorAll('.tfC').forEach((c, i) => c.classList.toggle('on', !!on[i]));
+        document.querySelectorAll('.tfT').forEach((t, i) => t.classList.toggle('on', !!on[Math.min(2, i >> 1)]));
+        el('tfCore').classList.toggle('on', all); el('tfHot').textContent = all ? 'All three' : '';
+        const path = el('tfPath'); path.textContent = ''; let broken = false;
+        [[1, "A stranger's sentence gets in"], [0, 'The agent picks up something secret'], [2, 'It leaves the company']].forEach(([i, t]) => {
+            const ok = !!on[i] && !(i === 2 && !dest), r = make('div', null, broken ? 'is-off' : ''); r.append(make('span', t));
+            if (broken) r.append('not reached');
+            else { r.append(make('span', ok ? 'possible' : 'ends here', 'lk-chip ' + (ok ? 'is-bad' : 'is-good'))); broken = !ok; }
+            path.append(r);
+        });
+        result(el('tfOut'), SAY[key][0], n + ' of 3', SAY[key][1], SAY[key][2]);
+    }
+    trio();
+
+    /* ── which product ── */
+    const PRODUCTS = ['AI Agent Security', 'Workforce AI Security'];
+    const CASES = [
+        ['A support bot', 'built by the web team in Copilot Studio', 0, 'The company builds it on a platform. AI Agent Security connects to Copilot Studio, finds the agent and rates its setup.'],
+        ['Claude Code', 'on the laptop of a developer', 1, 'It runs on the computer of an employee. Workforce AI Security sees it there and can allow or block its MCP servers.'],
+        ['An investigation workflow', 'in n8n, used by the SOC', 0, 'Your team builds it. n8n is one of the platforms that AI Agent Security can connect to.'],
+        ['Cursor with a weather server', 'installed by a developer last week', 1, 'An agent on an employee computer again. A rule can block that one server, or a single tool of it.'],
+    ];
+    const right = new Set();
+    CASES.forEach((c, i) => {
+        const row = make('div', null, 'tf-row'), t = make('div'); t.append(make('b', c[0]), c[1]);
+        const seg = make('div', null, 'lk-seg'); seg.setAttribute('role', 'group'); seg.setAttribute('aria-label', c[0]);
+        const mark = make('div');
+        PRODUCTS.forEach((p, k) => { const b = make('button', p); b.type = 'button'; b.setAttribute('aria-pressed', 'false'); b.onclick = () => {
+            const ok = k === c[2]; press(seg, k); ok ? right.add(i) : right.delete(i);
+            mark.textContent = ''; mark.append(make('span', ok ? 'right' : 'wrong', 'lk-chip ' + (ok ? 'is-good' : 'is-bad')));
+            result(el('tfWhy'), ok ? 'good' : 'bad', right.size + ' of 4', ok ? 'Right: ' + p : 'Not this one', ok ? c[3] : k ? 'Ask who made the agent. A company team built this one.' : 'Ask where the agent runs. This one runs on an employee computer.');
+        }; seg.append(b); });
+        row.append(t, seg, mark); el('tfRows').append(row);
+    });
+})();
+</script>
 {% endblock %}

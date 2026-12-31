@@ -1,42 +1,34 @@
-# Lab — Class Balance & the Accuracy Trap
+# Lab: Class Balance
 
-> Follow each step in order. Write the code into your script file as you go. By the final step you will have a complete, runnable Python script.
+You count the samples of each digit, calculate the imbalance ratio and draw a bar chart in the terminal. The next step, Accuracy Trap, adds to the same file.
 
----
+## 1. Load the digits as a table
 
-## Step 1: Create your script file
-
-Create a new file called `03_class_balance.py` in this folder.
-
----
-
-## Step 2: Add the imports and setup
-
-Add these imports to the top of your file:
+Create a file `class_balance.py`:
 
 ```python
-import numpy as np
+import sys
 import pandas as pd
 from sklearn.datasets import load_digits
+
+# Some Windows terminals cannot print the bars below without this
+if hasattr(sys.stdout, "reconfigure"):
+    sys.stdout.reconfigure(encoding="utf-8")
 
 digits = load_digits()
 df = pd.DataFrame(digits.data, columns=[f"pixel_{i}" for i in range(64)])
 df["target"] = digits.target
 ```
 
----
+## 2. Count the samples of each class
 
-## Step 3: Count samples per class
-
-`value_counts().sort_index()` counts each class and sorts by label number. Add this to your file:
+`value_counts()` counts, and `sort_index()` puts the digits in order from 0 to 9. Without it the largest class would come first.
 
 ```python
 counts = df["target"].value_counts().sort_index()
 print("Samples per class:")
 print(counts)
 ```
-
-Run your file. You should see:
 
 ```text
 Samples per class:
@@ -54,11 +46,7 @@ target
 Name: count, dtype: int64
 ```
 
----
-
-## Step 4: Calculate the imbalance ratio
-
-Add this to your file:
+## 3. Calculate the ratio
 
 ```python
 majority = counts.max()
@@ -78,77 +66,46 @@ Imbalance ratio: 1.05 : 1
 This dataset is well balanced.
 ```
 
----
+The last sentence is fixed text, so it would also appear with a ratio of 100 to 1. Read the number, not the sentence. With two classes, such as normal and attack, the same four lines work without a change.
 
-## Step 5: Simulate the imbalanced security scenario
+## 4. Draw the bars
 
-This makes the accuracy trap concrete. Add this to your file:
-
-```python
-normal_count = 950
-attack_count = 50
-total = normal_count + attack_count
-
-naive_accuracy = normal_count / total
-attack_recall = 0.0
-
-print("\n--- Simulated Security Dataset ---")
-print(f"Normal connections : {normal_count:4d}  ({normal_count/total*100:.1f}%)")
-print(f"Attack connections : {attack_count:4d}   ({attack_count/total*100:.1f}%)")
-print()
-print("A naive model (always predicts 'normal'):")
-print(f"  Accuracy       : {naive_accuracy*100:.1f}%   <- looks great!")
-print(f"  Attacks caught :  {attack_recall*100:.1f}%   <- completely useless")
-print()
-print("This is why accuracy alone is a dangerous metric in security.")
-```
-
-```text
---- Simulated Security Dataset ---
-Normal connections :  950  (95.0%)
-Attack connections :   50   (5.0%)
-
-A naive model (always predicts 'normal'):
-  Accuracy       : 95.0%   <- looks great!
-  Attacks caught :  0.0%   <- completely useless
-
-This is why accuracy alone is a dangerous metric in security.
-```
-
----
-
-## Step 6: ASCII bar chart of class distribution
-
-A quick visual sanity check. Add this to your file:
+Each bar is 40 characters wide at most. The largest class fills it, and the others are scaled to match.
 
 ```python
+BAR_WIDTH = 40
+max_count = counts.max()
 print("\nClass distribution:")
 for label, count in counts.items():
-    bar = "#" * count
+    filled = round(count / max_count * BAR_WIDTH)
+    bar = "█" * filled + "░" * (BAR_WIDTH - filled)
     print(f"{label} | {bar} ({count})")
 ```
 
-Run your file. You should see a horizontal bar for each digit class, all approximately the same length — confirming the dataset is balanced.
+The first three of the ten lines:
 
----
-
-## Step 7: Add the completion message
-
-```python
-print("\n--- Class Balance & the Accuracy Trap — complete ---")
+```text
+Class distribution:
+0 | ███████████████████████████████████████░ (178)
+1 | ████████████████████████████████████████ (182)
+2 | ███████████████████████████████████████░ (177)
 ```
 
----
+All ten bars are nearly full, which is the same message as the ratio of 1.05. The chart becomes useful with more classes or a customer's data. A class that is almost missing catches the eye at once, while a column of numbers hides it.
 
-## Your completed script
+## 5. Optional: make it unbalanced
 
-At this point your file contains all the working code. Compare it against the matching solution file ([solution_class_balance.py](solution_class_balance.py)) if anything looks different. It prints the same counts and percentages. Its bar chart scales every bar to 40 characters so that a bar fits on one line, while the lab prints one `#` per sample. The solution also prints lines that start with `##SECTION:`. They are markers for the training portal.
+This part is not in the solution file. Keep only nine images of the digit 5, as the slider on the Explore page does at 95%, and count again:
 
----
+```python
+fives = df[df["target"] == 5].head(9)
+rare = pd.concat([df[df["target"] != 5], fives])
+c = rare["target"].value_counts()
+print(f"{c.max() / c.min():.1f} : 1")   # 20.3 : 1
+```
 
-## Where next
+What would a detector score that always says "not a 5"? Work it out with `1 - 9 / len(rare)`. The answer, 99.4%, is the subject of the next step.
 
-- **Read the lecture:** [Class Balance & the Accuracy Trap](lecture.md)
-- **Solution script:** [solution_class_balance.py](solution_class_balance.py)
-- **Next exercise:** [Visualising Your Data](../4_visualise/lecture.md)
-- **Lesson index:** [Lesson 1.1: What is Machine Learning?](../../README.md)
+## Compare with the solution
+
+You have built two of the three parts of the solution file: the counts with the ratio, and the bar chart. The part between them, the security scenario, follows in the next step.

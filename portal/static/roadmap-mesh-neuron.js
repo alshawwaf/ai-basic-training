@@ -28,8 +28,8 @@
         { source: 's1', target: 's2' },
         { source: 's2', target: 's3' },
         { source: 's3', target: 's4' },
-        { source: 's4', target: 's5' },
-        { source: 's5', target: 's6' },
+        { source: 's4', target: 's6' },   // AI Factories (id s6) is shown as stage 5
+        { source: 's6', target: 's5' },   // CP AI Security (id s5) is the last stage
     ];
 
     function svgEl(tag, attrs) {

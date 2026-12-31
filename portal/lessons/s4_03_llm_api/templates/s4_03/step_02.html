@@ -1,104 +1,115 @@
 {% extends "lesson_base.html" %}
 {% block content %}
-<div class="card">
-    <h3>Why Structured Output?</h3>
-    <p>When LLM output feeds into another system (SIEM, ticketing, firewall rules), you need machine-readable data -- not prose. Compare:</p>
-    <table class="info-table">
-        <thead><tr><th>Output type</th><th>Example</th><th>Parseable?</th></tr></thead>
-        <tbody>
-            <tr>
-                <td>Prose</td>
-                <td>"The log entry indicates a brute-force attack. Severity is high because there were 198 failed attempts..."</td>
-                <td>No -- requires NLP to extract fields</td>
-            </tr>
-            <tr>
-                <td>JSON</td>
-                <td><code>{"threat_type": "brute_force", "severity": "High", "technique_id": "T1110"}</code></td>
-                <td>Yes -- <code>json.loads()</code> and done</td>
-            </tr>
-        </tbody>
-    </table>
-    <p>The JSON version can be consumed directly by a SIEM rule engine, a ticketing API, or an automated response playbook.</p>
+<style>
+    .js-in { display: block; width: 100%; min-height: 236px; padding: 14px 18px; border: 1px solid var(--code-border); border-radius: 14px; background: var(--code-bg); color: var(--code-text); font: 400 14px/1.6 var(--font-mono, "JetBrains Mono", monospace); resize: vertical; }
+    .js-in:focus-visible { outline: 2px solid var(--stage-accent); outline-offset: 2px; }
+    .js-col { display: grid; gap: 8px; align-content: start; }
+    .js-col .lk-result { min-height: 236px; }
+    .card .lk-node.is-off { opacity: 0.75; border-style: dashed; }
+    @media (max-width: 700px) { .js-col .lk-result { min-height: 120px; } }
+</style>
+
+<div class="card lk">
+    <h3>Would you let this answer through?</h3>
+    <p>Six answers to the prompt "respond only with JSON". Your browser runs the checks for real. Choose an answer, then switch from parsing only to all checks. You can also edit the answer.</p>
+    <div class="lk-controls">
+        <div class="lk-seg" role="group" aria-label="Answer of the model" id="cases"></div>
+        <div class="lk-seg" role="group" aria-label="Checks" id="mode">
+            <button type="button" data-m="parse" aria-pressed="true">Parsing only</button>
+            <button type="button" data-m="all" aria-pressed="false">All checks</button>
+        </div>
+    </div>
+    <div class="lk-flow" id="flow">
+        <div class="lk-node" id="n0"><b>Remove fence</b><span></span></div>
+        <div class="lk-node" id="n1"><b>Parse</b><span></span></div>
+        <div class="lk-node" id="n2"><b>Fields</b><span></span></div>
+        <div class="lk-node" id="n3"><b>Values</b><span></span></div>
+        <div class="lk-node" id="n4"><b>Ticket</b><span></span></div>
+    </div>
+    <div class="lk-cols" style="--min:380px">
+        <div class="js-col"><label class="lk-label" for="raw">Answer of the model</label><textarea class="js-in" id="raw" spellcheck="false"></textarea><p class="lk-src" id="log"></p></div>
+        <div class="js-col"><span class="lk-label">What happens in the pipeline</span><div class="lk-result" role="status" id="out"></div></div>
+    </div>
 </div>
 
-<div class="card">
-    <h3>Instructing the Model to Return JSON</h3>
-    <pre><code class="language-python">system = """You are a security log classifier.
-Respond with valid JSON only. No prose, no markdown fences, no explanation.
-
-Output schema:
-{
-  "threat_type": "string (e.g. brute_force, lateral_movement, exfiltration)",
-  "technique_id": "string (MITRE ATT&CK ID, e.g. T1110)",
-  "severity": "Critical | High | Medium | Low",
-  "confidence": "float 0.0-1.0",
-  "recommended_actions": ["list of strings"]
-}"""
-
-response = client.chat(
-    system=system,
-    messages=[{"role": "user", "content": "198 failed SSH logins from 45.33.32.156 in 60 seconds"}],
-    max_tokens=300,
-)</code></pre>
-</div>
-
-<div class="card">
-    <h3>Parsing and Validating the Response</h3>
-    <pre><code class="language-python">import json
-
-def parse_classification(response_text):
-    """Parse and validate LLM JSON output."""
-    try:
-        data = json.loads(response_text)
-    except json.JSONDecodeError:
-        return {"error": "Model returned invalid JSON", "raw": response_text}
-
-    # Validate required fields
-    required = ["threat_type", "severity", "confidence"]
-    missing = [f for f in required if f not in data]
-    if missing:
-        return {"error": f"Missing fields: {missing}", "raw": response_text}
-
-    # Validate severity value
-    valid_severities = {"Critical", "High", "Medium", "Low"}
-    if data["severity"] not in valid_severities:
-        data["severity"] = "Unknown"
-
-    # Validate confidence: a number from 0 to 1 (models sometimes send text)
-    try:
-        data["confidence"] = float(data["confidence"])
-    except (TypeError, ValueError):
-        data["confidence"] = 0.0
-    if not (0.0 &lt;= data["confidence"] &lt;= 1.0):
-        data["confidence"] = 0.0
-
-    return data
-
-result = parse_classification(response)
-print(json.dumps(result, indent=2))</code></pre>
-    <p><strong>Never trust raw LLM output.</strong> Always validate structure, field presence, and value ranges before passing to downstream systems.</p>
-</div>
-
-<div class="card">
-    <h3>Common Failure Modes</h3>
-    <table class="info-table">
-        <thead><tr><th>Failure</th><th>What happens</th><th>Defence</th></tr></thead>
-        <tbody>
-            <tr><td>Markdown wrapping</td><td>Model returns <code>```json ... ```</code> instead of raw JSON</td><td>Strip markdown fences before parsing; add "no markdown" to system prompt</td></tr>
-            <tr><td>Extra prose</td><td>Model adds "Here is the JSON:" before the output</td><td>"No prose, no explanation" in system prompt; extract JSON with regex fallback</td></tr>
-            <tr><td>Missing field</td><td>Valid JSON, but without <code>severity</code>; your code stops with a <code>KeyError</code></td><td>Check the required fields right after parsing</td></tr>
-            <tr><td>Hallucinated fields</td><td>Model invents fields not in your schema</td><td>Only extract the fields you expect; ignore extras</td></tr>
-            <tr><td>Invalid values</td><td>Severity = "Very High" instead of "High"</td><td>Validate against allowed values; map to nearest valid value</td></tr>
-        </tbody>
-    </table>
+<div class="card lk">
+    <h3>Loud and silent mistakes</h3>
+    <div class="lk-pair is-versus">
+        <div class="lk-side is-warn"><span class="lk-label">Loud: the program stops</span>Broken JSON raises an error at once, a missing field when the playbook reads it. Check both early, keep the raw text and go on.</div>
+        <div class="lk-side is-bad"><span class="lk-label">Silent: the program goes on</span>"Very High" matches no rule, and an invented record looks like a real one. Nobody notices until somebody checks.</div>
+    </div>
 </div>
 {% endblock %}
 
 {% block security %}
-<div class="security-callout">
-    <strong>Cybersecurity tie-in:</strong> Structured JSON output is how you integrate LLMs into automated security
-    pipelines -- SOAR playbooks, SIEM enrichment, automated ticketing. But the model always returns <em>something</em>,
-    even for garbage input. A malformed log entry might produce valid-looking JSON with hallucinated classifications.
-    Always validate output before it triggers automated actions like IP blocking or alert escalation.
-</div>
+<div class="lk-note lk-sec"><i></i><b>Security angle</b><p>Ask what the record triggers. A wrong ticket costs five minutes, a wrong block rule can cut off a customer. Let a person approve what is hard to undo.</p></div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+    const $ = id => document.getElementById(id);
+    const GOOD = '{\n  "threat_type": "brute_force",\n  "technique_id": "T1110",\n  "severity": "High",\n  "confidence": 0.92,\n  "summary": "198 failed logins in 60 seconds."\n}';
+    const FENCE = '`'.repeat(3), REAL = 'Log line sent: Failed login for root from 45.33.32.156 (198 attempts in 60 seconds)';
+    const CASES = [
+        ['Clean', GOOD],
+        ['Code fence', FENCE + 'json\n' + GOOD + '\n' + FENCE],
+        ['Cut off', '{\n  "threat_type": "brute_force",\n  "technique_id": "T11'],
+        ['Field missing', GOOD.replace('  "severity": "High",\n', '')],
+        ['Odd value', GOOD.replace('"High"', '"Very High"')],
+        ['Invented', GOOD.replace('brute_force', 'exfiltration').replace('T1110', 'T1041').replace('0.92', '0.85').replace('198 failed logins in 60 seconds.', 'Data was sent to an external server.'), 'Log line sent: xq7 ##kk 0a0a zzpt -- 9 9 9']
+    ];
+    const FIELDS = ['threat_type', 'technique_id', 'severity', 'confidence', 'summary'], LEVELS = ['Critical', 'High', 'Medium', 'Low'];
+    let mode = 'parse', at = 0;
+
+    // The same order as in the lab: remove the fence, parse, check the fields, check the values
+    function check(text) {
+        const all = mode === 'all', st = ['off', '', 'off', 'off', ''], say = ['not checked', '', 'not checked', 'not checked', ''];
+        const stop = (i, node, head, why, tone) => { if (i < 4) { st[4] = 'off'; say[4] = 'not opened'; } st[i] = 'bad'; say[i] = node; return { st, say, head, why, tone: tone || 'is-warn' }; };
+        text = text.trim();
+        if (all) {
+            const m = text.match(/^`{3}(?:json)?\s*([\s\S]*?)`{3}/);
+            if (m) text = m[1].trim();
+            st[0] = 'good'; say[0] = m ? 'fence removed' : 'nothing to do';
+        }
+        let d;
+        try { d = JSON.parse(text); } catch (e) {
+            return stop(1, 'error', all ? 'Rejected, with the reason' : 'The program stops with an error',
+                /^`/.test(text) ? 'The answer starts with a code fence, and that is not JSON. The record inside is fine, so cleaning first would have saved it.' : 'This is not complete JSON.' + (all ? ' The raw text goes to a log, and the next alert is processed.' : ' Without error handling the whole run ends here.'), all ? 'is-warn' : 'is-bad');
+        }
+        if (!d || typeof d !== 'object' || Array.isArray(d)) return stop(1, 'no record', 'This is JSON, but not a record', 'The pipeline expects an object with named fields.');
+        st[1] = 'good'; say[1] = 'valid JSON';
+        const missing = FIELDS.filter(f => !(f in d)), oddLevel = !LEVELS.includes(d.severity);
+        const conf = typeof d.confidence === 'number' ? d.confidence : parseFloat(d.confidence), oddConf = !(conf >= 0 && conf <= 1), oddId = !/^(none|T\d{4}(\.\d{3})?)$/.test(String(d.technique_id));
+        if (!all) {
+            if (missing.length) return stop(4, 'KeyError', 'The error appears later, in the playbook', 'Parsing worked, so nobody looked. The playbook then reads "' + missing[0] + '" and fails, far from the cause.', 'is-bad');
+            if (oddLevel || oddConf || oddId) return stop(4, 'no rule matches', 'The ticket is lost in silence', (oddLevel ? 'Your rules know four severities, and "' + d.severity + '" is none of them.' : 'One value is outside of what your rules expect.') + ' No error, no alarm.', 'is-bad');
+        } else {
+            if (missing.length) return stop(2, 'missing', 'Rejected, with the reason', 'Missing: ' + missing.join(', ') + '. The raw text is kept for a person.');
+            st[2] = 'good'; say[2] = 'all five there';
+            if (oddLevel) return stop(3, 'not allowed', 'Rejected, with the reason', '"' + d.severity + '" is not one of the four severities.');
+            if (oddConf) return stop(3, 'not allowed', 'Rejected, with the reason', 'The confidence must be a number from 0 to 1.');
+            if (oddId) return stop(3, 'not allowed', 'Rejected, with the reason', 'The technique ID must look like T1110, or be "none".');
+            st[3] = 'good'; say[3] = 'allowed';
+        }
+        st[4] = 'good'; say[4] = 'opened';
+        if (at === 5) { st[4] = 'bad'; say[4] = 'opened for nothing'; return { st, say, tone: 'is-bad', head: 'It passes, and it is made up', why: 'The log line was noise. The model was asked for a record, so it filled one in, with 0.85 confidence. No check of the form can catch this.' }; }
+        return { st, say, tone: 'is-good', head: 'A ticket with severity ' + d.severity, why: all ? 'Format, fields and values are fine. Whether the content is right is still a question for a person.' : 'This answer was clean, so parsing was enough. Try the others.' };
+    }
+    function draw() {
+        const r = check($('raw').value);
+        r.st.forEach((s, i) => { const n = $('n' + i); n.className = 'lk-node' + (s ? ' is-' + s : ''); n.querySelector('span').textContent = r.say[i]; });
+        $('out').className = 'lk-result ' + r.tone;
+        $('out').textContent = ''; const d = document.createElement('div'), b = document.createElement('b'), p = document.createElement('p');
+        b.textContent = r.head; p.textContent = r.why; d.append(b, p); $('out').append(d);
+        [...$('cases').children].forEach((x, i) => x.setAttribute('aria-pressed', i === at));
+        [...$('mode').children].forEach(x => x.setAttribute('aria-pressed', x.dataset.m === mode));
+    }
+    function pick(i) { at = i; $('raw').value = CASES[i][1]; $('log').textContent = CASES[i][2] || REAL; draw(); }
+    CASES.forEach((c, i) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = c[0]; b.addEventListener('click', () => pick(i)); $('cases').append(b); });
+    $('mode').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { mode = b.dataset.m; draw(); } });
+    $('raw').addEventListener('input', () => { at = -1; $('log').textContent = 'Your own version of the answer'; draw(); });
+    pick(0);
+})();
+</script>
 {% endblock %}

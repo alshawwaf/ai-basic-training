@@ -1,4 +1,4 @@
-# Exercise 1 — Tokenisation: Text as Token IDs
+# Tokenisation and Vocabulary Limits
 #
 # Demonstrates how LLMs convert raw text into sequences of integer IDs.
 # Real models use subword tokenisation (BPE); here we use a toy word-level
@@ -114,4 +114,4 @@ print("Note: ransomware, encrypted, all, files, on -> all become <UNK> (ID 0). "
 # vocabulary is split into pieces that are, so no text is lost. For example,
 # GPT-4o's tokeniser (o200k_base) splits "ransomware" into r + ansom + ware.
 
-print("\n--- Exercise 1 complete. Next: Exercise 2, embeddings ---")
+print("\nDone: you encoded text as token IDs and saw what an unknown word loses.")

@@ -1,86 +1,128 @@
 {% extends "lesson_base.html" %}
 {% block content %}
-<div class="card">
-    <h3>Build the transformation plan</h3>
-    <p>Every column needs a strategy. Click each column to classify it: <strong>use directly</strong>, <strong>needs transformation</strong>, or <strong>drop</strong>.</p>
+<style>
+    .lk-controls { align-items: center; }
+    .lk-bar.base > i::before { background: var(--text-dim); }
+    .pl-now { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr); gap: 16px; align-items: stretch; }
+    .pl-col { display: grid; align-content: center; gap: 8px; min-width: 0; padding: 16px 22px; border: 1px solid color-mix(in srgb, var(--stage-accent) 45%, transparent); border-radius: 16px; background: color-mix(in srgb, var(--stage-accent) 9%, transparent); }
+    .pl-col b { font: 700 clamp(20px, 2vw, 27px)/1.1 var(--font-display); letter-spacing: -0.02em; color: var(--text); overflow-wrap: anywhere; }
+    .pl-col code { padding: 0; border: 0; background: none; font-size: 15px; color: var(--text-dim); overflow-wrap: anywhere; }
+    .pl-bins { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+    .pl-bin { display: grid; grid-template-rows: auto 1fr; border: 1px solid var(--border-strong); border-radius: 16px; background: var(--panel); overflow: hidden; }
+    .pl-bin button { display: grid; gap: 3px; padding: 14px 16px 13px; border: 0; border-bottom: 1px solid var(--border); background: none; color: var(--text-dim); font: 500 13.5px/1.4 var(--font-ui); text-align: left; cursor: pointer; transition: background 0.2s; }
+    .pl-bin button b { font: 650 18px/1.2 var(--font-display); color: var(--text); }
+    .pl-bin button:hover:not(:disabled) { background: color-mix(in srgb, var(--stage-accent) 14%, transparent); }
+    .pl-bin button:disabled { cursor: default; }
+    .pl-bin ul { display: grid; gap: 6px; align-content: start; min-height: 128px; margin: 0; padding: 12px; list-style: none; }
+    .pl-bin ul li { justify-self: start; max-width: 100%; margin: 0; padding: 0; border: 0; background: none; overflow-wrap: anywhere; }
+    .pl-bin ul li::before { content: none; }
+    .pl-dots { display: flex; gap: 5px; }
+    .pl-dots i { width: 14px; height: 6px; border-radius: 3px; background: color-mix(in srgb, var(--text) 16%, transparent); }
+    .pl-dots .yes { background: var(--good); } .pl-dots .no { background: var(--bad); } .pl-dots .here { background: var(--stage-accent); }
+    @media (max-width: 900px) { .pl-now { grid-template-columns: minmax(0, 1fr); } .pl-bins { grid-template-columns: repeat(2, minmax(0, 1fr)); } .pl-bin ul { min-height: 64px; padding: 10px; } }
+</style>
 
-    <div class="transform-grid" id="transform-grid">
-        {% for col in column_meta %}
-        <div class="transform-card" id="tc-{{ col.name }}" onclick="cycleState('{{ col.name }}')">
-            <div class="tc-header">
-                <span class="tc-name">{{ col.name }}</span>
-                <span class="tc-dtype {{ 'badge-ok' if col.usable else 'badge-bad' }}">{{ col.dtype }}</span>
-            </div>
-            <div class="tc-example">e.g. {{ col.example }}</div>
-            <div class="tc-state" id="state-{{ col.name }}">Click to classify</div>
-            <div class="tc-answer hidden" id="answer-{{ col.name }}">{{ col.transform }}</div>
-        </div>
-        {% endfor %}
+<div class="card lk">
+    <h3>Sort the columns before you write code</h3>
+    <p>Eleven columns, four decisions. Click the decision that fits the column you see. The answer comes at once, with the reason.</p>
+    <div class="pl-now">
+        <div class="pl-col"><span class="lk-label" id="count"></span><b id="name"></b><code id="sample"></code><div class="pl-dots" id="dots" aria-hidden="true"></div></div>
+        <div class="lk-result" id="why" role="status" data-empty="Is it a number? And does a larger value mean more of something?"></div>
     </div>
-
-    <div class="controls" style="margin-top:16px;">
-        <button class="btn" onclick="showAllAnswers()">Show transformation plan</button>
-        <div class="slider-value" id="score-display">0 / {{ column_meta | length }} classified</div>
+    <div class="pl-bins" id="bins">
+        <div class="pl-bin" data-b="use"><button type="button"><b>Use</b>A number, and more means more</button><ul></ul></div>
+        <div class="pl-bin" data-b="parse"><button type="button"><b>Parse</b>A number hidden in text</button><ul></ul></div>
+        <div class="pl-bin" data-b="translate"><button type="button"><b>Translate</b>A name, also one in digits</button><ul></ul></div>
+        <div class="pl-bin" data-b="drop"><button type="button"><b>Drop</b>The answer, or no signal</button><ul></ul></div>
     </div>
-
-    <div class="hidden" id="plan-summary" style="margin-top:16px;">
-        <div class="card" style="margin:0;">
-            <h3>The transformation plan</h3>
-            <table class="log-table" style="font-size:13px;">
-                <thead><tr><th>Column</th><th>Type</th><th>Action</th></tr></thead>
-                <tbody>
-                {% for col in column_meta %}
-                <tr>
-                    <td><strong>{{ col.name }}</strong></td>
-                    <td><span class="{{ 'badge-ok' if col.usable else 'badge-bad' }}" style="padding:2px 8px;border-radius:4px;font-size:12px;">{{ col.dtype }}</span></td>
-                    <td>{{ col.transform }}</td>
-                </tr>
-                {% endfor %}
-                </tbody>
-            </table>
-            <div class="info-box blue" style="margin-top:12px;">
-                <strong>{{ numeric_count }}</strong> columns are ready. <strong>{{ string_count }}</strong> need transformation.
-                The next steps will show you how to transform each one.
-            </div>
-        </div>
-    </div>
+    <div><button class="btn" type="button" id="again">Start again</button></div>
 </div>
+
+<div class="card lk">
+    <h3>What if the answer stays in the table?</h3>
+    <p>The same model, trained with and without the column <code>action</code>. Compare the test with live traffic.</p>
+    <div class="lk-controls"><div class="lk-seg" id="leak" role="group" aria-label="Column action">
+        <button type="button" data-l="in" aria-pressed="true">action stays in</button>
+        <button type="button" data-l="out" aria-pressed="false">action is dropped</button>
+    </div></div>
+    <div class="lk-bars">
+        <div class="lk-bar" id="bTest"><span>Test data</span><i></i><output></output></div>
+        <div class="lk-bar" id="bLive"><span>Live traffic</span><i></i><output></output></div>
+        <div class="lk-bar base"><span>Always ALLOW</span><i style="--v:69.3%"></i><output>69.3%</output></div>
+    </div>
+    <div class="lk-result" id="leakOut" role="status"></div>
+    <p class="lk-src">Accuracy on 400 test rows. "Live" uses the same rows with <code>action</code> still empty.</p>
+</div>
+
+<dialog class="lk-dialog" id="done" aria-labelledby="doneT">
+    <h2 id="doneT"></h2><p id="doneP"></p>
+    <footer><button class="btn" type="button" id="redo">Sort again</button><button class="btn btn-primary" type="button" data-close autofocus>See the plan</button></footer>
+</dialog>
 {% endblock %}
 
 {% block security %}
-<div class="security-callout">
-    <strong>Cybersecurity tie-in:</strong> A transformation plan is like an incident response playbook — you decide
-    <em>before</em> the data arrives how each field will be handled. In production ML pipelines, this plan
-    becomes a <strong>preprocessing module</strong> that runs on every new batch of logs.
-</div>
+<div class="lk-note lk-sec"><i></i><b>Security angle</b><p>Real logs hide the answer in several fields: the matched rule, the threat severity, the reason why a session ended. All are written with the verdict or after it.</p></div>
 {% endblock %}
 
 {% block scripts %}
 <script>
-    const states = ['unset', 'use', 'transform', 'drop'];
-    const stateLabels = {unset: 'Click to classify', use: 'Use directly', transform: 'Needs transformation', drop: 'Drop'};
-    const stateClasses = {unset: '', use: 'tc-use', transform: 'tc-transform', drop: 'tc-drop'};
-    const colStates = {};
-    let classified = 0;
+(function () {
+    const $ = id => document.getElementById(id);
+    const PLAN = {{ plan | tojson }}, LABEL = { use: 'Use', parse: 'Parse', translate: 'Translate', drop: 'Drop' };
+    let at = 0, marks = [];
+    const bin = b => document.querySelector('.pl-bin[data-b="' + b + '"]');
 
-    function cycleState(name) {
-        const current = colStates[name] || 'unset';
-        const idx = states.indexOf(current);
-        const next = states[(idx + 1) % states.length];
-        colStates[name] = next;
-
-        const card = document.getElementById('tc-' + name);
-        card.className = 'transform-card ' + stateClasses[next];
-        document.getElementById('state-' + name).textContent = stateLabels[next];
-
-        classified = Object.values(colStates).filter(v => v !== 'unset').length;
-        document.getElementById('score-display').textContent =
-            classified + ' / {{ column_meta | length }} classified';
+    function show() {
+        const c = PLAN[at], over = !c;
+        $('count').textContent = over ? 'Plan complete' : 'Column ' + (at + 1) + ' of ' + PLAN.length;
+        $('name').textContent = over ? marks.filter(Boolean).length + ' of ' + PLAN.length + ' right' : c.name;
+        $('sample').textContent = over ? 'at the first try' : c.example;
+        $('dots').innerHTML = PLAN.map((_, i) => `<i class="${i < at ? (marks[i] ? 'yes' : 'no') : i === at ? 'here' : ''}"></i>`).join('');
+        document.querySelectorAll('.pl-bin button').forEach(b => { b.disabled = over; });
     }
-
-    function showAllAnswers() {
-        document.querySelectorAll('.tc-answer').forEach(el => el.classList.remove('hidden'));
-        document.getElementById('plan-summary').classList.remove('hidden');
+    function sort(choice) {
+        const c = PLAN[at]; if (!c) return;
+        const right = c.ok.includes(choice), into = right ? choice : c.ok[0], li = document.createElement('li');
+        marks.push(right);
+        li.innerHTML = `<span class="lk-chip ${right ? 'is-good' : 'is-bad'}">${c.name}</span>`;
+        bin(into).querySelector('ul').append(li);
+        $('why').className = 'lk-result ' + (right ? 'is-good' : 'is-bad');
+        $('why').innerHTML = `<div><b>${right ? 'Right' : 'Not quite'}: ${c.name} goes to ${LABEL[into]}</b><p>${c.why}</p></div>`;
+        at++; show();
+        if (at === PLAN.length) {
+            const n = marks.filter(Boolean).length, missed = PLAN.filter((_, i) => !marks[i]).map(p => p.name);
+            $('done').className = 'lk-dialog ' + (n >= 9 ? 'is-good' : 'is-warn');
+            $('doneT').textContent = n + ' of ' + PLAN.length + ' right';
+            $('doneP').textContent = missed.length
+                ? 'Look again at ' + missed.join(', ') + '. The question that helps most: does a larger value mean more of something?'
+                : 'Every column has a decision, and none was a wrong guess. This plan is what the lab turns into code.';
+            LK.open('done');
+        }
     }
+    function restart() {
+        at = 0; marks = [];
+        document.querySelectorAll('.pl-bin ul').forEach(u => { u.textContent = ''; });
+        $('why').className = 'lk-result'; $('why').textContent = ''; show();
+    }
+    $('bins').addEventListener('click', e => { const b = e.target.closest('button'); if (b) sort(b.parentElement.dataset.b); });
+    $('again').addEventListener('click', restart);
+    $('redo').addEventListener('click', () => { $('done').close(); restart(); });
+    show();
+
+    // Measured with the model of the lab, with and without the label among the features
+    const LEAK = {
+        in: { test: 100, live: 69.3, tone: 'is-bad', big: '0 of 123', head: 'blocked connections found on live traffic', text: 'The test is perfect because the test rows hold the answer too. Live, the column is empty and the model says ALLOW to everything.' },
+        out: { test: 86.8, live: 86.8, tone: 'is-good', big: '94 of 123', head: 'blocked connections found on live traffic', text: 'The test score is lower and honest. The model has learned from behaviour, and that is there at the moment of the decision.' }
+    };
+    function leak(k) {
+        const d = LEAK[k], bar = (el, v, tone) => { el.className = 'lk-bar ' + tone; el.querySelector('i').style.setProperty('--v', v + '%'); el.querySelector('output').textContent = v.toFixed(1) + '%'; };
+        bar($('bTest'), d.test, ''); bar($('bLive'), d.live, d.tone);
+        $('leakOut').className = 'lk-result ' + d.tone;
+        $('leakOut').innerHTML = `<strong>${d.big}</strong><div><b>${d.head}</b><p>${d.text}</p></div>`;
+        document.querySelectorAll('#leak button').forEach(b => b.setAttribute('aria-pressed', b.dataset.l === k));
+    }
+    $('leak').addEventListener('click', e => { const b = e.target.closest('button'); if (b) leak(b.dataset.l); });
+    leak('in');
+})();
 </script>
 {% endblock %}

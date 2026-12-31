@@ -1,22 +1,14 @@
-# Lab -- Exercise 2: Learning Rate Sensitivity
+# Learning Rate Sensitivity
 
-> **How to use this page:** Read the [lecture](lecture.md) first. Then follow each step in order and write the code into your script file as you go. By the final step you have a complete, runnable Python script.
+You train one network three times and change only the learning rate. Then you compare the loss curves, because the final scores alone do not tell you what went wrong. Plan about 15 minutes.
 
----
+## Set up the script
 
-## Step 1: Create your script file
-
-Create a new file called `02_learning_rate_sensitivity.py` in this folder.
-
----
-
-## Step 2: Add the imports
-
-Add these imports to the top of your file:
+Create a file called `02_learning_rate_sensitivity.py`:
 
 ```python
 import os
-os.environ['TF_ENABLE_ONEDNN_OPTS'] = '0'   # set before importing tensorflow: fewer differences between PCs
+os.environ['TF_ENABLE_ONEDNN_OPTS'] = '0'        # must stand before the import below
 
 import numpy as np
 import tensorflow as tf
@@ -29,46 +21,44 @@ keras.utils.set_random_seed(42)                  # Python, NumPy and TensorFlow 
 tf.config.experimental.enable_op_determinism()   # same run, same numbers
 ```
 
----
-
-## Step 3: Set up the dataset and the model builder
-
-This code creates the data and a function that builds the same network with any learning rate. Add it after the imports. `n_clusters_per_class=4` spreads each class over four separate groups, so the network really has to learn the shape of the data:
+This data set has 20 features and about as many attacks as benign rows, so 0.50 is the score of a coin. Each class is spread over four separate groups (`n_clusters_per_class=4`), which makes the task hard enough to show a difference.
 
 ```python
 X, y = make_classification(n_samples=2000, n_features=20, n_informative=10,
-                            n_redundant=5, n_clusters_per_class=4,
-                            random_state=42)
-X_train, X_val, y_train, y_val = train_test_split(X, y, test_size=0.2, random_state=42)
+                           n_redundant=5, n_clusters_per_class=4,
+                           random_state=42)
+X_train, X_val, y_train, y_val = train_test_split(
+    X, y, test_size=0.2, random_state=42)
 scaler = StandardScaler()
 X_train = scaler.fit_transform(X_train)
-X_val   = scaler.transform(X_val)
-
+X_val = scaler.transform(X_val)
 EPOCHS = 30
+```
 
+```python
 def build_model(learning_rate):
-    """Build and compile the same architecture with a given learning rate."""
+    """The same network, with the same start weights, in every run."""
     keras.utils.set_random_seed(42)
     m = keras.Sequential([
         keras.layers.Dense(64, activation='relu', input_shape=(20,)),
         keras.layers.Dense(32, activation='relu'),
-        keras.layers.Dense(1,  activation='sigmoid'),
+        keras.layers.Dense(1, activation='sigmoid'),
     ])
-    m.compile(
-        optimizer=keras.optimizers.Adam(learning_rate=learning_rate),
-        loss='binary_crossentropy',
-        metrics=['accuracy'],
-    )
+    m.compile(optimizer=keras.optimizers.Adam(learning_rate=learning_rate),
+              loss='binary_crossentropy', metrics=['accuracy'])
     return m
 ```
 
----
+> **Warning:** Build a new model for every run. A second `fit` on the same model continues where the first one stopped, and your comparison is worthless.
 
-## Step 4: Baseline: lr = 0.001
+## Task 1: the default, 0.001
 
-Build a model with `build_model(0.001)`. Train it for 30 epochs on the training data with the validation set, and store the History object in `history1`.
+`fit` returns the loss of every epoch. Keep it, the last task needs it.
 
 ```python
+print("\n" + "=" * 60)
+print("TASK 1 — Baseline: lr = 0.001")
+print("=" * 60)
 model1 = build_model(0.001)
 history1 = model1.fit(X_train, y_train, epochs=EPOCHS,
                       validation_data=(X_val, y_val), verbose=0)
@@ -78,20 +68,19 @@ print(f"Loss trajectory: smooth decline from "
       f"{history1.history['loss'][0]:.2f} to {history1.history['loss'][-1]:.2f}")
 ```
 
-Run your file. You should see:
-
 ```text
 lr=0.001000 | final val_accuracy: 0.8975
 Loss trajectory: smooth decline from 0.62 to 0.12
 ```
 
----
+## Task 2: a hundred times larger, 0.1
 
-## Step 5: Too large: lr = 0.1
-
-Repeat with `build_model(0.1)` and store the history in `history2`. Does the loss curve oscillate or spike?
+This time also count how often the loss goes up from one epoch to the next.
 
 ```python
+print("\n" + "=" * 60)
+print("TASK 2 — Too large: lr = 0.1")
+print("=" * 60)
 model2 = build_model(0.1)
 history2 = model2.fit(X_train, y_train, epochs=EPOCHS,
                       validation_data=(X_val, y_val), verbose=0)
@@ -107,15 +96,14 @@ lr=0.100000 | final val_accuracy: 0.6275
 Loss trajectory: went up in 13 of 29 epoch-to-epoch steps, ended at 0.61
 ```
 
-The loss goes up almost as often as it goes down, and it ends higher than it started. On six other datasets from this generator (`random_state` 0 to 5) the final accuracy ranged from 0.50 to 0.70, so a learning rate this high is also unpredictable.
+The loss rises almost as often as it falls. The final score is also a matter of luck: on six other data sets from this generator it lies between 0.50 and 0.70.
 
----
-
-## Step 6: Too small: lr = 0.00001
-
-Repeat with `build_model(0.00001)` and store the history in `history3`. Has the loss moved much?
+## Task 3: a hundred times smaller, 0.00001
 
 ```python
+print("\n" + "=" * 60)
+print("TASK 3 — Too small: lr = 0.00001")
+print("=" * 60)
 model3 = build_model(0.00001)
 history3 = model3.fit(X_train, y_train, epochs=EPOCHS,
                       validation_data=(X_val, y_val), verbose=0)
@@ -130,32 +118,26 @@ lr=0.000010 | final val_accuracy: 0.6225
 Loss trajectory: almost flat, from 0.71 to 0.64
 ```
 
-That is only a little better than guessing, and the loss has barely moved.
+The score is nearly the same as in Task 2, for the opposite reason.
 
----
-
-## Step 7: Compare loss trajectories (bonus)
-
-Print the loss at epochs 1, 5, 10, 20 and 30 for all three runs side by side. Each history stores the per-epoch loss in `history.history['loss']` as a Python list.
+## Task 4 (bonus): the three curves as a table
 
 ```python
+print("\n" + "=" * 60)
+print("TASK 4 (BONUS) — Compare loss trajectories")
+print("=" * 60)
 histories = {0.001: history1, 0.1: history2, 0.00001: history3}
-checkpoints = [0, 4, 9, 19, 29]   # epochs 1, 5, 10, 20, 30 (0-indexed)
 
 print(f"\n{'Epoch':>7}", end="")
 for lr in histories:
     print(f" | lr={lr:<10}", end="")
-print()
-print("-" * 50)
+print("\n" + "-" * 50)
 
-for ep in checkpoints:
+for ep in [0, 4, 9, 19, 29]:     # the lists start at 0, the epochs at 1
     print(f"{ep+1:>7}", end="")
-    for lr, h in histories.items():
-        loss = h.history['loss'][ep]
-        print(f" | {loss:<13.4f}", end="")
+    for h in histories.values():
+        print(f" | {h.history['loss'][ep]:<13.4f}", end="")
     print()
-
-print("\n--- Exercise 2 complete. Move to 03_batch_size_effects.py ---")
 ```
 
 ```text
@@ -168,17 +150,10 @@ print("\n--- Exercise 2 complete. Move to 03_batch_size_effects.py ---")
      30 | 0.1190        | 0.6102        | 0.6421
 ```
 
----
+**Try it:** train with 0.01 and print the validation loss as well. It is lowest in epoch 4 and rises afterwards, while the training loss keeps falling.
 
-## Your completed script
+## Check your work
 
-At this point your file contains all the working code. If anything looks different, compare it with [solution_learning_rate_sensitivity.py](solution_learning_rate_sensitivity.py).
+Your file is complete. Compare it with `solution_learning_rate_sensitivity.py` in the Compare tab: it has the same tasks and the same settings, and it prints the same numbers.
 
-The solution uses the same data, models and seed and prints the same numbers. A few message lines are worded differently.
-
-The sample outputs in this lab come from a real run of the lab code with TensorFlow 2.22 on a CPU. The seeds make your own runs repeat exactly, but another TensorFlow version or processor can change the last digits.
-
-**Next step**
-
-- [Exercise 3: Batch Size Effects](../3_batch_size_effects/lecture.md)
-- Back to the [lesson index](../README.md)
+The outputs shown here come from a real run with TensorFlow 2.22 on a processor without a graphics card. Another version or processor can change the last digits.

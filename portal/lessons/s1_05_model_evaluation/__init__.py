@@ -1,6 +1,7 @@
 """
 Lesson 1.5 — Model Evaluation
-Flask Blueprint for the security-focused evaluation metrics workshop.
+Flask Blueprint for the lesson on measuring a detector: baseline, confusion matrix,
+precision and recall, ROC, threshold.
 """
 
 from flask import Blueprint, render_template
@@ -17,20 +18,20 @@ LESSON_TITLE = "Model Evaluation"
 # ── Step metadata ───────────────────────────────────────────────────────────
 
 STEPS = [
-    {"id": 0, "title": "The Accuracy Trap",
-     "sub": "Why 99% accuracy can mean zero detections",
+    {"id": 0, "title": "The Baseline to Beat",
+     "sub": "What a model scores for doing nothing, and why yours must be measured against it",
      "icon": "accuracy-trap"},
     {"id": 1, "title": "Confusion Matrix",
-     "sub": "TP, TN, FP, FN — the four outcomes of every prediction",
+     "sub": "Sort every answer into four boxes: caught, missed, false alarm, rightly ignored",
      "icon": "confusion-matrix"},
     {"id": 2, "title": "Precision, Recall, F1",
-     "sub": "The metrics that actually matter in security",
+     "sub": "Can you trust the alerts, and do you hear about the attacks?",
      "icon": "pr-formula"},
     {"id": 3, "title": "ROC Curve and AUC",
-     "sub": "Compare classifiers across all thresholds",
+     "sub": "Compare models at every threshold, then look where you will run them",
      "icon": "roc-curve"},
     {"id": 4, "title": "Threshold Tuning",
-     "sub": "Choose the right operating point for your SOC",
+     "sub": "Choose the setting from cost and workload, and explain it to a customer",
      "icon": "threshold-slider"},
 ]
 
@@ -38,83 +39,96 @@ STEPS = [
 
 QUIZ = [
     {
-        "q": "Your malware detector reports <strong>99.95% accuracy</strong> on a feed where 0.05% of events are malicious. What can you conclude?",
+        "q": "A vendor reports <strong>99.7% accuracy</strong>. In the test traffic, 0.2% of the events were attacks. What does the result prove?",
         "options": [
-            "The model is excellent",
-            "Almost nothing &mdash; a model that always predicts 'benign' would also score 99.95% and catch zero malware",
-            "The model has memorised the training data",
-            "The dataset is corrupted",
+            "The product finds 99.7% of the attacks",
+            "Nothing yet: a model that never raises an alert scores 99.8% on the same traffic",
+            "The product raises false alarms on 0.3% of the events",
+            "The test was too short to say anything",
         ],
         "answer": 1,
-        "explanation": "When the positive class is 0.05%, accuracy is dominated by the majority class. You must check <strong>recall</strong> &mdash; what fraction of actual malware was flagged? Without that number, the accuracy figure is meaningless.",
+        "explanation": "With 0.2% attacks, always answering 'benign' is right 99.8% of the time. The product is even slightly below that baseline. It may still be useful, but only the attacks caught and the false alarms can show it.",
     },
     {
-        "q": "Your IDS produces: <strong>TP=45, FP=300, FN=5, TN=9650</strong>. What is the precision?",
+        "q": "A detector produces <strong>TP = 30, FP = 10, FN = 20, TN = 940</strong>. What are its precision and its recall?",
         "options": [
-            "13%",
-            "90%",
-            "45%",
-            "95%",
+            "Precision 75%, recall 60%",
+            "Precision 60%, recall 75%",
+            "Precision 97%, recall 60%",
+            "Precision 75%, recall 97%",
         ],
         "answer": 0,
-        "explanation": "Precision = TP / (TP + FP) = 45 / (45 + 300) = <strong>13%</strong>. Of every 8 alerts, only 1 is real. The recall is 90% (it catches most attacks), but the precision is poor &mdash; analysts will burn most of their time on false alarms.",
+        "explanation": "Precision looks at the 40 alerts: 30 / (30 + 10) = <strong>75%</strong>. Recall looks at the 50 attacks: 30 / (30 + 20) = <strong>60%</strong>. The 97% is the accuracy, (30 + 940) / 1,000, and it hides that 20 of 50 attacks were missed.",
     },
     {
-        "q": "Two models for the same job: Model A has precision=0.95, recall=0.60. Model B has precision=0.70, recall=0.95. Which one would you deploy for <strong>scanning incoming email for phishing</strong>?",
+        "q": "A firewall will block source addresses <strong>automatically</strong>, with no person in between. Which score should lead when you choose the detector?",
         "options": [
-            "Model A &mdash; high precision is always better",
-            "Model B &mdash; missing a phishing email leads to credential theft, so recall matters more here",
-            "Neither &mdash; both are unacceptable",
-            "It doesn't matter",
-        ],
-        "answer": 1,
-        "explanation": "For email scanning, the cost of a <strong>false negative</strong> (missed phishing &rarr; credential theft &rarr; lateral movement) is much higher than the cost of a <strong>false positive</strong> (a legit email goes to quarantine for review). Pick the model that maximises recall.",
-    },
-    {
-        "q": "Model X has AUC = 0.92. Model Y has AUC = 0.95. Should you always pick Y?",
-        "options": [
-            "Yes &mdash; AUC is the only number that matters",
-            "Not necessarily &mdash; AUC averages across all thresholds, but you only operate at one; check the ROC curve in the region you care about",
-            "No &mdash; lower AUC is better",
-            "Yes &mdash; AUC=0.95 means 95% accuracy",
-        ],
-        "answer": 1,
-        "explanation": "AUC summarises performance across <em>every</em> threshold. But in production you operate at <strong>one</strong> threshold &mdash; usually in the low-FPR region. Model X might dominate Y in that specific region. Always plot the ROC curve, not just the single AUC number.",
-    },
-    {
-        "q": "Your SOC team can handle 50 alerts/day. At threshold 0.3 the model produces 200 alerts; at 0.6 it produces 30 but misses 60% of attacks. What's the right move?",
-        "options": [
-            "Pick 0.6 &mdash; it's under capacity",
-            "Pick 0.3 and accept the 200 alerts",
-            "Find a middle threshold (~0.45) that balances capacity and recall, or add auto-triage to handle volume at 0.3",
-            "Ignore the threshold entirely",
+            "Recall, because missed attacks are always worse",
+            "Accuracy, because the rule sees all traffic",
+            "Precision, because every false hit cuts off real business traffic",
+            "AUC, because the rule has no threshold",
         ],
         "answer": 2,
-        "explanation": "Threshold tuning is an <strong>operational</strong> decision, not just a math problem. 0.6 hits the capacity number but loses 60% of attacks &mdash; unacceptable. Either find a balanced threshold or invest in <em>auto-triage</em> so analysts only see the alerts that matter most.",
+        "explanation": "Nobody checks the alert before it acts, so each false positive does damage at once. Precision leads here. With a person or a sandbox behind the alert, false alarms are affordable, and recall would lead.",
+    },
+    {
+        "q": "A detector flags every single event. 5% of the events are attacks, so its precision is 0.05 and its recall 1.00. Why is its F1 only about 0.10?",
+        "options": [
+            "F1 ignores recall when the classes are uneven",
+            "F1 is the plain average of the two, divided by five",
+            "F1 also counts the true negatives",
+            "F1 stays close to the weaker of the two scores, so one extreme cannot lift it",
+        ],
+        "answer": 3,
+        "explanation": "F1 = 2 &times; 0.05 &times; 1.00 / 1.05 = 0.095. The plain average would be 0.525 and would sound acceptable. F1 is only high when precision and recall are both high.",
+    },
+    {
+        "q": "Model X has an AUC of 0.92, model Y has 0.95. Why might you still choose <strong>X</strong>?",
+        "options": [
+            "A lower AUC means fewer false alarms",
+            "X can catch more attacks at the false alarm rate you can afford",
+            "AUC cannot compare two models on the same data",
+            "An AUC above 0.93 is a sign of a faulty test",
+        ],
+        "answer": 1,
+        "explanation": "AUC covers the whole curve, but you run the model at one point, usually near the left edge. X can be ahead exactly there. In the lab the tree has the lower AUC and still catches 81 attacks against 78 when 11 false alarms are allowed.",
+    },
+    {
+        "q": "You lower the threshold of a trained model from 0.5 to 0.1 and change nothing else. What happens?",
+        "options": [
+            "The model learns to recognise more attacks",
+            "Precision and recall both rise",
+            "More attacks are caught, and more alerts are false",
+            "The AUC falls, because there are more false alarms",
+        ],
+        "answer": 2,
+        "explanation": "The scores stay the same; only the line between alert and silence moves. In the lab, recall rises from 0.77 to 0.92 and precision falls from 0.93 to 0.62. The AUC does not move, because it already covers every threshold.",
     },
 ]
 
 
+# ── Reflect questions ───────────────────────────────────────────────────────
+
 CHALLENGES = {
     0: {
-        "q": "Your malware detector has 99.9% accuracy on enterprise telemetry where 0.05% of events are malicious. How many real threats does it catch?",
-        "a": "If the model always predicts 'benign', it gets 99.95% accuracy \u2014 even <em>better</em> than 99.9%. Your 99.9% model might be catching <strong>zero</strong> threats. The only way to know is to check <strong>recall</strong>: what fraction of actual malware was flagged?",
+        "q": "A malware detector is 99.9% accurate on telemetry where 0.05% of the events are malicious. How many threats does it catch?",
+        "a": "You cannot tell. Take 1,000,000 events: 500 are malicious, and 99.9% accuracy allows 1,000 mistakes. These could be all 500 threats missed plus 500 false alarms, or no threat missed and 1,000 false alarms. Always answering 'benign' would score 99.95%, so the detector is even below the baseline. Ask for the <strong>attacks caught</strong> and the <strong>false alarms</strong>.",
     },
     1: {
-        "q": "Your IDS produced: TP=45, FP=300, FN=5, TN=9650. Calculate precision and recall. Is this a good system?",
-        "a": "Precision = 45/(45+300) = <strong>13%</strong>. Recall = 45/(45+5) = <strong>90%</strong>. It catches 90% of attacks but only 1 in 8 alerts is real. Whether this is 'good' depends on your SOC's capacity. 300 false alarms/day might be acceptable if they're auto-triaged; unacceptable if humans must investigate each one.",
+        "q": "An IDS produced TP = 45, FP = 300, FN = 5, TN = 9,650. The vendor says: 'Only 3% false positives.' The analyst says: 'Nearly every alert is false.' Who is right?",
+        "a": "Both. The vendor counts per <strong>benign event</strong>: 300 / 9,950 = 3%. The analyst counts per <strong>alert</strong>: 300 / 345 = 87%, so only about one alert in eight is real. The gap comes from the rare attacks. Recall is 45 / 50 = 90%, so the detection is good. The open question is who reads 345 alerts.",
     },
     2: {
-        "q": "Two models: Model A has precision=0.95, recall=0.60. Model B has precision=0.70, recall=0.95. Which do you deploy for email phishing?",
-        "a": "For phishing email scanning, <strong>Model B</strong>. Missing a phishing email (FN) can lead to credential theft and lateral movement. A false positive only means one legitimate email gets quarantined. Recall matters more here. But for auto-blocking at a firewall? Model A \u2014 blocking legitimate traffic has business impact.",
+        "q": "Model A has precision 0.95 and recall 0.60. Model B has precision 0.70 and recall 0.95. Which one do you use to quarantine phishing mail, and which one to block addresses automatically?",
+        "a": "<strong>B for the mail.</strong> A missed phish can cost a password, and a mail held by mistake can be released. <strong>A for the blocking.</strong> No person checks before the rule acts, so a false hit cuts off real traffic. F1 prefers B (0.81 against 0.74), but it does not know what happens after a mistake. That is why the use case decides, not the score.",
     },
     3: {
-        "q": "Model X has AUC=0.92, Model Y has AUC=0.95. Can you always pick Model Y?",
-        "a": "Not necessarily. AUC averages performance across <strong>all</strong> thresholds, but you only operate at <strong>one</strong>. Model X might outperform Y in the low-FPR region you actually care about. Always check the ROC curve shape, not just the AUC number. In security, the region near FPR=0.01 often matters most.",
+        "q": "Model X has an AUC of 0.92, model Y has 0.95. With one false alarm allowed per 1,000 benign events, X catches 70% of the attacks and Y 55%. Which one do you recommend to a SOC, and how can the AUC disagree?",
+        "a": "<strong>X</strong>, if the SOC really works at that limit. AUC is the area below the whole curve. Y collects most of its lead further to the right, where so many alerts would come in that nobody runs a detector there. Before you decide, check that the gap is not luck: with 100 attacks in the test, 15 points mean 15 attacks. Then compare again on more data.",
     },
     4: {
-        "q": "Your SOC team says they can handle 50 alerts per day. Your model produces 200 at threshold 0.3 and 30 at threshold 0.6. What threshold do you recommend?",
-        "a": "Threshold 0.6 keeps alerts under capacity (30/day), but check how many real attacks it misses. If recall drops from 95% to 40%, you're missing 60% of threats. The answer might be: deploy at <strong>0.45</strong> (find the threshold that produces ~50 alerts), or add <strong>auto-triage</strong> to handle volume at 0.3. The threshold decision is operational, not just mathematical.",
+        "q": "A SOC can read 50 alerts a day. At threshold 0.3 the model raises 200 alerts and catches 95% of the attacks. At 0.6 it raises 30 and catches 40%. What do you recommend?",
+        "a": "Neither value as it stands. At 0.6 six attacks in ten pass, and 20 places in the queue stay empty. At 0.3 most alerts are never read. First look for the threshold <strong>between them</strong> that gives about 50 alerts, and state how many attacks it misses. If that is too many, the limit is the team, not the model: automatic triage or a second check makes the lower threshold usable. Put both options to the customer as a day of work.",
     },
 }
 

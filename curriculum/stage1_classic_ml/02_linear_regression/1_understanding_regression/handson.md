@@ -1,18 +1,10 @@
-# Lab — Exercise 1: Understanding Regression
+# Lab: Understanding Regression
 
-> Follow each step in order. Write the code into your script file as you go. By the final step you will have a complete, runnable Python script.
+You create the measurements of the web server and inspect them before any model comes near. Add each block to the same file and run the file after each step.
 
----
+## Step 1: Create the data
 
-## Step 1: Create your script file
-
-Create a new file called `01_understanding_regression.py` in this folder.
-
----
-
-## Step 2: Add the imports and dataset generation
-
-The dataset is generated with a fixed seed so your results will match the expected output. Add these imports to the top of your file:
+Create a file `01_understanding_regression.py` and start with this:
 
 ```python
 import numpy as np
@@ -29,11 +21,9 @@ df = pd.DataFrame({
 })
 ```
 
----
+`np.random.seed(42)` makes the random numbers repeatable. Without it, every run gives different data, and your results will not match this guide.
 
-## Step 3: Inspect the dataset
-
-Check shape, column names, data types, first rows, and missing values before touching any modelling code. Add this to your file:
+## Step 2: Check shape, types and gaps
 
 ```python
 print("=" * 60)
@@ -47,13 +37,11 @@ print(f"\nFirst 5 rows:\n{df.head()}")
 print(f"\nMissing values:\n{df.isnull().sum()}")
 ```
 
-Run your file. You should see shape `(500, 2)`, both columns as `float64`, and zero missing values.
+You should see the shape `(500, 2)`, both columns as `float64`, and zero missing values. The first row is 78.0 requests per second with 175.6 ms.
 
----
+## Step 3: Read the summary
 
-## Step 4: Print summary statistics
-
-Add this to your file:
+`describe()` sums up each column in eight figures. Use it to look for values that cannot be true:
 
 ```python
 print("\n" + "=" * 60)
@@ -63,7 +51,7 @@ print("=" * 60)
 print(df.describe())
 ```
 
-Run your file. You should see:
+The output is:
 
 ```text
        requests_per_second  response_time_ms
@@ -77,11 +65,9 @@ min               5.987009         19.038303
 max             198.628135        412.860581
 ```
 
----
+Ask whether the numbers make sense. No response time is negative, and the load stays between 5 and 200 as planned. The mean and the middle value (50%) lie close together, so no extreme rows pull the average away.
 
-## Step 5: Create a scatter plot
-
-A scatter plot shows whether a linear relationship exists before you build any model. Add this to your file:
+## Step 4: Draw the scatter plot
 
 ```python
 print("\n" + "=" * 60)
@@ -95,29 +81,18 @@ plt.ylabel("Response Time (ms)")
 plt.title("Server Load vs Response Time")
 plt.tight_layout()
 plt.show()
+
+print("\nDone: you inspected the data and drew load against response time.")
 ```
 
-Run your file. You should see a clear upward trend with noise around a straight line — confirming that linear regression is appropriate.
+The points rise evenly from left to right, so a straight line is a reasonable model. The input belongs on the x-axis and the target on the y-axis. If you swap them, the slope no longer reads as "milliseconds per request".
 
----
+## Step 5: Number or label?
 
-## Step 6: Add the completion message
+For each question, decide between regression and classification before you read on:
 
-```python
-print("\n--- Exercise 1 complete. Move to 02_train_test_split.py ---")
-```
+1. How many login attempts will the VPN gateway receive in the next hour?
+2. Is this email phishing or legitimate?
+3. How many minutes will this DDoS attack last?
 
----
-
-## Your completed script
-
-At this point your file contains all the working code. Compare it against the matching [solution_understanding_regression.py](solution_understanding_regression.py) file if anything looks different. It uses the same data and prints the same numbers.
-
----
-
-## Where next
-
-- **Read the lecture:** [Exercise 1: Understanding Regression](lecture.md)
-- **Solution script:** [solution_understanding_regression.py](solution_understanding_regression.py)
-- **Next exercise:** [Train/Test Split](../2_train_test_split/lecture.md)
-- **Lesson index:** [Lesson 1.2: Linear Regression](../README.md)
+> **Note:** Questions 1 and 3 are regression. The answer is a number, and it matters how far off you are. Question 2 is classification, because the answer is one of two labels.

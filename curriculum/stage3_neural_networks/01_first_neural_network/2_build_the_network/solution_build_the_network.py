@@ -1,8 +1,8 @@
-# Exercise 2 — Build the Network
+# Build a Network and The Forward Pass
 #
 # Covers activation-function choices (relu for hidden layers, sigmoid
 # for binary output, softmax for multi-class) and how to compile a
-# model with the right optimizer, loss, and metrics.
+# model with the right optimiser, loss, and metrics.
 #
 # Prerequisite: pip install tensorflow scikit-learn
 
@@ -17,7 +17,7 @@ from sklearn.model_selection import train_test_split
 from sklearn.preprocessing import StandardScaler
 
 print("=" * 60)
-print("EXERCISE 2 — Build the Network")
+print("Build a Network and The Forward Pass")
 print("=" * 60)
 
 keras.utils.set_random_seed(42)                  # Python, NumPy and TensorFlow seeds
@@ -89,7 +89,7 @@ print(f"Match: {total_manual == total_keras}")
 
 # ── TASK 3 — Compile the Model ──────────────────────────────────────────────────
 # compile() sets up the training configuration — no data is seen yet.
-# adam = adaptive optimizer that adjusts learning rate per weight
+# adam = adaptive optimiser that adjusts learning rate per weight
 # binary_crossentropy = log loss for binary classification
 # accuracy = displayed during training (but AUC is more informative)
 print("\n" + "=" * 60)
@@ -146,4 +146,4 @@ probs = model_multi.predict(X_sample, verbose=0)
 print(f"\nSoftmax output: {probs.flatten()}")
 print(f"Sum of probabilities: {probs.sum():.4f}  (should be 1.0)")
 
-print("\n--- Exercise 2 complete. Move to ../3_compile_and_train/solution_compile_and_train.py ---")
+print("\nDone: you built a classifier and compiled it for training.")

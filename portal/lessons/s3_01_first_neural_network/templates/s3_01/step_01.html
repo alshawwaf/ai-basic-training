@@ -1,120 +1,144 @@
 {% extends "lesson_base.html" %}
 {% block content %}
-<div class="card">
-    <h3>Activation functions</h3>
-    <p>The activation function decides whether a neuron "fires." Without it, stacking layers would just be one big linear equation — no better than logistic regression.</p>
-
-    <div class="controls">
-        <label>Function:
-            <select id="act-select" onchange="drawActivation()">
-                <option value="relu" selected>ReLU</option>
-                <option value="sigmoid">Sigmoid</option>
-                <option value="softmax">Softmax (3 classes)</option>
-            </select>
-        </label>
+<style>
+    .af-lab { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr); gap: 18px; align-items: start; }
+    .af-side { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
+    .af-side .lk-ctl { max-width: none; }
+    .af-map { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px 12px; width: min(100%, 350px); font-size: 13.5px; color: var(--text-dim); }
+    .af-map canvas { display: block; width: 100%; aspect-ratio: 1; border: 1px solid var(--border-strong); border-radius: 14px; }
+    .af-map span:first-child { writing-mode: vertical-rl; transform: rotate(180deg); text-align: center; }
+    .af-map span:last-child { grid-column: 2; text-align: center; }
+    .lk-fig > .af-svg { width: 100%; height: 270px; }
+    .af-svg text { font: 500 13.5px var(--font-ui); fill: var(--text-dim); }
+    .af-svg .big { font: 700 18px var(--font-display); fill: var(--text); }
+    .af-axis { stroke: var(--border-strong); stroke-width: 1; }
+    .af-line { fill: none; stroke: var(--stage-accent); stroke-width: 3; stroke-linejoin: round; }
+    .af-drop { stroke: var(--text-dim); stroke-width: 1.5; stroke-dasharray: 4 4; }
+    .af-dot { fill: var(--text); stroke: var(--bg-card); stroke-width: 2.5; }
+    .af-bar { fill: var(--c4); } .af-bar.a { fill: var(--c1); } .af-bar.b { fill: var(--c2); }
+    @media (max-width: 1100px) { .af-lab { grid-template-columns: minmax(0, 1fr); } }
+</style>
+<div class="card lk">
+    <h3>Take the bend out, and the network is blind</h3>
+    <p>Each dot is a device. It is suspicious when today's traffic does not fit its usual traffic, in either direction. Train the same network of 105 parameters with and without an activation function.</p>
+    <div class="af-lab">
+        <div class="af-side">
+            <div class="lk-controls">
+                <div class="lk-seg" role="group" aria-label="Activation in the hidden layers" id="afSeg"><button type="button" value="none" aria-pressed="true">None</button><button type="button" value="relu" aria-pressed="false">ReLU</button><button type="button" value="sigmoid" aria-pressed="false">Sigmoid</button></div>
+                <button class="btn btn-primary" type="button" id="afGo">Train again</button>
+            </div>
+            <div class="lk-result" id="afSay" role="status" style="--room:150px"></div>
+        </div>
+        <figure class="lk-fig">
+            <div class="lk-legend"><span style="--c:var(--c3)">Suspicious</span><span style="--c:var(--c2)">Normal</span></div>
+            <div class="af-map"><span>Traffic today</span><canvas id="afMap" width="560" height="560" role="img" aria-label="Map of the decision: the areas the network calls suspicious or normal, with the 180 devices as dots"></canvas><span>Usual traffic of the device</span></div>
+            <figcaption>Dots are the true labels, the area is what the network decides. It trains in your browser on made-up data.</figcaption>
+        </figure>
     </div>
+</div>
 
-    <div class="chart-wrap"><canvas id="act-chart"></canvas></div>
-
-    <div class="info-box" id="act-info" style="margin-top:16px;"></div>
-
-    <div class="card" style="margin-top:16px;">
-        <h3>When to use which?</h3>
-        <table class="log-table" style="font-size:13px;">
-            <thead><tr><th>Function</th><th>Output range</th><th>Use for</th><th>Layer</th></tr></thead>
-            <tbody>
-                <tr><td><strong>ReLU</strong></td><td>[0, +inf)</td><td>General purpose</td><td>Hidden layers</td></tr>
-                <tr><td><strong>Sigmoid</strong></td><td>[0, 1]</td><td>Binary classification</td><td>Output (1 neuron)</td></tr>
-                <tr><td><strong>Softmax</strong></td><td>[0, 1], sum=1</td><td>Multi-class</td><td>Output (N neurons)</td></tr>
-            </tbody>
-        </table>
+<div class="card lk">
+    <h3>Three functions, one input</h3>
+    <div class="af-lab">
+        <div class="af-side">
+            <div class="lk-controls">
+                <div class="lk-seg" role="group" aria-label="Function" id="fnSeg"><button type="button" value="relu" aria-pressed="true">ReLU</button><button type="button" value="sigmoid" aria-pressed="false">Sigmoid</button><button type="button" value="softmax" aria-pressed="false">Softmax</button></div>
+                <label class="lk-ctl"><span id="fnLab">Sum that goes in</span><output id="fnOut"></output><input type="range" id="fnIn" min="-6" max="6" step="0.1" value="2"></label>
+            </div>
+            <div class="lk-result" id="fnSay" role="status" style="--room:150px"></div>
+        </div>
+        <figure class="lk-fig"><svg class="af-svg" id="fnSvg" role="img" aria-label="Curve of the chosen activation function with the current input"></svg></figure>
     </div>
 </div>
 {% endblock %}
 
 {% block security %}
-<div class="security-callout">
-    <strong>Cybersecurity tie-in:</strong> For a binary intrusion detector (attack/benign), use <strong>sigmoid</strong>
-    output — it gives you P(attack). For classifying traffic into categories (malware, C2, scan, benign),
-    use <strong>softmax</strong> with one output per class.
-</div>
+<div class="lk-note lk-sec"><i></i><b>Security angle: "unusual" is always relative</b><p>A printer that scans the network and a server that falls silent are both suspicious, for opposite reasons. A straight-line rule can catch one of them. It takes a bend to catch both.</p></div>
 {% endblock %}
 
 {% block scripts %}
 <script>
-    const getCSS = v => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
-    let actChart = null;
+(function () {
+    const $ = id => document.getElementById(id);
+    const press = (seg, b) => seg.querySelectorAll('button').forEach(q => q.setAttribute('aria-pressed', q === b));
 
-    function relu(x) { return Math.max(0, x); }
-    function sigmoid(x) { return 1 / (1 + Math.exp(-x)); }
-
-    function drawActivation() {
-        const fn = document.getElementById('act-select').value;
-        const info = document.getElementById('act-info');
-
-        const xs = [];
-        for (let x = -6; x <= 6; x += 0.2) xs.push(Math.round(x * 10) / 10);
-
-        let datasets, infoHtml;
-
-        if (fn === 'relu') {
-            datasets = [{
-                label: 'ReLU(x) = max(0, x)',
-                data: xs.map(x => ({x, y: relu(x)})),
-                borderColor: '#10b981', pointRadius: 0, borderWidth: 2,
-            }];
-            infoHtml = '<strong>ReLU</strong> — zeroes out negatives, passes positives unchanged. Fast to compute, avoids vanishing gradients. The default for hidden layers.';
-            info.className = 'info-box green';
-        } else if (fn === 'sigmoid') {
-            datasets = [{
-                label: 'σ(x) = 1/(1+e⁻ˣ)',
-                data: xs.map(x => ({x, y: sigmoid(x)})),
-                borderColor: '#06b6d4', pointRadius: 0, borderWidth: 2,
-            }];
-            infoHtml = '<strong>Sigmoid</strong> — squashes any value into [0, 1]. Interpret as a probability. Used in the output layer for binary classification.';
-            info.className = 'info-box blue';
-        } else {
-            // Softmax: show 3 "logits" varying
-            const d1 = xs.map(x => {
-                const e = [Math.exp(x), Math.exp(1), Math.exp(-0.5)];
-                return {x, y: e[0] / (e[0]+e[1]+e[2])};
-            });
-            const d2 = xs.map(x => {
-                const e = [Math.exp(x), Math.exp(1), Math.exp(-0.5)];
-                return {x, y: e[1] / (e[0]+e[1]+e[2])};
-            });
-            const d3 = xs.map(x => {
-                const e = [Math.exp(x), Math.exp(1), Math.exp(-0.5)];
-                return {x, y: e[2] / (e[0]+e[1]+e[2])};
-            });
-            datasets = [
-                {label: 'Class A (varies)', data: d1, borderColor: '#f43f5e', pointRadius: 0, borderWidth: 2},
-                {label: 'Class B (fixed)', data: d2, borderColor: '#06b6d4', pointRadius: 0, borderWidth: 2},
-                {label: 'Class C (fixed)', data: d3, borderColor: '#f59e0b', pointRadius: 0, borderWidth: 2},
-            ];
-            infoHtml = '<strong>Softmax</strong> — converts logits into probabilities that sum to 1.0. As one class probability rises, the others fall. Used for multi-class output.';
-            info.className = 'info-box orange';
-        }
-        info.innerHTML = infoHtml;
-
-        if (actChart) actChart.destroy();
-        actChart = new Chart(document.getElementById('act-chart'), {
-            type: 'scatter',
-            data: {datasets},
-            options: {
-                responsive: true,
-                showLine: true,
-                scales: {
-                    x: {title: {display: true, text: 'Input', color: getCSS('--text-dim')},
-                        ticks: {color: getCSS('--text-dim')}, grid: {color: getCSS('--border')}},
-                    y: {title: {display: true, text: 'Output', color: getCSS('--text-dim')},
-                        ticks: {color: getCSS('--text-dim')}, grid: {color: getCSS('--border')}},
-                },
-                plugins: {legend: {labels: {color: getCSS('--text'), font: {family: "'Instrument Sans', 'Segoe UI', sans-serif"}}}},
-            },
-        });
+    /* 1  A small network, 2 inputs, 8 and 8 hidden neurons, 1 output, trained here with Adam */
+    function rng(s) { return () => { s = (s + 0x6D2B79F5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+    const DATA = (() => { const r = rng(7), o = []; while (o.length < 180) { const x = r() * 2 - 1, y = r() * 2 - 1, d = Math.abs(y - x); if (d > 0.5 && d < 0.62) continue; o.push([x, y, d > 0.55 ? 1 : 0]); } return o; })();
+    const ACT = { none: [z => z, () => 1], relu: [z => z > 0 ? z : 0, a => a > 0 ? 1 : 0], sigmoid: [z => 1 / (1 + Math.exp(-z)), a => a * (1 - a)] };
+    function Net(act, seed) {
+        const r = rng(seed), g = () => Math.sqrt(-2 * Math.log(r() + 1e-9)) * Math.cos(6.2832 * r()), S = [2, 8, 8, 1], [f, df] = ACT[act], L = [];
+        for (let l = 0; l < 3; l++) { const n = S[l], m = S[l + 1], k = n * m + m; L.push({ n, m, w: Float64Array.from({ length: k }, (_, i) => i < n * m ? g() * Math.sqrt(1.6 / n) : 0), g: new Float64Array(k), a: new Float64Array(k), b: new Float64Array(k) }); }
+        let t = 0;
+        function fw(x) { const A = [x]; for (let l = 0; l < 3; l++) { const { n, m, w } = L[l], o = []; for (let j = 0; j < m; j++) { let z = w[n * m + j]; for (let i = 0; i < n; i++) z += A[l][i] * w[i * m + j]; o.push(l === 2 ? 1 / (1 + Math.exp(-z)) : f(z)); } A.push(o); } return A; }
+        return {
+            p: (x, y) => fw([x, y])[3][0],
+            step(lr) {
+                L.forEach(l => l.g.fill(0));
+                for (const d of DATA) {
+                    const A = fw(d); let e = [A[3][0] - d[2]];
+                    for (let l = 2; l >= 0; l--) { const { n, m, w, g } = L[l], back = new Array(n).fill(0); for (let j = 0; j < m; j++) { g[n * m + j] += e[j]; for (let i = 0; i < n; i++) { g[i * m + j] += e[j] * A[l][i]; back[i] += e[j] * w[i * m + j]; } } if (l) e = back.map((v, i) => v * df(A[l][i])); }
+                }
+                t++;
+                for (const l of L) for (let i = 0; i < l.w.length; i++) { const v = l.g[i] / DATA.length; l.a[i] = 0.9 * l.a[i] + 0.1 * v; l.b[i] = 0.999 * l.b[i] + 0.001 * v * v; l.w[i] -= lr * (l.a[i] / (1 - 0.9 ** t)) / (Math.sqrt(l.b[i] / (1 - 0.999 ** t)) + 1e-8); }
+            }
+        };
     }
+    const TOTAL = 200, map = $('afMap'), ctx = map.getContext('2d'), small = document.createElement('canvas'); small.width = small.height = 56;
+    let act = 'none', seed = 3, net, steps = 0, timer = 0, solved = 0;
+    const right = () => DATA.filter(d => (net.p(d[0], d[1]) > 0.5) === !!d[2]).length;
+    function paint() {
+        const c2 = LK.c('--c2').match(/[\d.]+/g).map(Number), c3 = LK.c('--c3').match(/[\d.]+/g).map(Number), n = 56, s = small.getContext('2d'), im = s.createImageData(n, n);
+        for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const p = net.p(((i + 0.5) / n * 2 - 1) * 1.06, (1 - (j + 0.5) / n * 2) * 1.06), c = p > 0.5 ? c3 : c2, q = 4 * (j * n + i); im.data[q] = c[0]; im.data[q + 1] = c[1]; im.data[q + 2] = c[2]; im.data[q + 3] = 22 + 90 * Math.min(1, Math.abs(p - 0.5) * 2); }
+        s.putImageData(im, 0, 0); ctx.clearRect(0, 0, 560, 560); ctx.imageSmoothingEnabled = true; ctx.drawImage(small, 0, 0, 560, 560);
+        ctx.lineWidth = 2; ctx.strokeStyle = LK.c('--bg-card');
+        for (const d of DATA) { ctx.beginPath(); const x = (d[0] / 1.06 + 1) * 280, y = (1 - d[1] / 1.06) * 280; if (d[2]) ctx.rect(x - 7, y - 7, 14, 14); else ctx.arc(x, y, 8, 0, 7); ctx.fillStyle = LK.c(d[2] ? '--c3' : '--c2'); ctx.fill(); ctx.stroke(); }
+    }
+    function tell() {
+        const ok = right(), done = steps >= TOTAL, T = act === 'none' ? ['No better than a coin toss', 'Without a bend, two hidden layers collapse into one straight rule. No straight line separates these dots, however long you train.']
+            : act === 'relu' ? ['The bend solves it', 'The same 105 parameters now follow the diagonal. ' + (solved ? 'All 180 devices were right after ' + solved + ' corrections.' : '')]
+            : ['Solved, but it starts late', 'Sigmoid bends too. Its slope never exceeds 0.25, so little of each correction gets through, and it ' + (solved ? 'needed ' + solved + ' corrections.' : 'learns slowly.')];
+        const el = $('afSay'); el.className = 'lk-result ' + (done ? (ok > 170 ? 'is-good' : 'is-bad') : '');
+        el.innerHTML = '<strong>' + Math.round(ok / 1.8) + '%</strong><div><b>' + (done ? T[0] : 'Training: correction ' + steps + ' of ' + TOTAL) + '</b><p>' + (done ? T[1] : ok + ' of 180 devices are on the right side.') + '</p></div>';
+    }
+    function some(n) { for (let i = 0; i < n && steps < TOTAL; i++) { net.step(0.02); steps++; if (!solved && steps % 2 === 0 && right() === 180) solved = steps; } }
+    function train(fast) {
+        clearInterval(timer); net = Net(act, seed); steps = 0; solved = 0;
+        if (fast || matchMedia('(prefers-reduced-motion: reduce)').matches) { some(TOTAL); paint(); tell(); return; }
+        timer = setInterval(() => { some(3); paint(); tell(); if (steps >= TOTAL) clearInterval(timer); }, 50);
+    }
+    $('afSeg').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; act = b.value; press($('afSeg'), b); train(); });
+    $('afGo').addEventListener('click', () => { seed++; train(); });
+    LK.onTheme(paint); train(true);
 
-    drawActivation();
+    /* 2  The curves */
+    let fn = 'relu'; const inp = $('fnIn'), svg = $('fnSvg'), sig = z => 1 / (1 + Math.exp(-z)), n2 = v => (v < 0 ? '\u2212' : '') + Math.abs(v).toFixed(2);
+    function curve() {
+        const z = Number(inp.value), W = svg.clientWidth, H = 270; $('fnOut').textContent = (z < 0 ? '\u2212' : '') + Math.abs(z).toFixed(1);
+        $('fnLab').textContent = fn === 'softmax' ? 'Score of class "scan"' : 'Sum that goes in';
+        if (!W) return;
+        let h = '', big, T;
+        if (fn === 'softmax') {
+            const e = [Math.exp(z), Math.exp(1), Math.exp(0.1)], t = e[0] + e[1] + e[2], p = e.map(v => v / t), bw = Math.min(110, W / 4.4);
+            h += '<line class="af-axis" x1="10" x2="' + (W - 10) + '" y1="226" y2="226"/>';
+            ['scan', 'exfiltration', 'benign'].forEach((n, i) => { const cx = W * (i * 2 + 1) / 6, hh = p[i] * 184; h += '<rect class="af-bar ' + ['a', 'b', ''][i] + '" x="' + (cx - bw / 2) + '" y="' + (226 - hh) + '" width="' + bw + '" height="' + hh + '" rx="5"/><text class="big" x="' + cx + '" y="' + (218 - hh) + '" text-anchor="middle">' + p[i].toFixed(2) + '</text><text x="' + cx + '" y="248" text-anchor="middle">' + n + '</text>'; });
+            big = p[0].toFixed(2); T = ['The shares always sum to 1', 'When one class gains, the others lose. The scores of the other two stay at 1.0 and 0.1.'];
+        } else {
+            const f = fn === 'relu' ? v => Math.max(0, v) : sig, top = fn === 'relu' ? 6 : 1, X = v => 20 + (v + 6) / 12 * (W - 40), Y = v => 236 - v / top * 204;
+            h += '<line class="af-axis" x1="20" x2="' + (W - 20) + '" y1="236" y2="236"/><line class="af-axis" x1="' + X(0) + '" x2="' + X(0) + '" y1="24" y2="236"/>';
+            let d = ''; for (let i = 0; i <= 120; i++) { const v = -6 + i / 10; d += (i ? 'L' : 'M') + X(v).toFixed(1) + ' ' + Y(f(v)).toFixed(1); }
+            const o = f(z), left = z > 1.5;
+            h += '<path class="af-line" d="' + d + '"/><line class="af-drop" x1="' + X(z) + '" x2="' + X(z) + '" y1="' + Y(o) + '" y2="236"/><line class="af-drop" x1="' + X(z) + '" x2="' + X(0) + '" y1="' + Y(o) + '" y2="' + Y(o) + '"/><circle class="af-dot" cx="' + X(z) + '" cy="' + Y(o) + '" r="8"/>';
+            h += '<text x="20" y="258">\u22126</text><text x="' + X(0) + '" y="258" text-anchor="middle">0</text><text x="' + (W - 20) + '" y="258" text-anchor="end">6</text><text x="' + (X(0) - 9) + '" y="30" text-anchor="end">' + top + '</text>';
+            big = o.toFixed(2); const sl = fn === 'relu' ? (z > 0 ? 1 : 0) : o * (1 - o);
+            T = fn === 'relu' ? (z > 0 ? ['Passes unchanged', 'The slope is 1, so a correction comes back through at full size. Use it in hidden layers.'] : ['Silent', 'The slope is 0: no correction comes back. A neuron that is always here never learns again.'])
+                : ['Reads as a probability', 'The slope here is ' + sl.toFixed(2) + ', so that share of a correction comes back. Use it for a yes-or-no output.'];
+        }
+        svg.innerHTML = h; $('fnSay').innerHTML = '<strong>' + big + '</strong><div><b>' + T[0] + '</b><p>' + T[1] + '</p></div>';
+    }
+    inp.addEventListener('input', curve);
+    $('fnSeg').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; fn = b.value; press($('fnSeg'), b); curve(); });
+    new ResizeObserver(curve).observe(svg); curve();
+})();
 </script>
 {% endblock %}

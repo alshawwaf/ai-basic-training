@@ -1,98 +1,87 @@
-# Lab — Exercise 4: Multi-Turn Conversation
+# Lab: Multi-Turn Conversation
 
-> **How to use this page:** Read the [lecture](lecture.md) first. Then follow each step in order and write the code into your script file as you go. By the final step you have a complete, runnable Python script.
+You keep a message list by hand, feed the model an incident in three pieces, and end with a small assistant that you can talk to.
 
----
+## Step 1: Set up the client and the role
 
-## Step 1: Create your script file
-
-Create a new file called `04_conversation.py` in this folder.
-
----
-
-## Step 2: Add the imports, client setup, and system prompt
-
-The analyst system prompt is designed for progressive incident analysis — each new message should build on the previous context rather than treating each turn as an isolated question.
+Create `04_conversation.py` in this folder. The system prompt tells the model that the evidence arrives in pieces, so it should build on what it has instead of starting again each time.
 
 ```python
 import sys, os
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', '..'))
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", ".."))
 from llm_client import get_client
 
 provider, client = get_client()
 if client is None:
-    print("No provider set. Set ANTHROPIC_API_KEY, OPENAI_API_KEY, GOOGLE_API_KEY or OLLAMA_MODEL.")
+    print("No provider set. Set ANTHROPIC_API_KEY, OPENAI_API_KEY, "
+          "GOOGLE_API_KEY or OLLAMA_MODEL.")
     exit(1)
 
-print(f"Provider: {provider}\n")
-
 ANALYST_SYSTEM = """You are a senior incident responder at a MSSP.
-When given information about a potential security incident, analyse it progressively —
+When given information about a potential security incident, \
+analyse it progressively —
 each message will reveal more detail. Build your understanding cumulatively.
 Be concise: 3-5 sentences per response, bullet points for recommendations,
 never more than 150 words in total."""
 ```
 
----
+## Step 2: Write one turn as a function
 
-## Step 3: Two-turn conversation demonstrating context retention
+Each turn does the same three things: add the question, send the list, add the reply.
 
-The second question says "that technique", which only makes sense in context. The model can resolve the reference because the full conversation history is sent with every call.
+```python
+def turn(messages, question):
+    messages.append({"role": "user", "content": question})
+    reply = client.chat(system=ANALYST_SYSTEM, messages=messages, max_tokens=600)
+    messages.append({"role": "assistant", "content": reply})
+    return reply
+```
 
-Add this to your file:
+## Step 3: Ask a question and a follow-up
+
+The second question does not name the technique, so it depends on the first answer.
 
 ```python
 messages = []
-
-turn1_q = "What MITRE technique describes credential dumping from LSASS?"
-messages.append({"role": "user", "content": turn1_q})
-reply1 = client.chat(system=ANALYST_SYSTEM, messages=messages, max_tokens=600)
-messages.append({"role": "assistant", "content": reply1})
-
-print(f"[Turn 1] User: {turn1_q}")
-print(f"[Turn 1] Analyst: {reply1}\n")
-
-turn2_q = "What are the top 2 indicators of compromise for that technique?"
-messages.append({"role": "user", "content": turn2_q})
-reply2 = client.chat(system=ANALYST_SYSTEM, messages=messages, max_tokens=600)
-messages.append({"role": "assistant", "content": reply2})
-
-print(f"[Turn 2] User: {turn2_q}")
-print(f"[Turn 2] Analyst: {reply2}")
+for n, question in enumerate([
+    "What MITRE technique describes credential dumping from LSASS?",
+    "What are the top 2 indicators of compromise for that technique?",
+], 1):
+    print(f"\n[Turn {n}] User: {question}")
+    print(f"[Turn {n}] Analyst: {turn(messages, question)}")
 ```
 
-Run your file. The right answer to turn 1 is [T1003.001](https://attack.mitre.org/techniques/T1003/001/) (OS Credential Dumping: LSASS Memory). The second call sends three messages: your first question, the model's answer and the follow-up. Check that the second response is still about LSASS, although your question does not name it. To see what the history does, send the follow-up alone with `messages=[{"role": "user", "content": turn2_q}]`: now the model cannot know which technique you mean.
+The right answer to turn 1 is [T1003.001](https://attack.mitre.org/techniques/T1003/001/), LSASS Memory. Turn 2 says only "that technique", so check that the reply is still about LSASS.
 
----
+> **Tip:** Call `turn([], "What are the top 2 indicators of compromise for that technique?")` once. The list is empty, and the model cannot know what you mean.
 
-## Step 4: Three-turn incident investigation
+## Step 4: Investigate an incident
 
-Each turn reveals one more piece of evidence. A fresh `messages` list starts the incident investigation as a separate conversation so context from Step 3 does not bleed in.
+A new list keeps the first conversation out of this one.
 
 ```python
 INCIDENT_TURNS = [
-    "We've detected unusual outbound traffic from WORKSTATION-042 in the last 30 minutes. What are the most likely explanations?",
-    "Update: logs show powershell.exe was spawned by winword.exe with an encoded base64 command. How does this change your assessment?",
-    "Final update: the endpoint connected to 185.219.47.33 on port 443 within 2 seconds of the PowerShell execution. What is your threat assessment and recommended immediate actions?",
+    "We've detected unusual outbound traffic from WORKSTATION-042 in the last "
+    "30 minutes. What are the most likely explanations?",
+    "Update: logs show powershell.exe was spawned by winword.exe with an encoded "
+    "base64 command. How does this change your assessment?",
+    "Final update: the endpoint connected to 185.219.47.33 on port 443 within "
+    "2 seconds of the PowerShell execution. What is your threat assessment and "
+    "recommended immediate actions?",
 ]
 
 print("\n=== Incident Investigation ===\n")
 messages = []
 for i, user_turn in enumerate(INCIDENT_TURNS, 1):
-    messages.append({"role": "user", "content": user_turn})
-    reply = client.chat(system=ANALYST_SYSTEM, messages=messages, max_tokens=600)
-    messages.append({"role": "assistant", "content": reply})
     print(f"[Turn {i}] User: {user_turn}")
-    print(f"[Turn {i}] Analyst: {reply}\n")
+    print(f"[Turn {i}] Analyst: {turn(messages, user_turn)}\n")
 ```
 
-Run your file and check that the third response draws on all three messages. Together they point to a malicious document: Word started an encoded PowerShell command, and within 2 seconds the endpoint connected out, most likely to fetch a payload or to reach a command-and-control (C2) server. Isolating the workstation is a sensible first action. A single connection does not prove a C2 channel, so see whether the model says what still has to be confirmed.
+The third reply should use all three messages: a malicious document started PowerShell, and the computer connected out. Isolating it is a sensible first action. One connection does not prove a command-and-control channel, so look whether the model says what is still unconfirmed.
 
----
+## Step 5: Print the history
 
-## Step 5: Print the full conversation history
-
-This lets you review the complete incident thread and verify the model built understanding progressively across all three turns.
+The list is all the memory there is. Print it, cut to 120 characters a line, to see exactly what the last call sent and what came back.
 
 ```python
 print("=== Full Conversation History ===")
@@ -104,53 +93,26 @@ for msg in messages:
 print(f"\nTotal turns: {len(INCIDENT_TURNS)} | Total messages: {len(messages)}")
 ```
 
-Run your file. The `USER` lines are your own messages, cut at 120 characters. The `ANALYST` lines differ on every run:
+You see six lines, `USER` and `ANALYST` in turn, and this last line:
 
 ```text
-=== Full Conversation History ===
-[USER   ] We've detected unusual outbound traffic from WORKSTATION-042 in the last 30 minutes. What are the most likely explanatio...
-[ANALYST] <first 120 characters of the model's first response>...
-[USER   ] Update: logs show powershell.exe was spawned by winword.exe with an encoded base64 command. How does this change your as...
-[ANALYST] <first 120 characters of the second response>...
-[USER   ] Final update: the endpoint connected to 185.219.47.33 on port 443 within 2 seconds of the PowerShell execution. What is ...
-[ANALYST] <first 120 characters of the third response>...
-
 Total turns: 3 | Total messages: 6
 ```
 
----
-
-## Step 6: Interactive mode (bonus)
-
-A simple REPL that maintains conversation history lets you have an open-ended investigation session. The loop exits when you type `quit` or `exit`.
+## Step 6: Talk to it (bonus)
 
 ```python
-if __name__ == "__main__":
-    repl_messages = []
-    print("\nSecurity Analyst Assistant (type 'quit' to exit)")
-    while True:
-        user_input = input("\nYou: ").strip()
-        if user_input.lower() in ("quit", "exit"):
-            break
-        if not user_input:
-            continue
-        repl_messages.append({"role": "user", "content": user_input})
-        reply = client.chat(system=ANALYST_SYSTEM, messages=repl_messages, max_tokens=600)
-        repl_messages.append({"role": "assistant", "content": reply})
-        print(f"Analyst: {reply}")
-
-print("\n--- Exercise 4 complete. Workshop finished! Open solution_conversation.py to compare. ---")
-print("--- Next: stage4_genai/04_rag/ ---")
+repl_messages = []
+print("\nSecurity Analyst Assistant (type 'quit' to exit)")
+while True:
+    user_input = input("\nYou: ").strip()
+    if user_input.lower() in ("quit", "exit"):
+        break
+    if not user_input:
+        continue
+    print(f"Analyst: {turn(repl_messages, user_input)}")
 ```
 
-Run your file and type a few security questions to test the interactive loop. Type `quit` to exit.
+The loop keeps its own list, so nothing from the incident above is in it. Give it a clue, ask about something else, then ask about the clue again. It still knows it, because the list does.
 
----
-
-## Your completed script
-
-At this point your file contains all the working code. If anything looks different, compare it with [solution_conversation.py](solution_conversation.py). The solution sends the same messages with the same limits and adds a banner line above each task. The model's words differ on every run.
-
-**Next step**
-
-- Back to the [lesson index](../README.md)
+Compare your file with [solution_conversation.py](solution_conversation.py). It sends the same messages with the same limits and writes the three lines of `turn` out each time.

@@ -53,6 +53,8 @@ EMBEDDING_MATRIX = [
     [ 0.00,  0.00,  0.00,  0.00],   # 19: <EOS>
 ]
 
+DIM_LABELS = ["Threat", "Network", "Action", "Detection"]
+
 # Pre-compute cosine similarity matrix
 emb = np.array(EMBEDDING_MATRIX, dtype=np.float32)
 norms = np.linalg.norm(emb, axis=1, keepdims=True)
@@ -76,144 +78,128 @@ ATTENTION_WEIGHTS = [
 STEPS = [
     {"id": 0, "title": "Next-Token Prediction",  "sub": "The core idea behind every LLM",       "icon": "next-token"},
     {"id": 1, "title": "Tokenisation",           "sub": "Text to numbers",                      "icon": "tokenize"},
-    {"id": 2, "title": "Vocabulary Limits",       "sub": "When words go missing",                "icon": "vocab-question"},
-    {"id": 3, "title": "Embeddings",              "sub": "Words as vectors",                     "icon": "embedding-vector"},
-    {"id": 4, "title": "Comparing Embeddings",    "sub": "Similar fingerprints, similar meaning","icon": "embedding-compare"},
-    {"id": 5, "title": "Cosine Similarity",       "sub": "Measuring meaning",                   "icon": "cosine-angle"},
-    {"id": 6, "title": "Attention",               "sub": "Which words matter to which",         "icon": "attention-arrows"},
-    {"id": 7, "title": "Context Vectors",         "sub": "Attention in action",                 "icon": "context-vector"},
-    {"id": 8, "title": "Pretraining",             "sub": "How the weights get made",            "icon": "loss-curve"},
-    {"id": 9, "title": "Types of LLMs",           "sub": "Mixture of experts, and which model for which job", "icon": "llm-types"},
-    {"id": 10, "title": "LLMs vs Classic ML",     "sub": "Different tools, different problems", "icon": "llm-vs-ml"},
+    {"id": 2, "title": "Vocabulary Limits",      "sub": "Rare words, and what they cost",       "icon": "vocab-question"},
+    {"id": 3, "title": "Embeddings",             "sub": "Words as rows of numbers",             "icon": "embedding-vector"},
+    {"id": 4, "title": "Comparing Embeddings",   "sub": "Cosine similarity: one score for two words", "icon": "embedding-compare"},
+    {"id": 5, "title": "Attention",              "sub": "Which words matter to which",          "icon": "attention-arrows"},
+    {"id": 6, "title": "Context Vectors",        "sub": "How a word takes in its surroundings", "icon": "context-vector"},
+    {"id": 7, "title": "Pretraining",            "sub": "Where the weights come from",          "icon": "loss-curve"},
+    {"id": 8, "title": "Types of LLMs",          "sub": "Mixture of experts, and which model for which job", "icon": "llm-types"},
+    {"id": 9, "title": "LLMs vs Classic ML",     "sub": "Different tools, different problems",  "icon": "llm-vs-ml"},
 ]
 
 # ── Quiz ────────────────────────────────────────────────────────────────────
 
 QUIZ = [
     {
-        "q": "What is the fundamental task that every modern Large Language Model is trained to do?",
+        "q": "You send a page of firewall logs and a page of prose to the same LLM. Both have the same number of characters. Which one costs more?",
         "options": [
-            "Translate between languages",
-            "Predict the next token given the previous tokens",
-            "Detect malware in files",
-            "Answer questions in a chatbot",
+            "The logs, because addresses, IDs and hashes break into many short tokens",
+            "The prose, because it contains more different words",
+            "Both cost the same, because the price depends on the characters",
+            "The logs, because every number is an unknown token",
         ],
-        "answer": 1,
-        "explanation": "<strong>Next-token prediction</strong> is the entire game. Everything else &mdash; chat, code, summarisation &mdash; emerges from doing this one task incredibly well across trillions of tokens. The 'chat' interface is built on top: feed in the conversation so far, ask the model for the next token, repeat.",
+        "answer": 0,
+        "explanation": "APIs charge for each token. Plain English needs about one token for four characters. A log line of 84 characters needed 40 tokens in our test, about one for two characters. Nothing is unknown: a subword tokeniser keeps every character, but it needs more pieces for them.",
     },
     {
-        "q": "Why is text like <code>CVE-2024-1234</code> or an IP address often <strong>token-expensive</strong> for LLMs?",
+        "q": "A search tool compares embeddings. It gives \"the attack was blocked\" and \"the attack was not blocked\" a similarity of 0.97. What does this tell you?",
         "options": [
-            "Numbers cost more than letters",
-            "Real BPE tokenisers split unfamiliar IDs/hashes into many subword tokens, so security text consumes more context window and costs more per API call",
-            "Special characters are blocked",
-            "LLMs refuse to process them",
-        ],
-        "answer": 1,
-        "explanation": "Common English words map to single tokens, but rare/structured strings like <code>CVE-2024-1234</code>, <code>SHA256</code> hashes, IPs, and registry paths get split into many subword tokens: 7 for this CVE ID in GPT-4's tokeniser, 35 for a SHA-256 hash. <strong>Security text is token-heavy</strong> &mdash; budget for it when processing logs through LLMs.",
-    },
-    {
-        "q": "What does an <strong>embedding</strong> represent?",
-        "options": [
-            "The compressed file size of a word",
-            "A dense vector of numbers that captures the semantic meaning of a token, so semantically similar words have similar vectors",
-            "The hash of a word",
-            "A pointer to the word in a database",
-        ],
-        "answer": 1,
-        "explanation": "An embedding is a fixed-length vector (e.g. 768 or 4096 numbers) that encodes the meaning of a token. Words with similar meanings end up with similar vectors. This is what lets cosine similarity tell you that 'malicious' and 'suspicious' are related &mdash; the model learned it from context.",
-    },
-    {
-        "q": "When the model processes the word 'blocked' in 'the firewall blocked malicious connection', it pays more attention to 'firewall' (0.45) and 'malicious' (0.28) than to 'the' (0.03). Why?",
-        "options": [
-            "It's a bug in the attention mechanism",
-            "Attention learns to focus on <em>informative</em> tokens and ignore noise; 'the' carries no semantic information, but 'firewall' and 'malicious' tell the model who acted and what kind of thing was acted on",
-            "Longer words always get more attention",
-            "Attention always focuses on the first word",
-        ],
-        "answer": 1,
-        "explanation": "<strong>Attention</strong> is the mechanism that lets each token decide which other tokens matter for understanding it. Function words like 'the' carry almost no signal; content words like 'firewall' and 'malicious' do. This is the core innovation that made Transformers so powerful.",
-    },
-    {
-        "q": "Why is LLM pretraining called <strong>self-supervised</strong> &mdash; what makes it different from a normal supervised learning setup?",
-        "options": [
-            "It runs without any training data",
-            "Humans label only 1% of the corpus and the model figures out the rest",
-            "The label for each example is already inside the source text &mdash; the model is trained to predict the next token, and the next token is just the word that comes next in the sentence (no human labelling needed)",
-            "The model supervises itself by checking its own answers against an oracle",
+            "The two sentences say the same thing",
+            "The tool is broken, because opposites must score -1",
+            "Both sentences are about the same topic, but they may say opposite things",
+            "97% of the words are the same",
         ],
         "answer": 2,
-        "explanation": "Pretraining turns every position in every sentence into a free training example. The input is everything before the cut, and the label is the actual next token in the source text &mdash; <strong>no human ever wrote a label</strong>. That is why a corpus of 1 trillion tokens gives about 1 trillion training examples without any annotation cost.",
+        "explanation": "Cosine similarity compares the direction of two vectors. Texts about the same topic point in a similar direction, even when they contradict each other. So use the score to find candidates, and let a rule, a classifier or a person decide.",
     },
     {
-        "q": "DeepSeek-V3 is a <strong>mixture of experts</strong> model: 671 billion parameters, about 37 billion active for any one token. What does this save?",
+        "q": "\"Kill the process\" and \"the storm may kill the crops\" both start with the same embedding for \"kill\". How can an LLM still tell them apart?",
         "options": [
-            "Memory &mdash; only the active experts have to be loaded",
-            "Training work &mdash; the router shares the tokens out evenly by itself",
-            "Computation &mdash; each token uses only the few experts that the router picks, but normally all experts stay in memory",
-            "Checking &mdash; an expert model does not give wrong answers",
-        ],
-        "answer": 2,
-        "explanation": "About 5.5% of the parameters work on any one token, so each token needs <strong>less computation</strong> than in a dense model of the same total size. All the experts normally stay in memory, ready to be called. Training is harder to balance, because the router may keep choosing the same favourites. And every type of LLM can sound confident and still be wrong.",
-    },
-    {
-        "q": "Your team has 5,000 labelled firewall logs and wants to classify them as malicious or benign. Should you use an LLM or classic ML?",
-        "options": [
-            "LLM &mdash; LLMs are better at everything",
-            "Classic ML (Random Forest, LogReg) &mdash; structured tabular data with labels is exactly what classic ML excels at; using a large LLM for CSV classification is absurdly expensive and slower",
-            "Neither &mdash; that task is impossible",
-            "Both, then average them",
+            "The vocabulary holds one entry for each meaning",
+            "Attention mixes the vectors of the other words into \"kill\", so each sentence gives it a different vector",
+            "The tokeniser gives the word two different IDs",
+            "The model looks the word up in a dictionary",
         ],
         "answer": 1,
-        "explanation": "LLMs are for <strong>unstructured text</strong> tasks where you need understanding of natural language. For tabular structured data with labels, classic ML is faster, cheaper, more interpretable, and usually more accurate. Right tool, right job.",
+        "explanation": "The table of embeddings has only one row for the word. Attention then builds a context vector: a weighted mix of the words around it. In a real model the two versions of \"kill\" had a similarity of only 0.63 after the last layer.",
+    },
+    {
+        "q": "Pretraining needs trillions of examples with a right answer. Who writes those answers?",
+        "options": [
+            "Experts who label each sentence",
+            "A second, larger model",
+            "Users who rate the answers of the model",
+            "Nobody: the right answer is the next token of the text itself",
+        ],
+        "answer": 3,
+        "explanation": "Cut a text at any point, and the token that follows is the right answer. This is called self-supervised learning. A corpus of one trillion tokens gives about one trillion exercises without any labelling. People come in later, during fine-tuning and human feedback.",
+    },
+    {
+        "q": "DeepSeek-V3 is a mixture of experts with 671 billion parameters. About 37 billion of them work on any one token. What does this save?",
+        "options": [
+            "Memory, because only the active experts have to be loaded",
+            "Computation, while normally all the experts stay in memory",
+            "Training, because the router shares out the work evenly by itself",
+            "Checking, because experts do not give wrong answers",
+        ],
+        "answer": 1,
+        "explanation": "Only 5.5% of the parameters work on a token, so each token needs less computation than in a dense model of the same size. But the next token may need any of the other experts, so all of them normally stay in memory. And every type of LLM can be wrong.",
+    },
+    {
+        "q": "A gateway writes 10,000 log lines per second. The customer wants every line checked, and a clear explanation of the suspicious ones. What do you suggest?",
+        "options": [
+            "A classifier or rules check every line, and an LLM explains the few that remain",
+            "An LLM reads every line, because it understands them best",
+            "A classifier does both, because LLMs cannot read logs",
+            "An LLM checks a random tenth of the lines",
+        ],
+        "answer": 0,
+        "explanation": "A classifier needs microseconds for a line, an LLM needs seconds and charges for each token. So the fast tool sees all the traffic, and the LLM does what it is good at: it reads the few cases that remain and explains them in plain language.",
     },
 ]
 
 
 CHALLENGES = {
     0: {
-        "q": "Go back to the Explore tab and type 'The attacker' in the input box — look at the predicted next tokens. Now change it to 'The password', then to 'The chef'. How do the predictions change?",
-        "a": "'The attacker' gives <em>used, exploited, compromised</em>, and 'The password' gives <em>was, reset, hash</em>: the words so far decide what comes next. 'The chef' only gives filler words such as <em>the, a, was</em>, because this demo is a small keyword list without any cooking words. A real LLM has read about chefs too, so it would suggest words such as 'prepared' or 'added'. This is <strong>contextual prediction</strong>.",
+        "q": "Try the start \"the attacker\" three times with the most likely word, then three times with weighted dice. Which way gives the same text every time, and what does this mean when you test an AI tool?",
+        "a": "The most likely word always gives the <strong>same text</strong>. The dice give a different one in most runs, because a word with 25% is chosen in about one case out of four. The model did not change, only the choice did. Many chat programs roll such dice, so <strong>one good test run proves little</strong>. Ask the same question several times before you judge a tool.",
     },
     1: {
-        "q": "In the Explore tab, encode 'CVE-2024-1234'. How many tokens does it become? Why is this expensive?",
-        "a": "With a word-level tokenizer, 'CVE-2024-1234' is a single unknown token (&lt;UNK&gt;). GPT-4's tokeniser splits it into 7 tokens: 'CVE', '-', '202', '4', '-', '123', '4'. GPT-4o needs 8. More tokens = higher API cost and more context window consumed. <strong>Security text is token-expensive</strong> because of IDs, hashes, and IPs.",
+        "q": "Type \"the attack was blocked\" in the Explore part. Which word is lost? Then think of an alert in which such a loss would change the meaning.",
+        "a": "The word \"was\" is not among the 20 tokens, so it becomes <code>&lt;UNK&gt;</code> with the ID 0. Here the meaning survives. In \"the attack was not blocked\" it does not: \"was\" and \"not\" both turn into 0, and the model can no longer see <strong>the one word that turns the message round</strong>. Real tokenisers avoid this, because they build every word from known pieces.",
     },
     2: {
-        "q": "In the Explore tab, encode 'the ransomware encrypted all files' with the 20-word vocabulary. How many words survive?",
-        "a": "Only 'the' survives — 'ransomware', 'encrypted', 'all', 'files' all become &lt;UNK&gt;. <strong>4 out of 5 words lost!</strong> This is why real LLMs need 100,000+ tokens. With BPE, a rare word is broken into known subwords, so no text is lost.",
+        "q": "A customer wants to send a whole day of firewall logs, 200,000 lines, to an LLM with a window of one million tokens. Does it fit? What do you suggest?",
+        "a": "No. At about 40 tokens for each line, the log needs <strong>8 million tokens</strong>, eight times the window. Cutting it into eight requests would work, but no request sees the whole day, and the customer pays for every line. It is better to <strong>filter first</strong>: rules or a classifier choose the few hundred lines that matter, and the LLM reads only those.",
     },
     3: {
-        "q": "The 4 dimensions are Threat, Network, Action (allowed or blocked), and Detection. Without looking at the numbers, predict which two dimensions are highest for the word 'scan'. Then check the Explore tab — the embedding is [0.40, 0.70, 0.50, 0.60].",
-        "a": "<strong>Network (0.70)</strong> and <strong>Detection (0.60)</strong> are highest. Port scanning is a network activity used for reconnaissance, and it's something security teams actively detect. These values are written by hand for this lesson. If you predicted Threat would be highest, that's reasonable — scans are often malicious. But there are also many harmless scans (vulnerability scans, compliance scans), so Threat is set to a moderate 0.40. A real model learns its numbers from the contexts in which a word appears, and a single number has no such clear meaning.",
+        "q": "The four numbers stand for Threat, Network, Action and Detection. Which two would you expect to be highest for the word \"scan\"? Decide first, then select the word in the Explore part.",
+        "a": "<strong>Network (0.70)</strong> and <strong>Detection (0.60)</strong> are highest. A port scan happens on the network, and security teams look for it. Threat is only 0.40, because many scans are harmless, such as those of your own vulnerability scanner. We wrote these values by hand. A real model learns its numbers from sentences, and no single number has such a clear meaning.",
     },
     4: {
-        "q": "In the Explore tab, look at the embeddings for 'malicious' vs 'benign'. They're about the same topic (security) but have very different vectors. Why?",
-        "a": "In this toy matrix their vectors point in almost <strong>opposite directions</strong> (cosine similarity -0.908): 'malicious' has a high threat level, 'benign' a negative one. The values are written by hand to make this easy to see. <strong>In a real model opposites are not at -1.</strong> 'malicious' and 'benign' appear in the same kind of sentences, so their real vectors point partly the same way: <code>all-MiniLM-L6-v2</code> gives them 0.40.",
+        "q": "In the toy table \"malicious\" and \"benign\" score -0.91. A real model gives them +0.40. Why does the real model place two opposites so near each other?",
+        "a": "A real model learns from <strong>the sentences around a word</strong>. \"The file is malicious\" and \"the file is benign\" are the same sentence with one word changed, so the two words get partly similar rows. The score says that they belong to the same topic, not that they mean the same. That is why you should never allow or block anything on similarity alone.",
     },
     5: {
-        "q": "Look at the similarity matrix in the Explore tab. Which pair has the highest similarity? Which has the lowest? Does this match your security intuition?",
-        "a": "Highest: <strong>network ↔ traffic</strong> (0.999), and among the threat words <strong>malicious ↔ suspicious</strong> (0.995). Lowest: <strong>malicious ↔ benign</strong> (-0.908). A security analyst would group the words the same way, because the toy values were written for that. In a real model related words also score higher than unrelated ones, but rarely close to 1, and opposites do not reach -1.",
+        "q": "Select \"firewall\" in the Explore part, then switch to the model that writes and cannot look ahead. What happens to the weights of \"blocked\", \"malicious\" and \"connection\", and why?",
+        "a": "They drop to <strong>0</strong>. A model that writes text has not produced these words yet, so there is nothing to look at. The budget must still add up to 1, so \"the\" and \"firewall\" share it: 0.19 and 0.81. Models that only read a finished text can look in both directions. GPT-style models cannot.",
     },
     6: {
-        "q": "In the Explore tab, when processing 'blocked', the model attends to 'firewall' (0.45) and 'malicious' (0.28). Why not 'the' (0.03)?",
-        "a": "'the' carries almost no semantic information — it's a function word. 'firewall' tells the model <strong>who</strong> blocked and 'malicious' tells it <strong>what kind</strong> of thing was blocked. Attention learns to focus on <strong>informative tokens</strong> and ignore noise.",
+        "q": "Set all five weights equal in the Explore part. The Threat value of \"blocked\" falls from 0.31 to 0.23. What is lost when every word counts the same?",
+        "a": "The mix becomes a plain <strong>average</strong>. \"the\" now counts as much as \"firewall\" and \"malicious\", so the signal is thinned out. In a sentence of 50 words it would almost disappear. Attention avoids this: it gives <strong>most of the weight to the few words that matter</strong>, and it chooses them again for every word and every sentence.",
     },
     7: {
-        "q": "In the Explore tab, the context vector for 'blocked' is a weighted mix of all word vectors. What would happen if all attention weights were equal (0.20 each)?",
-        "a": "The context vector would be a simple <strong>average</strong> of all word vectors — treating 'the' as equally important as 'firewall'. This is what bag-of-words models do. Attention is better because it <strong>selectively focuses</strong> on the relevant words.",
+        "q": "In the Explore part you train on one sentence, and after some steps the right token has more than 90%. Why would it be a bad idea to train a real model on a few sentences until its loss is almost 0?",
+        "a": "It would only <strong>learn these sentences by heart</strong>. After \"the firewall blocked the\", many words are sensible: connection, traffic, attack. A model that gives \"malicious\" almost 100% has lost that variety. This is overfitting, as you know it from the earlier stages. Real pretraining uses trillions of different tokens, and its loss stays well above 0, because language always leaves a choice.",
     },
     8: {
-        "q": "In the Explore tab, drag the slider from 0 to 1 trillion tokens. The architecture never changes — only the values of the weights. So where do reasoning, world knowledge, and coding ability actually come from?",
-        "a": "They are <strong>emergent side-effects</strong> of getting good at one thing: predicting the next token. To predict the next token <em>well</em>, the model has to implicitly know who Marie Curie was, what TCP port 443 is for, and how a SQL injection works — because all of those facts shaped the next-token statistics in the training corpus. Nothing was explicitly programmed in. The weights just slowly absorbed the structure of human language, prediction after prediction, across trillions of tokens.",
+        "q": "Send the token \"443\" through layer 1, then through layer 2. Two experts work and six are idle each time. Could you save memory by loading only the experts that work on your topic?",
+        "a": "No. The router chooses again <strong>for every token and in many layers</strong>, so one sentence can visit many different experts, and normally all of them have to be in memory. There is also no \"network expert\" to keep, because the experts divide the work by patterns in the text, not by subject. A mixture of experts saves <strong>computation, not memory</strong>. If memory is your limit, look at a small model.",
     },
     9: {
-        "q": "In the Explore tab, send the token '443' through the router in layer 1, then in layer 2. Two experts work and six are idle each time. Could you save memory by loading only the experts that work on your topic?",
-        "a": "No. The router chooses again <strong>for every token, in many layers</strong>, so one sentence may visit many combinations of experts, and normally all of them have to be in memory. There is also no 'network expert' to keep: experts are small networks that divide the work among themselves during training, and the split may follow patterns such as punctuation or code. A mixture of experts saves <strong>computation, not memory</strong>. If memory is your limit, look at a small model.",
-    },
-    10: {
-        "q": "Your team has 5,000 labelled firewall logs and wants to build a classifier. Should they use an LLM or classic ML?",
-        "a": "<strong>Classic ML</strong> (Random Forest, LogReg). Structured tabular data with labels is exactly what classic ML excels at. LLMs are for unstructured text. Using a large LLM to classify CSV rows is like using a helicopter to cross the street — technically possible, absurdly expensive.",
+        "q": "A customer asks: \"Your competitor says that an LLM checks every connection. Why does your product not do that?\" What do you answer in three sentences?",
+        "a": "For example: \"A gateway sees thousands of connections every second, and each one needs a verdict in milliseconds. <strong>A trained classifier does that; an LLM needs seconds</strong> and is paid by token. We use language models where text has to be read or explained, for example to summarise an incident for your analysts.\" Then ask back how many connections per second that LLM really sees, and what its detection rate and false alarms are.",
     },
 }
 
@@ -227,27 +213,24 @@ MATERIALS = {
     1: [("lecture", "Tokenisation", f"{_base}/1_tokenisation/lecture.md"),
         ("lab", "Hands-on Lab", f"{_base}/1_tokenisation/handson.md"),
         ("solution", "Solution", f"{_base}/1_tokenisation/solution_tokenisation.py")],
-    2: [("lecture", "Tokenisation", f"{_base}/1_tokenisation/lecture.md"),
-        ("lab", "Hands-on Lab", f"{_base}/1_tokenisation/handson.md"),
+    2: [("lecture", "Vocabulary Limits", f"{_base}/1_tokenisation/vocabulary_limits/lecture.md"),
+        ("lab", "Hands-on Lab", f"{_base}/1_tokenisation/vocabulary_limits/handson.md"),
         ("solution", "Solution", f"{_base}/1_tokenisation/solution_tokenisation.py")],
     3: [("lecture", "Embeddings", f"{_base}/2_embeddings/lecture.md"),
         ("lab", "Hands-on Lab", f"{_base}/2_embeddings/handson.md"),
         ("solution", "Solution", f"{_base}/2_embeddings/solution_embeddings.py")],
-    4: [("lecture", "Embeddings", f"{_base}/2_embeddings/lecture.md"),
-        ("lab", "Hands-on Lab", f"{_base}/2_embeddings/handson.md"),
+    4: [("lecture", "Comparing Embeddings", f"{_base}/2_embeddings/comparing_embeddings/lecture.md"),
+        ("lab", "Hands-on Lab", f"{_base}/2_embeddings/comparing_embeddings/handson.md"),
         ("solution", "Solution", f"{_base}/2_embeddings/solution_embeddings.py")],
-    5: [("lecture", "Embeddings", f"{_base}/2_embeddings/lecture.md"),
-        ("lab", "Hands-on Lab", f"{_base}/2_embeddings/handson.md"),
-        ("solution", "Solution", f"{_base}/2_embeddings/solution_embeddings.py")],
-    6: [("lecture", "Attention", f"{_base}/3_attention/lecture.md"),
+    5: [("lecture", "Attention", f"{_base}/3_attention/lecture.md"),
         ("lab", "Hands-on Lab", f"{_base}/3_attention/handson.md"),
         ("solution", "Solution", f"{_base}/3_attention/solution_attention.py")],
-    7: [("lecture", "Attention", f"{_base}/3_attention/lecture.md"),
-        ("lab", "Hands-on Lab", f"{_base}/3_attention/handson.md"),
+    6: [("lecture", "Context Vectors", f"{_base}/3_attention/context_vectors/lecture.md"),
+        ("lab", "Hands-on Lab", f"{_base}/3_attention/context_vectors/handson.md"),
         ("solution", "Solution", f"{_base}/3_attention/solution_attention.py")],
-    8: [("lecture", "Pretraining", f"{_base}/4_pretraining/lecture.md")],
-    9: [("lecture", "Types of LLMs", f"{_base}/6_types_of_llms/lecture.md")],
-    10: [("lecture", "LLMs vs Classic ML", f"{_base}/5_llms_vs_classic_ml/lecture.md")],
+    7: [("lecture", "Pretraining", f"{_base}/4_pretraining/lecture.md")],
+    8: [("lecture", "Types of LLMs", f"{_base}/6_types_of_llms/lecture.md")],
+    9: [("lecture", "LLMs vs Classic ML", f"{_base}/5_llms_vs_classic_ml/lecture.md")],
 }
 
 
@@ -304,17 +287,14 @@ def step(n):
     elif n in (3, 4):
         ctx["words"] = WORDS
         ctx["embeddings"] = EMBEDDING_MATRIX
-        ctx["dim_labels"] = ["Threat", "Network", "Action", "Detection"]
-
-    elif n == 5:
-        ctx["words"] = WORDS
-        ctx["embeddings"] = EMBEDDING_MATRIX
+        ctx["dim_labels"] = DIM_LABELS
         ctx["sim_matrix"] = SIM_MATRIX
 
-    elif n in (6, 7):
+    elif n in (5, 6):
         ctx["attn_sentence"] = ATTENTION_SENTENCE
         ctx["attn_weights"] = ATTENTION_WEIGHTS
         ctx["embeddings"] = EMBEDDING_MATRIX
         ctx["vocab"] = VOCAB
+        ctx["dim_labels"] = DIM_LABELS
 
     return render_template(f"s4_01/step_{n:02d}.html", **ctx)

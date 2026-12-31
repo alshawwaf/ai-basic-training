@@ -1,174 +1,173 @@
 {% extends "lesson_base.html" %}
+{% from "s6_02/_help.html" import js %}
 {% block content %}
-<link rel="stylesheet" href="/static/lecture_assets/stage6.css">
 <style>
-.s602-rackwrap { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 22px; align-items: start; }
-.s602-rack { display: grid; gap: 2px; padding: 8px; border: 2px solid var(--border-strong); border-radius: 9px; background: var(--grid-bg); }
-.s602-rack i { height: 6px; border-radius: 1.5px; background: color-mix(in srgb, var(--text-faint) 45%, transparent); transition: background 0.2s; }
-.s602-rack i.c { height: 9px; background: transparent; box-shadow: inset 0 0 0 1px var(--border-strong); }
-.s602-rack i.c.on { background: var(--stage-accent); box-shadow: none; }
-.s602-rack i.s { background: var(--violet); }
-.s602-key { display: grid; gap: 5px; margin-top: 10px; font-size: 12.5px; color: var(--text-dim); }
-.s602-key span::before { content: ''; display: inline-block; width: 12px; height: 8px; margin-right: 7px; border-radius: 2px; background: var(--k); }
-.s602-net { display: grid; gap: 6px; }
-.s602-nh, .s602-wire { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1.2fr) minmax(0, 1.15fr); align-items: center; }
-.s602-nh { padding: 0 10px; font-size: 12px; font-weight: 600; letter-spacing: 0.05em; text-transform: uppercase; color: var(--text-faint); }
-.s602-wire { width: 100%; padding: 0; border: 1px solid transparent; border-radius: var(--radius-sm, 10px); background: transparent; color: var(--text-dim); font: inherit; font-size: 13px; line-height: 1.35; text-align: left; cursor: pointer; --w: var(--border-strong); }
-.s602-wire:focus-visible { outline: 2px solid var(--stage-accent); outline-offset: 2px; }
-.s602-wire > span { min-width: 0; overflow-wrap: anywhere; }
-.s602-wire .part, .s602-wire .far { padding: 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--card-subtle); }
-.s602-wire b { display: block; color: var(--text); }
-.s602-wire .line { position: relative; padding: 0 8px 16px; text-align: center; font-size: 12.5px; }
-.s602-wire .line::after { content: ''; position: absolute; left: 0; right: 0; bottom: 7px; border-top: 2px solid var(--w); }
-.s602-wire .line i { position: absolute; z-index: 1; left: 0; bottom: 3px; width: 10px; height: 10px; border-radius: 50%; background: var(--w); opacity: 0; }
-.s602-wire:hover .part, .s602-wire:hover .far { background: var(--card-hover); }
-.s602-wire.active { --w: var(--stage-accent); color: var(--text); }
-.s602-wire.active .part, .s602-wire.active .far { border-color: var(--stage-accent); background: color-mix(in srgb, var(--stage-accent) 10%, transparent); }
-.s602-wire.active .line i { opacity: 1; animation: s602-run 1.8s linear infinite; }
-.s602-net.dpu .s602-wire:not([data-dpu]) { opacity: 0.35; }
-.s602-net.dpu .s602-wire[data-dpu] { --w: var(--green); }
-@keyframes s602-run { from { left: 0; } to { left: calc(100% - 10px); } }
-@media (prefers-reduced-motion: reduce) { .s602-wire.active .line i { animation: none; left: 45%; } }
-@media (max-width: 700px) { .s602-rackwrap { grid-template-columns: 70px minmax(0, 1fr); gap: 10px; } .s602-wire .part, .s602-wire .far { padding: 8px 7px; } .s602-wire { font-size: 12.5px; } .s602-nh { font-size: 10.5px; padding: 0 4px; letter-spacing: 0.02em; } }
+body.lesson-page .card .btn-primary:disabled { opacity: 0.45; }
+.f3-rackwrap { display: grid; grid-template-columns: 250px minmax(0, 1fr); gap: 30px; align-items: center; }
+.f3-rack { display: grid; gap: 3px; padding: 10px; border: 2px solid var(--border-strong); border-radius: 12px; background: var(--panel); }
+.f3-rack i { height: 6px; border-radius: 2px; background: color-mix(in srgb, var(--text) 16%, transparent); }
+.f3-rack i.c { display: grid; grid-template-columns: repeat(4, 1fr) 12px; gap: 5px; align-items: center; height: 11px; padding: 0 5px; background: none; box-shadow: inset 0 0 0 1px var(--border-strong); opacity: 0.55; transition: opacity 0.2s, transform 0.25s var(--ease); transform: translateX(22px); }
+.f3-rack i.c b { height: 5px; border-radius: 1.5px; background: var(--text-faint); }
+.f3-rack i.c.is-in { opacity: 1; transform: none; }
+.f3-rack i.c.is-in b { background: var(--stage-accent); }
+.f3-rack i.c.is-in b:last-child { background: var(--c3); }
+.f3-rack i.s { background: var(--c1); }
+.f3-side { display: grid; gap: 16px; }
+.f3-net { display: grid; grid-template-columns: 190px minmax(0, 1fr); gap: 8px 0; width: 100%; }
+.f3-door { display: grid; align-content: center; padding: 10px 16px; border: 1.5px solid var(--border-strong); border-right-width: 5px; border-radius: 12px 4px 4px 12px; background: var(--bg-card); font-size: 14px; line-height: 1.35; color: var(--text-dim); transition: border-color 0.2s, background 0.2s; }
+.f3-door b { font-family: var(--font-display); font-size: 16px; color: var(--text); }
+.f3-door.is-dpu { grid-row: 3 / span 3; }
+.f3-wire { --line: var(--border-strong); display: grid; grid-template-columns: minmax(0, 1fr) 230px; align-items: center; width: 100%; min-height: 52px; padding: 0; border: 0; background: none; color: var(--text-dim); font: 500 14.5px/1.3 var(--font-ui); text-align: left; cursor: pointer; grid-column: 2; transition: opacity 0.2s; }
+.f3-way { position: relative; align-self: stretch; display: grid; grid-template-rows: 1fr 1fr; align-items: end; padding: 0 20px; font-weight: 600; color: var(--text); }
+.f3-way::before { content: ''; position: absolute; left: 0; right: 0; top: calc(50% + 2px); border-top: 2px solid var(--line); }
+.f3-way::after { content: ''; position: absolute; left: 0; top: calc(50% - 3px); width: 12px; height: 12px; border-radius: 4px; background: var(--line); transform: rotate(45deg); opacity: 0; }
+.f3-far { padding: 9px 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg-card); color: var(--text); transition: background 0.2s; }
+.f3-wire:hover .f3-far { background: var(--card-hover); }
+.f3-wire[aria-pressed="true"] { --line: var(--stage-accent); }
+.f3-wire[aria-pressed="true"] .f3-far { background: color-mix(in srgb, var(--stage-accent) 13%, var(--bg-card)); }
+.f3-wire[aria-pressed="true"] .f3-way::before { border-top-width: 3px; }
+.f3-wire[aria-pressed="true"] .f3-way::after { opacity: 1; animation: f3-run 2.2s linear infinite; }
+.f3-door.is-here { border-color: var(--stage-accent); background: color-mix(in srgb, var(--stage-accent) 13%, var(--bg-card)); }
+.f3-net.is-dpu .f3-off { opacity: 0.28; }
+@keyframes f3-run { from { left: 0; } to { left: calc(100% - 12px); } }
+@media (prefers-reduced-motion: reduce) { .f3-wire[aria-pressed="true"] .f3-way::after { animation: none; left: 48%; } }
+@media (max-width: 900px) { .f3-rackwrap { grid-template-columns: minmax(0, 1fr); } .f3-rack { width: 220px; justify-self: center; } }
+@media (max-width: 700px) {
+    .f3-net { grid-template-columns: 88px minmax(0, 1fr); }
+    .f3-door { padding: 8px; font-size: 13px; overflow-wrap: anywhere; }
+    .f3-door b { font-size: 14px; }
+    .f3-wire { grid-template-columns: minmax(0, 1fr) 104px; min-height: 58px; font-size: 13px; }
+    .f3-way { padding: 0 6px 0 8px; line-height: 1.15; }
+    .f3-side .lk-stat:last-child { grid-column: 1 / -1; }
+    .f3-far { padding: 7px 8px; }
+}
+/* room for the longest result, so nothing below it moves */
+@media (max-width: 700px) { .lk-result { align-content: center; } #f3Out { --room: 162px; } #f3Q { --room: 204px; } }
 </style>
 
-<div class="card">
+<div class="card lk">
     <h3>Everything is a tray</h3>
-    <p>A rack does not work alone. Compute racks, switch racks, storage racks and a management rack are wired into a <strong>pod</strong>, and a factory repeats pods down the hall. In a GPU cloud, many customers share the same racks, switches and storage of a pod.</p>
-    <p>Inside a rack, everything is a flat tray that slides out at the front. The compute tray is the server of the AI factory. Slide the trays of one Vera Rubin NVL72 rack in and watch what they add.</p>
-    <div class="s602-rackwrap s6k-gap">
-        <div>
-            <div class="s602-rack" id="s602-rack" aria-hidden="true">
-                <i></i><i></i><i></i><i></i>{% for i in range(9) %}<i class="c"></i>{% endfor %}{% for i in range(9) %}<i class="s"></i>{% endfor %}{% for i in range(9) %}<i class="c"></i>{% endfor %}<i></i><i></i>
+    <p>Inside a Vera Rubin NVL72 rack, everything is a flat tray that slides in at the front. The compute tray is the server of the AI factory. Slide the trays in and watch what they add.</p>
+    <div class="f3-rackwrap">
+        <div class="f3-rack" id="f3Rack" role="img" aria-label="A rack with 18 compute trays above and below 9 NVLink switch trays">
+            <i></i><i></i>{% for i in range(9) %}<i class="c"><b></b><b></b><b></b><b></b><b></b></i>{% endfor %}{% for i in range(9) %}<i class="s"></i>{% endfor %}{% for i in range(9) %}<i class="c"><b></b><b></b><b></b><b></b><b></b></i>{% endfor %}<i></i>
+        </div>
+        <div class="f3-side">
+            <div class="lk-controls"><label class="lk-ctl"><span>Compute trays in the rack</span><output id="f3TrO"></output><input type="range" id="f3Tr" min="1" max="18" step="1" value="18"></label></div>
+            <div class="lk-stats">
+                <div class="lk-stat"><span class="lk-label">GPUs</span><b id="f3G"></b><span>4 in each tray</span></div>
+                <div class="lk-stat"><span class="lk-label">GPU memory</span><b id="f3M"></b><span>288 GB for each GPU</span></div>
+                <div class="lk-stat"><span class="lk-label">NVLink speed</span><b id="f3V"></b><span>3 TB/s for each GPU</span></div>
+                <div class="lk-stat"><span class="lk-label">CPUs</span><b id="f3C"></b><span>2 in each tray</span></div>
+                <div class="lk-stat"><span class="lk-label">DPUs</span><b id="f3D"></b><span>1 in each tray</span></div>
             </div>
-            <div class="s602-key"><span style="--k:var(--stage-accent)">compute</span><span style="--k:var(--violet)">NVLink switch</span><span style="--k:color-mix(in srgb, var(--text-faint) 45%, transparent)">power, management</span></div>
-        </div>
-        <div>
-            <label class="s6k-field"><span>Compute trays in the rack: <output id="s602-tr-o"></output></span>
-                <input class="s6k-range" id="s602-tr" type="range" min="1" max="18" step="1" value="18"></label>
-            <div class="s6k-scroll s6k-gap"><table class="info-table" aria-live="polite">
-                <thead><tr><th>In the rack</th><th>Per tray</th><th>Now</th></tr></thead>
-                <tbody>
-                    <tr><td>Rubin GPUs</td><td>4</td><td id="s602-g"></td></tr>
-                    <tr><td>Vera CPUs</td><td>2</td><td id="s602-c"></td></tr>
-                    <tr><td>GPU memory</td><td>4 &times; 288 GB</td><td id="s602-m"></td></tr>
-                    <tr><td>NVLink speed</td><td>4 &times; 3 TB/s</td><td id="s602-v"></td></tr>
-                    <tr><td>BlueField-4 DPUs</td><td>1</td><td id="s602-d"></td></tr>
-                </tbody>
-            </table></div>
-            <p class="s6k-note s6k-gap" id="s602-tr-n"></p>
+            <div class="lk-legend"><span style="--c:var(--stage-accent)">GPU</span><span style="--c:var(--c3)">DPU</span><span style="--c:var(--c1)">NVLink switch tray</span></div>
         </div>
     </div>
-    <p class="s6k-src">NVIDIA user guide and product pages, November 2026; NVIDIA still calls the figures preliminary. A real rack has all 18 compute trays; the slider only shows the multiplication. NVIDIA publishes no map of the slots, so the order in the drawing is simplified. Estimates for the full rack: 180 to 220 kW (SemiAnalysis, February 2026) and about 7.5 to 7.8 million dollars (Bernstein and Morgan Stanley, 2026).</p>
+    <p class="lk-src">NVIDIA user guide and product page, November 2026. A real rack always has all 18 trays. The order in the drawing is simplified.</p>
 </div>
 
-<div class="card">
-    <h3>Scale up, then scale out</h3>
-    <div class="s6k-grid">
-        <div class="card"><h3>Scale-up: inside the rack</h3><p><strong>NVLink</strong> joins the 72 GPUs of one rack. Nine switch trays with four chips each carry 216 terabytes per second. The memory of one GPU talks to the memory of another. No network card is in the path.</p></div>
-        <div class="card"><h3>Scale-out: between racks</h3><p>A second fabric joins GPUs in different racks. NVIDIA sells two families: <strong>Spectrum-X</strong> is Ethernet, <strong>Quantum-X</strong> is InfiniBand, another type of network. A pod uses one or the other for its GPUs.</p></div>
-    </div>
-    <p class="s6k-src">NVIDIA product pages, November 2026. In January 2026 NVIDIA had announced 260 terabytes per second for the rack; its current pages say 216.</p>
+<div class="card lk">
+    <h3>Six networks leave one server</h3>
+    <p>Each network has its own door. Pick a wire to see what travels on it. Then keep only the wires that cross the <button type="button" class="lk-term" data-term="DPU, data processing unit" data-def="The network card of the server, with a small computer on it. That computer can run software that inspects packets.">DPU</button>.</p>
+    <div class="lk-controls"><div class="lk-seg" id="f3Show" role="group" aria-label="Which networks to show"><button type="button" data-v="all" aria-pressed="true">All six networks</button><button type="button" data-v="dpu" aria-pressed="false">Only what crosses the DPU</button></div></div>
+    <div class="lk-result" id="f3Out" role="status"></div>
+    <figure class="lk-fig">
+        <div class="f3-net" id="f3Net" role="group" aria-label="The networks of one server">
+            <div class="f3-door f3-off" data-d="0"><b>NVLink port</b>straight from the GPUs</div>
+            <button type="button" class="f3-wire f3-off" data-v="0" aria-pressed="false"><span class="f3-way">NVLink</span><span class="f3-far">GPUs in the same rack</span></button>
+            <div class="f3-door f3-off" data-d="1"><b>SuperNIC</b>card of the GPUs</div>
+            <button type="button" class="f3-wire f3-off" data-v="1" aria-pressed="false"><span class="f3-way">Scale-out fabric</span><span class="f3-far">GPUs in other racks</span></button>
+            <div class="f3-door is-dpu" data-d="2"><b>DPU</b>card of the server, a place for a firewall</div>
+            <button type="button" class="f3-wire" data-v="2" aria-pressed="false"><span class="f3-way">Front-end</span><span class="f3-far">Users</span></button>
+            <button type="button" class="f3-wire" data-v="3" aria-pressed="false"><span class="f3-way">Storage</span><span class="f3-far">Storage racks</span></button>
+            <button type="button" class="f3-wire" data-v="4" aria-pressed="false"><span class="f3-way">In-band</span><span class="f3-far">System management</span></button>
+            <div class="f3-door f3-off" data-d="5"><b>BMC port</b>1 gigabit</div>
+            <button type="button" class="f3-wire f3-off" data-v="5" aria-pressed="false"><span class="f3-way">Out-of-band</span><span class="f3-far">Hardware management</span></button>
+        </div>
+        <figcaption>A Vera Rubin compute tray, simplified. Other designs place the cards differently, so ask for the network plan of the site.</figcaption>
+    </figure>
 </div>
 
-<div class="card">
-    <h3>Which wire is which</h3>
-    <p>This is one server of the pod with its networks. Each network leaves the server through a different part. Pick a wire.</p>
-    <div class="s602-net s6k-gap" id="s602-net" role="group" aria-label="The networks of one server">
-        <div class="s602-nh" aria-hidden="true"><span>In the server</span><span style="text-align:center">Network</span><span>At the other end</span></div>
-        <button type="button" class="s602-wire" data-i="0"><span class="part"><b>GPUs</b>direct</span><span class="line">NVLink<i></i></span><span class="far"><b>GPUs, same rack</b>through switch trays</span></button>
-        <button type="button" class="s602-wire" data-i="1"><span class="part"><b>SuperNIC</b>ConnectX-9</span><span class="line">Scale-out fabric<i></i></span><span class="far"><b>GPUs, other racks</b></span></button>
-        <button type="button" class="s602-wire" data-i="2" data-dpu="1"><span class="part"><b>DPU</b>BlueField-4</span><span class="line">Front-end<i></i></span><span class="far"><b>Users</b>questions, answers</span></button>
-        <button type="button" class="s602-wire" data-i="3" data-dpu="1"><span class="part"><b>DPU</b>BlueField-4</span><span class="line">Storage<i></i></span><span class="far"><b>Storage racks</b></span></button>
-        <button type="button" class="s602-wire" data-i="4" data-dpu="1"><span class="part"><b>DPU</b>BlueField-4</span><span class="line">In-band mgmt.<i></i></span><span class="far"><b>Management</b>of the running system</span></button>
-        <button type="button" class="s602-wire" data-i="5"><span class="part"><b>BMC</b>own port</span><span class="line">Out-of-band<i></i></span><span class="far"><b>Management</b>of the hardware</span></button>
+<div class="card lk">
+    <h3>Would a firewall on the DPU see it?</h3>
+    <p>This is the question your customer will ask. Decide six cases.</p>
+    <div class="lk-result" id="f3Q" role="status"></div>
+    <div class="lk-controls">
+        <div class="lk-seg" id="f3A" role="group" aria-label="Your answer"><button type="button" data-v="yes" aria-pressed="false">Yes, it crosses the DPU</button><button type="button" data-v="no" aria-pressed="false">No, it takes another door</button></div>
+        <button type="button" class="btn btn-primary" id="f3Next" disabled>Next case</button>
     </div>
-    <div class="s6k-row s6k-gap"><button type="button" class="btn btn-sm" id="s602-dpu" aria-pressed="false">Show only what leaves through the DPU</button></div>
-    <div class="s6k-out" id="s602-w-out" aria-live="polite"></div>
-    <p class="s6k-src">Drawn for a Vera Rubin compute tray, simplified. NVIDIA user guide, November 2026, and DGX SuperPOD reference architectures, 2025 and 2026. In a GB200 tray, two BlueField-3 cards face the in-band management and storage networks.</p>
 </div>
 
-<div class="card">
-    <h3>Which wire does it take?</h3>
-    <div class="s6k-out" id="s602-t-q" aria-live="polite"></div>
-    <div class="btn-group s6k-gap" id="s602-t-b" role="group" aria-label="Choose the wire">
-        <button type="button" class="btn btn-sm" data-w="0">NVLink</button>
-        <button type="button" class="btn btn-sm" data-w="1">Scale-out fabric</button>
-        <button type="button" class="btn btn-sm" data-w="2">Front-end</button>
-        <button type="button" class="btn btn-sm" data-w="3">Storage</button>
-        <button type="button" class="btn btn-sm" data-w="5">Out-of-band</button>
-    </div>
-    <div class="s6k-row s6k-gap"><button type="button" class="btn btn-primary btn-sm" id="s602-t-n" disabled>Next case</button></div>
-</div>
-
-<div class="card">
-    <h3>Two cards, two jobs</h3>
-    <div class="s6k-scroll">
-        <table class="info-table">
-            <thead><tr><th></th><th>SuperNIC</th><th>DPU</th></tr></thead>
-            <tbody>
-                <tr><td><strong>Whose card</strong></td><td>The network card of the GPUs</td><td>The network card of the server, with a small computer on it</td></tr>
-                <tr><td><strong>Its job</strong></td><td>Move data between GPUs in different racks and control congestion there</td><td>Storage, management and the traffic of the users</td></tr>
-                <tr><td><strong>This generation</strong></td><td>ConnectX-9, 1.6 terabits per second for each GPU</td><td>BlueField-4: 64 processor cores, 128 GB of memory, 800 gigabits per second</td></tr>
-                <tr><td><strong>Before it</strong></td><td>ConnectX-8</td><td>BlueField-3</td></tr>
-            </tbody>
-        </table>
-    </div>
-    <p class="s6k-gap">DPU stands for data processing unit. The two names are easy to mix up, because a DPU also has a ConnectX network chip inside. Ask what the card is for: the GPUs or the server.</p>
-    <p class="s6k-src">NVIDIA Technical Blog, January 2026; NVIDIA product pages, November 2026; NVIDIA blog, October 2025.</p>
-</div>
+<dialog class="lk-dialog" id="f3Done" aria-labelledby="f3DoneT">
+    <h2 id="f3DoneT"></h2>
+    <p>The sentence to remember: the DPU guards the door of the server to users, storage and management. It does not see the links between GPUs or the port of the hardware controller.</p>
+    <footer><button class="btn" type="button" data-close>Close</button><button class="btn btn-primary" type="button" id="f3Again" data-close>Play again</button></footer>
+</dialog>
 {% endblock %}
 
 {% block security %}
-<div class="security-callout">
-    <strong>Security view:</strong> A control on a network card sees only the traffic that crosses that card. Three of the six networks in this picture leave the server through the DPU. The data between GPUs never does, neither on NVLink nor on the scale-out fabric. Say this clearly before somebody asks you to inspect "all traffic".
-</div>
+<div class="lk-note lk-sec"><i></i><b>Security angle</b><p>A control on a card sees only what crosses that card. If a customer needs tenants kept apart on the GPU networks, that comes from the design of those networks. Say so before somebody asks you to inspect "all traffic".</p></div>
 {% endblock %}
 
 {% block scripts %}
 <script>
-(function(){
-    var $ = function(id){ return document.getElementById('s602-' + id); };
-    var slots = document.querySelectorAll('#s602-rack .c');
-    function trays(){
-        var t = +$('tr').value, g = t * 4;
-        slots.forEach(function(s, k){ s.classList.toggle('on', k < t); });
-        $('tr-o').textContent = t + ' of 18'; $('g').textContent = t + ' \u00d7 4 = ' + g; $('c').textContent = t + ' \u00d7 2 = ' + t * 2;
-        $('m').textContent = g + ' \u00d7 288 GB = ' + (g * 0.288).toFixed(1) + ' TB'; $('v').textContent = g + ' \u00d7 3 = ' + g * 3 + ' TB/s'; $('d').textContent = t;
-        $('tr-n').textContent = t === 18 ? 'The full rack: 72 GPUs, the number in the name NVL72.' : 'Each tray brings its own CPUs and its own DPU.';
+{{ js() }}
+(function () {
+    const { $, say, pick, press } = S602;
+    const slots = [...document.querySelectorAll('.f3-rack .c')];
+    function trays() {
+        const t = +$('f3Tr').value, g = t * 4;
+        slots.forEach((s, k) => s.classList.toggle('is-in', k < t));
+        $('f3TrO').textContent = t + ' of 18';
+        $('f3G').textContent = g; $('f3C').textContent = t * 2; $('f3D').textContent = t;
+        $('f3M').innerHTML = (g * 0.288).toFixed(1) + '<small>TB</small>'; $('f3V').innerHTML = g * 3 + '<small>TB/s</small>';
     }
-    $('tr').addEventListener('input', trays); trays();
+    $('f3Tr').addEventListener('input', trays); trays();
 
-    var W = [
-        ['NVLink, the scale-up network', 'Data from the memory of one GPU to the memory of another, while they work on the same model.', 'It leaves the tray through the connectors at the back and stays inside this rack.', false],
-        ['The scale-out fabric', 'Data between GPUs in different racks. It runs on Spectrum-X Ethernet or on Quantum-X InfiniBand.', 'It leaves through the SuperNICs, the network cards of the GPUs.', false],
-        ['The front-end network', 'The questions of the users and the answers that go back to them.', 'It leaves through the DPU, the network card of the server.', true],
-        ['The storage network', 'What the server reads from the storage racks and writes to them, over Ethernet.', 'It leaves through the DPU.', true],
-        ['In-band management', 'The management of the running server, over the same card as its normal traffic. That is what "in-band" means.', 'It leaves through the DPU.', true],
-        ['Out-of-band management', 'The BMC is a small separate controller for the hardware of the server. Its network joins all BMCs of the pod, those of the DPUs included, at one gigabit per second.', 'It leaves through its own port.', false]
+    /* name, what travels, crosses the DPU, door */
+    const W = [
+        ['NVLink', 'Data from the memory of one GPU to the memory of another. This is scale-up: 72 GPUs act as one.', false, 0],
+        ['The scale-out fabric', 'Data between GPUs in different racks, over Spectrum-X Ethernet or Quantum-X InfiniBand. The SuperNIC moves it.', false, 1],
+        ['The front-end network', 'The questions of the users and the answers that go back.', true, 2],
+        ['The storage network', 'Model weights and data, from and to the storage racks.', true, 2],
+        ['In-band management', 'Management of the running server, over the same card as its normal traffic.', true, 2],
+        ['Out-of-band management', 'The BMC, a small separate controller, watches and restarts the hardware. It has a network of its own.', false, 5]
     ];
-    var wires = document.querySelectorAll('.s602-wire');
-    function pick(i){
-        wires.forEach(function(w, k){ w.classList.toggle('active', k === i); w.setAttribute('aria-pressed', k === i); });
-        var d = W[i]; $('w-out').style.setProperty('--tone', d[3] ? 'var(--green)' : 'var(--violet)');
-        $('w-out').innerHTML = '<h4>' + d[0] + '</h4><p><strong>What travels here.</strong> ' + d[1] + '</p><p><strong>Through the DPU? ' + (d[3] ? 'Yes.' : 'No.') + '</strong> ' + d[2] + '</p>';
+    const net = $('f3Net'), doors = [...net.querySelectorAll('.f3-door')];
+    let cur = 2;
+    function wire(i) {
+        cur = i; press(net, i);
+        doors.forEach(d => d.classList.toggle('is-here', +d.dataset.d === W[i][3]));
+        say($('f3Out'), W[i][2] ? 'good' : '', '', W[i][0] + (W[i][2] ? ' crosses the DPU' : ' does not cross the DPU'), W[i][1]);
     }
-    wires.forEach(function(w){ w.addEventListener('click', function(){ pick(+w.dataset.i); }); }); pick(0);
-    $('dpu').addEventListener('click', function(){ var on = $('net').classList.toggle('dpu'); this.classList.toggle('active', on); this.setAttribute('aria-pressed', on); this.textContent = on ? 'Show all six networks' : 'Show only what leaves through the DPU'; if (on && !wires[+(document.querySelector('.s602-wire.active').dataset.i)].dataset.dpu) pick(2); });
+    pick(net, v => { if (!W[+v][2]) { net.classList.remove('is-dpu'); press($('f3Show'), 'all'); } wire(+v); });
+    pick($('f3Show'), v => { net.classList.toggle('is-dpu', v === 'dpu'); if (v === 'dpu' && !W[cur][2]) wire(2); });
+    wire(0);
 
-    var T = [
-        ['An answer streams back to a user.', 2], ['A GPU sends its result to a GPU in the next cabinet.', 1], ['The server reads the model weights from another rack.', 3],
-        ['Two GPUs of the same rack share what is in their memory.', 0], ['An engineer opens the BMC, the management controller of a server.', 5]
-    ], ti = 0, open = true, tb = document.querySelectorAll('#s602-t-b .btn');
-    function ask(){ open = true; $('t-n').disabled = true; $('t-n').textContent = ti === T.length - 1 ? 'Start again' : 'Next case'; tb.forEach(function(b){ b.classList.remove('active'); }); $('t-q').style.removeProperty('--tone'); $('t-q').innerHTML = '<h4>Case ' + (ti + 1) + ' of ' + T.length + '</h4><p>' + T[ti][0] + '</p>'; }
-    tb.forEach(function(b){ b.addEventListener('click', function(){
-        if (!open) return; var w = +b.dataset.w, ok = w === T[ti][1], d = W[ok ? w : T[ti][1]];
-        tb.forEach(function(x){ x.classList.toggle('active', x === b); });
-        $('t-q').style.setProperty('--tone', ok ? 'var(--green)' : 'var(--red)');
-        $('t-q').innerHTML = '<h4>' + T[ti][0] + '</h4><p>' + (ok ? 'Right. ' + d[2] + ' It ' + (d[3] ? 'crosses' : 'does not cross') + ' the DPU.' : 'Not this one. ' + W[w][0] + ' carries something else: ' + W[w][1].charAt(0).toLowerCase() + W[w][1].slice(1) + ' Try again.') + '</p>';
-        if (ok) { open = false; $('t-n').disabled = false; }
-    }); });
-    $('t-n').addEventListener('click', function(){ ti = (ti + 1) % T.length; ask(); }); ask();
+    const Q = [
+        ['A user sends a prompt to the model.', 2], ['A GPU sends its result to a GPU in the next cabinet.', 1], ['The server loads model weights from a storage rack.', 3],
+        ['Two GPUs of the same rack read each other\'s memory.', 0], ['Somebody restarts the server through its BMC.', 5], ['A program on the server reports its health to the management system.', 4]
+    ];
+    let at = 0, right = 0, open = true;
+    function ask() {
+        open = true; press($('f3A'), ''); $('f3Next').disabled = true; $('f3Next').textContent = at === Q.length - 1 ? 'See the result' : 'Next case';
+        say($('f3Q'), '', '', Q[at][0], 'Case ' + (at + 1) + ' of ' + Q.length + '. Does this cross the DPU?');
+    }
+    $('f3A').addEventListener('click', e => {
+        const b = e.target.closest('button'); if (!b || !open) return;
+        const w = W[Q[at][1]], ok = (b.dataset.v === 'yes') === w[2];
+        open = false; if (ok) right++; press($('f3A'), b.dataset.v); $('f3Next').disabled = false;
+        say($('f3Q'), ok ? 'good' : 'bad', ok ? 'Right' : 'Wrong', Q[at][0], 'This takes ' + (w[0] === 'NVLink' ? w[0] : w[0].charAt(0).toLowerCase() + w[0].slice(1)) + ', which ' + (w[2] ? 'crosses the DPU. The firewall can see it.' : 'does not cross the DPU. The firewall cannot see it.'));
+    });
+    $('f3Next').addEventListener('click', () => {
+        if (at < Q.length - 1) { at++; return ask(); }
+        $('f3Done').classList.toggle('is-good', right >= 5);
+        $('f3DoneT').textContent = right + ' of 6 right';
+        LK.open('f3Done');
+    });
+    $('f3Again').addEventListener('click', () => { at = right = 0; ask(); });
+    ask();
 })();
 </script>
 {% endblock %}

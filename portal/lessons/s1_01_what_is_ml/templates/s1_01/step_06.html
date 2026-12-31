@@ -1,250 +1,132 @@
 {% extends "lesson_base.html" %}
 {% block content %}
-<div class="card step7-compact">
-    <h3>The accuracy trap</h3>
-    <p class="step7-intro">
-        A real <code>LogisticRegression</code> model is trained to find one digit, once for every position of the slider.
-        As you remove samples of one class, the dataset becomes increasingly imbalanced — and the four metrics below diverge.
-        For digit 8, <strong>accuracy stays near 100% while recall collapses to 0%.</strong> The gap between them <em>is</em> the trap. Then try other digits: 0 and 2 are so easy to recognise that recall survives.
-    </p>
-
-    <div class="controls">
-        <label>Target class:
-            <select id="sel-class" onchange="loadMetrics()">
-                {% for d in range(10) %}<option value="{{ d }}" {{ 'selected' if d == 8 }}>Digit {{ d }}</option>{% endfor %}
-            </select>
-        </label>
-        <div class="slider-group">
-            <label>Remove % of target class</label>
-            <input type="range" id="remove-pct" min="0" max="95" step="5" value="0"
-                   oninput="updateDisplay()">
-        </div>
-        <div class="slider-value" id="pct-val">0%</div>
-        <button class="btn btn-play" id="btn-autoplay" onclick="toggleAutoplay()">&#9654; Auto-play</button>
+{% include "s1_01/_digits_css.html" %}
+<style>
+.hits { display: flex; flex-wrap: wrap; gap: 6px; align-content: start; }
+.hits > i { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 7px; border: 1.5px dashed color-mix(in srgb, var(--bad) 75%, transparent); }
+.hits > i::before { content: ''; width: 14px; height: 14px; background: var(--bad); -webkit-mask: var(--g-bad) center / contain no-repeat; mask: var(--g-bad) center / contain no-repeat; }
+.hits > .is-hit { border: 0; background: var(--good); }
+.hits > .is-hit::before { background: var(--bg); -webkit-mask-image: var(--g-good); mask-image: var(--g-good); }
+.at { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); gap: 24px 32px; align-items: start; }
+.at-found { display: grid; gap: 12px; }
+@media (max-width: 1000px) { .at { grid-template-columns: minmax(0, 1fr); } }
+</style>
+<div class="card lk">
+    <h3>Watch a model go blind</h3>
+    <p>A real model was trained to find one digit, again for every position of the slider. Remove more and more of the 8s. Does the accuracy warn you?</p>
+    <div class="lk-controls">
+        <div class="lk-seg" id="sel-class" role="group" aria-label="Digit to find">{% for d in range(10) %}<button type="button" data-v="{{ d }}" aria-pressed="{{ 'true' if d == 8 else 'false' }}">{{ d }}</button>{% endfor %}</div>
+        <label class="lk-ctl"><span>Remove this share</span><output id="pct-val">0%</output><input type="range" id="remove-pct" min="0" max="95" step="5" value="0"></label>
+        <button class="btn btn-primary" type="button" id="play">Play</button>
     </div>
-
-    <div class="metrics-row" id="metric-cards">
-        <div class="metric-card" id="mc-acc">
-            <div class="name">Accuracy</div>
-            <div class="val">—</div>
-            <div class="metric-desc"><strong>Of every prediction</strong>, what fraction did the model get right?<br><span class="metric-formula">(correct &divide; total)</span></div>
-        </div>
-        <div class="metric-card" id="mc-prec">
-            <div class="name">Precision</div>
-            <div class="val">—</div>
-            <div class="metric-desc"><strong>When it cries "target"</strong>, how often is it right?<br><span class="metric-formula">(true&nbsp;positives &divide; predicted&nbsp;positives)</span></div>
-        </div>
-        <div class="metric-card" id="mc-rec">
-            <div class="name">Recall</div>
-            <div class="val">—</div>
-            <div class="metric-desc"><strong>Of every real target</strong>, what fraction did it actually catch?<br><span class="metric-formula">(true&nbsp;positives &divide; real&nbsp;positives)</span></div>
-        </div>
-        <div class="metric-card" id="mc-f1">
-            <div class="name">F1 Score</div>
-            <div class="val">—</div>
-            <div class="metric-desc"><strong>Balance</strong> of precision and recall — drops if either one collapses.<br><span class="metric-formula">(harmonic mean)</span></div>
-        </div>
+    <div class="lk-stats">
+        <div class="lk-stat" id="mc-acc"><span class="lk-label">Accuracy</span><b>-</b><span>of all answers are right</span></div>
+        <div class="lk-stat" id="mc-rec"><span class="lk-label">Recall</span><b>-</b><span id="rec-of">of the 8s are found</span></div>
+        <div class="lk-stat" id="mc-prec"><span class="lk-label">Precision</span><b>-</b><span>of the alarms are real</span></div>
+        <div class="lk-stat" id="mc-f1"><span class="lk-label">F1</span><b>-</b><span>recall and precision in one</span></div>
     </div>
-
-    <div class="info-box red hidden" id="trap-warn"></div>
-
-    <div class="card step7-chart-card">
-        <h3>Metric trajectories</h3>
-        <p class="chart-hint">
-            Each dot is one model trained at that imbalance level. <strong>Watch the green line</strong> (accuracy) stay flat near the top while
-            <strong>the red line</strong> (recall) crashes downward. The line jumps, because few target samples are left in the test set. A model evaluated only on accuracy looks fine all the way to 95% removal — but by then it no longer finds a single 8.
-        </p>
-        <div class="chart-wrap"><canvas id="line-chart"></canvas></div>
+    <div class="at">
+        <div class="at-found">
+            <div class="lk-result" id="trap" role="status" style="--room:92px" data-empty="Loading the results of 20 models."></div>
+            <span class="lk-label" id="hits-label"></span>
+            <div class="hits" id="hits" role="img"></div>
+        </div>
+        <figure class="lk-fig">
+            <div class="lk-legend"><span style="--c:var(--c1)">Accuracy</span><span style="--c:var(--c3)">Recall</span><span style="--c:var(--text-dim)">A detector that never says yes</span></div>
+            <div class="lk-plot" style="--h:220px"><canvas id="line-chart" role="img" aria-label="Accuracy and recall for each share removed"></canvas></div>
+            <figcaption>Recall jumps, because few samples are left in the test. Try 0 as well: it is so easy to recognise that recall survives.</figcaption>
+        </figure>
     </div>
 </div>
 {% endblock %}
 
 {% block security %}
-<div class="security-callout">
-    <strong>Cybersecurity tie-in:</strong> In security, the "rare class" is the attack.
-    A malware detector with 99% accuracy but 10% recall misses 9 out of 10 threats.
-    Security models must use <strong>F1, precision/recall, and ROC-AUC</strong> — not accuracy.
-</div>
+<div class="lk-note lk-sec"><i></i><b>Security angle</b><p>Read "8" as "attack". A detector with 99% accuracy and 10% recall lets nine of ten attacks through. When you see an accuracy on a data sheet, ask for recall and precision on data with a realistic share of attacks.</p></div>
 {% endblock %}
 
 {% block scripts %}
+{% include "s1_01/_digits_js.html" %}
 <script>
-    const getCSS = v => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
-    let metricsData = {};
-    let lineChart = null;
-    let autoplayTimer = null;
+    const steps = Array.from({ length: 20 }, (_, i) => i * 5);
+    let metrics = null, drawn = null, digit = 8, asked = 0, timer = null, redraw = null;
 
-    function metricClass(name, val, rec) {
-        if (name === 'Accuracy' && val > 0.9 && rec < 0.5) return 'bad';
-        if (val < 0.5) return 'bad';
-        if (val < 0.75) return 'warn';
-        return 'ok';
+    // The samples of the digit that landed in the test (30%), worked out from the totals. Half a sample goes down, as in scikit-learn's split here.
+    const inTest = m => Math.max(1, Math.ceil(m.n_target * Math.ceil(0.3 * m.n_total - 1e-9) / m.n_total - 0.5));
+    const lazy = m => 1 - inTest(m) / Math.ceil(0.3 * m.n_total - 1e-9);
+    const show = x => (x * 100).toFixed(x > 0.9 && x < 1 ? 1 : 0);
+
+    function tile(id, value, tone) {
+        $(id).className = 'lk-stat' + (tone ? ' is-' + tone : '');
+        $(id).querySelector('b').innerHTML = show(value) + '<small>%</small>';
     }
-
-    function updateCard(id, val, cls) {
-        const el = document.getElementById(id);
-        el.querySelector('.val').textContent = (val * 100).toFixed(0) + '%';
-        el.className = 'metric-card ' + cls;
+    function update() {
+        const pct = +$('remove-pct').value;
+        $('pct-val').textContent = pct + '%';
+        if (!metrics) return;
+        const m = metrics[String(pct)], all = inTest(m), hit = Math.round(m.rec * all), base = lazy(m), blind = m.rec < 0.5;
+        tile('mc-acc', m.acc);
+        tile('mc-rec', m.rec, blind ? 'bad' : m.rec < 0.75 ? 'warn' : 'good');
+        tile('mc-prec', m.prec);
+        tile('mc-f1', m.f1);
+        $('rec-of').textContent = `${hit} of ${all} are found`;
+        $('hits-label').textContent = `Every ${digit} in the test: found or missed`;
+        $('hits').innerHTML = Array.from({ length: all }, (_, k) => `<i${k < hit ? ' class="is-hit"' : ''}></i>`).join('');
+        $('hits').setAttribute('aria-label', `${hit} found, ${all - hit} missed`);
+        const against = m.acc < base - 0.0005 ? `A detector that never says yes would score ${show(base)}%, which is more.` : `A detector that never says yes would score ${show(base)}%.`;
+        setResult('trap', blind ? 'bad' : m.rec < 0.75 ? 'warn' : 'good', '', blind ? `The trap: ${show(m.acc)}% accurate, and it misses ${all - hit} of ${all}` : `It finds ${hit} of ${all}`, against);
+        if (redraw) redraw();
     }
-
-    function updateDisplay() {
-        const pct = +document.getElementById('remove-pct').value;
-        document.getElementById('pct-val').textContent = pct + '%';
-
-        const m = metricsData[String(pct)];
-        if (!m) return;
-
-        updateCard('mc-acc',  m.acc,  metricClass('Accuracy',  m.acc,  m.rec));
-        updateCard('mc-prec', m.prec, metricClass('Precision', m.prec, m.rec));
-        updateCard('mc-rec',  m.rec,  metricClass('Recall',    m.rec,  m.rec));
-        updateCard('mc-f1',   m.f1,   metricClass('F1',        m.f1,   m.rec));
-
-        // Trap warning
-        const warnEl = document.getElementById('trap-warn');
-        if (m.acc > 0.9 && m.rec < 0.5) {
-            warnEl.innerHTML = `<strong>THE TRAP:</strong> ${(m.acc * 100).toFixed(0)}% accuracy but only ${(m.rec * 100).toFixed(0)}% recall — the model misses most target samples!`;
-            warnEl.classList.remove('hidden');
-            warnEl.classList.add('pulse');
-        } else {
-            warnEl.classList.add('hidden');
-            warnEl.classList.remove('pulse');
-        }
-
-        updateChart(pct);
-    }
-
-    // Custom plugin: draws a cyan dashed vertical cursor at the current
-    // slider position so the chart visibly "tracks" the drag without
-    // pulling in chartjs-plugin-annotation.
-    const cursorPlugin = {
-        id: 'sliderCursor',
-        afterDatasetsDraw(chart) {
-            const idx = chart.$cursorIndex;
-            if (idx == null) return;
-            const xScale = chart.scales.x;
-            const yScale = chart.scales.y;
-            const x = xScale.getPixelForValue(idx);
-            const ctx = chart.ctx;
-            ctx.save();
-            ctx.beginPath();
-            ctx.setLineDash([5, 4]);
-            ctx.lineWidth = 2;
-            ctx.strokeStyle = 'rgba(6, 214, 224, 0.85)';
-            ctx.moveTo(x, yScale.top);
-            ctx.lineTo(x, yScale.bottom);
-            ctx.stroke();
-            // glow halo
-            ctx.shadowColor = 'rgba(6, 214, 224, 0.55)';
-            ctx.shadowBlur = 12;
-            ctx.stroke();
-            ctx.restore();
-        }
-    };
-
-    function buildChart() {
-        const pcts = Object.keys(metricsData).map(Number).sort((a, b) => a - b);
-        const acc  = pcts.map(p => metricsData[String(p)].acc);
-        const prec = pcts.map(p => metricsData[String(p)].prec);
-        const rec  = pcts.map(p => metricsData[String(p)].rec);
-        const f1   = pcts.map(p => metricsData[String(p)].f1);
-
-        const baseRadius = pcts.map(() => 3);
-        const mkDataset = (label, data, color) => ({
-            label,
-            data,
-            borderColor: color,
-            backgroundColor: color,
-            tension: 0.3,
-            pointRadius: baseRadius.slice(),
-            pointHoverRadius: baseRadius.map(() => 6),
-            pointBorderColor: pcts.map(() => color),
-            pointBackgroundColor: pcts.map(() => color),
-            borderWidth: 2,
-        });
-
-        if (lineChart) lineChart.destroy();
-        lineChart = new Chart(document.getElementById('line-chart'), {
+    function chart() {
+        const at = () => +$('remove-pct').value;
+        const line = (data, token, extra) => Object.assign({
+            data, clip: 10, borderColor: LK.c(token), borderWidth: 2.5, tension: 0.2, pointBorderWidth: 0,
+            pointBackgroundColor: LK.c(token), pointRadius: steps.map(p => p === at() ? 7 : 2.5),
+        }, extra);
+        return {
             type: 'line',
-            data: {
-                labels: pcts.map(p => p + '%'),
-                datasets: [
-                    mkDataset('Accuracy',  acc,  '#10b981'),
-                    mkDataset('Precision', prec, '#06b6d4'),
-                    mkDataset('Recall',    rec,  '#f43f5e'),
-                    mkDataset('F1 Score',  f1,   '#f59e0b'),
-                ],
-            },
+            data: { labels: steps.map(p => p + '%'), datasets: [
+                line(steps.map(p => drawn[String(p)].acc * 100), '--c1'),
+                line(steps.map(p => drawn[String(p)].rec * 100), '--c3'),
+                line(steps.map(p => lazy(drawn[String(p)]) * 100), '--text-dim', { borderDash: [5, 5], borderWidth: 1.5, pointRadius: 0 }),
+            ] },
             options: {
-                responsive: true,
-                animation: false,
-                interaction: { mode: 'index', intersect: false },
-                scales: {
-                    y: {min: 0, max: 1.05, ticks: {color: getCSS('--text-dim')}, grid: {color: getCSS('--border')}},
-                    x: {ticks: {color: getCSS('--text-dim')}, grid: {color: getCSS('--border')}},
-                },
-                plugins: {
-                    legend: {labels: {color: getCSS('--text'), font: {family: "'Instrument Sans', 'Segoe UI', sans-serif"}}},
-                },
+                animation: false, interaction: { mode: 'index', intersect: false },
+                scales: { y: { min: 0, max: 100, ticks: { stepSize: 25, callback: v => v + '%' } }, x: { grid: { display: false }, ticks: { autoSkip: true, maxRotation: 0 } } },
+                plugins: { tooltip: { callbacks: { label: i => ['Accuracy', 'Recall', 'Never says yes'][i.datasetIndex] + ': ' + i.raw.toFixed(1) + '%' } } },
             },
-            plugins: [cursorPlugin],
-        });
+        };
     }
 
-    function updateChart(currentPct) {
-        if (!lineChart) return;
-        const pcts = Object.keys(metricsData).map(Number).sort((a, b) => a - b);
-        const idx = pcts.indexOf(currentPct);
-        lineChart.$cursorIndex = idx >= 0 ? idx : null;
+    function stop() { clearInterval(timer); timer = null; $('play').textContent = 'Play'; }
+    $('play').addEventListener('click', () => {
+        if (timer) { stop(); return; }
+        if (!metrics) return;
+        $('play').textContent = 'Stop';
+        const slider = $('remove-pct');
+        slider.value = 0; LK.fill(slider); update();
+        timer = setInterval(() => {
+            slider.value = +slider.value + 5; LK.fill(slider); update();
+            if (+slider.value >= 95) stop();
+        }, 450);
+    });
+    $('remove-pct').addEventListener('input', () => { stop(); update(); });
 
-        // Highlight the current point on every line so the eye snaps to it.
-        lineChart.data.datasets.forEach(ds => {
-            const radii = pcts.map((_, i) => i === idx ? 7 : 3);
-            const borderColors = pcts.map((_, i) => i === idx ? '#ffffff' : ds.borderColor);
-            ds.pointRadius = radii;
-            ds.pointBorderColor = borderColors;
-            ds.pointBorderWidth = pcts.map((_, i) => i === idx ? 2 : 1);
-        });
-        lineChart.update('none');
-    }
-
-    function toggleAutoplay() {
-        const btn = document.getElementById('btn-autoplay');
-        if (autoplayTimer) {
-            clearInterval(autoplayTimer);
-            autoplayTimer = null;
-            btn.innerHTML = '&#9654; Auto-play';
-            btn.classList.remove('playing');
-            return;
-        }
-
-        btn.innerHTML = '&#9632; Stop';
-        btn.classList.add('playing');
-        document.getElementById('remove-pct').value = 0;
-        updateDisplay();
-
-        autoplayTimer = setInterval(() => {
-            const slider = document.getElementById('remove-pct');
-            const val = parseInt(slider.value) + 5;
-            if (val > 95) {
-                clearInterval(autoplayTimer);
-                autoplayTimer = null;
-                btn.innerHTML = '&#9654; Auto-play';
-                btn.classList.remove('playing');
-                return;
-            }
-            slider.value = val;
-            updateDisplay();
-        }, 500);
-    }
-
-    async function loadMetrics() {
-        const cls = document.getElementById('sel-class').value;
+    async function loadMetrics(cls) {
+        const mine = ++asked;
+        // Twenty models take a moment: show that the old figures no longer count
+        metrics = null;
+        $('trap').className = 'lk-result';
+        $('trap').textContent = '';
+        ['mc-acc', 'mc-rec', 'mc-prec', 'mc-f1'].forEach(id => { $(id).className = 'lk-stat'; $(id).querySelector('b').textContent = '-'; });
+        $('rec-of').textContent = `of the ${cls}s are found`;
         const data = await fetchJSON(`${urlPrefix}/api/trap-all?cls=${cls}`);
-        metricsData = data;
-        buildChart();
-        updateDisplay();
+        if (mine !== asked) return;   // another digit was chosen in the meantime
+        metrics = drawn = data;
+        digit = +cls;
+        if (!redraw) redraw = LK.chart($('line-chart'), chart);
+        update();
     }
-
-    loadMetrics();
+    onChoice('sel-class', cls => { stop(); loadMetrics(cls); });
+    loadMetrics(8);
 </script>
 {% endblock %}

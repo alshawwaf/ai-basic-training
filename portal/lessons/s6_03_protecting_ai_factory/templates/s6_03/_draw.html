@@ -1,7 +1,91 @@
-{# Small drawing helpers for lesson 6.3: a labelled box and an arrow tip. #}
-{% macro box(x, y, w, h, title, sub='', id='', cls='', code=False) -%}
-<g class="s63-box {{ cls }}"{% if id %} id="s6_03-{{ id }}"{% endif %}><rect x="{{ x }}" y="{{ y }}" width="{{ w }}" height="{{ h }}" rx="7"/><text x="{{ x + w / 2 }}" y="{{ y + h / 2 + (-2 if sub else 4) }}"{% if code %} class="s63-code"{% endif %}>{{ title }}</text>{% if sub %}<text class="s63-sub" x="{{ x + w / 2 }}" y="{{ y + h / 2 + 12 }}">{{ sub }}</text>{% endif %}</g>
+{# Drawing helpers of the lesson Protecting the AI Factory: a labelled box, an arrow tip, the BlueField-3 card, and a small script. #}
+{% macro box(x, y, w, h, title, sub='', b='', mono=False) -%}
+<g class="s63-box"{% if b %} data-b="{{ b }}"{% endif %}><rect x="{{ x }}" y="{{ y }}" width="{{ w }}" height="{{ h }}" rx="9"/><text x="{{ x + w / 2 }}" y="{{ y + h / 2 + (-3 if sub else 5) }}"{% if mono %} class="is-mono"{% endif %}>{{ title }}</text>{% if sub %}<text class="is-sub" x="{{ x + w / 2 }}" y="{{ y + h / 2 + 15 }}">{{ sub }}</text>{% endif %}</g>
 {%- endmacro %}
 {% macro tip(x, y, d) -%}
-<path class="s63-tip" d="{% if d == 'r' %}M{{ x - 8 }} {{ y - 5 }}L{{ x }} {{ y }}L{{ x - 8 }} {{ y + 5 }}z{% elif d == 'l' %}M{{ x + 8 }} {{ y - 5 }}L{{ x }} {{ y }}L{{ x + 8 }} {{ y + 5 }}z{% elif d == 'd' %}M{{ x - 5 }} {{ y - 8 }}L{{ x }} {{ y }}L{{ x + 5 }} {{ y - 8 }}z{% else %}M{{ x - 5 }} {{ y + 8 }}L{{ x }} {{ y }}L{{ x + 5 }} {{ y + 8 }}z{% endif %}"/>
+<path class="is-tip" d="{% if d == 'r' %}M{{ x - 9 }} {{ y - 6 }}L{{ x }} {{ y }}L{{ x - 9 }} {{ y + 6 }}z{% elif d == 'l' %}M{{ x + 9 }} {{ y - 6 }}L{{ x }} {{ y }}L{{ x + 9 }} {{ y + 6 }}z{% elif d == 'd' %}M{{ x - 6 }} {{ y - 9 }}L{{ x }} {{ y }}L{{ x + 6 }} {{ y - 9 }}z{% else %}M{{ x - 6 }} {{ y + 9 }}L{{ x }} {{ y }}L{{ x + 6 }} {{ y + 9 }}z{% endif %}"/>
+{%- endmacro %}
+{% macro cores(x, y, size, gap) -%}
+{% for r in range(2) %}{% for c in range(8) %}<rect class="s63-core" x="{{ x + c * (size + gap) }}" y="{{ y + r * (size + gap) }}" width="{{ size }}" height="{{ size }}" rx="3"/>{% endfor %}{% endfor %}
+{%- endmacro %}
+
+{# The BlueField-3 card, once wide and once for a phone. data-k names what lights a line: an interface or a mode. #}
+{% macro bf3() -%}
+<svg class="s63-draw is-wide" viewBox="0 0 720 290" role="img" aria-label="A BlueField-3 card: network ports on the left, Arm cores and a network chip in the middle, the server on the right">
+    <rect class="s63-board" x="60" y="10" width="440" height="270" rx="14"/>
+    <text class="is-sub" x="278" y="268">BlueField-3 card</text>
+    <g class="s63-lane" data-k="p0 pf0hpf dpu zt"><path d="M112 79H172M370 79H400"/>{{ tip(180, 79, 'r') }}{{ tip(408, 79, 'r') }}</g>
+    <g class="s63-lane" data-k="p1 pf1hpf dpu zt"><path d="M112 133H172M370 133H400"/>{{ tip(180, 133, 'r') }}{{ tip(408, 133, 'r') }}</g>
+    <g class="s63-lane" data-k="nic" data-only><path d="M112 88H148V184H172M370 184H390V88H400M112 142H136V196H172M370 196H398V142H400"/>{{ tip(180, 184, 'r') }}{{ tip(180, 196, 'r') }}{{ tip(408, 88, 'r') }}{{ tip(408, 142, 'r') }}</g>
+    <g class="s63-lane" data-k="p0 pf0hpf dpu zt nic"><path d="M500 79H582"/>{{ tip(590, 79, 'r') }}</g>
+    <g class="s63-lane" data-k="p1 pf1hpf dpu zt nic"><path d="M500 133H582"/>{{ tip(590, 133, 'r') }}</g>
+    <g class="s63-lane" data-k="oob_net0"><path d="M112 235H162V108H172"/>{{ tip(180, 108, 'r') }}</g>
+    <g class="s63-lane" data-k="tmfifo_net0 dpu"><path d="M394 235H382V108H378M508 235H582"/>{{ tip(370, 108, 'l') }}{{ tip(500, 235, 'l') }}{{ tip(590, 235, 'r') }}</g>
+    <path class="s63-cut" d="M534 224L556 246M556 224L534 246"/>
+    <text class="is-sub" x="545" y="272">PCIe</text>
+    {{ box(20, 60, 92, 38, 'p0', '', 'p0', True) }}
+    {{ box(20, 114, 92, 38, 'p1', '', 'p1', True) }}
+    {{ box(20, 216, 92, 38, 'oob_net0', '', 'oob_net0', True) }}
+    <g class="s63-box" data-b="arm"><rect x="180" y="26" width="190" height="126" rx="11"/><text x="275" y="50">16 Arm cores</text>{{ cores(205, 62, 14, 4) }}</g>
+    {{ box(194, 104, 162, 36, 'Firewall', '', 'fw') }}
+    {{ box(180, 170, 190, 40, 'Network chip', '', 'chip') }}
+    {{ box(408, 60, 92, 38, 'pf0hpf', '', 'pf0hpf', True) }}
+    {{ box(408, 114, 92, 38, 'pf1hpf', '', 'pf1hpf', True) }}
+    {{ box(394, 216, 106, 38, 'tmfifo_net0', '', 'tmfifo_net0', True) }}
+    {{ box(590, 34, 122, 224, 'Server', 'and its GPUs', 'host') }}
+</svg>
+<svg class="s63-draw is-tall" viewBox="0 0 310 416" role="img" aria-label="A BlueField-3 card: network ports on top, Arm cores and a network chip in the middle, the server below">
+    <rect class="s63-board" x="4" y="30" width="302" height="288" rx="14"/>
+    <text class="is-sub is-right" x="240" y="274">BlueField-3</text>
+    <g class="s63-lane" data-k="p0 pf0hpf dpu zt"><path d="M44 48V76M44 188V292"/>{{ tip(44, 84, 'd') }}{{ tip(44, 300, 'd') }}</g>
+    <g class="s63-lane" data-k="p1 pf1hpf dpu zt"><path d="M114 48V76M114 188V292"/>{{ tip(114, 84, 'd') }}{{ tip(114, 300, 'd') }}</g>
+    <g class="s63-lane" data-k="nic" data-only><path d="M56 48V60H190V196M126 48V68H176V196M44 238V292M114 238V292"/>{{ tip(176, 204, 'd') }}{{ tip(190, 204, 'd') }}{{ tip(44, 300, 'd') }}{{ tip(114, 300, 'd') }}</g>
+    <g class="s63-lane" data-k="p0 pf0hpf dpu zt nic"><path d="M44 336V360"/>{{ tip(44, 368, 'd') }}</g>
+    <g class="s63-lane" data-k="p1 pf1hpf dpu zt nic"><path d="M114 336V360"/>{{ tip(114, 368, 'd') }}</g>
+    <g class="s63-lane" data-k="oob_net0"><path d="M248 48V112H172"/>{{ tip(164, 112, 'l') }}</g>
+    <g class="s63-lane" data-k="tmfifo_net0 dpu"><path d="M250 300V136H172M250 344V360"/>{{ tip(164, 136, 'l') }}{{ tip(250, 336, 'u') }}{{ tip(250, 368, 'd') }}</g>
+    <path class="s63-cut" d="M239 341L261 363M261 341L239 363"/>
+    {{ box(14, 12, 60, 36, 'p0', '', 'p0', True) }}
+    {{ box(84, 12, 60, 36, 'p1', '', 'p1', True) }}
+    {{ box(200, 12, 96, 36, 'oob_net0', '', 'oob_net0', True) }}
+    <g class="s63-box" data-b="arm"><rect x="14" y="84" width="150" height="104" rx="11"/><text x="89" y="104">16 Arm cores</text>{{ cores(29, 112, 11, 4) }}</g>
+    {{ box(24, 146, 130, 34, 'Firewall', '', 'fw') }}
+    {{ box(14, 204, 186, 34, 'Network chip', '', 'chip') }}
+    {{ box(14, 300, 68, 36, 'pf0hpf', '', 'pf0hpf', True) }}
+    {{ box(90, 300, 68, 36, 'pf1hpf', '', 'pf1hpf', True) }}
+    {{ box(196, 300, 108, 36, 'tmfifo_net0', '', 'tmfifo_net0', True) }}
+    {{ box(14, 368, 282, 42, 'Server and its GPUs', '', 'host') }}
+</svg>
+{%- endmacro %}
+
+{# Shared by the pages of this lesson. Goes inside a script element, before the script of the page. #}
+{% macro js() -%}
+const S63 = {
+    $: id => document.getElementById(id),
+    /* a group of buttons with data-v: marks the pressed one and reports its value */
+    set: (box, v) => box.querySelectorAll('button[data-v]').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === String(v))),
+    pick: (box, fn) => box.addEventListener('click', e => { const b = e.target.closest('button[data-v]'); if (b && !b.disabled) { S63.set(box, b.dataset.v); fn(b.dataset.v, b); } }),
+    /* the result panel: tone is '', is-good, is-bad, is-warn or is-info */
+    say: (el, tone, title, text, big) => { el.className = 'lk-result ' + tone; el.innerHTML = (big ? '<strong>' + big + '</strong>' : '') + '<div><b>' + title + '</b><p>' + text + '</p></div>'; },
+    /* keeps room in a result panel for the longest of its texts, so that nothing below it moves; list holds the arguments of say */
+    room: (el, list) => {
+        let w = 0;
+        const fit = () => {
+            const g = el.cloneNode(false); let h = 0;
+            g.removeAttribute('id'); g.removeAttribute('role'); g.setAttribute('aria-hidden', 'true');
+            el.after(g);
+            list.forEach(a => { S63.say(g, ...a); g.classList.add('s63-ghost'); g.style.setProperty('--w', w + 'px'); g.style.setProperty('--room', '0px'); h = Math.max(h, g.getBoundingClientRect().height); });
+            g.remove(); el.style.setProperty('--room', Math.ceil(Math.max(h, 92)) + 'px');
+        };
+        const check = () => { const n = el.getBoundingClientRect().width; if (n && Math.abs(n - w) > 0.5) { w = n; fit(); } };
+        new ResizeObserver(check).observe(el); check();
+        document.fonts.ready.then(() => { if (w) fit(); });
+    },
+    /* lights the lines that carry one of the names in keys, dims the others */
+    lanes: (fig, attr, keys) => fig.querySelectorAll('.s63-lane').forEach(g => {
+        const on = (g.dataset[attr] || '').split(' ').some(k => keys.includes(k));
+        g.classList.toggle('is-on', on); g.classList.toggle('is-off', !on);
+    }),
+    boxes: (fig, names, tone) => fig.querySelectorAll('.s63-box').forEach(g => { g.classList.toggle('is-on', names.includes(g.dataset.b)); g.classList.toggle('is-bad', tone === 'is-bad' && names.includes(g.dataset.b)); })
+};
 {%- endmacro %}

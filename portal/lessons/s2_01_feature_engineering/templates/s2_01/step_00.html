@@ -1,122 +1,109 @@
 {% extends "lesson_base.html" %}
 {% block content %}
-<div class="card">
-    <h3>A firewall just exported this log</h3>
-    <p>2,000 connections from the last two months. Here are the first ten. Each row is one network connection. Can you spot which columns a machine learning model can use?</p>
+<style>
+    .lk-controls { align-items: center; }
+    .fw-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: 16px; background: var(--panel); }
+    .fw { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+    .fw th { padding: 0; border-bottom: 1px solid var(--border-strong); text-align: left; vertical-align: bottom; background: none; }
+    .fw td { padding: 9px 12px; border-bottom: 1px solid var(--border); font-family: var(--font-mono); font-size: 13px; white-space: nowrap; color: var(--text-dim); transition: background 0.2s, color 0.2s; }
+    .fw tr:last-child td { border-bottom: 0; }
+    .fw th button { display: grid; gap: 6px; width: 100%; padding: 11px 12px 10px; border: 0; background: none; color: var(--text-dim); font: 600 13.5px/1.3 var(--font-ui); text-align: left; white-space: nowrap; cursor: pointer; }
+    .fw th button:hover { background: var(--card-hover); color: var(--text); }
+    .fw th small { display: flex; align-items: center; gap: 7px; font-size: 13px; font-weight: 500; color: var(--text-dim); }
+    .fw th small::before { content: ''; width: 9px; height: 9px; border-radius: 3px; border: 1.5px solid var(--tone); }
+    .fw [data-kind="number"] { --tone: var(--good); }
+    .fw [data-kind="text"] { --tone: var(--bad); }
+    .fw .on { background: color-mix(in srgb, var(--stage-accent) 13%, transparent); color: var(--text); }
+    .fw th.on { box-shadow: inset 0 3px 0 var(--stage-accent); }
+    .fw th.on button { color: var(--text); }
+    .fw th.on small::before { background: var(--tone); }
+    .fw .stop { background: color-mix(in srgb, var(--bad) 16%, transparent); }
+    .fw th.stop { box-shadow: inset 0 3px 0 var(--bad); }
+    .fw td.hit { color: var(--bad); font-weight: 700; box-shadow: inset 0 0 0 2px var(--bad); }
+</style>
 
-    <div class="log-table-wrap" style="overflow-x:auto; contain:inline-size; margin: 16px 0;">
-        <table class="log-table" id="log-table">
-            <thead>
-                <tr>
-                    {% for col in columns %}
-                    <th class="col-header" id="th-{{ col }}" onclick="toggleColumn('{{ col }}')">
-                        {{ col }}
-                        <span class="col-badge" id="badge-{{ col }}"></span>
-                    </th>
-                    {% endfor %}
-                </tr>
-            </thead>
+<div class="card lk">
+    <h3>Which columns can a model read?</h3>
+    <p>These are the first five of 2,000 connections. Click the column names you want to give the model, then let it train. It has to predict BLOCK.</p>
+    <div class="lk-controls">
+        <div class="lk-seg" id="sets" role="group" aria-label="Column choice">
+            <button type="button" data-s="mixed" aria-pressed="true">Four columns</button>
+            <button type="button" data-s="number" aria-pressed="false">Only numbers</button>
+            <button type="button" data-s="port" aria-pressed="false">Only the port</button>
+        </div>
+        <button class="btn btn-primary" type="button" id="fit">Train on these columns</button>
+    </div>
+    <div class="lk-result" id="out" role="status" data-empty="The model has not been trained yet."></div>
+    <div class="fw-wrap" tabindex="0" role="region" aria-label="Firewall log, first five rows">
+        <table class="fw">
+            <thead><tr>
+                {% for col in columns %}{% set kind = 'number' if col in number_columns else 'text' %}
+                <th data-col="{{ col }}" data-kind="{{ kind }}" scope="col"><button type="button" aria-pressed="false">{{ col }}<small>{{ kind }}</small></button></th>
+                {% endfor %}
+            </tr></thead>
             <tbody>
                 {% for row in log_rows %}
-                <tr>
-                    {% for col in columns %}
-                    <td class="log-cell" data-col="{{ col }}">{{ row[col] }}</td>
-                    {% endfor %}
-                </tr>
+                <tr>{% for col in columns %}<td data-col="{{ col }}">{{ row[col] }}</td>{% endfor %}</tr>
                 {% endfor %}
             </tbody>
         </table>
     </div>
-
-    <div class="controls" style="flex-wrap:wrap;">
-        <button class="btn" onclick="colorByType()">Colour by type</button>
-        <button class="btn btn-play" onclick="feedToModel()">Feed to sklearn &rarr;</button>
-    </div>
-
-    <div class="info-box hidden" id="result-box" style="margin-top:16px;"></div>
-
-    <div class="hidden" id="dtype-summary" style="margin-top:16px;">
-        <div class="card" style="margin:0;">
-            <h3>Column types</h3>
-            <div style="display:flex; gap:24px; flex-wrap:wrap;">
-                <div>
-                    <span style="display:inline-block;width:14px;height:14px;background:var(--green);border-radius:3px;vertical-align:middle;"></span>
-                    <strong>Numeric</strong> — ready for ML
-                    <div style="margin-top:6px; color:var(--text-dim); font-size:13px;" id="numeric-list"></div>
-                </div>
-                <div>
-                    <span style="display:inline-block;width:14px;height:14px;background:var(--red);border-radius:3px;vertical-align:middle;"></span>
-                    <strong>String</strong> — needs transformation
-                    <div style="margin-top:6px; color:var(--text-dim); font-size:13px;" id="string-list"></div>
-                </div>
-            </div>
-        </div>
-    </div>
+    <p class="lk-src">The log is generated for this lesson. A logistic regression was trained beforehand for every choice of number columns and tested on 400 other rows, 123 of them blocked.</p>
 </div>
 {% endblock %}
 
 {% block security %}
-<div class="security-callout">
-    <strong>Cybersecurity tie-in:</strong> Every SIEM and firewall exports logs like this.
-    The raw export has IP addresses, timestamps, protocol strings — none of which sklearn can process.
-    Feature engineering is the bridge between SOC data and ML models.
-</div>
+<div class="lk-note lk-sec"><i></i><b>Security angle</b><p>A failed run costs a minute. A run that works on the wrong columns costs more: here it lets most of the hostile connections pass, and nothing in the output says so.</p></div>
 {% endblock %}
 
 {% block scripts %}
 <script>
-    const columnMeta = {{ column_meta | tojson }};
-    const metaMap = {};
-    columnMeta.forEach(c => metaMap[c.name] = c);
+(function () {
+    const $ = id => document.getElementById(id);
+    const FITS = {{ fits | tojson }}, NUMBERS = {{ number_columns | tojson }};
+    const SETS = { mixed: ['bytes_sent', 'bytes_received', 'protocol', 'packets'], number: NUMBERS, port: ['dst_port'] };
+    const heads = [...document.querySelectorAll('.fw th')], order = heads.map(h => h.dataset.col);
+    let chosen = new Set(SETS.mixed);
 
-    function colorByType() {
-        const numericCols = [];
-        const stringCols = [];
-
-        columnMeta.forEach(c => {
-            const th = document.getElementById('th-' + c.name);
-            const cells = document.querySelectorAll(`td[data-col="${c.name}"]`);
-            const badge = document.getElementById('badge-' + c.name);
-
-            if (c.usable) {
-                th.classList.add('col-numeric');
-                cells.forEach(td => td.classList.add('col-numeric'));
-                badge.textContent = 'numeric';
-                badge.className = 'col-badge badge-ok';
-                numericCols.push(c.name);
-            } else {
-                th.classList.add('col-string');
-                cells.forEach(td => td.classList.add('col-string'));
-                badge.textContent = 'string';
-                badge.className = 'col-badge badge-bad';
-                stringCols.push(c.name);
-            }
+    function paint() {
+        document.querySelectorAll('.fw [data-col]').forEach(el => {
+            el.classList.toggle('on', chosen.has(el.dataset.col));
+            el.classList.remove('stop', 'hit');
         });
-
-        document.getElementById('dtype-summary').classList.remove('hidden');
-        document.getElementById('numeric-list').textContent = numericCols.join(', ');
-        document.getElementById('string-list').textContent = stringCols.join(', ');
+        heads.forEach(h => h.firstElementChild.setAttribute('aria-pressed', chosen.has(h.dataset.col)));
+        document.querySelectorAll('#sets button').forEach(b => {
+            const s = SETS[b.dataset.s];
+            b.setAttribute('aria-pressed', s.length === chosen.size && s.every(c => chosen.has(c)));
+        });
+        $('out').className = 'lk-result'; $('out').textContent = '';
     }
-
-    let feedAttempted = false;
-    function feedToModel() {
-        if (feedAttempted) return;
-        feedAttempted = true;
-
-        const box = document.getElementById('result-box');
-        box.classList.remove('hidden');
-        box.className = 'info-box red pulse';
-        box.innerHTML = `
-            <strong>ValueError:</strong> could not convert string to float: 'TCP'
-            <div style="margin-top:10px; font-size:13px; color:var(--text-dim);">
-                sklearn's LogisticRegression requires all-numeric input.<br>
-                Columns like <strong>protocol</strong>, <strong>src_ip</strong>, <strong>timestamp</strong>, and <strong>duration_str</strong> are strings.<br>
-                You need to <strong>transform</strong> them into numbers first.
-            </div>
-        `;
-
-        // Also color by type to make the problem visible
-        colorByType();
+    function fit() {
+        const cols = order.filter(c => chosen.has(c)), out = $('out');
+        if (!cols.length) { out.className = 'lk-result is-warn'; out.innerHTML = '<div><b>No column chosen</b><p>A model needs at least one column to learn from.</p></div>'; return; }
+        // scikit-learn reads row by row, so the first text column of the first row stops it
+        const text = cols.find(c => !NUMBERS.includes(c));
+        if (text) {
+            const cells = document.querySelectorAll('.fw [data-col="' + text + '"]');
+            cells.forEach(el => el.classList.add('stop')); cells[1].classList.add('hit');
+            const wrap = document.querySelector('.fw-wrap');   // on a phone the marked cell may lie outside the frame
+            wrap.scrollLeft = Math.max(0, cells[1].offsetLeft - (wrap.clientWidth - cells[1].offsetWidth) / 2);
+            out.className = 'lk-result is-bad';
+            out.innerHTML = `<strong>Error</strong><div><b>ValueError: could not convert string to float: '${cells[1].textContent}'</b><p>The first text value stops the run before any training. The message names the value, not the column <code>${text}</code>.</p></div>`;
+            return;
+        }
+        const r = FITS[cols.join(',')], n = (r.acc * 100).toFixed(1);
+        out.className = 'lk-result is-warn';
+        out.innerHTML = r.found === 0
+            ? `<strong>0 of 123</strong><div><b>It runs, and it finds nothing</b><p>The model answers ALLOW every time and is still right in ${n}% of the cases.${chosen.has('dst_port') ? ' A port number is a name in digits, not a quantity.' : ''}</p></div>`
+            : `<strong>${r.found} of 123</strong><div><b>blocked connections found, no error</b><p>The accuracy of ${n}% looks fair, but always answering ALLOW gives 69.3%. ${cols.length === 5 ? 'All five number columns together miss most of the hostile traffic.' : 'Try all five number columns.'}</p></div>`;
     }
+    document.querySelector('.fw thead').addEventListener('click', e => {
+        const th = e.target.closest('th'); if (!th) return;
+        const c = th.dataset.col; if (!chosen.delete(c)) chosen.add(c); paint();
+    });
+    $('sets').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { chosen = new Set(SETS[b.dataset.s]); paint(); } });
+    $('fit').addEventListener('click', fit);
+    paint();
+})();
 </script>
 {% endblock %}

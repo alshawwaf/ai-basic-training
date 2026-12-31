@@ -1,181 +1,151 @@
 {% extends "lesson_base.html" %}
+{% from "s6_02/_help.html" import js %}
 {% block content %}
-<link rel="stylesheet" href="/static/lecture_assets/stage6.css">
 <style>
-.s602-cells { display: flex; flex-wrap: wrap; gap: 6px; min-height: 40px; }
-.s602-cells span { padding: 7px 11px; border: 1px solid var(--border); border-radius: 7px; background: var(--card-subtle); font-family: var(--font-mono); font-size: 13px; color: var(--text); }
-.s602-cells span.new { border-color: var(--stage-accent); background: color-mix(in srgb, var(--stage-accent) 14%, transparent); }
-.s602-cells span.kv { padding: 7px 0; width: 30px; text-align: center; border-color: color-mix(in srgb, var(--violet) 50%, transparent); background: color-mix(in srgb, var(--violet) 14%, transparent); }
-.s602-lane { position: relative; height: 92px; margin-top: 16px; border-radius: 10px; background: var(--grid-bg); overflow: hidden; }
-.s602-lane .keep { position: absolute; top: 34px; height: 24px; left: 6%; width: var(--k); border-radius: 0 6px 6px 0; background: color-mix(in srgb, var(--green) 24%, transparent); border: 1px solid color-mix(in srgb, var(--green) 55%, transparent); border-left: 0; transition: width 0.25s; }
-.s602-lane .mk { position: absolute; top: 12px; bottom: 26px; width: 0; border-left: 3px solid var(--tone, var(--stage-accent)); left: var(--x); transition: left 0.15s; }
-.s602-lane .cap { position: absolute; bottom: 5px; left: var(--x); transform: translateX(-50%); font-size: 12px; color: var(--text-dim); white-space: nowrap; }
-.s602-lane .cap.two { left: clamp(calc(6% + 66px), calc(var(--x) - 28px), calc(100% - 64px)); transform: none; }
-.s602-seats { display: grid; gap: 5px; }
-.s602-seat { display: grid; grid-template-columns: 54px repeat(10, minmax(0, 1fr)); gap: 3px; align-items: center; font-size: 12.5px; color: var(--text-dim); }
-.s602-seat i { height: 24px; border-radius: 4px; background: color-mix(in srgb, var(--q) 38%, transparent); border: 1px solid color-mix(in srgb, var(--q) 70%, transparent); }
-.s602-seat i.first { border-left-width: 4px; }
-.s602-seat i.off { opacity: 0.16; }
-.s602-tl { display: grid; gap: 10px; }
-.s602-tl .row { display: grid; grid-template-columns: 78px minmax(0, 1fr) 74px; gap: 10px; align-items: center; font-size: 14px; }
-.s602-tl .tr { display: flex; height: 18px; border-radius: 6px; background: var(--grid-bg); overflow: hidden; }
-.s602-tl .tr i { width: var(--w); transition: width 0.25s; }
-.s602-tl .val { text-align: right; font-variant-numeric: tabular-nums; }
+body.lesson-page .card .btn-primary:disabled { opacity: 0.45; }
+.f5-run { display: grid; gap: 16px; width: 100%; }
+.f5-row { display: grid; grid-template-columns: 170px minmax(0, 1fr); gap: 18px; align-items: center; font-size: 13.5px; line-height: 1.4; color: var(--text-dim); }
+.f5-row > span b { display: block; font-family: var(--font-display); font-size: 16px; color: var(--text); }
+.f5-cells { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 6px; }
+.f5-cells i { display: grid; place-items: center; min-height: 42px; border: 1px dashed var(--border-strong); border-radius: 9px; font-style: normal; font-weight: 600; font-size: 14.5px; color: var(--text); transition: background 0.25s, border-color 0.25s; }
+.f5-cells i.is-in { border: 1px solid color-mix(in srgb, var(--c2) 55%, transparent); background: color-mix(in srgb, var(--c2) 15%, transparent); }
+.f5-cells i.is-out { border: 1px solid color-mix(in srgb, var(--stage-accent) 60%, transparent); background: color-mix(in srgb, var(--stage-accent) 15%, transparent); }
+.f5-cells i.is-new { border-color: var(--stage-accent); background: color-mix(in srgb, var(--stage-accent) 34%, transparent); }
+.f5-cells i.is-kv { border: 1px solid color-mix(in srgb, var(--c1) 55%, transparent); background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--c1) 26%, transparent) 0 5px, color-mix(in srgb, var(--c1) 12%, transparent) 5px 10px); }
+.f5-pass i.is-pre { grid-column: span 7; border: 1px solid var(--c2); background: color-mix(in srgb, var(--c2) 28%, transparent); }
+.f5-lane { position: relative; width: 100%; height: 142px; }
+.f5-lane::before { content: ''; position: absolute; left: 0; right: 0; top: 58px; border-top: 2px solid var(--border-strong); }
+.f5-keep { position: absolute; top: 42px; height: 32px; left: 0; width: var(--v); border: 1px solid var(--good); border-left: 0; border-radius: 0 9px 9px 0; background: color-mix(in srgb, var(--good) 20%, transparent); transition: width 0.3s var(--ease); }
+.f5-maybe { position: absolute; top: 42px; height: 32px; right: 0; left: var(--v); border-radius: 0 9px 9px 0; background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--warn) 26%, transparent) 0 5px, transparent 5px 11px); }
+.f5-pin { --pin: var(--c2); position: absolute; top: 26px; left: var(--v); width: 0; height: 58px; border-left: 3px solid var(--pin); transition: left 0.15s; }
+.f5-pin span { position: absolute; top: -26px; left: 0; transform: translateX(calc(var(--v) * -1)); white-space: nowrap; font-size: 14px; font-weight: 600; color: var(--text); }
+.f5-pin:not(.is-first) span { top: 60px; }
+.f5-pin.is-good { --pin: var(--good); } .f5-pin.is-bad { --pin: var(--bad); } .f5-pin.is-warn { --pin: var(--warn); }
+.f5-axis { position: absolute; left: 0; right: 0; bottom: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); font-size: 13px; color: var(--text-dim); font-variant-numeric: tabular-nums; }
+.f5-axis span:not(:first-child, :last-child) { transform: translateX(-0.6em); }
+.f5-axis span:last-child { position: absolute; right: 0; }
+.f5-seats { display: grid; gap: 5px; width: 100%; }
+.f5-seat { display: grid; grid-template-columns: 62px repeat(16, minmax(0, 1fr)); gap: 4px; align-items: center; font-size: 14px; color: var(--text-dim); }
+.f5-seat i { display: grid; place-items: center; height: 32px; border-radius: 6px; font: 700 14px/1 var(--font-display); color: var(--text); background: color-mix(in srgb, var(--c) 32%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c) 70%, transparent); }
+.f5-seat i.is-idle { background: none; box-shadow: inset 0 0 0 1px var(--border-strong); opacity: 0.7; }
+.f5-seat i.is-over { visibility: hidden; }
+@media (max-width: 700px) {
+    .f5-row { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+    .f5-cells { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px; } .f5-cells i { min-height: 34px; font-size: 13px; }
+    .f5-pass i.is-pre { grid-column: 1 / -1; }
+    .f5-seat { grid-template-columns: 44px repeat(16, minmax(0, 1fr)); gap: 2px; font-size: 13px; } .f5-seat i { border-radius: 3px; font-size: 13px; }
+}
+/* room for the longest result, so nothing below it moves */
+#f5Hit { --room: 114px; }
+@media (max-width: 1400px) { #f5BusOut { --room: 114px; } }
+@media (max-width: 700px) { .lk-result { align-content: center; } #f5Out { --room: 200px; } #f5Hit { --room: 222px; } }
 </style>
 
-<div class="card">
-    <h3>Read in parallel, write in series</h3>
-    <p>The model server works in two phases. <strong>Prefill</strong> reads the whole prompt in one pass. <strong>Decode</strong> writes the answer one token per pass, because each token depends on the one before. Run it yourself.</p>
-    <div class="s6k-row s6k-gap">
-        <button type="button" class="btn btn-primary btn-sm" id="s602-go"></button>
-        <button type="button" class="btn btn-sm" id="s602-re">Start again</button>
+<div class="card lk">
+    <h3>Read in one pass, write in many</h3>
+    <p>Prefill reads the whole prompt at once. Decode writes the answer one token per pass, because each token depends on the one before. Run it pass by pass and watch the KV cache grow.</p>
+    <div class="lk-controls">
+        <button type="button" class="btn btn-primary" id="f5Go">Prefill: read the prompt</button>
+        <button type="button" class="btn" id="f5Re">Start again</button>
     </div>
-    <p class="s6k-kicker s6k-gap">Context: what the model has in front of it</p>
-    <div class="s602-cells s6k-gap" id="s602-ctx"></div>
-    <p class="s6k-kicker s6k-gap">KV cache: notes in GPU memory, one entry for each token read</p>
-    <div class="s602-cells s6k-gap" id="s602-kv"></div>
-    <div class="s6k-out" id="s602-go-out" aria-live="polite"></div>
-    <div class="s6k-scroll s6k-gap"><table class="info-table">
-        <thead><tr><th></th><th>Prefill</th><th>Decode</th></tr></thead>
-        <tbody>
-            <tr><td><strong>Work</strong></td><td>All prompt tokens at once</td><td>One new token per pass</td></tr>
-            <tr><td><strong>The limit is</strong></td><td>Calculation: it uses the GPU fully</td><td>Memory speed: each pass reads the weights and the whole KV cache</td></tr>
-            <tr><td><strong>You notice it as</strong></td><td>The time to the first token</td><td>The tokens per second</td></tr>
-        </tbody>
-    </table></div>
-    <p class="s6k-gap"><strong>This is why output is priced higher than input.</strong> The prompt is read in one pass. The answer takes a pass for every token.</p>
-    <p class="s6k-src">NVIDIA Technical Blog, November 2023. The answer in this example is made up. A pass does not always use the whole model: DeepSeek-V3 has 671 billion parameters and uses 37 billion of them for each token (its model card, read in November 2026).</p>
+    <div class="lk-result" id="f5Out" role="status"></div>
+    <figure class="lk-fig">
+        <div class="f5-run">
+            <div class="f5-row"><span><b>Context</b>what the model reads</span><div class="f5-cells" id="f5Ctx"></div></div>
+            <div class="f5-row"><span><b>KV cache</b>its notes in GPU memory</span><div class="f5-cells" id="f5Kv" role="img" aria-label="The cells of the KV cache"></div></div>
+            <div class="f5-row"><span><b>Passes</b>each reads all the weights</span><div class="f5-cells f5-pass" id="f5Pass"></div></div>
+        </div>
+    </figure>
 </div>
 
-<div class="card">
-    <h3>Two caches, two lifetimes</h3>
-    <p>The <strong>KV cache</strong> is the working memory for one request. It sits in GPU memory, grows with every token and is freed when the request ends. It is large: for the model Llama 3.1 405B, a full context of 128,000 tokens takes about 66 gigabytes.</p>
-    <p>The <strong>prompt cache</strong> keeps a copy of the start of your prompt for a while after the request. The next request can read it back, but only if it starts with exactly the same tokens and comes before the copy expires. Try it: set the pause and the lifetime.</p>
-    <div class="btn-group s6k-gap" id="s602-life" role="group" aria-label="Lifetime of the prompt cache">
-        <button type="button" class="btn btn-sm" data-l="5">5 minutes, Anthropic's default</button>
-        <button type="button" class="btn btn-sm" data-l="30">30 minutes, OpenAI's default</button>
+<div class="card lk">
+    <h3>Will the next request find the cache?</h3>
+    <p>The KV cache is freed when the request ends. The prompt cache keeps a copy of the start of the prompt for the next one. Request 1 sent a conversation of 100,000 tokens. When does request 2 come?</p>
+    <div class="lk-controls">
+        <label class="lk-ctl"><span>Pause before request 2</span><output id="f5PO"></output><input type="range" id="f5P" min="0" max="45" step="1" value="4"></label>
+        <div class="lk-seg" id="f5Life" role="group" aria-label="Lifetime of the prompt cache"><button type="button" data-v="5" aria-pressed="true">Anthropic: 5 minutes</button><button type="button" data-v="30" aria-pressed="false">OpenAI: at least 30</button></div>
+        <div class="lk-seg" id="f5Same" role="group" aria-label="Start of the next prompt"><button type="button" data-v="1" aria-pressed="true">Same start</button><button type="button" data-v="0" aria-pressed="false">Time of day in line 1</button></div>
     </div>
-    <div class="btn-group s6k-gap" id="s602-same" role="group" aria-label="Start of the next prompt">
-        <button type="button" class="btn btn-sm" data-s="1">Same start of the prompt</button>
-        <button type="button" class="btn btn-sm" data-s="0">One character changed at the start</button>
-    </div>
-    <div class="s6k-grid s6k-gap">
-        <label class="s6k-field"><span>Pause before the next request: <output id="s602-p-o"></output></span><input class="s6k-range" id="s602-p" type="range" min="0" max="45" step="1" value="4"></label>
-        <label class="s6k-field"><span>History of the conversation: <output id="s602-h-o"></output></span><input class="s6k-range" id="s602-h" type="range" min="5000" max="250000" step="5000" value="100000"></label>
-    </div>
-    <div class="s602-lane" id="s602-lane" aria-hidden="true"><span class="keep"></span><span class="mk" style="--x:6%;--tone:var(--cyan)"></span><span class="mk" id="s602-mk"></span><span class="cap" style="--x:6%;transform:none;">Request 1</span><span class="cap two" id="s602-cap">Request 2</span></div>
-    <div class="s6k-out" id="s602-c-out" aria-live="polite"></div>
-    <p class="s6k-src">The 66 gigabytes: our arithmetic from the design in "The Llama 3 Herd of Models", July 2024, about half a megabyte for each token. Lifetimes and prices: Anthropic and OpenAI documentation, November 2026. Anthropic also offers one hour as an option. A cache read costs 2.5 to 10% of the price of fresh input, depending on vendor and model. The small extra price for writing a cache at Anthropic comes in the next step.</p>
+    <div class="lk-result" id="f5Hit" role="status"></div>
+    <figure class="lk-fig">
+        <div class="f5-lane" id="f5Lane" aria-hidden="true"><div class="f5-keep"></div><div class="f5-maybe" id="f5Maybe" hidden></div><div class="f5-pin is-first"><span>Request 1</span></div><div class="f5-pin" id="f5Pin"><span>Request 2</span></div><div class="f5-axis"><span>0</span><span>15</span><span>30</span><span>45 minutes</span></div></div>
+        <figcaption>The green field is the life of the copy. At Anthropic, each use starts the 5 minutes again. Default lifetimes and prices: documentation of both vendors, November 2026.</figcaption>
+    </figure>
 </div>
 
-<div class="card">
-    <h3>You never ride alone</h3>
-    <p>Your question does not have a GPU to itself. In decode, the weights are read once per pass for everyone in the batch, so sharing is cheap. The scheduler works pass by pass: when one answer ends, a new request takes the free seat at the next pass. This is <strong>continuous batching</strong>.</p>
-    <label class="s6k-field s6k-gap"><span>Decode pass: <output id="s602-st-o"></output></span><input class="s6k-range" id="s602-st" type="range" min="1" max="10" value="4"></label>
-    <div class="s602-seats s6k-gap" id="s602-seats" aria-hidden="true"></div>
-    <div class="s6k-out" id="s602-st-out" aria-live="polite"></div>
-    <p class="s6k-src">Seats and lengths are illustrative. The first system of this kind, Orca, measured 36.9 times the throughput of the system before it, at the same latency (USENIX OSDI, 2022).</p>
-</div>
-
-<div class="card">
-    <h3>Where the time goes</h3>
-    <p>Two numbers decide how long you wait: the time to the first token, and the speed of the stream after it. A model with <strong>reasoning</strong> writes its thinking first, and you wait for all of it.</p>
-    <div class="btn-group s6k-gap" id="s602-rs" role="group" aria-label="Reasoning">
-        <button type="button" class="btn btn-sm" data-r="0">No reasoning</button>
-        <button type="button" class="btn btn-sm" data-r="1">Low effort</button>
-        <button type="button" class="btn btn-sm" data-r="2">High effort</button>
-        <button type="button" class="btn btn-sm" data-r="3">Maximum effort</button>
-    </div>
-    <label class="s6k-field s6k-gap"><span>Length of the visible answer: <output id="s602-al-o"></output></span><input class="s6k-range" id="s602-al" type="range" min="10" max="2000" step="10" value="40"></label>
-    <div class="s602-tl s6k-gap" aria-hidden="true">
-        <div class="row"><span>Fastest</span><span class="tr"><i id="s602-f1" style="background:var(--violet)"></i><i id="s602-f2" style="background:var(--stage-accent)"></i></span><span class="val" id="s602-fv"></span></div>
-        <div class="row"><span>Slowest</span><span class="tr"><i id="s602-s1" style="background:var(--violet)"></i><i id="s602-s2" style="background:var(--stage-accent)"></i></span><span class="val" id="s602-sv"></span></div>
-    </div>
-    <p class="s6k-note s6k-gap"><span class="s6k-chip" style="--tone:var(--violet)">wait for the first token</span> <span class="s6k-chip">stream</span></p>
-    <div class="s6k-out" id="s602-t-out" aria-live="polite"></div>
-    <p class="s6k-src">Artificial Analysis, November 2026. First token: 1 to 2.3 seconds for models without reasoning; about 2 seconds (low) and 14 seconds (high) for GPT-6.2 Sol; up to about 6 minutes for Claude Opus 5.5 at maximum effort. Stream: 60 to 117 tokens per second for frontier models. The averages include prompts of 10,000 and 100,000 tokens, so a short chat is faster. We combine figures of different models, so read the result as a range, not as a forecast.</p>
-</div>
-
-<div class="card">
-    <h3>Energy for one answer</h3>
-    <div class="s6k-bars s6k-gap">
-        <div class="s6k-bar"><span>Median Gemini text prompt</span><span class="s6k-track"><i class="s6k-fill" style="--w:0.6%"></i></span><span class="s6k-val">0.24 Wh</span></div>
-        <div class="s6k-bar"><span>With a reasoning-length answer</span><span class="s6k-track"><i class="s6k-fill" style="--w:10.8%"></i></span><span class="s6k-val">4.3 Wh</span></div>
-        <div class="s6k-bar"><span>With a prompt of 100,000 tokens</span><span class="s6k-track"><i class="s6k-fill" style="--w:100%"></i></span><span class="s6k-val">about 40 Wh</span></div>
-    </div>
-    <p class="s6k-gap">A short prompt costs a fraction of a watt-hour. Two things multiply it: reasoning and a long prompt.</p>
-    <p class="s6k-src">Google's own figure, May 2025. Estimate by Microsoft Research, September 2025. Estimate by Epoch AI, February 2025. Three sources with three methods, so compare the sizes, not the decimals. The scale is linear.</p>
+<div class="card lk">
+    <h3>You share the GPU</h3>
+    <p>In each pass the weights are read once for every request in the batch. Eight requests of different length want one of four seats. When may a new one sit down?</p>
+    <div class="lk-controls"><div class="lk-seg" id="f5Bus" role="group" aria-label="Way of batching"><button type="button" data-v="0" aria-pressed="true">When the whole batch is done</button><button type="button" data-v="1" aria-pressed="false">As soon as a seat is free</button></div></div>
+    <div class="lk-result" id="f5BusOut" role="status"></div>
+    <figure class="lk-fig"><div class="f5-seats" id="f5Seats" role="img" aria-label="Four seats over sixteen passes"></div><figcaption>One column is one decode pass, one letter is one request. Empty boxes are seats the GPU pays for and nobody uses. Lengths are our own example.</figcaption></figure>
 </div>
 {% endblock %}
 
 {% block security %}
-<div class="security-callout">
-    <strong>Security view:</strong> The caches hold the conversation itself: the instructions, the files and the questions of a customer. NVIDIA now sells a storage tier for this data, shared by a whole pod. Ask a provider how long the caches live, where they are stored and what keeps the data of two customers apart.
-</div>
+<div class="lk-note lk-sec"><i></i><b>Security angle</b><p>These caches hold the conversation itself: instructions, files and questions of a customer. Ask a provider how long they live, where they are stored, and what keeps the caches of two customers apart.</p></div>
 {% endblock %}
 
 {% block scripts %}
 <script>
-(function(){
-    var $ = function(id){ return document.getElementById('s602-' + id); };
-    var n = function(x){ return Math.round(x).toLocaleString('en-US'); };
-    var press = function(list, fn){ list.forEach(function(b){ var on = fn(b); b.classList.toggle('active', on); b.setAttribute('aria-pressed', on); }); };
-
-    var P = ['The', 'cat', 'sat', 'on', 'the', 'mat'], A = ['and', 'fell', 'asleep', '.'], st = 0;
-    function cells(el, a, cls, from){ el.innerHTML = ''; a.forEach(function(w, k){ var s = document.createElement('span'); s.textContent = w; s.className = cls + (k >= from ? ' new' : ''); el.appendChild(s); }); }
-    function loop(){
-        var kv = st ? P.length + st - 1 : 0, idx = [];
-        for (var k = 1; k <= kv; k++) idx.push(k);
-        cells($('ctx'), P.concat(A.slice(0, st)), '', st ? P.length + st - 1 : 99);
-        cells($('kv'), idx, 'kv', 99);
-        $('go').textContent = st === 0 ? 'Prefill: read the prompt' : 'Decode: write the next token'; $('go').disabled = st === A.length;
-        $('go-out').innerHTML = st === 0 ? '<h4>Six tokens wait</h4><p>The KV cache is empty.</p>' :
-            st === 1 ? '<h4>Pass 1, prefill: six tokens read at once</h4><p>Six entries went into the KV cache in one pass, and the first token of the answer came out: "and". A longer prompt makes this pass longer, so you wait longer for the first token.</p>' :
-            '<h4>Pass ' + st + ', decode: one token more</h4><p>The model read the token before it, added one entry to the KV cache (now ' + kv + ') and wrote "' + A[st - 1] + '".' + (st === A.length ? ' The answer is complete. In total: 1 pass to read 6 tokens, then 1 pass for each further token.' : '') + '</p>';
+{{ js() }}
+(function () {
+    const { $, n, say, pick } = S602;
+    const P = ['Is', 'this', 'login', 'from', 'Oslo', 'risky', '?'], A = ['Yes', '.', 'It', 'is', 'new'];
+    let st = 0;
+    const cell = (cls, t) => '<i class="' + cls + '">' + (t || '') + '</i>';
+    function loop() {
+        const kv = st ? P.length + st - 1 : 0;
+        $('f5Ctx').innerHTML = P.map(w => cell('is-in', w)).join('') + A.map((w, i) => i < st ? cell('is-out' + (i === st - 1 ? ' is-new' : ''), w) : cell('')).join('');
+        $('f5Kv').innerHTML = Array.from({ length: 12 }, (_, i) => cell(i < kv ? 'is-kv' : '')).join('');
+        $('f5Pass').innerHTML = (st ? cell('is-pre', 'Pass 1: 7 tokens') : '') + Array.from({ length: Math.max(0, st - 1) }, (_, i) => cell('is-out' + (i === st - 2 ? ' is-new' : ''), i + 2)).join('') + (st ? '' : Array(12).fill(cell('')).join('')) + (st ? Array(5 - st + 0).fill(cell('')).join('') : '');
+        $('f5Go').textContent = st === 0 ? 'Prefill: read the prompt' : 'Decode: write one token'; $('f5Go').disabled = st === A.length;
+        const o = $('f5Out');
+        if (!st) say(o, '', '0', 'Seven tokens wait', 'The KV cache is empty, and nobody has done any work.');
+        else if (st === 1) say(o, '', '1', 'pass read all seven tokens', 'The first token of the answer came out. A longer prompt makes this pass longer: that is your wait for the first word.');
+        else if (st < A.length) say(o, '', st, 'passes so far', 'This pass read the weights and all ' + kv + ' cells of the cache, to write one token: "' + A[st - 1] + '".');
+        else say(o, 'good', st, 'passes: 1 to read 7 tokens, ' + (st - 1) + ' more to write', 'An output token needs a pass of its own. That is why output is priced higher than input.');
     }
-    $('go').addEventListener('click', function(){ if (st < A.length) { st++; loop(); } }); $('re').addEventListener('click', function(){ st = 0; loop(); }); loop();
+    $('f5Go').addEventListener('click', () => { if (st < A.length) { st++; loop(); } });
+    $('f5Re').addEventListener('click', () => { st = 0; loop(); });
+    loop();
 
-    var life = 5, same = 1, lb = document.querySelectorAll('#s602-life .btn'), sb = document.querySelectorAll('#s602-same .btn');
-    function cache(){
-        var p = +$('p').value, h = +$('h').value, hit = same && p < life, x = 6 + p / 45 * 80;
-        press(lb, function(b){ return +b.dataset.l === life; }); press(sb, function(b){ return +b.dataset.s === same; });
-        $('p-o').textContent = p + (p === 1 ? ' minute' : ' minutes'); $('h-o').textContent = n(h) + ' tokens';
-        $('lane').style.setProperty('--k', life / 45 * 80 + '%');
-        $('mk').style.setProperty('--x', x + '%'); $('mk').style.setProperty('--tone', hit ? 'var(--green)' : 'var(--red)'); $('cap').style.setProperty('--x', Math.max(26, x) + '%');
-        $('c-out').style.setProperty('--tone', hit ? 'var(--green)' : 'var(--red)');
-        $('c-out').innerHTML = hit ?
-            '<h4>Hit: the history is read back</h4><p>The copy is ' + p + (p === 1 ? ' minute' : ' minutes') + ' old and lives ' + life + ' minutes. The model does not read the ' + n(h) + ' tokens again. You pay for them as if they were ' + n(h * 0.025) + ' to ' + n(h * 0.1) + ' fresh tokens (2.5 to 10%).</p><p>The new prompt is kept again, for ' + life + ' minutes from now.</p>' :
-            '<h4>Miss: the whole history is prefilled again</h4><p>' + (same ? 'The copy expired after ' + life + ' minutes, and you came after ' + p + '.' : 'The copy ' + (p < life ? 'is still there' : 'is gone too') + ', but the cache only accepts exactly the same start. One changed character is enough to miss.') + ' All ' + n(h) + ' tokens go through prefill again, and you pay the full input price for them. That is ' + n(100 / 10) + ' to ' + n(100 / 2.5) + ' times the price of a hit, and a longer wait.</p>';
+    let life = 5, same = 1;
+    function cache() {
+        const p = +$('f5P').value, inTime = p < life, tone = !same ? 'bad' : inTime ? 'good' : life === 30 ? 'warn' : 'bad', o = $('f5Hit'), pin = $('f5Pin');
+        $('f5PO').textContent = p + (p === 1 ? ' minute' : ' minutes');
+        $('f5Lane').querySelector('.f5-keep').style.setProperty('--v', life / 45 * 100 + '%');
+        $('f5Maybe').hidden = life !== 30; $('f5Maybe').style.setProperty('--v', '66.7%');
+        pin.style.setProperty('--v', p / 45 * 100 + '%'); pin.className = 'f5-pin is-' + tone;
+        if (tone === 'good') say(o, 'good', 'Hit', 'The conversation is read back', 'You pay for 100,000 tokens as if they were 2,500 to 10,000 fresh ones, depending on vendor and model.');
+        else if (tone === 'warn') say(o, 'warn', 'Maybe', '30 minutes is the minimum, not a promise for longer', 'If the copy is gone, all 100,000 tokens are read again at the full price.');
+        else say(o, 'bad', 'Miss', same ? 'The copy expired after ' + life + ' minutes' : 'The new prompt does not start with the same tokens', 'All 100,000 tokens go through prefill again. That costs 10 to 40 times as much as a hit, and takes longer.' + (same ? '' : ' Put the parts that change at the end.'));
     }
-    lb.forEach(function(b){ b.addEventListener('click', function(){ life = +b.dataset.l; cache(); }); });
-    sb.forEach(function(b){ b.addEventListener('click', function(){ same = +b.dataset.s; cache(); }); });
-    $('p').addEventListener('input', cache); $('h').addEventListener('input', cache); cache();
+    $('f5P').addEventListener('input', cache);
+    pick($('f5Life'), v => { life = +v; cache(); }); pick($('f5Same'), v => { same = +v; cache(); }); cache();
 
-    var seats = [[['A', 4], ['E', 6]], [['B', 10]], [['C', 2], ['F', 5], ['G', 3]], [['D', 7], ['H', 3]]], tone = {A: 'cyan', B: 'violet', C: 'green', D: 'pink', E: 'green', F: 'cyan', G: 'violet', H: 'cyan'};
-    function bus(){
-        var t = +$('st').value, h = '', now = [], fresh = [];
-        seats.forEach(function(s, r){
-            var c = 0; h += '<div class="s602-seat"><span>Seat ' + (r + 1) + '</span>';
-            s.forEach(function(q){ for (var k = 0; k < q[1]; k++) { c++; h += '<i class="' + (k ? '' : 'first') + (c > t ? ' off' : '') + '" style="--q:var(--' + tone[q[0]] + ')"></i>'; if (c === t) { now.push(q[0]); if (!k && t > 1) fresh.push([q[0], r + 1]); } } });
-            h += '</div>';
-        });
-        $('seats').innerHTML = h; $('st-o').textContent = t + ' of 10';
-        $('st-out').innerHTML = '<h4>Pass ' + t + ': requests ' + now.join(', ') + ' ride together</h4><p>' + (fresh.length ? fresh.map(function(f){ return 'Request ' + f[0] + ' just took seat ' + f[1] + ', which became free.'; }).join(' ') : 'Nobody got on or off at this pass.') + ' The weights were read once for all four.</p><p>What limits the number of seats is memory: each request needs its own KV cache. And the fuller the bus, the slower each ride.</p>';
+    /* eight requests with their number of decode passes, in the order they arrive */
+    const REQ = [['A', 4], ['B', 10], ['C', 2], ['D', 7], ['E', 6], ['F', 5], ['G', 3], ['H', 3]];
+    function plan(free) {
+        const seats = [[], [], [], []];
+        if (free) REQ.forEach(([q, len]) => { const s = seats.reduce((a, b) => b.length < a.length ? b : a); for (let i = 0; i < len; i++) s.push([q, i]); });
+        else for (let k = 0; k < REQ.length; k += 4) {
+            const group = REQ.slice(k, k + 4), long = Math.max(...group.map(r => r[1]));
+            group.forEach(([q, len], s) => { for (let i = 0; i < long; i++) seats[s].push(i < len ? [q, i] : null); });
+        }
+        return seats;
     }
-    $('st').addEventListener('input', bus); bus();
-
-    var R = [[1, 2.3], [2, 2], [14, 14], [360, 360]], rs = 0, rb = document.querySelectorAll('#s602-rs .btn');
-    var sec = function(x){ return x < 100 ? x.toFixed(1) + ' s' : (x / 60).toFixed(1) + ' min'; };
-    function time(){
-        var a = +$('al').value, f = R[rs][0], s = R[rs][1], fa = a / 117, sa = a / 60, max = s + sa;
-        press(rb, function(b){ return +b.dataset.r === rs; });
-        $('al-o').textContent = n(a) + ' tokens';
-        [['f1', f], ['f2', fa], ['s1', s], ['s2', sa]].forEach(function(q){ $(q[0]).style.setProperty('--w', q[1] / max * 100 + '%'); });
-        $('fv').textContent = sec(f + fa); $('sv').textContent = sec(s + sa);
-        var share = Math.floor(s / max * 100);
-        $('t-out').innerHTML = '<h4>' + (rs === 3 ? 'Up to about ' : 'About ' + sec(f + fa) + ' to ') + sec(s + sa) + '</h4><p>Fastest: ' + f + ' s + ' + n(a) + ' \u00f7 117 = ' + f + ' + ' + fa.toFixed(1) + ' s. Slowest: ' + s + ' s + ' + n(a) + ' \u00f7 60 = ' + s + ' + ' + sa.toFixed(1) + ' s.</p><p>' + (rs === 3 ? 'Up to about 6 minutes (360 s) is the longest case measured. ' : '') + 'In the slowest case, ' + share + '% of the time is the wait for the first token' + (rs > 1 ? ', and nearly all of that is thinking.' : '.') + ' The network adds only about 0.02 s.</p>';
+    function bus(free) {
+        const seats = plan(free), total = Math.max(...seats.map(s => s.length)), used = REQ.reduce((a, r) => a + r[1], 0);
+        $('f5Seats').innerHTML = seats.map((s, r) => '<div class="f5-seat"><span>Seat ' + (r + 1) + '</span>' + Array.from({ length: 16 }, (_, i) => {
+            const c = s[i]; if (!c) return '<i class="' + (i < total ? 'is-idle' : 'is-over') + '"></i>';
+            return '<i style="--c:var(--c' + (REQ.findIndex(q => q[0] === c[0]) % 4 + 1) + ')">' + (c[1] ? '' : c[0]) + '</i>';
+        }).join('') + '</div>').join('');
+        const share = Math.round(used / total / 4 * 100);
+        if (free) say($('f5BusOut'), 'good', total + ' passes', 'The seats are ' + share + '% full', 'This is continuous batching. Memory sets the number of seats, because each request needs its own KV cache.');
+        else say($('f5BusOut'), 'bad', total + ' passes', 'The seats are only ' + share + '% full', 'Request C is finished after 2 passes. Its seat stays empty until the longest request, B, is done.');
     }
-    rb.forEach(function(b){ b.addEventListener('click', function(){ rs = +b.dataset.r; time(); }); }); $('al').addEventListener('input', time); time();
+    pick($('f5Bus'), v => bus(+v)); bus(0);
 })();
 </script>
 {% endblock %}

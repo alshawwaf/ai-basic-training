@@ -6,9 +6,9 @@
 
 **The problem.** Every customer conversation now has AI in it — vendors pitching "AI-powered EDR," CISOs asking us to evaluate LLM use cases, competitors claiming their anomaly detection is "machine learning." Our engineers are world-class at firewalls and SIEM, but the AI layer is increasingly what decides who wins the deal. The gap is not awareness — it's technical depth, and that depth has to be built deliberately.
 
-**The proposal.** A 15-week, cohort-based internal training program that takes a security engineer with zero ML background and turns them into someone who can explain AI to a customer, evaluate vendor claims with technical credibility, build working ML classifiers for security use cases, critique neural network architectures, and demo a live AI security assistant. Built around one principle: **people learn AI by manipulating it, not reading about it** — every lesson is hands-on Python against real or realistic security data.
+**The proposal.** A 15-week, cohort-based internal training program that takes a security engineer with zero ML background and turns them into someone who can explain AI to a customer, evaluate vendor claims with technical credibility, build working ML classifiers for security use cases, critique neural network architectures, and demo a live AI security assistant. Built around one principle: **people learn AI by manipulating it, not reading about it** — every lesson is hands-on, and Stages 1 to 4 use Python on real or realistic security data.
 
-**The structure.** 21 lessons across 5 stages, in 3 progressive certification tiers so people can stop where they need to:
+**The structure.** 28 lessons across 6 stages, in 3 progressive certification tiers so people can stop where they need to:
 
 | Tier | Weeks | Capability |
 |---|---|---|
@@ -16,7 +16,7 @@
 | **2 — AI Practitioner** | 8–10 | Can prototype a neural network and assess AI architectures |
 | **3 — AI Ninja** | 11–15 | Can build AI-powered security tools and lead AI engagements |
 
-Stages cover: AI positioning → classic ML → intermediate ML → neural networks → generative AI / RAG → applied Check Point AI products.
+The path: AI positioning (Stage 0, no code) → classic ML → intermediate ML → neural networks → generative AI / RAG → AI factories → Check Point AI Security.
 
 **Why it will work.** Three things separate this from "watch a Coursera playlist": (1) **graded assessment gates** between stages — quiz, mini-project, architecture review, live capstone demo — so people can't just run solution files and graduate; (2) **real security data** in capstones — real CVEs, real phishing URLs, MITRE ATT&CK — so graduates walk away with something demo-able; (3) **every Ninja graduate ships a portable RAG security assistant** they can pull out in any customer meeting.
 

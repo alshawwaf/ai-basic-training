@@ -1,81 +1,132 @@
 {% extends "lesson_base.html" %}
 {% block content %}
-<div class="card">
-    <h3>Why Single Splits Are Unreliable</h3>
-    <p>With a single 80/20 train/test split, your test set is one random 20% sample. If that 20% happened to be "easy" examples, your score is optimistically high. If it was "hard" examples, it's pessimistically low. You cannot tell which.</p>
-    <p><strong>K-fold cross-validation</strong> solves this by using every sample as both training and test:</p>
-    <table class="info-table">
-        <thead><tr><th>Step</th><th>Action</th></tr></thead>
-        <tbody>
-            <tr><td>1</td><td>Divide data into K equal folds</td></tr>
-            <tr><td>2</td><td>For k = 1 to K: train on K-1 folds, evaluate on fold k</td></tr>
-            <tr><td>3</td><td>Average the K evaluation scores</td></tr>
-        </tbody>
-    </table>
-    <p>Every sample is used for evaluation exactly once. The K scores give you a mean and standard deviation &mdash; far more reliable than a single number.</p>
+<style>
+.cv-top { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.cv-top .lk-controls { align-items: center; }
+.cv-top .lk-result { --room: 120px; }
+@media (max-width: 1400px) { .cv-top .lk-result { --room: 140px; } }
+@media (max-width: 1100px) { .cv-top { grid-template-columns: minmax(0, 1fr); } }
+.cv-folds { display: grid; gap: 6px; width: 100%; }
+.cv-row { line-height: 1.2; display: grid; grid-template-columns: 72px repeat(var(--k), minmax(0, 1fr)) 62px; gap: 6px; align-items: center; font-size: 14px; color: var(--text-dim); }
+.cv-row > i { display: grid; place-items: center; height: var(--cell, 40px); border-radius: 7px; background: color-mix(in srgb, var(--c1) 26%, transparent); font-style: normal; font-size: 13px; font-weight: 600; color: var(--text); transition: background 0.3s; }
+.cv-row > i.is-exam { background: color-mix(in srgb, var(--c2) 48%, transparent); box-shadow: inset 0 0 0 2px var(--c2); }
+.cv-row > output { text-align: right; font-size: 15px; line-height: 1; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--text); }
+.cv-row.is-wait > i { background: color-mix(in srgb, var(--c1) 8%, transparent); box-shadow: inset 0 0 0 1px var(--border); color: var(--text-dim); }
+.cv-row.is-wait > i.is-exam { background: color-mix(in srgb, var(--c2) 12%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c2) 60%, transparent); }
+.cv-strip { display: grid; grid-template-columns: 128px minmax(0, 1fr); gap: 0 16px; width: 100%; font-size: 14px; color: var(--text-dim); }
+.cv-strip > span { align-self: center; }
+.cv-strip > span b { display: block; font-size: 15px; color: var(--text); }
+.cv-lane { position: relative; height: 122px; border-bottom: 1px solid var(--border-strong); background: repeating-linear-gradient(90deg, var(--c-grid) 0 1px, transparent 1px 12.5%); }
+.cv-lane > i { position: absolute; left: var(--v); bottom: var(--h); width: 10px; height: 10px; margin-left: -5px; border-radius: 50%; background: var(--c); }
+.cv-lane > i.is-new { box-shadow: 0 0 0 4px color-mix(in srgb, var(--c) 35%, transparent); }
+.cv-axis { grid-column: 2; display: flex; justify-content: space-between; padding-top: 6px; font-size: 13px; font-variant-numeric: tabular-nums; }
+@media (min-width: 701px) { .cv-axis > span { display: flex; justify-content: center; width: 0; } }
+@media (max-width: 700px) {
+    .cv-top .lk-result { --room: 182px; }
+    .cv-top .btn { width: 100%; }
+    .cv-row { grid-template-columns: 22px repeat(var(--k), minmax(0, 1fr)) 44px; gap: 3px; }
+    .cv-row > span b { display: none; }
+    .cv-row > i { border-radius: 4px; font-size: 0; }
+    .cv-strip { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+    .cv-axis { grid-column: 1; }
+}
+</style>
+<div class="card lk">
+    <h3>Every row sits the exam once</h3>
+    <p>In each round one fold of the data is held back as the exam, and a new tree learns from the rest. Score the rounds one by one.</p>
+    <div class="cv-top">
+    <div class="lk-controls">
+        <div class="lk-seg" role="group" aria-label="Number of folds" id="folds"><button type="button" aria-pressed="true" data-k="5">5 folds</button><button type="button" aria-pressed="false" data-k="10">10 folds</button></div>
+        <button class="btn btn-primary" type="button" id="next">Score the next round</button>
+        <button class="btn" type="button" id="all">Score them all</button>
+    </div>
+    <div class="lk-result" id="res" role="status" data-empty="No round scored yet. What would you guess?"></div>
+    </div>
+    <figure class="lk-fig">
+        <div class="lk-legend"><span style="--c:var(--c1)">Used for training</span><span style="--c:var(--c2)">Exam of this round</span></div>
+        <div class="cv-folds" id="grid"></div>
+        <figcaption>The real fold scores of the lab: 1,600 connections, a tree of depth 5.</figcaption>
+    </figure>
 </div>
 
-<div class="card">
-    <h3>Using cross_val_score</h3>
-    <pre><code class="language-python">from sklearn.model_selection import cross_val_score
-from sklearn.tree import DecisionTreeClassifier
-
-model = DecisionTreeClassifier(max_depth=5, random_state=42)
-
-# 5-fold cross-validation
-scores = cross_val_score(model, X, y, cv=5, scoring='accuracy')
-
-print(f"Fold scores: {scores}")
-print(f"Mean:  {scores.mean():.4f}")
-print(f"Std:   {scores.std():.4f}")
-# With the data of this lesson: Mean 0.8460, Std 0.0096</code></pre>
-    <p>A low standard deviation means the model performs consistently across different data splits &mdash; it is <strong>stable and trustworthy</strong>.</p>
-</div>
-
-<div class="card">
-    <h3>5-Fold vs 10-Fold</h3>
-    <table class="info-table">
-        <thead><tr><th>Setting</th><th>Training size</th><th>Bias</th><th>Spread between folds</th><th>Compute cost</th></tr></thead>
-        <tbody>
-            <tr><td>5-fold</td><td>80% per fold</td><td>Slightly higher</td><td>Usually smaller (larger folds)</td><td>Fast</td></tr>
-            <tr><td>10-fold</td><td>90% per fold</td><td>Lower</td><td>Usually larger (smaller folds)</td><td>2x slower</td></tr>
-        </tbody>
-    </table>
-    <p>For datasets with 2000+ samples, 5-fold is usually sufficient. Use 10-fold when data is scarce.</p>
-    <pre><code class="language-python"># Compare 5-fold and 10-fold
-scores_5 = cross_val_score(model, X, y, cv=5, scoring='accuracy')
-scores_10 = cross_val_score(model, X, y, cv=10, scoring='accuracy')
-
-print(f"5-fold:  {scores_5.mean():.4f} +/- {scores_5.std():.4f}")
-print(f"10-fold: {scores_10.mean():.4f} +/- {scores_10.std():.4f}")
-# With the data of this lesson: 0.8460 +/- 0.0096 and 0.8495 +/- 0.0111</code></pre>
-    <p>The two means agree closely. A larger 10-fold spread is not a worse estimate: each fold is smaller, so each single score is noisier, but twice as many are averaged.</p>
-</div>
-
-<div class="card">
-    <h3>Cross-Validation vs Single Split</h3>
-    <table class="info-table">
-        <thead><tr><th>Approach</th><th>Estimate quality</th><th>Detects data-dependent issues?</th></tr></thead>
-        <tbody>
-            <tr><td>Single 80/20 split</td><td>One number &mdash; could be lucky or unlucky</td><td>No &mdash; hidden by one random split</td></tr>
-            <tr><td>5-fold CV</td><td>Mean &plusmn; std &mdash; reveals stability</td><td>Yes &mdash; one bad fold exposes weak spots</td></tr>
-            <tr><td>Stratified CV</td><td>Same, but preserves class ratios in each fold</td><td>Yes &mdash; essential for imbalanced security data</td></tr>
-        </tbody>
-    </table>
-    <pre><code class="language-python">from sklearn.model_selection import StratifiedKFold
-
-# Stratified ensures each fold has the same attack/benign ratio
-skf = StratifiedKFold(n_splits=5, shuffle=True, random_state=42)
-scores = cross_val_score(model, X, y, cv=skf, scoring='roc_auc')
-print(f"Stratified 5-fold AUC: {scores.mean():.4f} +/- {scores.std():.4f}")</code></pre>
+<div class="card lk">
+    <h3>How lucky can one split be?</h3>
+    <p>Same data, same tree, a new shuffle each time. Each shuffle is scored with a single split and with five folds.</p>
+    <div class="cv-top">
+    <div class="lk-controls">
+        <button class="btn btn-primary" type="button" id="shuffle">Shuffle once</button>
+        <button class="btn" type="button" id="forty">Shuffle 40 times</button>
+    </div>
+    <div class="lk-result" id="luck" role="status" data-empty="Each shuffle adds one dot to each row."></div>
+    </div>
+    <figure class="lk-fig">
+        <div class="cv-strip">
+            <span><b>Single split</b>one score</span><div class="cv-lane" id="l0" style="--c:var(--c3)"></div>
+            <span><b>Five folds</b>mean of five scores</span><div class="cv-lane" id="l1" style="--c:var(--c2)"></div>
+            <div class="cv-axis"><span>0.82</span><span>0.84</span><span>0.86</span><span>0.88</span><span>0.90</span></div>
+        </div>
+        <figcaption>Accuracy in 40 runs on all 2,000 connections of the lab, measured beforehand.</figcaption>
+    </figure>
 </div>
 {% endblock %}
 
 {% block security %}
-<div class="security-callout">
-    <strong>Cybersecurity tie-in:</strong> Security datasets are often <strong>heavily imbalanced</strong> (1% attacks, 99%
-    benign). A single train/test split might accidentally put most attacks in the training set, giving misleadingly high test
-    scores. <strong>Stratified K-fold</strong> guarantees every fold has the same attack ratio, producing honest performance
-    estimates that reflect real-world detection capability.
-</div>
+<div class="lk-note lk-sec"><i></i><b>Security angle</b><p>Attacks are rare. Among 1,000 connections with ten attacks, a careless fold may hold none, and then nobody checks whether attacks are found. Stratified folds give each of five folds two.</p></div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+    const $ = id => document.getElementById(id);
+    // Fold scores of the lab (solution_kfold_crossval.py), depth 5.
+    const FOLDS = { 5: [0.85625, 0.84375, 0.81875, 0.846875, 0.81875], 10: [0.8625, 0.83125, 0.8625, 0.81875, 0.81875, 0.85625, 0.85625, 0.81875, 0.84375, 0.84375] };
+    // 40 shuffles of all 2,000 rows (random_state 0 to 39): one 80/20 split, and the mean of five stratified folds.
+    const ONE = [0.8425, 0.8625, 0.8525, 0.8725, 0.87, 0.87, 0.8325, 0.8225, 0.86, 0.8625, 0.84, 0.865, 0.85, 0.8575, 0.865, 0.8525, 0.845, 0.8575, 0.85, 0.86, 0.86, 0.875, 0.8425, 0.85, 0.8375, 0.8375, 0.8475, 0.8225, 0.845, 0.84, 0.865, 0.8625, 0.8425, 0.8525, 0.855, 0.85, 0.8825, 0.8375, 0.8925, 0.845];
+    const FIVE = [0.852, 0.841, 0.847, 0.845, 0.8505, 0.851, 0.8455, 0.8425, 0.85, 0.8475, 0.855, 0.846, 0.855, 0.85, 0.847, 0.839, 0.8405, 0.846, 0.8505, 0.8465, 0.845, 0.849, 0.8475, 0.8445, 0.8515, 0.8485, 0.8485, 0.8425, 0.847, 0.8555, 0.846, 0.8535, 0.8605, 0.8505, 0.8535, 0.8455, 0.846, 0.842, 0.845, 0.8565];
+    const mean = v => v.reduce((a, b) => a + b, 0) / v.length;
+    const std = v => { const m = mean(v); return Math.sqrt(mean(v.map(x => (x - m) * (x - m)))); };
+    const show = v => (Math.round(v * 1000 + 1e-6) / 1000).toFixed(3);
+
+    let k = 5, done = 0;
+    function grid() {
+        const g = $('grid'); g.style.setProperty('--k', k); g.style.setProperty('--cell', k === 5 ? '48px' : '21px');
+        g.innerHTML = FOLDS[k].map((s, r) => '<div class="cv-row' + (r < done ? '' : ' is-wait') + '"><span><b class="lk-label">Round</b> ' + (r + 1) + '</span>' +
+            FOLDS[k].map((_, c) => c === r ? '<i class="is-exam">' + (k === 5 ? 'exam' : '') + '</i>' : '<i></i>').join('') + '<output>' + (r < done ? show(s) : '?') + '</output></div>').join('');
+        const v = FOLDS[k].slice(0, done), end = done === k;
+        $('all').disabled = end; $('next').textContent = end ? 'Start again' : 'Score the next round';
+        if (!done) { $('res').className = 'lk-result'; $('res').innerHTML = ''; return; }
+        $('res').className = 'lk-result' + (end ? ' is-good' : '');
+        $('res').innerHTML = '<strong>' + show(mean(v)) + '</strong><div><b>' + (end ? 'Report ' + show(mean(v)) + ' ± ' + show(std(v)) : done === 1 ? 'One round, one number' : 'Average after ' + done + ' rounds') + '</b><p>' +
+            (end ? 'The rounds ran from ' + show(Math.min(...v)) + ' to ' + show(Math.max(...v)) + '. The single test split of the lab gave 0.858' + (k === 5 ? ', above all five.' : '.')
+                 : done === 1 ? 'This is all that a single split tells you.' : 'The rounds differ, although only the split has changed.') + '</p></div>';
+    }
+    $('folds').addEventListener('click', e => {
+        const b = e.target.closest('button'); if (!b) return;
+        k = +b.dataset.k; done = 0;
+        $('folds').querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b)); grid();
+    });
+    $('next').addEventListener('click', () => { done = done === k ? 0 : done + 1; grid(); });
+    $('all').addEventListener('click', () => { done = k; grid(); });
+    grid();
+
+    let n = 0;
+    function lanes() {
+        [ONE, FIVE].forEach((v, r) => {
+            const at = {}; $('l' + r).innerHTML = v.slice(0, n).map((x, i) => {
+                const slot = Math.round((x - 0.82) / 0.08 * 32); at[slot] = (at[slot] || 0) + 1;      // dots that share a place are stacked
+                return '<i' + (i === n - 1 && n < 40 ? ' class="is-new"' : '') + ' style="--v:' + slot / 32 * 100 + '%;--h:' + ((at[slot] - 1) * 12 + 3) + 'px"></i>';
+            }).join('');
+        });
+        $('shuffle').textContent = n >= 40 ? 'Clear the dots' : 'Shuffle once';
+        $('forty').disabled = n >= 40;
+        if (!n) { $('luck').innerHTML = ''; $('luck').className = 'lk-result'; return; }
+        const a = ONE.slice(0, n), b = FIVE.slice(0, n), span = v => ((Math.max(...v) - Math.min(...v)) * 100).toFixed(1);
+        $('luck').className = 'lk-result' + (n >= 40 ? ' is-good' : '');
+        $('luck').innerHTML = '<div><b>' + (n === 1 ? 'Single split ' + show(a[0]) + ', five folds ' + show(b[0]) : 'Single splits span ' + span(a) + ' points, five folds ' + span(b)) + '</b><p>' +
+            (n < 40 ? 'Shuffle ' + (n === 1 ? 'again' : 'on') + ' and watch how far the dots spread.' : 'One split could have told you 0.823 or 0.893, with the same settings and the same data.') + '</p></div>';
+    }
+    $('shuffle').addEventListener('click', () => { n = n >= 40 ? 0 : n + 1; lanes(); });
+    $('forty').addEventListener('click', () => { n = 40; lanes(); });
+})();
+</script>
 {% endblock %}

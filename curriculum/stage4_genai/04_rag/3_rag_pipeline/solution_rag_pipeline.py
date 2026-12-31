@@ -1,4 +1,4 @@
-# Exercise 3 — The Full RAG Pipeline
+# The Full RAG Pipeline
 #
 # Combines embedding-based retrieval with LLM generation to answer
 # security questions grounded in a knowledge base. Compares pure LLM
@@ -95,7 +95,7 @@ def build_index(kb):
     all_chunks = []
     for doc_id, text in kb.items():
         words = text.split()
-        step = 45  # 60-word chunks with 15 words of overlap, as in exercise 2
+        step = 45  # 60-word chunks with 15 words of overlap, as in the lab Retrieval
         for i in range(0, len(words), step):
             chunk = " ".join(words[i:i + 60])
             if len(chunk.split()) >= 10:
@@ -227,4 +227,4 @@ if llm_client:
     )
     print(f"\nRAG answer: {answer}")
 
-print("\n--- Exercise 3 complete. RAG workshop finished! ---")
+print("\nDone: you put the retrieved chunks into the prompt of a model.")

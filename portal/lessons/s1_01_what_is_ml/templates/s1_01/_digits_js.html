@@ -1,0 +1,57 @@
+{# Helpers for the digit grids. Load inside the scripts block, before the step's own script. #}
+<script>
+    const $ = id => document.getElementById(id);
+    // Fills a grid or a number row with 64 values. Cells are made once and then only updated.
+    // o.max: value of full ink, o.vals: print the numbers, o.cls(value, place): extra class, o.pick(place): cells are buttons
+    function drawDigit(target, data, o = {}) {
+        const box = typeof target === 'string' ? $(target) : target, flat = data.flat(), max = o.max || 16;
+        if (box.children.length !== flat.length) {
+            box.replaceChildren(...flat.map((_, k) => {
+                const c = document.createElement(o.pick ? 'button' : 'i');
+                if (o.pick) { c.type = 'button'; c.addEventListener('click', () => o.pick(k)); }
+                return c;
+            }));
+        }
+        flat.forEach((value, k) => {
+            const c = box.children[k], v = Math.max(0, Math.min(100, Math.abs(value) / max * 100));
+            c.style.setProperty('--v', v.toFixed(0));
+            c.className = (v > 74 ? 'is-deep ' : v > 54 ? 'is-mid ' : '') + (o.cls ? o.cls(value, k) || '' : '');
+            c.textContent = o.vals ? (Number.isInteger(value) ? value : value.toFixed(1)) : '';
+            const name = `pixel_${k}: ${Math.round(Math.abs(value) * 100) / 100}`;
+            c.title = name;
+            if (o.pick) c.setAttribute('aria-label', name);
+        });
+    }
+    function setResult(id, tone, figure, title, text) {
+        const box = $(id);
+        box.className = 'lk-result' + (tone ? ' is-' + tone : '');
+        box.innerHTML = (figure !== '' ? `<strong>${figure}</strong>` : '') + `<div><b>${title}</b><p>${text}</p></div>`;
+    }
+    // One button of a strip is pressed at a time
+    function pressOne(strip, value) {
+        strip.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === String(value))));
+    }
+    function onChoice(id, fn) {
+        $(id).addEventListener('click', e => {
+            const b = e.target.closest('button[data-v]');
+            if (b) { pressOne($(id), b.dataset.v); fn(b.dataset.v); }
+        });
+    }
+    // Number keys 0 to 9 count as a guess, but only on the open Explore part and not while something else needs the keys
+    function onDigitKey(fn) {
+        document.addEventListener('keydown', e => {
+            if (!/^[0-9]$/.test(e.key) || e.ctrlKey || e.altKey || e.metaKey || topLayer() || document.querySelector('dialog[open]')) return;
+            if (e.target.closest('input, select, textarea') || !$('tabExplore').classList.contains('active')) return;
+            fn(+e.key);
+        });
+    }
+    // The trained model: ten rows of 64 weights and ten starting values, as scikit-learn found them.
+    function askModel(model, flat) {
+        const z = model.w.map((row, d) => row.reduce((s, w, k) => s + w * flat[k], model.b[d]));
+        const top = Math.max(...z), e = z.map(x => Math.exp(x - top)), sum = e.reduce((a, b) => a + b, 0);
+        const p = e.map(x => x / sum), digit = p.indexOf(Math.max(...p));
+        return { digit, p, sure: p[digit] };
+    }
+    const aDigit = d => (+d === 8 ? 'an ' : 'a ') + d;
+    const percent = x => x > 0.995 && x < 1 ? 'more than 99%' : Math.round(x * 100) + '%';
+</script>

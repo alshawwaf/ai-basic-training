@@ -1,188 +1,117 @@
-# Lab -- Exercise 2: Conv2D and MaxPooling2D — Filters, Sliding Windows, Downsampling
+# Lab: Conv2D and MaxPooling
 
-> **How to use this page:** Read the [lecture](lecture.md) first. Then follow each step in order and write the code into your script file as you go. By the final step you have a complete, runnable Python script.
+You build one convolution and one pooling layer, predict their shapes and parameters, and check your arithmetic against Keras. Nothing is trained here. Plan about 20 minutes.
 
----
+## Set up the script
 
-## Step 1: Create your script file
-
-Create a new file called `02_conv_and_pooling.py` in this folder.
-
----
-
-## Step 2: Add the imports
-
-Add these imports to the top of your file:
+Create `02_conv_and_pooling.py` with the imports from the first lab, and load the digits. Task 3 needs one of the test images.
 
 ```python
 import os
-os.environ['TF_ENABLE_ONEDNN_OPTS'] = '0'   # set before importing tensorflow: fewer differences between PCs
+os.environ['TF_ENABLE_ONEDNN_OPTS'] = '0'        # must stand before the import below
 
-import numpy as np
 import matplotlib.pyplot as plt
 import tensorflow as tf
 from tensorflow import keras
 
-keras.utils.set_random_seed(42)                  # Python, NumPy and TensorFlow seeds
-tf.config.experimental.enable_op_determinism()   # same run, same numbers
+keras.utils.set_random_seed(42)
+tf.config.experimental.enable_op_determinism()
+
+(_, _), (X_test, y_test) = keras.datasets.mnist.load_data()
+X_test = X_test.astype('float32') / 255.0
 ```
 
----
+## Task 1: trace the shapes
 
-## Step 3: Load the digits
-
-Step 6 plots a test image, so load MNIST first:
+Before you run this, write down the two output shapes. A 3 × 3 filter removes 2 from height and width, and pooling halves them.
 
 ```python
-(X_train, y_train), (X_test, y_test) = keras.datasets.mnist.load_data()
-X_train = X_train.astype('float32') / 255.0
-X_test  = X_test.astype('float32')  / 255.0
-```
-
----
-
-## Step 4: Build Conv2D + MaxPooling2D and trace shape changes
-
-Build a model with just `Conv2D(32, (3,3), relu)` on an input of shape (28, 28, 1), followed by `MaxPooling2D((2,2))`.
-
-Add this to your file:
-
-```python
-print("=" * 60)
-print("TASK 1 — Conv2D + MaxPooling2D shape trace")
-print("=" * 60)
 model = keras.Sequential([
-    keras.layers.Conv2D(32, (3,3), activation='relu', input_shape=(28,28,1)),
-    keras.layers.MaxPooling2D((2,2))
+    keras.layers.Conv2D(32, (3, 3), activation='relu', input_shape=(28, 28, 1)),
+    keras.layers.MaxPooling2D((2, 2))
 ])
 model.summary()
-print("\nShape trace:")
-print(f"  Input:         (None, 28, 28, 1)")
-print(f"  After Conv2D:  (None, 26, 26, 32)  <- (28-3+1)=26 per filter, 32 filters")
-print(f"  After MaxPool: (None, 13, 13, 32)  <- 26/2=13 after 2×2 pooling")
 ```
 
-Run your file. You should see:
+Keras prints a table. These are its values:
 
 ```text
-Model: "sequential"
-┌─────────────────────────────────┬────────────────────────┬───────────────┐
-│ Layer (type)                    │ Output Shape           │       Param # │
-├─────────────────────────────────┼────────────────────────┼───────────────┤
-│ conv2d (Conv2D)                 │ (None, 26, 26, 32)     │           320 │
-├─────────────────────────────────┼────────────────────────┼───────────────┤
-│ max_pooling2d (MaxPooling2D)    │ (None, 13, 13, 32)     │             0 │
-└─────────────────────────────────┴────────────────────────┴───────────────┘
- Total params: 320 (1.25 KB)
- Trainable params: 320 (1.25 KB)
- Non-trainable params: 0 (0.00 B)
+conv2d (Conv2D)                (None, 26, 26, 32)     320
+max_pooling2d (MaxPooling2D)   (None, 13, 13, 32)       0
+Total params: 320
 ```
 
----
+`None` stands for the number of images, which is open until you pass some in. The `1` in `input_shape` is the number of channels: one for grey, three for colour.
 
-## Step 5: Compare parameter count: Conv2D vs Dense equivalent
+## Task 2: count the weights
 
-A `Dense(32)` layer on the flattened 28×28 image would need 784 × 32 + 32 = 25,120 parameters. Work out how many our `Conv2D(32,(3,3))` needs:
+Compare 32 filters with a Dense layer of 32 neurons on the same image.
 
 ```python
-print("\n" + "=" * 60)
-print("TASK 2 — Conv2D vs Dense parameter count")
-print("=" * 60)
-conv_params = 3 * 3 * 1 * 32 + 32 # kernel_h × kernel_w × in_channels × filters + biases
-dense_params = 784 * 32 + 32 # flat_input × units + biases
+conv_params  = 3 * 3 * 1 * 32 + 32    # height x width x channels x filters + biases
+dense_params = 784 * 32 + 32          # inputs x neurons + biases
 print(f"Conv2D(32,(3,3)) parameters: {conv_params}")
 print(f"Dense(32) parameters:        {dense_params}")
-print(f"Dense uses {dense_params/conv_params:.0f}× more parameters!")
+print(f"Dense uses {dense_params / conv_params:.0f}x more parameters")
 print(f"Conv2D model count_params(): {model.count_params()}")
 ```
-
-Output:
 
 ```text
 Conv2D(32,(3,3)) parameters: 320
 Dense(32) parameters:        25120
-Dense uses 78× more parameters!
+Dense uses 78x more parameters
 Conv2D model count_params(): 320
 ```
 
----
+> **Note:** 32 filters are not 32 parameters. Each filter has its nine weights and one bias, so it counts for 10. The exact ratio is 78.5; the script prints it without the decimal.
 
-## Step 6: Visualise one input image and describe what a filter looks for
+## Task 3: look at what a filter looks at
 
-Display the first MNIST test image. Print its pixel values for rows 10-12, columns 10-15 to show a region. Explain conceptually what a 3×3 filter "looks for" when it slides over this region.
+Show the first test image and print a small part of its pixels.
 
 ```python
-print("\n" + "=" * 60)
-print("TASK 3 — Visualise image and describe filter purpose")
-print("=" * 60)
-sample = X_test[0].squeeze()
-plt.figure(figsize=(6, 6))
+sample = X_test[0]
 plt.imshow(sample, cmap='gray')
-plt.title(f'MNIST Digit: {y_test[0]}')
+plt.title(f'MNIST digit: {y_test[0]}')
 plt.colorbar()
-plt.tight_layout()
 plt.show()
+
 print(f"Digit label: {y_test[0]}")
-print(f"Pixel values at rows 10-12, cols 10-15:")
 print(sample[10:13, 10:16].round(2))
-print()
-print("A 3×3 filter slides over this image looking for local patterns.")
-print("One filter might detect vertical edges: [dark | bright]")
-print("Another might detect corners: [dark dark | dark bright]")
-print("These filters are LEARNED from the training data — not hand-coded.")
 ```
 
 ```text
 Digit label: 7
-Pixel values at rows 10-12, cols 10-15:
 [[0.   0.07 0.26 0.05 0.26 0.26]
  [0.   0.   0.   0.   0.   0.  ]
  [0.   0.   0.   0.   0.   0.  ]]
 ```
 
----
+This is the lower side of the bar of the 7: grey pixels above, black ones below. A filter with positive weights in its top row and negative ones in its bottom row gives a positive result here. After training, some of the 32 filters look much like that.
 
-## Step 7: Change kernel size from (3,3) to (5,5) (bonus)
+## Task 4: try a larger filter (bonus)
 
-Build a new model with Conv2D(32, (5,5)) instead of (3,3). Call model.summary() and compare the parameter count, which should increase, and the output size, which should shrink.
+Predict the output size and the parameters of a 5 × 5 filter, then check.
 
 ```python
-print("\n" + "=" * 60)
-print("TASK 4 (BONUS) — Compare kernel size (3,3) vs (5,5)")
-print("=" * 60)
 model_5x5 = keras.Sequential([
-    keras.layers.Conv2D(32, (5,5), activation='relu', input_shape=(28,28,1)),
-    keras.layers.MaxPooling2D((2,2))
+    keras.layers.Conv2D(32, (5, 5), activation='relu', input_shape=(28, 28, 1)),
+    keras.layers.MaxPooling2D((2, 2))
 ])
 model_5x5.summary()
-params_3x3 = 3*3*1*32 + 32
-params_5x5 = 5*5*1*32 + 32
-out_3x3 = 28 - 3 + 1
-out_5x5 = 28 - 5 + 1
-print(f"\n3×3 kernel: output={out_3x3}×{out_3x3}, params={params_3x3}")
-print(f"5×5 kernel: output={out_5x5}×{out_5x5}, params={params_5x5}")
-print(f"Larger kernel → fewer output positions, more parameters per filter")
-```
 
-Output:
+for k in (3, 5):
+    size, params = 28 - k + 1, k * k * 1 * 32 + 32
+    print(f"{k}x{k} kernel: output={size}x{size}, params={params}")
+```
 
 ```text
-3×3 kernel: output=26×26, params=320
-5×5 kernel: output=24×24, params=832
-Larger kernel → fewer output positions, more parameters per filter
+3x3 kernel: output=26x26, params=320
+5x5 kernel: output=24x24, params=832
 ```
 
----
+The larger filter sees more at once, needs 2.6 times the parameters and leaves a smaller map.
 
-## Your completed script
+## Check your work
 
-At this point your file contains all the working code. If anything looks different, compare it with [solution_conv_and_pooling.py](solution_conv_and_pooling.py).
-
-The solution uses the same data, models and seed and prints the same numbers. A few message lines are worded differently.
-
-The sample outputs in this lab come from a real run of the lab code with TensorFlow 2.22 on a CPU. The seeds make your own runs repeat exactly, but another TensorFlow version or processor can change the last digits.
-
-**Next step**
-
-- [Exercise 3: Build and Train a CNN](../3_build_and_train_cnn/lecture.md)
-- Back to the [lesson index](../README.md)
+The solution under Compare also prints a shape trace and a few lines of explanation. All its numbers match yours.

@@ -1,6 +1,6 @@
 """
-Lesson 1.3 — Logistic Regression
-Flask Blueprint for the phishing URL classification workshop.
+Lesson 1.3: Logistic Regression
+Flask Blueprint for the phishing URL classifier.
 """
 
 from flask import Blueprint, render_template
@@ -18,16 +18,16 @@ LESSON_TITLE = "Logistic Regression"
 
 STEPS = [
     {"id": 0, "title": "From Regression to Classification",
-     "sub": "The sigmoid function and why linear regression fails for yes/no",
+     "sub": "Why a straight line fails at yes or no, and how the sigmoid fixes it",
      "icon": "sigmoid-curve"},
-    {"id": 1, "title": "Feature Engineering URLs",
-     "sub": "Turn raw URLs into numbers a model can learn from",
+    {"id": 1, "title": "Feature Engineering for URLs",
+     "sub": "Turn a web address into eight numbers a model can learn from",
      "icon": "url-tokens"},
     {"id": 2, "title": "Train and Evaluate",
-     "sub": "Scaling, fitting, confusion matrix, classification report",
+     "sub": "Scale the features, train the model, count its four kinds of outcome",
      "icon": "train-evaluate"},
-    {"id": 3, "title": "Threshold Tuning",
-     "sub": "predict_proba() and the precision-recall tradeoff",
+    {"id": 3, "title": "From Probability to Decision",
+     "sub": "The model gives a probability; you choose where an alert begins",
      "icon": "threshold-slider"},
 ]
 
@@ -35,79 +35,90 @@ STEPS = [
 
 QUIZ = [
     {
-        "q": "Why can't we just use linear regression for a yes/no problem like 'is this URL phishing?'",
+        "q": "Why is linear regression a poor choice for the question 'is this URL phishing?'",
         "options": [
-            "Linear regression is too slow",
-            "Linear regression outputs unbounded numbers, not probabilities between 0 and 1",
-            "scikit-learn doesn't allow it",
-            "Linear regression can't handle text",
+            "It is too slow for large numbers of URLs",
+            "Its output has no limits, so it cannot be read as a probability",
+            "It accepts only one feature at a time",
+            "It cannot be trained on labels of 0 and 1",
         ],
         "answer": 1,
-        "explanation": "A linear model can output -3.7 or 12.4 &mdash; meaningless as a probability. The <strong>sigmoid function</strong> in logistic regression squashes any real number into the [0, 1] range, so the output can be interpreted as <em>P(phishing)</em>.",
+        "explanation": "In the lab the straight line gives &minus;0.33 for a URL of 5 characters and 6.67 for one of 500. Neither is a probability. Logistic regression sends the same kind of score through the <strong>sigmoid</strong>, which always returns a value between 0 and 1.",
     },
     {
-        "q": "What does the sigmoid function output when its input <code>z</code> is exactly 0?",
+        "q": "The score <code>z</code> of a URL is exactly 0. Which probability does the sigmoid return?",
         "options": [
-            "0",
-            "0.5",
-            "1",
-            "-1",
-        ],
-        "answer": 1,
-        "explanation": "&sigma;(0) = 0.5 &mdash; the model is on the fence. This is the <strong>decision boundary</strong>: when the weighted features sum to zero, the model has no preference between the two classes.",
-    },
-    {
-        "q": "A phishing URL uses HTTPS and has a valid certificate. Does <code>uses_https = 1</code> alone make it safe?",
-        "options": [
-            "Yes &mdash; HTTPS guarantees safety",
-            "No &mdash; most modern phishing sites use HTTPS; you need multiple features (length, @ symbol, IPs, hyphens)",
-            "Yes, as long as the cert is valid",
-            "Only if the domain is .com",
-        ],
-        "answer": 1,
-        "explanation": "Most phishing sites now use free Let's Encrypt certificates. A single feature is rarely enough &mdash; that's why ML uses <em>many</em> features at once. <code>has_at_symbol</code>, <code>has_ip_address</code>, <code>num_hyphens</code>, and <code>url_length</code> would all still flag a phishing URL even when HTTPS is on.",
-    },
-    {
-        "q": "Your boss is excited about a model with <strong>95% accuracy and 60% recall</strong> on phishing. Why are you not?",
-        "options": [
-            "95% accuracy isn't high enough",
-            "60% recall means 40% of phishing URLs reach users &mdash; the model is missing 4 in 10 attacks",
-            "Recall and accuracy can't both be reported",
-            "Phishing should always have 100% accuracy",
-        ],
-        "answer": 1,
-        "explanation": "<strong>Recall is the metric that matters</strong> when missing a positive is dangerous. 60% recall on phishing means 40% slip through to inboxes &mdash; potentially thousands of users exposed to credential theft per day. Accuracy is misleading when classes are imbalanced.",
-    },
-    {
-        "q": "You lower the classification threshold from 0.5 to 0.3. What happens?",
-        "options": [
-            "Both precision and recall go up",
-            "Both precision and recall go down",
-            "Recall goes up (more catches) but precision goes down (more false alarms)",
-            "Nothing &mdash; threshold doesn't matter",
+            "0: certainly legitimate",
+            "1: certainly phishing",
+            "0.5: the model is undecided",
+            "It depends on the weights",
         ],
         "answer": 2,
-        "explanation": "Lowering the threshold means the model says 'phishing' more often. You catch more true phishing (<strong>recall up</strong>) but also flag more legitimate URLs (<strong>precision down</strong>). This is the <em>precision-recall tradeoff</em> &mdash; you tune the threshold to match your operational capacity.",
+        "explanation": "The sigmoid of 0 is always 0.5. This point is the <strong>decision boundary</strong>. In the lab's model with one feature it lies at a URL length of 62 characters. The weights decide which URLs land there, not what the sigmoid does with a 0.",
+    },
+    {
+        "q": "A user clicks <code>https://www.bank.example@203.0.113.5/login</code>. Which server does the browser contact?",
+        "options": [
+            "203.0.113.5",
+            "www.bank.example",
+            "Both, one after the other",
+            "None, because the address is not valid",
+        ],
+        "answer": 0,
+        "explanation": "In the host part, everything before the <code>@</code> is a user name. The real host comes after it. That is why <code>has_at_symbol</code> is worth counting, and why it takes security knowledge to choose good features.",
+    },
+    {
+        "q": "Why do you fit the <code>StandardScaler</code> on the training data only?",
+        "options": [
+            "The test data is too small to calculate an average",
+            "Fitting it twice would double the values",
+            "The test data does not need scaling",
+            "The average and spread of the test data would leak into the model's preparation",
+        ],
+        "answer": 3,
+        "explanation": "The test set stands for URLs that nobody has seen yet, so nothing may be learned from it, not even an average. The test data is still scaled, but with the mean and spread of the <strong>training</strong> data: <code>transform()</code> instead of <code>fit_transform()</code>.",
+    },
+    {
+        "q": "The test run gives TN = 88, FP = 12, FN = 9 and TP = 91. What share of the <strong>alerts</strong> is real?",
+        "options": [
+            "91%, because 91 of 100 phishing URLs were caught",
+            "88%, because 91 of 103 alerts were phishing",
+            "89.5%, because 179 of 200 answers were right",
+            "12%, because 12 URLs were flagged by mistake",
+        ],
+        "answer": 1,
+        "explanation": "The alerts are everything the model flagged: 91 + 12 = 103. Of these, 91 were phishing, so <strong>precision</strong> is 88%. The 91% is recall (the share of attacks caught) and the 89.5% is accuracy.",
+    },
+    {
+        "q": "You lower the threshold from 0.5 to 0.3. What happens to the alerts?",
+        "options": [
+            "Fewer alerts, and more of them are real",
+            "The same alerts, because the model did not change",
+            "More alerts: more phishing is caught, and more alerts are false",
+            "More alerts, and every additional one is real",
+        ],
+        "answer": 2,
+        "explanation": "A lower bar lets less certain cases through as alerts. In the lab the number of alerts rises from 103 to 111: one more attack is caught and seven more legitimate URLs are flagged. <strong>Recall rises, precision falls.</strong>",
     },
 ]
 
 
 CHALLENGES = {
     0: {
-        "q": "Feed a z-value of 0 into the sigmoid. What probability do you get? What does this mean for a URL with perfectly balanced evidence?",
-        "a": "σ(0) = 0.5 \u2014 the model is completely uncertain. This is the <strong>decision boundary</strong>: when the weighted features sum to zero, the model cannot decide. In security, sitting on the boundary means you need more features or more data to break the tie.",
+        "q": "The model gives URL A a score of z = 2 and URL B a score of z = 4. A colleague says: 'So B is twice as likely to be phishing.' Is that right?",
+        "a": "No. The sigmoid is a curve, so doubling the score does not double the probability. A gets <strong>0.88</strong> and B gets <strong>0.98</strong>. The step from 2 to 4 adds only 10 points, because the curve is already flat there. Near the middle the same step is worth far more: from \u22121 to +1 the probability jumps from 0.27 to 0.73.",
     },
     1: {
-        "q": "A phishing URL uses HTTPS and has a valid certificate. Does that make it safe? Which features would still catch it?",
-        "a": "<code>uses_https = 1</code> alone does not indicate safety \u2014 most phishing sites now use HTTPS. But features like <strong>high url_length</strong>, <strong>has_at_symbol</strong>, <strong>has_ip_address</strong>, and <strong>num_hyphens</strong> would still flag it. This is why ML uses <em>multiple</em> features, not just one.",
+        "q": "A customer says: 'This link has a padlock, so our filter should let it pass.' What would the model in this lesson make of <code>uses_https = 1</code>, and what else would it look at?",
+        "a": "It would take HTTPS as a <strong>weak</strong> hint for legitimate, no more. In the lab data 82% of the legitimate URLs use it, but so do 63% of the phishing URLs. A certificate encrypts the connection; it does not say who runs the server. A long address, extra subdomains, hyphens or an @ sign can easily outweigh the padlock, because the model adds up <strong>all eight</strong> features.",
     },
     2: {
-        "q": "Your model has 95% accuracy but only 60% recall on phishing. Your boss says '95% is great'. What do you tell them?",
-        "a": "60% recall means <strong>40% of phishing URLs get through</strong> to users. If 100 phishing emails arrive daily, 40 reach inboxes. Accuracy is misleading when classes are imbalanced \u2014 the model gets credit for correctly labelling the easy majority class. <strong>Recall is the metric that matters</strong> when missing a positive is dangerous.",
+        "q": "A vendor tests a filter on 1,000 URLs, 100 of them phishing. The result is 95% accuracy and 60% recall. How many attacks got through, and why does the accuracy still look good?",
+        "a": "Recall of 60% means that 60 of the 100 attacks were caught, so <strong>40 got through</strong>. Accuracy counts all 1,000 URLs: 50 wrong answers make 95%. The 900 legitimate URLs are easy points and hide the misses. A filter that never raises an alert would already score 90%. So ask for recall and precision, not for accuracy alone.",
     },
     3: {
-        "q": "An email security gateway processes 1 million URLs per day. At threshold 0.3, precision is 85%. How many false alarms per day if 1% of URLs are phishing?",
-        "a": "10,000 phishing URLs. At 85% precision, for every 100 flagged URLs, 15 are false alarms. If recall is ~95%, we flag ~9,500 true positives. Total flagged \u2248 9,500 / 0.85 \u2248 11,176. False alarms \u2248 11,176 - 9,500 = <strong>~1,676 per day</strong>. That's ~70 per hour \u2014 manageable if automated triage handles most of them.",
+        "q": "In the lab half of the URLs are phishing. A real gateway checks 100,000 URLs a day, and 1 in 100 is phishing. At threshold 0.5 the model catches 91% of the phishing and flags 12% of the legitimate URLs. How many alerts a day is that, and how many are real?",
+        "a": "There are 1,000 phishing URLs and 99,000 legitimate ones. The model catches <strong>910</strong> attacks and raises <strong>11,880</strong> false alarms. That is 12,790 alerts, and only about <strong>7% of them are real</strong>, compared with 88% in the lab. The model is the same; attacks are rarer. So a threshold has to be chosen on data with a realistic share of attacks, and here it would have to be much higher.",
     },
 }
 

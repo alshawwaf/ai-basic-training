@@ -1,9 +1,9 @@
-# Exercise 2 — Learning Rate Sensitivity
+# Learning Rate Sensitivity
 #
 # The learning rate controls how large each weight update step is.
 # Too high (0.1): overshoots minima, loss oscillates or diverges.
 # Too low (0.00001): barely moves, needs many more epochs to converge.
-# Just right (0.001): smooth descent, reaches good accuracy quickly.
+# Well chosen (0.001): smooth descent, reaches good accuracy quickly.
 #
 # Prerequisite: pip install tensorflow scikit-learn
 
@@ -18,7 +18,7 @@ from sklearn.model_selection import train_test_split
 from sklearn.preprocessing import StandardScaler
 
 print("=" * 60)
-print("EXERCISE 2 — Learning Rate Sensitivity")
+print("Learning Rate Sensitivity")
 print("=" * 60)
 
 keras.utils.set_random_seed(42)                  # Python, NumPy and TensorFlow seeds
@@ -100,7 +100,7 @@ print(f"Loss trajectory: almost flat, from "
 
 # ── TASK 4 (BONUS) — Compare loss trajectories ──────────────────────────────
 # Side-by-side comparison at key epochs shows how each learning rate
-# progresses. The "just right" rate (0.001) reaches the lowest loss.
+# progresses. The well chosen rate (0.001) reaches the lowest loss.
 print("\n" + "=" * 60)
 print("TASK 4 (BONUS) — Compare loss trajectories")
 print("=" * 60)
@@ -126,4 +126,4 @@ print(f"  lr=0.001  : {val_acc1:.4f}  (good)")
 print(f"  lr=0.1    : {val_acc2:.4f}  (too high — overshooting)")
 print(f"  lr=0.00001: {val_acc3:.4f}  (too low — barely learning)")
 
-print("\n--- Exercise 2 complete. Move to ../3_batch_size_effects/solution_batch_size_effects.py ---")
+print("\nDone: you compared three learning rates on the same network.")

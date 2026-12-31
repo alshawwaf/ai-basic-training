@@ -1,125 +1,115 @@
 {% extends "lesson_base.html" %}
-{% from "s6_03/_draw.html" import box, tip %}
+{% from "s6_03/_draw.html" import box, tip, js %}
 {% block content %}
-<link rel="stylesheet" href="/static/lecture_assets/stage6.css">
 <link rel="stylesheet" href="/static/lecture_assets/s6_03-draw.css">
-<div class="card">
-    <h3>Follow each path through one inference service</h3>
-    <p>This is the service from lesson 6.2, seen by a firewall engineer. The prompt is read on a prefill server and the answer is written on a decode server. Pick a path. The drawing shows where it runs, and the panel says what travels on it and who would attack it.</p>
-    <div class="s6k-split s6k-gap">
-        <div class="s63-draw">
-            <svg viewBox="0 0 390 330" role="img" aria-label="An inference service: clients outside; an API gateway, a prefill server, a decode server, a model registry and storage inside the data center network">
-                <rect class="s63-area" x="94" y="6" width="290" height="318" rx="12"/>
-                <text class="s63-sub s63-left" x="106" y="24">Data center network</text>
-                <g class="s63-lane" data-lane="ns">
-                    <path d="M80 158H101"/>{{ tip(108, 158, 'r') }}
-                    <path d="M186 152C200 150 196 128 205 127"/>{{ tip(212, 127, 'r') }}
-                    <path d="M212 208C196 208 200 182 193 180"/>{{ tip(186, 180, 'l') }}
-                    <path d="M108 178H87"/>{{ tip(80, 178, 'l') }}
-                </g>
-                <g class="s63-lane" data-lane="ew">
-                    <path d="M270 150V179"/>{{ tip(270, 186, 'd') }}
-                    <path d="M270 239V259"/>{{ tip(270, 232, 'u') }}{{ tip(270, 266, 'd') }}
-                </g>
-                <g class="s63-lane" data-lane="sc">
-                    <path d="M316 72V97"/>{{ tip(316, 104, 'd') }}
-                    <path d="M360 53H373V209H367"/>{{ tip(360, 209, 'l') }}
-                </g>
-                <g class="s63-lane" data-lane="out">
-                    <path d="M212 222H200V292H39"/>{{ tip(32, 292, 'l') }}
-                </g>
-                {{ box(6, 146, 74, 44, 'Clients') }}
-                {{ box(108, 140, 78, 56, 'API', 'gateway') }}
-                {{ box(212, 34, 148, 38, 'Model registry') }}
-                {{ box(212, 104, 148, 46, 'Prefill server', 'reads the prompt') }}
-                {{ box(212, 186, 148, 46, 'Decode server', 'writes the answer') }}
-                {{ box(212, 266, 148, 38, 'Storage') }}
-                <text class="s63-sub" x="48" y="282">anywhere outside</text>
-            </svg>
-        </div>
-        <div class="s6k-grid s6k-tight" id="s6_03-paths">
-            <button type="button" class="s6k-tile" data-p="ns"><b>North-south</b><small>Clients and the API</small></button>
-            <button type="button" class="s6k-tile" data-p="ew"><b>East-west</b><small>Server to server</small></button>
-            <button type="button" class="s6k-tile" data-p="sc"><b>Model supply chain</b><small>Registry to servers</small></button>
-            <button type="button" class="s6k-tile" data-p="out"><b>Data leaving</b><small>Servers to the outside</small></button>
-        </div>
+<div class="card lk">
+    <h3>Follow each path through one AI service</h3>
+    <p>This is the service from the lesson Inside the AI Factory, as a firewall engineer sees it. One server reads the prompt, another writes the answer. Pick a path to see what travels on it and who would attack it.</p>
+    <div class="lk-controls">
+        <div class="lk-seg" id="paths" role="group" aria-label="Path"><button type="button" data-v="ns" aria-pressed="true">North-south</button><button type="button" data-v="ew" aria-pressed="false">East-west</button><button type="button" data-v="sc" aria-pressed="false">Model supply chain</button><button type="button" data-v="out" aria-pressed="false">Data leaving</button></div>
     </div>
-    <div class="s6k-out" id="s6_03-path-out" aria-live="polite"></div>
-    <p class="s6k-src">Traffic: NVIDIA NIM for LLMs documentation and NVIDIA Dynamo, accessed 29 November 2026; DistServe, arXiv 2401.09670. Model sizes: Hugging Face model pages, accessed 29 November 2026. Threats: Check Point sk184795 and GitGuardian, "The State of Secrets Sprawl 2026".</p>
+    <div class="s63-stage">
+        <div class="lk-result" id="pathOut" role="status"></div>
+        <figure class="lk-fig" id="pathFig">
+            <svg class="s63-draw is-wide" viewBox="0 0 720 320" role="img" aria-label="An AI service: clients outside; an API gateway, a prefill server, a decode server, a model registry and storage inside the data center network">
+                <rect class="s63-area" x="146" y="8" width="568" height="304" rx="14"/>
+                <text class="is-sub is-left" x="164" y="34">Data center network</text>
+                <g class="s63-lane" data-k="ns"><path d="M114 148H168M296 148C338 148 330 89 368 89M376 204C334 204 342 166 304 166M176 166H122"/>{{ tip(176, 148, 'r') }}{{ tip(376, 89, 'r') }}{{ tip(296, 166, 'l') }}{{ tip(114, 166, 'l') }}</g>
+                <g class="s63-lane" data-k="ew"><path d="M434 116V178M534 213H578"/>{{ tip(434, 186, 'd') }}{{ tip(526, 213, 'l') }}{{ tip(586, 213, 'r') }}</g>
+                <g class="s63-lane" data-k="sc"><path d="M586 89H534M644 116V151H486V178"/>{{ tip(526, 89, 'l') }}{{ tip(486, 186, 'd') }}</g>
+                <g class="s63-lane" data-k="out"><path d="M451 240V274H122"/>{{ tip(114, 274, 'l') }}</g>
+                {{ box(6, 130, 108, 54, 'Clients', '', 'clients') }}
+                {{ box(6, 250, 108, 48, 'Outside', '', 'outside') }}
+                {{ box(176, 130, 120, 54, 'API gateway', '', 'gw') }}
+                {{ box(376, 62, 150, 54, 'Prefill server', 'reads the prompt', 'pre') }}
+                {{ box(376, 186, 150, 54, 'Decode server', 'writes the answer', 'dec') }}
+                {{ box(586, 62, 116, 54, 'Registry', 'the models', 'reg') }}
+                {{ box(586, 186, 116, 54, 'Storage', '', 'sto') }}
+            </svg>
+            <svg class="s63-draw is-tall" viewBox="0 0 310 396" role="img" aria-label="The same service, drawn for a narrow screen">
+                <rect class="s63-area" x="2" y="78" width="306" height="314" rx="14"/>
+                <text class="is-sub is-left" x="18" y="380">Data center network</text>
+                <g class="s63-lane" data-k="ns"><path d="M60 58V92M92 100V66M60 150V188M18 332H10V125"/>{{ tip(60, 100, 'd') }}{{ tip(92, 58, 'u') }}{{ tip(60, 196, 'd') }}{{ tip(18, 125, 'r') }}</g>
+                <g class="s63-lane" data-k="ew"><path d="M60 248V298M158 344H182"/>{{ tip(60, 306, 'd') }}{{ tip(150, 344, 'l') }}{{ tip(190, 344, 'r') }}</g>
+                <g class="s63-lane" data-k="sc"><path d="M190 222H158M244 248V277H112V298"/>{{ tip(150, 222, 'l') }}{{ tip(112, 306, 'd') }}</g>
+                <g class="s63-lane" data-k="out"><path d="M150 320H170V88H230V66"/>{{ tip(230, 58, 'u') }}</g>
+                {{ box(18, 8, 118, 50, 'Clients', '', 'clients') }}
+                {{ box(170, 8, 122, 50, 'Outside', '', 'outside') }}
+                {{ box(18, 100, 118, 50, 'API gateway', '', 'gw') }}
+                {{ box(18, 196, 132, 52, 'Prefill server', 'reads the prompt', 'pre') }}
+                {{ box(18, 306, 132, 52, 'Decode server', 'writes the answer', 'dec') }}
+                {{ box(190, 196, 108, 52, 'Registry', 'the models', 'reg') }}
+                {{ box(190, 306, 108, 52, 'Storage', '', 'sto') }}
+            </svg>
+        </figure>
+    </div>
 </div>
 
-<div class="card">
+<div class="card lk">
     <h3>Where would you put the firewall?</h3>
-    <p>You must control all four paths. The servers are there to sell GPU work, so their CPU, memory and PCIe bandwidth are the product. Choose a place. Try all three before you decide.</p>
-    <div class="s6k-grid s6k-gap" id="s6_03-places">
-        <button type="button" class="s6k-tile" data-w="edge"><b>At the perimeter only</b><small>A firewall where the network meets the outside</small></button>
-        <button type="button" class="s6k-tile" data-w="agent"><b>As an agent on the GPU server</b><small>Software beside the workload</small></button>
-        <button type="button" class="s6k-tile" data-w="card"><b>On the server's network card</b><small>In the path of the traffic, outside the host</small></button>
+    <p>The customer sells the work of the GPU servers, and you must control all four paths. Try each place and compare what it sees with what it costs.</p>
+    <div class="lk-controls">
+        <div class="lk-seg" id="places" role="group" aria-label="Place of the firewall"><button type="button" data-v="edge" aria-pressed="true">At the perimeter</button><button type="button" data-v="card" aria-pressed="false">On the network card</button><button type="button" data-v="agent" aria-pressed="false">As an agent on the server</button></div>
     </div>
-    <div class="s6k-out" id="s6_03-place-out" aria-live="polite"></div>
-    <div class="s6k-row s6k-gap">
-        <button type="button" class="btn btn-primary" id="s6_03-answer" disabled>Show where it went</button>
-        <span class="s6k-note" id="s6_03-tried">0 of 3 places tried</span>
+    <div class="lk-result" id="placeOut" role="status"></div>
+    <div class="lk-flow" id="line">
+        <div class="lk-node is-off"><b>Outside</b>clients, and everybody else</div>
+        <div class="lk-node" data-w="edge"><i class="s63-shield"></i><b>Perimeter</b>the edge of the network</div>
+        <div class="lk-node is-off"><b>Inside</b>the data center network</div>
+        <div class="lk-node" data-w="card"><i class="s63-shield"></i><b>Network card</b>in the path, not in the host</div>
+        <div class="lk-node" data-w="agent"><i class="s63-shield"></i><b>GPU server</b>the workload runs here</div>
     </div>
-    <div id="s6_03-final" class="s6k-gap" hidden>
-        <div class="info-box green"><strong>The firewall went onto the network card.</strong> Every server already has one, and the server's traffic with the data center network crosses it. When the card is a small computer of its own, a firewall can run on it: beside the workload, not inside it. The next step opens that card.</div>
-        <p class="s6k-note s6k-gap">Two other ideas come up often. An access list on a switch is not stateful inspection and knows no identity. A mirror port (SPAN) can watch but cannot enforce. Neither one follows a workload that moves.</p>
+    <div class="lk-stats s63-seen" id="seen">
+        <div class="lk-stat"><span class="lk-label">North-south</span><b></b></div>
+        <div class="lk-stat"><span class="lk-label">East-west</span><b></b></div>
+        <div class="lk-stat"><span class="lk-label">Supply chain</span><b></b></div>
+        <div class="lk-stat"><span class="lk-label">Data leaving</span><b></b></div>
+        <div class="lk-stat"><span class="lk-label">Server falls</span><b></b></div>
     </div>
-    <p class="s6k-src">Reasoning: Check Point sk184795, "Introduction".</p>
 </div>
 {% endblock %}
 
 {% block security %}
-<div class="security-callout">
-    <strong>Direction matters.</strong> A model that is worth millions is stolen by traffic that <em>leaves</em>. A rulebase that only looks at what arrives at the front door has no answer to that.
-</div>
+<div class="lk-note lk-sec"><i></i><b>Security angle</b><p>A stolen model is traffic that <em>leaves</em>. A rulebase that only looks at what arrives at the front door has no answer to that.</p></div>
 {% endblock %}
 
 {% block scripts %}
 <script>
+{{ js() }}
 (function () {
-    function el(id) { return document.getElementById('s6_03-' + id); }
-    function mark(box, btn) {
-        box.querySelectorAll('button').forEach(function (b) { b.classList.toggle('active', b === btn); b.setAttribute('aria-pressed', b === btn ? 'true' : 'false'); });
+    const { $, pick, say, room, lanes, boxes } = S63;
+    const PATH = {
+        ns: [['clients', 'gw', 'pre', 'dec'], 'The front door', 'Clients call an API over HTTPS. The answer streams back, token by token.', 'Abuse with stolen API keys, floods that burn capacity, prompts that trick the model.'],
+        ew: [['pre', 'dec', 'sto'], 'From server to server', 'The working memory of a request, the KV cache, can move from the prefill to the decode server, and out to storage.', 'Lateral movement. Whoever owns one server tries the next, far away from the edge of the network.'],
+        sc: [['reg', 'pre', 'dec'], 'The weights of the model', 'Every new copy of the service pulls the whole model. Llama 3.1 405B is about 812 GB: 65 seconds at 100 gigabits per second.', 'A poisoned model comes in, or the real one is copied out.'],
+        out: [['dec', 'outside'], 'A connection opened from inside', 'Prompts, answers and weights go to an address outside. No attack on the front door is needed for that.', 'A thief who is already in. To the network it looks like normal HTTPS.']
+    };
+    const told = p => ['', p[1], p[2] + '</p><p><em>Who attacks it:</em> ' + p[3]];
+    function path(k) {
+        const p = PATH[k];
+        lanes($('pathFig'), 'k', [k]); boxes($('pathFig'), p[0]);
+        say($('pathOut'), ...told(p));
     }
-    var P = {
-        ns: { tone: 'var(--cyan)', h: 'North-south: the front door', t: 'Clients call an OpenAI-compatible API over HTTPS. The gateway passes the call to a prefill server. The answer streams back from the decode server, token by token.',
-              w: '<strong>Front-door abuse.</strong> Stolen API keys, floods that burn capacity, and prompts written to make the model misbehave. GitGuardian counted over 1.2 million leaked AI-service secrets on public GitHub in 2025.' },
-        ew: { tone: 'var(--violet)', h: 'East-west: server to server', t: 'Prefill and decode often run on different GPUs. So the KV cache, the notes of the prompt, is sent from the prefill server to the decode server over the data center network. It also moves out to storage.',
-              w: '<strong>Lateral movement.</strong> An attacker who owns one server walks to the next one. This traffic never passes the edge of the network.' },
-        sc: { tone: 'var(--green)', h: 'Model supply chain: the weights', t: 'Each new replica pulls the model weights from a registry. Mistral Large is about 245 GB, Llama 3.1 405B about 812 GB, Kimi K2 about 1.03 TB. At 100 gigabits per second: 812 GB &times; 8 = 6,496 gigabits, and 6,496 &divide; 100 = about 65 seconds, again for every replica.',
-              w: '<strong>A poisoned or stolen model.</strong> Changed weights can be pulled in. Or the weights can be carried out.' },
-        out: { tone: 'var(--red)', h: 'Data leaving: egress', t: 'A connection that a server inside opens to somewhere outside. It needs no attack on the front door. It is the path a thief uses once inside.',
-              w: '<strong>Data leaving.</strong> Prompts, answers and weights are carried out. Model theft is traffic that leaves, like any other data theft.' }
+    pick($('paths'), path); path('ns'); room($('pathOut'), Object.values(PATH).map(told));
+
+    const PLACE = {
+        edge: ['is-bad', 'It guards the front door, and little else', 'Traffic between two servers never comes to the edge. A connection to the outside does, if it leaves by this way. Keep this firewall for the clients. It cannot be the only one.',
+               ['good:Seen', 'bad:Not seen', 'bad:Not seen', 'warn:Partly'], 'good:Runs on'],
+        card: ['is-good', 'It sees what enters and leaves the server', 'It uses no CPU or memory of the server. The price: the card must be a small computer, and traffic that takes another way stays unseen.',
+               ['good:Seen', 'good:Seen', 'good:Seen', 'good:Seen'], 'good:Runs on'],
+        agent: ['is-bad', 'It sees a lot, but it spends what the customer sells', 'CPU and memory for the agent are taken from the workload. And whoever takes over the server also owns the agent.',
+                ['good:Seen', 'good:Seen', 'good:Seen', 'good:Seen'], 'bad:Falls too']
     };
-    el('paths').addEventListener('click', function (e) {
-        var b = e.target.closest('button'); if (!b) return;
-        var p = P[b.dataset.p]; mark(el('paths'), b);
-        document.querySelectorAll('.s63-lane').forEach(function (g) {
-            var on = g.dataset.lane === b.dataset.p;
-            g.classList.toggle('on', on); g.classList.toggle('off', !on);
-            g.style.setProperty('--tone', p.tone);
+    function place(k) {
+        const p = PLACE[k];
+        say($('placeOut'), p[0], p[1], p[2]);
+        document.querySelectorAll('#line [data-w]').forEach(n => { n.classList.toggle('is-here', n.dataset.w === k); });
+        document.querySelectorAll('#seen .lk-stat').forEach((t, i) => {
+            const v = (i < 4 ? p[3][i] : p[4]).split(':');
+            t.className = 'lk-stat is-' + v[0]; t.querySelector('b').textContent = v[1];
         });
-        var o = el('path-out'); o.style.setProperty('--tone', p.tone);
-        o.innerHTML = '<h4>' + p.h + '</h4><p>' + p.t + '</p><p>' + p.w + '</p>';
-    });
-    var W = {
-        edge: { tone: 'var(--red)', h: 'It sees the front door, and only that', a: 'The calls from clients to the API gateway.', c: 'Server-to-server traffic never reaches the edge. The KV cache and an attacker who moves sideways both travel there, and this firewall sees neither.' },
-        agent: { tone: 'var(--red)', h: 'It spends what the customer sells', a: 'It stands next to the workload, on the same machine.', c: 'Every bit of CPU, memory and PCIe bandwidth it uses is taken from the product. It needs a footprint in every tenant workload. And it dies with the host it defends: whoever owns the host owns the agent.' },
-        card: { tone: 'var(--green)', h: 'It sees the server\'s network traffic without using the host', a: 'What enters and leaves the server through this card, including traffic to another server.', c: 'The server needs a card that is a computer itself. And there is a limit to remember: traffic that does not cross the card is not seen. Step 3 shows which traffic that is.' }
-    };
-    var tried = {};
-    el('places').addEventListener('click', function (e) {
-        var b = e.target.closest('button'); if (!b) return;
-        var w = W[b.dataset.w]; mark(el('places'), b); tried[b.dataset.w] = 1;
-        var o = el('place-out'); o.style.setProperty('--tone', w.tone);
-        o.innerHTML = '<h4>' + w.h + '</h4><p><strong>What it sees:</strong> ' + w.a + '</p><p><strong>What it costs:</strong> ' + w.c + '</p>';
-        var n = Object.keys(tried).length;
-        el('tried').textContent = n + ' of 3 places tried';
-        el('answer').disabled = n < 3;
-    });
-    el('answer').addEventListener('click', function () { el('final').hidden = false; });
-    el('paths').querySelector('button').click();
+    }
+    pick($('places'), place); place('edge'); room($('placeOut'), Object.values(PLACE).map(p => p.slice(0, 3)));
 })();
 </script>
 {% endblock %}

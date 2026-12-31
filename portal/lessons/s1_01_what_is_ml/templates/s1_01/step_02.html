@@ -1,162 +1,116 @@
 {% extends "lesson_base.html" %}
 {% block content %}
-<div class="card step2-compact">
-    <h3>Compare two digit prototypes</h3>
-    <p class="step2-intro">Each image is the <em>average</em> of all samples for that digit. <strong>The Difference panel is the one that matters</strong> &mdash; it shows where the two digits disagree, and those pixels help a model most to tell them apart. Fewer bright cells = harder job.</p>
-
-    <div class="controls">
-        <label>Digit A:
-            <select id="sel-a" onchange="updateComparison()">
-                {% for d in range(10) %}<option value="{{ d }}" {{ 'selected' if d == 3 }}>{{ d }}</option>{% endfor %}
-            </select>
-        </label>
-        <label>Digit B:
-            <select id="sel-b" onchange="updateComparison()">
-                {% for d in range(10) %}<option value="{{ d }}" {{ 'selected' if d == 9 }}>{{ d }}</option>{% endfor %}
-            </select>
-        </label>
-        <button class="btn btn-primary btn-cta-pulse" onclick="randomPair()">
-            <span aria-hidden="true">&#8634;</span> Random pair
-        </button>
-    </div>
-
-    <!-- Quick preset buttons -->
-    <div class="btn-group preset-row">
-        <button class="btn btn-sm btn-preset preset-hard" data-pair="3,9" onclick="setPair(3,9)">
-            <span class="preset-dot"></span>Most similar <span class="preset-meta">(3 vs 9)</span>
-        </button>
-        <button class="btn btn-sm btn-preset preset-extreme" data-pair="3,4" onclick="setPair(3,4)">
-            <span class="preset-dot"></span>Least similar <span class="preset-meta">(3 vs 4)</span>
-        </button>
-        <button class="btn btn-sm btn-preset preset-mid" data-pair="1,8" onclick="setPair(1,8)">
-            <span class="preset-dot"></span>Tricky <span class="preset-meta">(1 vs 8)</span>
-        </button>
-        <button class="btn btn-sm btn-preset preset-easy" data-pair="6,7" onclick="setPair(6,7)">
-            <span class="preset-dot"></span>Easy <span class="preset-meta">(6 vs 7)</span>
-        </button>
-    </div>
-
-    <div class="step2-split">
-        <div class="grids-row">
-            <div class="grid-container">
-                <div class="label" id="label-a">Average 3</div>
-                <div class="digit-grid medium" id="grid-a"></div>
-            </div>
-            <div class="grid-container">
-                <div class="label" id="label-b">Average 9</div>
-                <div class="digit-grid medium" id="grid-b"></div>
-            </div>
-            <div class="grid-container diff-highlight">
-                <div class="label">Difference <span class="diff-badge">model&#39;s tells</span></div>
-                <div class="digit-grid medium" id="grid-diff"></div>
-                <div class="grid-caption">Brighter cell = bigger gap between A and B at that pixel.</div>
-            </div>
+{% include "s1_01/_digits_css.html" %}
+<style>
+.mx { display: grid; grid-template-columns: 26px repeat(9, minmax(0, 46px)); gap: 4px; justify-content: start; }
+.mx > span { display: grid; place-items: center; min-height: 30px; font: 650 14px/1 var(--font-display); color: var(--text-dim); }
+.mx > button { min-width: 0; height: 34px; padding: 0; border: 0; border-radius: 7px; cursor: pointer; color: var(--text); font: 600 13px/1 var(--font-ui); font-variant-numeric: tabular-nums;
+    background: linear-gradient(color-mix(in srgb, var(--stage-accent) calc(var(--v) * 0.6%), transparent) 0 0), var(--panel); }
+.mx > button:hover { box-shadow: inset 0 0 0 2px var(--text); }
+.mx > button[aria-pressed="true"] { outline: 2.5px solid var(--text); outline-offset: 1px; }
+</style>
+<div class="card lk">
+    <h3>Compare two typical digits</h3>
+    <p>Each picture is the average of all images of one digit. The third shows where they differ, and in which of the two the ink is. Few strong squares mean a hard job for a model.</p>
+    <div class="lk-controls">
+        <div class="lk-seg" id="presets" role="group" aria-label="Pairs to try">
+            <button type="button" data-v="3,9">3 and 9</button><button type="button" data-v="1,8">1 and 8</button><button type="button" data-v="5,9">5 and 9</button><button type="button" data-v="1,7">1 and 7</button><button type="button" data-v="3,4">3 and 4</button>
         </div>
-
-        <div class="step2-readout">
-            <div class="sim-meter" id="sim-meter"></div>
-            <div class="verdict-card" id="verdict-card"></div>
+        <button class="btn btn-primary" type="button" id="random">Random pair</button>
+    </div>
+    <div class="dg-bench">
+        <div class="dg-row">
+            <figure class="dg-fig"><div class="dg is-a" id="grid-a" style="--w:190px" role="img" aria-label="Average of the first digit"></div><figcaption id="label-a"></figcaption></figure>
+            <figure class="dg-fig"><div class="dg is-b" id="grid-b" style="--w:190px" role="img" aria-label="Average of the second digit"></div><figcaption id="label-b"></figcaption></figure>
+            <figure class="dg-fig"><div class="dg" id="grid-diff" style="--w:190px" role="img" aria-label="Difference of the two averages"></div><figcaption>Difference</figcaption></figure>
+        </div>
+        <div class="dg-side">
+            <div class="lk-result" id="verdict" role="status" style="--room:150px" data-empty="Choose a pair."></div>
+            <div class="lk-legend"><span id="more-a" style="--c:var(--c2)"></span><span id="more-b" style="--c:var(--c3)"></span></div>
         </div>
     </div>
+</div>
+
+<div class="card lk">
+    <div class="lk-cols" style="--min:380px">
+        <div class="dg-side">
+            <h3>All 45 pairs</h3>
+            <p>Similarity in percent. Choose a square to compare that pair above.</p>
+            <div class="mx" id="matrix"></div>
+        </div>
+        <div class="dg-side">
+            <h3>Turn one into the other</h3>
+            <p>Slide from the first digit to the second. Two digits that look alike need little change.</p>
+            <label class="lk-ctl"><span id="blend-label"></span><output id="blend-val">50%</output><input type="range" id="blend" min="0" max="100" step="1" value="50"></label>
+            <div class="dg-row"><figure class="dg-fig"><div class="dg is-mix" id="grid-blend" style="--w:208px" role="img" aria-label="Mix of the two averages"></div></figure></div>
+        </div>
+    </div>
+    <p class="lk-src">Similarity is 100% minus the average difference per square, as a share of full ink (16). Mistakes: counted in 20 rounds of training, 267 in all.</p>
 </div>
 {% endblock %}
 
 {% block security %}
-<div class="security-callout">
-    <strong>Cybersecurity tie-in:</strong> When two prototypes look alike, the model struggles to separate
-    them — just like distinguishing legitimate HTTPS traffic from C2 beaconing. The more overlap between
-    classes, the harder the classification task.
-</div>
+<div class="lk-note lk-sec"><i></i><b>Security angle</b><p>Before a proof of concept, compare the average of the attacks with the average of normal traffic, field by field. If they nearly match in every field, expect missed attacks or false alarms from any model, and look for a better field first.</p></div>
 {% endblock %}
 
 {% block scripts %}
+{% include "s1_01/_digits_js.html" %}
 <script>
     const averages = {{ averages | tojson }};
+    const pairs = {{ pairs | tojson }};          // all 45 pairs, the most alike first
+    const mistakes = { '1,8': 'In practice this pair led the list, with 39 of 267 mistakes.', '5,9': 'Still, this pair came second with 25 of 267 mistakes. An average hides the unusual writers.' };
+    let a = 3, b = 9;
 
-    function updateComparison() {
-        const a = +document.getElementById('sel-a').value;
-        const b = +document.getElementById('sel-b').value;
-        const imgA = averages[a], imgB = averages[b];
-        const diff = diffGrid(imgA, imgB);
-        const sim = similarity(imgA, imgB);
-
-        document.getElementById('label-a').textContent = `Average ${a}`;
-        document.getElementById('label-b').textContent = `Average ${b}`;
-
-        renderGrid('grid-a', imgA);
-        renderGrid('grid-b', imgB);
-        renderGrid('grid-diff', diff, {colorFn: hotColor, textFn: hotText});
-        updateSimMeter('sim-meter', sim);
-        updateVerdict(a, b, diff, sim);
-        highlightPreset(a, b);
-    }
-
-    function highlightPreset(a, b) {
-        // Light up a preset button only when its pair matches the current
-        // selection (in either order). Otherwise no preset is "selected".
-        document.querySelectorAll('.btn-preset').forEach(btn => {
-            const [pa, pb] = btn.dataset.pair.split(',').map(Number);
-            const matches = (pa === a && pb === b) || (pa === b && pb === a);
-            btn.classList.toggle('selected', matches);
-        });
-    }
-
-    function updateVerdict(a, b, diff, sim) {
-        // Count pixels with a meaningful intensity gap (>3 out of 16) — these
-        // are the "tells" the model can latch onto. Total disagreement is the
-        // raw signal budget the model has to work with.
-        let strongCells = 0;
-        let totalDelta = 0;
-        for (let i = 0; i < 8; i++) {
-            for (let j = 0; j < 8; j++) {
-                totalDelta += diff[i][j];
-                if (diff[i][j] > 3) strongCells++;
-            }
+    const matrix = $('matrix');
+    matrix.append(document.createElement('span'));
+    for (let c = 1; c < 10; c++) matrix.append(Object.assign(document.createElement('span'), { textContent: c }));
+    for (let r = 0; r < 9; r++) {
+        matrix.append(Object.assign(document.createElement('span'), { textContent: r }));
+        for (let c = 1; c < 10; c++) {
+            if (c <= r) { matrix.append(document.createElement('span')); continue; }
+            const p = pairs.find(q => q.a === r && q.b === c), cell = document.createElement('button');
+            cell.type = 'button';
+            cell.dataset.v = `${r},${c}`;
+            cell.textContent = Math.round(p.sim * 100);
+            cell.setAttribute('aria-label', `${r} and ${c}: ${Math.round(p.sim * 100)}% alike`);
+            cell.style.setProperty('--v', Math.round((p.sim - 0.74) / 0.17 * 100));
+            matrix.append(cell);
         }
-        const simPct = Math.round(sim * 100);
-
-        let color, tag, headline, body;
-        if (sim > 0.85) {
-            color = 'var(--red)';
-            tag = 'Hard pair';
-            headline = `${a} and ${b} are ${simPct}% similar — only ${strongCells} of 64 pixels stand out.`;
-            body = `Pairs like <strong>${a}↔${b}</strong> are the ones a simple classifier tends to mix up. It is a tendency, not a rule: check it in the model&#39;s confusion matrix.`;
-        } else if (sim > 0.8) {
-            color = 'var(--orange)';
-            tag = 'Moderate pair';
-            headline = `${a} and ${b} are ${simPct}% similar — ${strongCells} of 64 pixels carry a clear signal.`;
-            body = `Enough discriminating pixels exist to separate these most of the time, but errors will still appear on noisy or unusual handwriting.`;
-        } else {
-            color = 'var(--green)';
-            tag = 'Easy pair';
-            headline = `${a} and ${b} are only ${simPct}% similar — ${strongCells} of 64 pixels diverge sharply.`;
-            body = `Plenty of signal for the model to keep these apart. Confusion between <strong>${a}</strong> and <strong>${b}</strong> should be rare.`;
-        }
-
-        document.getElementById('verdict-card').innerHTML = `
-            <div class="verdict-strip" style="background:${color}"></div>
-            <div class="verdict-body">
-                <div class="verdict-title" style="color:${color}">Why the difference matters &middot; ${tag}</div>
-                <div class="verdict-headline">${headline}</div>
-                <div class="verdict-text">${body}</div>
-            </div>
-        `;
-        document.getElementById('verdict-card').style.borderColor = color;
     }
 
-    function setPair(a, b) {
-        document.getElementById('sel-a').value = a;
-        document.getElementById('sel-b').value = b;
-        updateComparison();
+    function show(x, y) {
+        [a, b] = [Math.min(x, y), Math.max(x, y)];
+        const A = averages[a], B = averages[b], diff = A.flat().map((v, k) => v - B.flat()[k]);
+        const place = pairs.findIndex(p => p.a === a && p.b === b), sim = Math.round(pairs[place].sim * 100), strong = diff.filter(d => Math.abs(d) > 3).length;
+        $('label-a').textContent = `Average ${a}`;
+        $('label-b').textContent = `Average ${b}`;
+        $('more-a').textContent = `more ink in the ${a}`;
+        $('more-b').textContent = `more ink in the ${b}`;
+        drawDigit('grid-a', A);
+        drawDigit('grid-b', B);
+        drawDigit('grid-diff', diff, { max: 12, cls: d => d < 0 ? 'is-b' : 'is-a' });
+        const level = place < 15 ? ['bad', 'Hard to tell apart'] : place < 30 ? ['warn', 'In the middle'] : ['good', 'Easy to tell apart'];
+        setResult('verdict', level[0], sim + '%', `${level[1]}: place ${place + 1} of 45`,
+            `${strong} of 64 squares differ clearly, by more than 3 of 16. ` + (mistakes[`${a},${b}`] || (place < 15 ? 'Expect a model to mix these up now and then.' : place < 30 ? 'Clean writing is no problem, unusual writing may be.' : 'Plenty of squares give the answer away.')));
+        pressOne($('presets'), `${a},${b}`);
+        pressOne(matrix, `${a},${b}`);
+        blend();
     }
-
-    function randomPair() {
-        let a = Math.floor(Math.random() * 10);
-        let b = Math.floor(Math.random() * 10);
-        while (b === a) b = Math.floor(Math.random() * 10);
-        setPair(a, b);
+    function blend() {
+        const t = +$('blend').value / 100, B = averages[b].flat();
+        $('blend-label').textContent = `From ${a} to ${b}`;
+        $('blend-val').textContent = Math.round(t * 100) + '%';
+        $('grid-blend').style.setProperty('--m', Math.round(t * 100));
+        drawDigit('grid-blend', averages[a].flat().map((v, k) => v * (1 - t) + B[k] * t));
     }
-
-    updateComparison();
+    const choose = v => show(...v.split(',').map(Number));
+    onChoice('presets', choose);
+    onChoice('matrix', choose);
+    $('blend').addEventListener('input', blend);
+    $('random').addEventListener('click', () => {
+        const p = pairs.filter(q => q.a !== a || q.b !== b)[Math.floor(Math.random() * 44)];
+        show(p.a, p.b);
+    });
+    show(3, 9);
 </script>
 {% endblock %}

@@ -44,4 +44,4 @@ plt.title("Server Load vs Response Time")
 plt.tight_layout()
 plt.show()
 
-print("\n--- Exercise 1 complete. Move to ../2_train_test_split/solution_train_test_split.py ---")
+print("\nDone: you inspected the data and drew load against response time.")

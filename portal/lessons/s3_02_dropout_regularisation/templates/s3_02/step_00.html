@@ -1,83 +1,160 @@
 {% extends "lesson_base.html" %}
 {% block content %}
-<div class="card">
-    <h3>Model capacity and overfitting</h3>
-    <p>A network's <strong>capacity</strong> is how many distinct functions it can represent. More parameters = higher capacity = ability to fit more complex patterns. But if capacity far exceeds the complexity of the real signal, the model memorises the training data instead of learning the underlying pattern.</p>
-
-    <table class="info-table">
-        <thead><tr><th>Scenario</th><th>Parameters</th><th>Training samples</th><th>Ratio</th><th>Risk</th></tr></thead>
-        <tbody>
-            <tr><td>Balanced</td><td>1,000</td><td>10,000</td><td>0.1</td><td style="color:var(--green);">Low</td></tr>
-            <tr><td>Borderline</td><td>10,000</td><td>10,000</td><td>1.0</td><td style="color:var(--yellow);">Medium</td></tr>
-            <tr><td>Overfit</td><td>134,657</td><td>1,280</td><td>105</td><td style="color:var(--red);">Severe</td></tr>
-        </tbody>
-    </table>
+<style>
+    .two .lk-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+</style>
+<div class="card lk">
+    <h3>Place your bet</h3>
+    <p>You know overfitting from the lesson First Neural Network in Keras. This network is far too big: 134,657 parameters learn from 1,280 connections for 50 epochs. After which epoch does it judge new traffic best?</p>
+    <div class="lk-controls">
+        <div class="lk-seg" role="group" aria-label="Your bet" id="bet">
+            <button type="button" aria-pressed="false" data-e="2">Epoch 2</button>
+            <button type="button" aria-pressed="false" data-e="10">Epoch 10</button>
+            <button type="button" aria-pressed="false" data-e="25">Epoch 25</button>
+            <button type="button" aria-pressed="false" data-e="50">Epoch 50</button>
+        </div>
+    </div>
 </div>
 
-<div class="card">
-    <h3>The overfit architecture</h3>
-    <p>In this exercise, you deliberately build a network that is far too large for the dataset: three Dense(256) layers on only 1,280 training samples (1,600 minus the 20% that <code>validation_split</code> holds out).</p>
-
-    <table class="info-table">
-        <thead><tr><th>Layer</th><th>Size</th><th>Activation</th><th>Parameters</th></tr></thead>
-        <tbody>
-            <tr><td>Input</td><td>10</td><td>--</td><td>--</td></tr>
-            <tr><td>Dense</td><td>256</td><td>relu</td><td>10 x 256 + 256 = 2,816</td></tr>
-            <tr><td>Dense</td><td>256</td><td>relu</td><td>256 x 256 + 256 = 65,792</td></tr>
-            <tr><td>Dense</td><td>256</td><td>relu</td><td>256 x 256 + 256 = 65,792</td></tr>
-            <tr><td>Output</td><td>1</td><td>sigmoid</td><td>256 x 1 + 1 = 257</td></tr>
-            <tr><td colspan="3"><strong>Total</strong></td><td><strong>134,657</strong></td></tr>
-        </tbody>
-    </table>
+<div class="card lk">
+    <h3>Watch it learn by heart</h3>
+    <p>Measured runs of the lab. Pick a network and press Play.</p>
+    <div class="lk-controls">
+        <div class="lk-seg" role="group" aria-label="Size of the network" id="net">
+            <button type="button" aria-pressed="false" data-n="w16">3 × 16</button>
+            <button type="button" aria-pressed="false" data-n="w64">3 × 64</button>
+            <button type="button" aria-pressed="true" data-n="w256">3 × 256</button>
+            <button type="button" aria-pressed="false" data-n="d5">5 × 256</button>
+        </div>
+        <label class="lk-ctl"><span>Epoch</span><output id="epochOut">1</output><input type="range" id="epoch" min="1" max="50" step="1" value="1"></label>
+        <button class="btn btn-primary" type="button" id="play">Play 50 epochs</button>
+    </div>
+    <div class="lk-split">
+    <figure class="lk-fig">
+        <div class="lk-legend"><span style="--c:var(--c1)">Training loss</span><span style="--c:var(--c2)">Validation loss</span></div>
+        <div class="lk-plot" style="--h:300px"><canvas id="curves" role="img" aria-label="Training and validation loss of the chosen network, up to the chosen epoch"></canvas></div>
+        <figcaption>Lower is better. The ring marks the lowest validation loss so far.</figcaption>
+    </figure>
+    <div class="lk two">
+    <div class="lk-stats">
+        <div class="lk-stat"><span class="lk-label">Parameters per row</span><b id="ratio"></b><span id="params"></span></div>
+        <div class="lk-stat"><span class="lk-label">Training loss</span><b id="tl"></b><span>rows it learns from</span></div>
+        <div class="lk-stat"><span class="lk-label">Validation loss</span><b id="vl"></b><span>rows it only sees</span></div>
+        <div class="lk-stat" id="gapTile"><span class="lk-label">Gap</span><b id="gap"></b><span>between the two</span></div>
+    </div>
+    <div class="lk-result" id="verdict" role="status" style="--room:128px"></div>
+    </div>
+    </div>
 </div>
 
-<div class="card">
-    <h3>Reading the diverging loss curves</h3>
-    <p>The telltale sign of overfitting is when <strong>training loss keeps decreasing</strong> but <strong>validation loss starts increasing</strong>. The gap between these two curves is the overfitting gap.</p>
-
-    <pre><code class="language-python"># Build the overfit model
-model = keras.Sequential([
-    keras.layers.Dense(256, activation='relu', input_shape=(10,)),
-    keras.layers.Dense(256, activation='relu'),
-    keras.layers.Dense(256, activation='relu'),
-    keras.layers.Dense(1, activation='sigmoid'),
-])
-
-model.compile(optimizer='adam', loss='binary_crossentropy',
-              metrics=['accuracy'])
-
-# Train and capture history
-history = model.fit(X_train, y_train,
-                    validation_split=0.2,
-                    epochs=50, batch_size=32, verbose=0)</code></pre>
-
-    <pre><code class="language-python"># Plot diverging loss curves
-import matplotlib.pyplot as plt
-
-plt.plot(history.history['loss'], label='Training loss')
-plt.plot(history.history['val_loss'], label='Validation loss')
-plt.xlabel('Epoch')
-plt.ylabel('Loss')
-plt.legend()
-plt.title('Overfitting: training loss drops, val loss rises')
-plt.show()</code></pre>
+<div class="card lk">
+    <h3>Wrong, and sure about it</h3>
+    <p>After 50 epochs each network misses 12 to 14 of 48 new attacks. How many of those did it score below 1%, certain that they were harmless?</p>
+    <div class="lk-bars" id="sure"></div>
 </div>
 
-<div class="card">
-    <h3>Measuring the overfitting gap</h3>
-    <p>Quantify overfitting by comparing training and validation metrics at the end of training:</p>
-    <pre><code class="language-python"># Numerical overfitting evidence
-train_loss = history.history['loss'][-1]
-val_loss   = history.history['val_loss'][-1]
-gap = val_loss - train_loss
-print(f"Train loss: {train_loss:.4f}")
-print(f"Val loss:   {val_loss:.4f}")
-print(f"Gap:        {gap:.4f}  (larger = more overfit)")</code></pre>
-</div>
+<dialog class="lk-dialog" id="betDlg" aria-labelledby="betT">
+    <h2 id="betT"></h2><p id="betP"></p>
+    <div class="lk-body"><div class="lk-stats">
+        <div class="lk-stat is-good"><span class="lk-label">After epoch 2</span><b>0.245</b><span>validation loss</span></div>
+        <div class="lk-stat" id="betMine"><span class="lk-label" id="betL"></span><b id="betV"></b><span id="betS">validation loss</span></div>
+    </div></div>
+    <footer><button class="btn" type="button" data-close>Close</button><button class="btn btn-primary" type="button" id="betPlay" data-close autofocus>Watch the run</button></footer>
+</dialog>
 {% endblock %}
 
 {% block security %}
-<div class="security-callout">
-    <strong>Cybersecurity tie-in:</strong> An overfit intrusion detection model memorises specific attack signatures from training data (e.g. "exactly 47 SYN packets to port 445 in 2.3 seconds"). It catches those exact patterns perfectly but fails on <strong>novel attack variants</strong> that differ even slightly. Regularisation ensures the model learns the general pattern ("rapid repeated connection attempts to sensitive ports") instead.
-</div>
+<div class="lk-note lk-sec"><i></i><b>Security angle</b><p>After a missed attack you lower the alert threshold. Going from 50% to 10%, the overfitted network found one more attack in our test. The same network with dropout and early stopping found eleven more. Overfitting takes that dial out of your hands.</p></div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+    const RUNS = {
+        "w16": {"name":"3 × 16","params":737,"missed":14,"sure":4,"train":[0.586,0.424,0.345,0.305,0.278,0.257,0.241,0.228,0.217,0.209,0.202,0.196,0.19,0.185,0.181,0.177,0.174,0.171,0.168,0.166,0.164,0.162,0.159,0.157,0.155,0.153,0.15,0.148,0.145,0.143,0.141,0.14,0.138,0.136,0.134,0.133,0.131,0.129,0.128,0.127,0.125,0.124,0.122,0.121,0.119,0.118,0.117,0.116,0.115,0.114],"val":[0.475,0.366,0.327,0.306,0.292,0.282,0.276,0.271,0.269,0.267,0.266,0.266,0.265,0.266,0.265,0.266,0.266,0.266,0.265,0.265,0.264,0.264,0.263,0.263,0.263,0.262,0.261,0.261,0.261,0.261,0.261,0.262,0.262,0.261,0.261,0.262,0.262,0.262,0.264,0.263,0.264,0.264,0.266,0.266,0.267,0.266,0.267,0.267,0.268,0.267]},
+        "w64": {"name":"3 × 64","params":9089,"missed":12,"sure":9,"train":[0.46,0.295,0.232,0.196,0.177,0.164,0.154,0.145,0.137,0.13,0.122,0.116,0.11,0.105,0.099,0.094,0.089,0.085,0.08,0.076,0.071,0.067,0.065,0.061,0.057,0.055,0.052,0.049,0.047,0.045,0.043,0.04,0.038,0.036,0.034,0.033,0.031,0.029,0.027,0.025,0.024,0.022,0.021,0.019,0.018,0.016,0.014,0.013,0.012,0.01],"val":[0.353,0.289,0.258,0.248,0.248,0.249,0.25,0.251,0.252,0.253,0.254,0.255,0.256,0.257,0.26,0.26,0.265,0.267,0.27,0.273,0.278,0.28,0.285,0.289,0.293,0.304,0.304,0.315,0.311,0.327,0.325,0.344,0.341,0.353,0.36,0.365,0.37,0.374,0.377,0.389,0.399,0.399,0.414,0.424,0.43,0.433,0.44,0.446,0.468,0.476]},
+        "w256": {"name":"3 × 256","params":134657,"missed":13,"sure":10,"train":[0.351,0.199,0.168,0.147,0.132,0.119,0.107,0.095,0.086,0.075,0.068,0.059,0.056,0.056,0.07,0.062,0.045,0.035,0.038,0.034,0.048,0.04,0.029,0.03,0.019,0.021,0.023,0.017,0.024,0.027,0.02,0.014,0.057,0.031,0.018,0.028,0.017,0.016,0.016,0.007,0.007,0.005,0.003,0.002,0.001,0.001,0.001,0.001,0.001,0.001],"val":[0.268,0.245,0.249,0.258,0.265,0.271,0.275,0.282,0.284,0.305,0.312,0.32,0.342,0.353,0.425,0.324,0.38,0.372,0.373,0.387,0.365,0.427,0.42,0.459,0.478,0.513,0.526,0.544,0.548,0.597,0.603,0.667,0.529,0.456,0.565,0.544,0.558,0.549,0.6,0.655,0.648,0.649,0.675,0.687,0.709,0.726,0.741,0.755,0.767,0.779]},
+        "d5": {"name":"5 × 256","params":266241,"missed":12,"sure":11,"train":[0.365,0.198,0.171,0.143,0.132,0.11,0.092,0.08,0.093,0.093,0.077,0.055,0.048,0.08,0.054,0.04,0.039,0.049,0.061,0.054,0.042,0.036,0.029,0.068,0.044,0.041,0.028,0.025,0.019,0.006,0.003,0.021,0.015,0.048,0.037,0.03,0.035,0.014,0.01,0.004,0.002,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0],"val":[0.276,0.259,0.246,0.293,0.275,0.292,0.3,0.304,0.348,0.304,0.351,0.386,0.422,0.292,0.462,0.469,0.468,0.542,0.444,0.423,0.443,0.478,0.54,0.388,0.401,0.433,0.484,0.566,0.623,0.774,0.895,0.766,0.704,0.495,0.531,0.628,0.554,0.654,0.653,0.753,0.82,0.907,0.98,1.031,1.091,1.152,1.196,1.226,1.25,1.27]}
+    };
+    const ROWS = 1280, $ = id => document.getElementById(id);
+    let net = 'w256', epoch = 1, timer = null;
+
+    const bestUpTo = (v, n) => v.slice(0, n).reduce((b, x, i, a) => x < a[b] ? i : b, 0);
+
+    const draw = LK.chart($('curves'), () => {
+        const r = RUNS[net], cut = a => a.map((v, i) => i < epoch ? v : null), b = bestUpTo(r.val, epoch);
+        const line = (data, c) => ({ data: cut(data), borderColor: LK.c(c), borderWidth: 2.5, pointRadius: 0, tension: 0.15 });
+        const val = line(r.val, '--c2'), train = line(r.train, '--c1');
+        train.pointRadius = c => c.dataIndex === epoch - 1 ? 4 : 0; train.pointBackgroundColor = LK.c('--c1');
+        val.pointRadius = c => c.dataIndex === b ? 7 : 0;
+        val.pointBackgroundColor = LK.c('--bg-card'); val.pointBorderColor = LK.c('--good'); val.pointBorderWidth = 3;
+        return {
+            type: 'line',
+            data: { labels: r.val.map((_, i) => i + 1), datasets: [val, train] },
+            options: {
+                animation: false, interaction: { mode: 'index', intersect: false },
+                scales: {
+                    x: { title: { display: true, text: 'Epoch' }, grid: { display: false }, ticks: { autoSkip: false, maxRotation: 0, callback: (v, i) => i === 0 || (i + 1) % 10 === 0 ? i + 1 : null } },
+                    y: { min: 0, max: net === 'd5' ? 1.4 : 0.9, title: { display: true, text: 'Loss' } }
+                },
+                plugins: { tooltip: { callbacks: { title: t => 'Epoch ' + t[0].label, label: t => (t.datasetIndex ? 'Training ' : 'Validation ') + t.parsed.y.toFixed(3) } } }
+            }
+        };
+    });
+
+    function show() {
+        const r = RUNS[net], t = r.train[epoch - 1], v = r.val[epoch - 1], b = bestUpTo(r.val, epoch), low = r.val[b], res = $('verdict');
+        $('epoch').value = epoch; LK.fill($('epoch')); $('epochOut').textContent = epoch;
+        const ratio = r.params / ROWS;
+        $('ratio').textContent = ratio < 10 ? ratio.toFixed(1) : Math.round(ratio);
+        $('params').textContent = r.params.toLocaleString('en-GB') + ' for 1,280 rows';
+        $('tl').textContent = t.toFixed(3); $('vl').textContent = v.toFixed(3); $('gap').textContent = (v - t).toFixed(3).replace('-', '−');
+        const f = v / low, state = f < 1.1 ? 'is-good' : f < 1.5 ? 'is-warn' : 'is-bad';
+        $('gapTile').className = 'lk-stat ' + (v - t > 0.3 ? 'is-bad' : v - t > 0.12 ? 'is-warn' : '');
+        res.className = 'lk-result ' + state;
+        res.innerHTML = '<strong>' + f.toFixed(1) + '×</strong><div><b></b><p></p></div>';
+        res.querySelector('b').textContent = { 'is-good': 'Close to its best so far', 'is-warn': 'Past its best: memorising has begun', 'is-bad': 'Overfitted' }[state];
+        res.querySelector('p').textContent = b === epoch - 1
+            ? 'This is the lowest validation loss up to now.'
+            : 'The validation loss was lowest after epoch ' + (b + 1) + ' (' + low.toFixed(3) + '). ' + (f < 1.05 ? 'It has hardly moved since' : 'It is now ' + f.toFixed(1) + ' times as high') + (t < 0.02 ? ', and there is almost nothing left to learn from the training rows.' : '.');
+        $('sure').innerHTML = Object.keys(RUNS).map(k => {
+            const x = RUNS[k];
+            return '<div class="lk-bar ' + (k === net ? 'is-bad' : '') + '"><span>' + x.name + '</span><i style="--v:' + (100 * x.sure / x.missed) + '%"></i><output>' + x.sure + ' of ' + x.missed + '</output></div>';
+        }).join('');
+        draw();
+    }
+    function stop() { clearInterval(timer); timer = null; $('play').textContent = 'Play 50 epochs'; }
+    function play() {
+        if (timer) return stop();
+        if (epoch >= 50) epoch = 1;
+        $('play').textContent = 'Pause';
+        $('curves').closest('.card').scrollIntoView({ behavior: 'smooth', block: 'start' });
+        timer = setInterval(() => { epoch++; show(); if (epoch >= 50) stop(); }, 120);
+    }
+    const press = (box, b) => box.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b));
+
+    $('play').onclick = play;
+    $('epoch').oninput = e => { stop(); epoch = +e.target.value; show(); };
+    $('net').onclick = e => { const b = e.target.closest('button'); if (!b) return; press($('net'), b); net = b.dataset.n; if (epoch === 1) epoch = 50; show(); };
+
+    $('bet').onclick = e => {
+        const b = e.target.closest('button'); if (!b) return;
+        press($('bet'), b);
+        const n = +b.dataset.e, v = RUNS.w256.val[n - 1], right = n === 2;
+        $('betDlg').className = 'lk-dialog ' + (right ? 'is-good' : 'is-bad');
+        $('betT').textContent = right ? 'Right: epoch 2' : 'No: it was epoch 2';
+        $('betP').textContent = right
+            ? 'The other 48 epochs only made it worse. By epoch 50 it knows every training row by heart.'
+            : 'At epoch ' + n + ' it does better on the rows it trains on and worse on rows it has never seen.';
+        const w = right ? 50 : n, wv = right ? RUNS.w256.val[49] : v;
+        $('betMine').className = 'lk-stat is-bad'; $('betL').textContent = 'After epoch ' + w; $('betV').textContent = wv.toFixed(3);
+        $('betS').textContent = (wv / RUNS.w256.val[1]).toFixed(1) + ' times as high';
+        LK.open('betDlg');
+    };
+    $('betPlay').addEventListener('click', () => {
+        stop(); net = 'w256'; press($('net'), $('net').querySelector('[data-n="w256"]')); epoch = 1; show(); play();
+    });
+    show();
+})();
+</script>
 {% endblock %}

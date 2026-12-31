@@ -1,67 +1,140 @@
 {% extends "lesson_base.html" %}
 {% block content %}
-<div class="card">
-    <h3>RandomForestClassifier Parameters</h3>
-    <pre><code class="language-python">from sklearn.ensemble import RandomForestClassifier
+<div class="card lk">
+    <h3>Two random draws make every tree different</h3>
+    <p>A forest draws the training files for each tree, and then the features each cut may use. Grow some trees and watch both draws. Dashed files were never seen by the newest tree.</p>
 
-rf = RandomForestClassifier(
-    n_estimators=200,      # number of trees in the forest
-    max_depth=None,        # let individual trees grow fully
-    max_features='sqrt',   # features considered at each split
-    oob_score=True,        # free validation using out-of-bag samples
-    n_jobs=-1,             # use all CPU cores
-    random_state=42
-)
-rf.fit(X_train, y_train)</code></pre>
-    <table class="info-table">
-        <thead><tr><th>Parameter</th><th>Effect</th></tr></thead>
-        <tbody>
-            <tr><td><code>n_estimators</code></td><td>More trees = more stable predictions; diminishing returns after ~200</td></tr>
-            <tr><td><code>max_features</code></td><td>Fewer features per split = more diverse trees = less correlation</td></tr>
-            <tr><td><code>max_depth</code></td><td>Limits individual tree depth; forests are usually grown fully</td></tr>
-            <tr><td><code>oob_score</code></td><td>Computes OOB accuracy automatically &mdash; free, no extra data needed</td></tr>
-            <tr><td><code>n_jobs</code></td><td>-1 = use all CPU cores for parallel tree training</td></tr>
-        </tbody>
-    </table>
+    <div class="lk-controls">
+        <button class="btn btn-primary" type="button" id="grow1">Grow a tree</button>
+        <button class="btn" type="button" id="grow100">Grow 100 more</button>
+        <button class="btn" type="button" id="reset">Start again</button>
+    </div>
+
+    <div class="lk-cols" style="--min:330px">
+        <div class="lk">
+            <span class="lk-label">Draw 1: 60 files, put back each time</span>
+            <div class="rf-files" id="files" aria-hidden="true"></div>
+            <div class="lk-stats">
+                <div class="lk-stat"><span class="lk-label">Trees</span><b id="count">0</b><span>in this forest</span></div>
+                <div class="lk-stat"><span class="lk-label">Never seen</span><b id="oob">&ndash;</b><span>of the files, average per tree</span></div>
+            </div>
+        </div>
+        <div class="lk">
+            <span class="lk-label">Draw 2: two of seven features for the first cut</span>
+            <div class="lk-bars" id="feats"></div>
+            <p class="lk-src">Bars: how many trees make their first cut on this feature. The better of the two wins, by its measured value on the lab files.</p>
+        </div>
+    </div>
+    <div class="lk-result" id="say" role="status" data-empty="Grow a tree to see both draws."></div>
 </div>
 
-<div class="card">
-    <h3>Feature Subsampling</h3>
-    <p>At each split, the random forest considers only a <strong>random subset</strong> of features (not all). This is the key difference from plain bagging.</p>
-    <p>Default: <code>max_features='sqrt'</code> means &radic;(n_features) features per split. The PE file data has 7 features, so each split considers 2 randomly chosen features (&radic;7 &asymp; 2.6, rounded down).</p>
-    <p>This forces different trees to use different primary splits, producing <strong>diverse, less correlated trees</strong>. The ensemble benefit comes from this diversity &mdash; if all trees made the same mistakes, averaging would not help.</p>
+<div class="card lk">
+    <h3>Guess the result</h3>
+    <p>In the lab, one unlimited tree gets 73% of 1,600 new files right. You train 100 trees on the same 6,400 files. What will the forest reach?</p>
+    <div class="lk-controls">
+        <div class="lk-seg" id="guess" role="group" aria-label="Your guess">
+            <button type="button" aria-pressed="false" data-g="73">73%</button>
+            <button type="button" aria-pressed="false" data-g="78">78%</button>
+            <button type="button" aria-pressed="false" data-g="84">84%</button>
+            <button type="button" aria-pressed="false" data-g="95">95%</button>
+        </div>
+    </div>
 </div>
 
-<div class="card">
-    <h3>Out-of-Bag (OOB) Score</h3>
-    <p>Each tree is trained on a bootstrap sample (~63% of data). The remaining ~37% &mdash; the <strong>out-of-bag samples</strong> &mdash; were never seen by that tree.</p>
-    <pre><code class="language-python">rf = RandomForestClassifier(n_estimators=200, oob_score=True,
-                             random_state=42)
-rf.fit(X_train, y_train)
-
-print(f"OOB accuracy:  {rf.oob_score_:.3f}")
-print(f"Test accuracy: {rf.score(X_test, y_test):.3f}")
-# Expect: OOB 0.840, Test 0.844. Both estimate generalisation</code></pre>
-    <p>OOB accuracy is a <strong>free cross-validation estimate</strong>. If it closely matches test accuracy, your model is generalising well.</p>
-</div>
-
-<div class="card">
-    <h3>Tree vs Forest Comparison</h3>
-    <table class="info-table">
-        <thead><tr><th>Model</th><th>Train Acc</th><th>Test Acc</th><th>Gap</th></tr></thead>
-        <tbody>
-            <tr><td>Single tree (no limit)</td><td>1.000</td><td>0.729</td><td>0.271</td></tr>
-            <tr><td>Random Forest (200 trees)</td><td>1.000</td><td>0.844</td><td>0.156</td></tr>
-        </tbody>
-    </table>
-    <p>The forest gains more than 11 points on new files. About 15% of the labels in this data are wrong, in the test set too, so no model can be expected to score much above 0.85. The forest is close to that ceiling.</p>
-</div>
+<dialog class="lk-dialog" id="answer" aria-labelledby="answerT">
+    <h2 id="answerT">84%</h2>
+    <p id="answerP"></p>
+    <div class="lk-body lk">
+        <div class="lk-bars">
+            <div class="lk-bar is-warn"><span>One tree</span><i style="--v:72.9%"></i><output>0.729</output></div>
+            <div class="lk-bar is-good"><span>100 trees</span><i style="--v:84.4%"></i><output>0.844</output></div>
+            <div class="lk-bar is-info"><span>OOB score</span><i style="--v:83.7%"></i><output>0.837</output></div>
+        </div>
+        <p>The OOB score comes from the files each tree never saw. It lands close to the test result without using one test file.</p>
+    </div>
+    <footer><button class="btn btn-primary" type="button" data-close autofocus>Close</button></footer>
+</dialog>
+<style>
+    #say { --room: 112px; }
+    @media (max-width: 700px) { #say { --room: 190px; } }
+    .rf-files { display: grid; grid-template-columns: repeat(15, minmax(0, 1fr)); gap: 5px; }
+    .rf-files span { display: grid; place-items: center; height: 30px; border: 1.5px solid var(--border-strong); border-radius: 7px; background: var(--panel); color: var(--text); font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; }
+    .rf-files .in { border-color: color-mix(in srgb, var(--stage-accent) 55%, transparent); background: color-mix(in srgb, var(--stage-accent) calc(9% + var(--v) * 10%), transparent); }
+    .rf-files .out { border-style: dashed; background: none; }
+    @media (max-width: 700px) { .rf-files { grid-template-columns: repeat(10, minmax(0, 1fr)); } }
+    #feats .lk-bar { padding: 3px 10px; border: 1px solid transparent; border-radius: 10px; grid-template-columns: minmax(132px, 170px) minmax(0, 1fr) minmax(40px, auto); }
+    #feats .offered { border-color: var(--border-strong); background: var(--panel); }
+    #feats .wins { border-color: var(--stage-accent); background: color-mix(in srgb, var(--stage-accent) 14%, transparent); }
+    #feats .lk-bar > span { font-family: var(--font-mono); font-size: 13px; }
+</style>
 {% endblock %}
 
 {% block security %}
-<div class="security-callout">
-    <strong>Cybersecurity tie-in:</strong> The OOB score is especially useful in security because labelled malware data is
-    expensive. OOB gives you a generalisation estimate <strong>without sacrificing any training data</strong> for a separate
-    validation set &mdash; every sample contributes to both training (when in-bag) and validation (when out-of-bag).
-</div>
+<div class="lk-note lk-sec"><i></i><b>Security angle</b><p>Files with a trusted verdict are expensive: an analyst looked at each one. The OOB score lets every file train the forest and still test it, so none has to be set aside.</p></div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+    const $ = id => document.getElementById(id), N = 60;
+    // How much the best first cut on each feature sorts the 6,400 training files of the lab (drop in Gini impurity)
+    const GAIN = { has_packer_sig: 0.0959, file_entropy: 0.0540, virtual_size_ratio: 0.0491, num_imports: 0.0322, import_entropy: 0.0224, code_section_size: 0.0212, num_sections: 0.0085 };
+    const NAMES = Object.keys(GAIN);
+    let trees, unseen, first, everOut;
+
+    $('files').innerHTML = '<span></span>'.repeat(N);
+    $('feats').innerHTML = NAMES.map(n => '<div class="lk-bar"><span>' + n + '</span><i></i><output>0</output></div>').join('');
+    const cells = [...$('files').children], rows = [...$('feats').children];
+
+    function clear() {
+        trees = 0; unseen = 0; first = NAMES.map(() => 0); everOut = cells.map(() => 0);
+        cells.forEach(c => { c.className = ''; c.textContent = ''; });
+        rows.forEach(r => { r.className = 'lk-bar'; r.querySelector('i').style.setProperty('--v', '0%'); r.querySelector('output').textContent = '0'; });
+        $('count').textContent = '0'; $('oob').textContent = '\u2013';
+        $('say').className = 'lk-result'; $('say').textContent = '';
+    }
+
+    function grow(times) {
+        let hits, a, b, win;
+        for (let t = 0; t < times; t++) {
+            hits = new Array(N).fill(0);
+            for (let i = 0; i < N; i++) hits[Math.floor(Math.random() * N)]++;
+            a = Math.floor(Math.random() * 7); b = Math.floor(Math.random() * 6); if (b >= a) b++;
+            win = Math.min(a, b);                       // NAMES is sorted by value, best first
+            first[win]++; trees++;
+            hits.forEach((h, i) => { if (!h) { unseen++; everOut[i]++; } });
+        }
+        cells.forEach((c, i) => { c.className = hits[i] ? 'in' : 'out'; c.style.setProperty('--v', Math.min(hits[i], 4)); c.textContent = hits[i] > 1 ? hits[i] : ''; });
+        rows.forEach((r, i) => {
+            r.className = 'lk-bar' + (i === win ? ' wins' : i === a || i === b ? ' offered' : '');
+            r.querySelector('i').style.setProperty('--v', first[i] / trees * 100 + '%'); r.querySelector('output').textContent = first[i];
+        });
+        const out = hits.filter(h => !h).length;
+        $('count').textContent = trees; $('oob').textContent = Math.round(unseen / trees / N * 100) + '%';
+        $('say').className = 'lk-result' + (trees >= 50 ? ' is-good' : '');
+        $('say').innerHTML = trees >= 50
+            ? '<div><b>No feature runs the whole forest</b><p><code>has_packer_sig</code> is the strongest first cut. With all seven on offer, every tree would start with it. Here it starts ' + Math.round(first[0] / trees * 100) + '% of them. Each file was unseen by at least ' + Math.min(...everOut) + ' trees, and those trees can test it fairly.</p></div>'
+            : '<div><b>Tree ' + trees + ' cuts first on <code>' + NAMES[win] + '</code></b><p>It was also offered <code>' + NAMES[Math.max(a, b)] + '</code>. It never saw ' + out + ' of the ' + N + ' files; numbers mark files it drew more than once.</p></div>';
+    }
+    $('grow1').addEventListener('click', () => grow(1));
+    $('grow100').addEventListener('click', () => grow(100));
+    $('reset').addEventListener('click', clear);
+    clear();
+
+    const SAY = {
+        73: ['More than that: 84%', 'All 100 trees overfit, yet each one memorised different mistakes. The vote cancels most of them.'],
+        78: ['Even better: 84%', 'The gain is more than eleven points, from the same files and with no tuning.'],
+        84: ['Right: 84%', 'That is close to the best possible here. About 15% of the verdicts are wrong in the test files too, so even a perfect detector scores about 85%.'],
+        95: ['Not possible here: 84%', 'About 15% of the verdicts are wrong in the test files too, so even a perfect detector scores about 85%.']
+    };
+    $('guess').addEventListener('click', e => {
+        const b = e.target.closest('button'); if (!b) return;
+        $('guess').querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b));
+        const s = SAY[b.dataset.g];
+        $('answerT').textContent = s[0]; $('answerP').textContent = s[1];
+        $('answer').className = 'lk-dialog' + (b.dataset.g === '84' ? ' is-good' : '');
+        LK.open('answer');
+    });
+})();
+</script>
 {% endblock %}

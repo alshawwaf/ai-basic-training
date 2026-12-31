@@ -1,225 +1,106 @@
-# Lab -- Exercise 2: Add Dropout — Regularise by Random Neuron Silencing
+# Add Dropout
 
-> **How to use this page:** Read the [lecture](lecture.md) first. Then follow each step in order and write the code into your script file as you go. By the final step you have a complete, runnable Python script.
+You add dropout to the network from the first lab, compare three rates and prove that dropout is off when the model predicts. Plan about 20 minutes. The script trains five networks, which can take a few minutes on a CPU.
 
----
+## Step 1: Train the baseline
 
-## Step 1: Create your script file
-
-Create a new file called `02_add_dropout.py` in this folder.
-
----
-
-## Step 2: Add the imports
-
-Add these imports to the top of your file:
+Create `02_add_dropout.py` next to the file `overfit_lab.py` from the lab Demonstrate Overfitting. A small function builds the network, because you need it five times. With `rate=0` it leaves dropout out.
 
 ```python
-import os
-os.environ['TF_ENABLE_ONEDNN_OPTS'] = '0'   # set before importing tensorflow: fewer differences between PCs
-
 import numpy as np
 import matplotlib.pyplot as plt
-from sklearn.datasets import make_classification
-from sklearn.model_selection import train_test_split
-from sklearn.preprocessing import StandardScaler
-import tensorflow as tf
-from tensorflow import keras
+from overfit_lab import keras, train, X_test
 
-keras.utils.set_random_seed(42)                  # Python, NumPy and TensorFlow seeds
-tf.config.experimental.enable_op_determinism()   # same run, same numbers
-```
-
----
-
-## Step 3: Set up the dataset
-
-This code creates the data for this exercise. Add it after the imports:
-
-```python
-X, y = make_classification(n_samples=2000, n_features=10, n_informative=6,
-                            weights=[0.9, 0.1], flip_y=0.05, random_state=42)
-X_train, X_test, y_train, y_test = train_test_split(
-    X, y, test_size=0.2, random_state=42, stratify=y)
-scaler = StandardScaler()
-X_train = scaler.fit_transform(X_train)
-X_test = scaler.transform(X_test)
-keras.utils.set_random_seed(42)
-_m_base = keras.Sequential([
-    keras.layers.Dense(256, activation='relu', input_shape=(10,)),
-    keras.layers.Dense(256, activation='relu'),
-    keras.layers.Dense(256, activation='relu'),
-    keras.layers.Dense(1,   activation='sigmoid')
-])
-_m_base.compile(optimizer='adam', loss='binary_crossentropy', metrics=['accuracy'])
-_base_history = _m_base.fit(X_train, y_train, validation_split=0.2,
-                             epochs=50, batch_size=32, verbose=0)
-BASE_VAL_LOSS = _base_history.history['val_loss'][-1]
-BASE_VAL_ACC = _base_history.history['val_accuracy'][-1]
-print(f"Baseline (no dropout) — val_loss: {BASE_VAL_LOSS:.4f}, "
-      f"val_acc: {BASE_VAL_ACC:.4f}")
-```
-
----
-
-## Step 4: Add Dropout(0.3) after each Dense layer
-
-Rebuild the same architecture as Exercise 1 but add Dropout(0.3) after EACH Dense layer (except the output layer): Dense(256, relu) → Dropout(0.3) → Dense(256, relu) → Dropout(0.3) → Dense(256, relu) → Dropout(0.3) → Dense(1, sigmoid).
-
-Add this to your file:
-
-```python
-print("\n" + "=" * 60)
-print("TASK 1 — Train with Dropout(0.3)")
-print("=" * 60)
-keras.utils.set_random_seed(42)
-model = keras.Sequential([
-    keras.layers.Dense(256, activation='relu', input_shape=(10,)),
-    keras.layers.Dropout(0.3),
-    keras.layers.Dense(256, activation='relu'),
-    keras.layers.Dropout(0.3),
-    keras.layers.Dense(256, activation='relu'),
-    keras.layers.Dropout(0.3),
-    keras.layers.Dense(1,   activation='sigmoid')
-])
-model.compile(optimizer='adam', loss='binary_crossentropy',
-              metrics=['accuracy'])
-history = model.fit(X_train, y_train, validation_split=0.2,
-                    epochs=50, batch_size=32, verbose=0)
-val_loss_dropout = history.history['val_loss'][-1]
-val_acc_dropout = history.history['val_accuracy'][-1]
-print(f"With Dropout(0.3): val_loss={val_loss_dropout:.4f}, "
-      f"val_acc={val_acc_dropout:.4f}")
-```
-
-Run your file. You should see:
-
-```text
-With Dropout(0.3): val_loss=0.3526, val_acc=0.9281
-```
-
-The setup code printed the baseline: val_loss 0.7792, val_acc 0.9281. Dropout cuts the validation loss by more than half. The accuracy does not move, so look at the loss in this exercise.
-
----
-
-## Step 5: Compare val loss: baseline vs dropout
-
-Plot the val_loss curves for both models on the same graph. The Dropout model's val_loss should be lower and less variable. Also print the improvement numerically.
-
-```python
-print("\n" + "=" * 60)
-print("TASK 2 — Compare val loss baseline vs dropout")
-print("=" * 60)
-plt.figure(figsize=(10, 5))
-plt.plot(_base_history.history['val_loss'], label='No dropout', color='red',
-         alpha=0.7)
-plt.plot(history.history['val_loss'], label='Dropout(0.3)', color='green',
-         alpha=0.7)
-plt.xlabel('Epoch')
-plt.ylabel('Validation Loss')
-plt.title('Val Loss: No Dropout vs Dropout(0.3)')
-plt.legend()
-plt.grid(True, alpha=0.3)
-plt.tight_layout()
-plt.show()
-print(f"Baseline val_loss: {BASE_VAL_LOSS:.4f}")
-print(f"Dropout val_loss: {val_loss_dropout:.4f}")
-print(f"Improvement: {BASE_VAL_LOSS - val_loss_dropout:.4f}")
-```
-
-```text
-Baseline val_loss: 0.7792
-Dropout val_loss: 0.3526
-Improvement: 0.4266
-```
-
----
-
-## Step 6: Try dropout_rate=0.1 vs dropout_rate=0.5
-
-Train three models, with dropout rates 0.1, 0.3 and 0.5. Record the final val_accuracy and val_loss for each rate. Print a summary table: rate → val_accuracy, val_loss.
-
-```python
-print("\n" + "=" * 60)
-print("TASK 3 — Compare dropout rates 0.1 vs 0.3 vs 0.5")
-print("=" * 60)
-results = {}
-for rate in [0.1, 0.3, 0.5]:
+def build(rate=0.0):
     keras.utils.set_random_seed(42)
-    m = keras.Sequential([
-        keras.layers.Dense(256, activation='relu', input_shape=(10,)),
-        keras.layers.Dropout(rate),
-        keras.layers.Dense(256, activation='relu'),
-        keras.layers.Dropout(rate),
-        keras.layers.Dense(256, activation='relu'),
-        keras.layers.Dropout(rate),
-        keras.layers.Dense(1,   activation='sigmoid')
-    ])
-    m.compile(optimizer='adam', loss='binary_crossentropy',
-              metrics=['accuracy'])
-    h = m.fit(X_train, y_train, validation_split=0.2,
-              epochs=50, batch_size=32, verbose=0)
-    results[rate] = (h.history['val_accuracy'][-1], h.history['val_loss'][-1])
-print(f"{'Rate':>6} | {'Val Accuracy':>12} | {'Val Loss':>8}")
-print("-" * 33)
-for rate, (acc, loss) in results.items():
-    print(f"{rate:>6.1f} | {acc:>12.4f} | {loss:>8.4f}")
+    model = keras.Sequential()
+    for i in range(3):
+        shape = {'input_shape': (10,)} if i == 0 else {}
+        model.add(keras.layers.Dense(256, activation='relu', **shape))
+        if rate > 0:
+            model.add(keras.layers.Dropout(rate))
+    model.add(keras.layers.Dense(1, activation='sigmoid'))
+    return model
+
+base = train(build())
+print(f"No dropout: val_loss={base['val_loss'][-1]:.4f}, "
+      f"val_acc={base['val_accuracy'][-1]:.4f}")
 ```
 
-Output:
+```text
+No dropout: val_loss=0.7792, val_acc=0.9281
+```
+
+## Step 2: Add Dropout(0.3) (Task 1)
+
+`build(0.3)` puts a dropout layer after each of the three hidden layers. In full, the model now reads `Dense, Dropout, Dense, Dropout, Dense, Dropout, Dense(1)`.
+
+```python
+model = build(0.3)
+drop = train(model)
+print(f"Dropout(0.3): val_loss={drop['val_loss'][-1]:.4f}, "
+      f"val_acc={drop['val_accuracy'][-1]:.4f}")
+print(f"Val loss improvement: {base['val_loss'][-1] - drop['val_loss'][-1]:.4f}")
+```
 
 ```text
-  Rate | Val Accuracy | Val Loss
----------------------------------
+Dropout(0.3): val_loss=0.3526, val_acc=0.9281
+Val loss improvement: 0.4266
+```
+
+The validation loss is less than half as high. The accuracy did not move at all, so judge this lab by the loss.
+
+> **Warning:** Never put dropout after the output layer. It would set some of the predictions themselves to zero, and the model would learn from a wrong loss.
+
+## Step 3: Plot the comparison (Task 2)
+
+```python
+fig, axes = plt.subplots(1, 2, figsize=(12, 4))
+for ax, key in zip(axes, ['val_loss', 'val_accuracy']):
+    ax.plot(base[key], label='No dropout')
+    ax.plot(drop[key], label='Dropout(0.3)')
+    ax.set_xlabel('Epoch')
+    ax.set_title(key)
+    ax.legend()
+plt.tight_layout()
+plt.savefig('lesson3_2_ex2_dropout.png')
+plt.show()
+```
+
+The curve with dropout still drifts upward, only much more slowly. Dropout delays overfitting. It does not end it.
+
+## Step 4: Compare three rates (Task 3)
+
+```python
+print(f"{'Rate':>6} | {'Val accuracy':>12} | {'Val loss':>8}")
+for rate in [0.1, 0.3, 0.5]:
+    h = train(build(rate))
+    print(f"{rate:>6.1f} | {h['val_accuracy'][-1]:>12.4f} | "
+          f"{h['val_loss'][-1]:>8.4f}")
+```
+
+```text
+  Rate | Val accuracy | Val loss
    0.1 |       0.9281 |   0.5228
    0.3 |       0.9281 |   0.3526
    0.5 |       0.9344 |   0.2567
 ```
 
-The more dropout, the lower the validation loss. Rate 0.5 wins because this network is far too big for 1,280 training rows, so it can afford to lose half its neurons. On a small network 0.5 can be too much. The accuracies differ by two validation rows, which is noise.
+The strongest rate wins here, because the network is far too large and can afford to lose half its neurons. On a small network the same rate can go too far. You recognise that when the training accuracy is poor as well.
 
----
+## Step 5: Check the prediction (Task 4, bonus)
 
-## Step 7: Verify dropout is off during prediction (bonus)
-
-Make 5 repeated calls to model.predict() on the same input. If Dropout were active during prediction, each call would give different output (because different neurons would be zeroed). Show they are all identical.
+If dropout were active in `predict`, five calls with the same rows would give five different answers.
 
 ```python
-print("\n" + "=" * 60)
-print("TASK 4 (BONUS) — Dropout is OFF during prediction")
-print("=" * 60)
-sample = X_test[:3]
-preds = [model.predict(sample, verbose=0).flatten().round(4) for _ in range(5)]
-print("5 repeated predictions on same input (Dropout should be OFF):")
-for i, p in enumerate(preds, 1):
-    print(f" Call {i}: {p}")
-all_same = all(np.array_equal(preds[0], p) for p in preds)
-print(f"All identical: {all_same}") # should print True
-
-print("\n--- Exercise 2 complete. Move to 03_batch_normalisation.py ---")
+rows = X_test[:5]
+calls = [model.predict(rows, verbose=0).flatten() for _ in range(5)]
+print(calls[0].round(4))
+print("All identical:", all(np.allclose(calls[0], c) for c in calls[1:]))
 ```
 
-```text
-5 repeated predictions on same input (Dropout should be OFF):
- Call 1: [1.     0.     0.0026]
- Call 2: [1.     0.     0.0026]
- Call 3: [1.     0.     0.0026]
- Call 4: [1.     0.     0.0026]
- Call 5: [1.     0.     0.0026]
-All identical: True
-```
+The last line prints `All identical: True`. Keras switches dropout on in `fit` and off in `predict` and `evaluate`, so you never have to do it yourself.
 
----
+## Compare with the solution
 
-## Your completed script
-
-At this point your file contains all the working code. If anything looks different, compare it with [solution_add_dropout.py](solution_add_dropout.py).
-
-The solution uses the same data, models and seed and gets the same results. A few message lines are worded differently, and it leaves out one or two of the lab's lines.
-
-The sample outputs in this lab come from a real run of the lab code with TensorFlow 2.22 on a CPU. The seeds make your own runs repeat exactly, but another TensorFlow version or processor can change the last digits.
-
-**Next step**
-
-- [Exercise 3: Batch Normalisation](../3_batch_normalisation/lecture.md)
-- Back to the [lesson index](../README.md)
+The solution writes every model out layer by layer instead of using `build`. The layers, the seed and the numbers are the same. They come from TensorFlow 2.22 on a CPU; another version or processor can change the last digits.

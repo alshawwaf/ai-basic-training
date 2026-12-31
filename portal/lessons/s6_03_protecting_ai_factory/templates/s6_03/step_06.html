@@ -1,209 +1,174 @@
 {% extends "lesson_base.html" %}
+{% from "s6_03/_draw.html" import js %}
 {% block content %}
-<link rel="stylesheet" href="/static/lecture_assets/stage6.css">
 <link rel="stylesheet" href="/static/lecture_assets/s6_03-draw.css">
-<div class="card">
-    <h3>One rule idea per threat</h3>
-    <p>Step 1 named four threats. A good rulebase answers each one with a named rule. The name matters: when a rule drops something, its name is the evidence in the log.</p>
-    <div class="s6k-scroll">
-        <table class="info-table s6k-stack">
-            <thead><tr><th>Threat</th><th>Rule idea</th><th>Why it is written this way</th></tr></thead>
-            <tbody>
-                <tr><td><strong>Front-door abuse</strong></td><td>Accept only the inference ports from clients. Drop SSH on the same path with its own rule.</td><td>The service is a short port list. An SSH attempt that ends on a named rule tells you something. A drop on the last rule does not.</td></tr>
-                <tr><td><strong>Lateral movement</strong></td><td>Accept and log east-west traffic first. Make it stricter later.</td><td>On day one nobody knows what talks to what. The log shows what is normal, and you harden from that evidence.</td></tr>
-                <tr><td><strong>Poisoned or stolen model</strong></td><td>Servers may pull from the model repository. The repository may not start a connection.</td><td>The firewall is stateful, so replies to a pull still pass. The drop is hit only when the repository opens a connection of its own.</td></tr>
-                <tr><td><strong>Data leaving</strong></td><td>Drop everything from the GPU nodes that does not go to a named network.</td><td>You name what they may reach. All the rest is denied, also places you did not think of.</td></tr>
-            </tbody>
-        </table>
+<div class="card lk">
+    <h3>Send a connection through a rulebase</h3>
+    <p>The gateway reads from the top, and the first rule that matches decides. Send each connection. Then restart the pod with a new address and send the first two again.</p>
+    <div class="lk-controls">
+        <div class="s63-set"><span class="lk-label">Connection</span><div class="lk-seg" id="conn" role="group" aria-label="Connection"></div></div>
+        <div class="s63-set"><span class="lk-label">Rules 1, 2 and 6 name the server by</span><div class="lk-seg" id="by" role="group" aria-label="Rules name the server by"><button type="button" data-v="addr">Address</button><button type="button" data-v="label">Label</button></div></div>
+        <button type="button" class="btn" id="move">Restart the pod</button>
     </div>
+    <div class="lk-result" id="hit" role="status"></div>
+    <div class="lk-table s63-rules"><table>
+        <thead><tr><th>No.</th><th>Name</th><th>Source</th><th>Destination</th><th>Service</th><th>Action</th></tr></thead>
+        <tbody id="rb"></tbody>
+    </table></div>
+    <p class="lk-src">An example for learning, not a product default. Every rule logs, and rule 5 also raises an alert. The inference ports are 8000 to 8002 and HTTPS.</p>
 </div>
 
-<div class="card">
-    <h3>Send a connection through an example rulebase</h3>
-    <p>The gateway reads from the top. The first rule that matches decides. Send a connection and see which rule that is.</p>
-    <div class="s6k-grid s6k-tight s6k-gap" id="s6_03-conn"></div>
-    <div class="s6k-row s6k-gap">
-        <span class="s6k-kicker">Rules name the inference servers by</span>
-        <div class="btn-group" id="s6_03-by" role="group" aria-label="How the rules name the inference servers">
-            <button type="button" class="btn btn-sm" data-v="addr">Address</button>
-            <button type="button" class="btn btn-sm" data-v="label">Label</button>
-        </div>
-        <button type="button" class="btn btn-sm" id="s6_03-move" aria-pressed="false">Restart the pod with a new address</button>
+<div class="card lk">
+    <h3>Which layer answers?</h3>
+    <p>The firewall on the card is one of five layers in Check Point's blueprint for an AI factory. Pick a problem and see who takes it.</p>
+    <div class="lk-controls">
+        <div class="lk-seg" id="prob" role="group" aria-label="Problem"><button type="button" data-v="ssh">SSH from server to server</button><button type="button" data-v="prompt">A prompt that tricks the model</button><button type="button" data-v="flood">A flood at the front door</button><button type="button" data-v="proc">A strange process on the server</button><button type="button" data-v="gpu">GPU-to-GPU traffic</button></div>
     </div>
-    <div class="s6k-out" id="s6_03-hit" aria-live="polite"></div>
-    <div class="s6k-scroll s6k-gap">
-        <table class="log-table s63-rules">
-            <thead><tr><th>No.</th><th>Name</th><th>Source</th><th>Destination</th><th>Service</th><th>Action</th><th>Track</th></tr></thead>
-            <tbody id="s6_03-rb"></tbody>
-        </table>
-    </div>
-    <p class="s6k-src s63-swipe">On a narrow screen, swipe the table sideways to see destination, service, action and track.</p>
-    <p class="s6k-note s6k-gap">Ports of the inference server in this example: 8000 for REST, 8001 for gRPC, 8002 for metrics, and HTTPS. The port numbers are only an example. They are one service group, so a new port is one change to the group. Set the action of your last rule yourself and check it. Do not rely on a default.</p>
-    <p class="s6k-note">Labels can have a price. The gateways get the identities by Identity Sharing, a part of Identity Awareness. With any second blade on, hardware acceleration no longer applies. We conclude this from the two rules together, so check the vendor's documentation for your design.</p>
-    <p class="s6k-src">An example rulebase for learning. The rule names are not product defaults. Label rules: Getting Started Guide v1.92, "Overview of the Check Point AIFF Environment", 1 December 2026.</p>
+    <div class="lk-result" id="layOut" role="status"></div>
+    <figure class="lk-fig">
+        <ol class="s63-layers" id="layers">
+            <li><i>1</i><b>AI-native application security</b><span>The AI applications and their models</span></li>
+            <li><i>2</i><b>Perimeter and network</b><span>Maestro Hyperscale at the edge</span></li>
+            <li><i>3</i><b>Host level, on the DPU</b><span>AI Factory Firewall on BlueField</span></li>
+            <li><i>4</i><b>AI threat detection</b><span>NVIDIA DOCA Argus with ThreatCloud AI</span></li>
+            <li><i>5</i><b>Workloads and containers</b><span>Integrations with Illumio and Akamai Guardicore</span></li>
+        </ol>
+        <figcaption>Layers: Check Point, "AI Data Center &amp; AI Factory", read in December 2026. We chose the example problems.</figcaption>
+    </figure>
 </div>
 
-<div class="card">
-    <h3>What this firewall does not do</h3>
-    <div class="s6k-grid">
-        <div class="card"><h3>GPU fabric</h3><p class="s6k-note">GPU-to-GPU traffic has its own network and never reaches the card. Never say that this firewall inspects it.</p></div>
-        <div class="card"><h3>Bypassed traffic</h3><p class="s6k-note">A flow that Traffic Selection sends past the firewall is not inspected and not logged. The log cannot show you what is missing.</p></div>
-        <div class="card"><h3>The meaning of a prompt</h3><p class="s6k-note">A rule allows port 8000. Whether the text inside tries to trick the model is the work of another layer: lesson 5.3, <a href="/lesson/s5_03/">AI Guardrails</a>.</p></div>
-    </div>
-    <p class="s6k-gap">Check Point's blueprint for an AI factory has five layers. The firewall on the card is one of them:</p>
-    <div class="s6k-scroll">
-        <table class="info-table">
-            <thead><tr><th>Layer</th><th>What stands there</th></tr></thead>
-            <tbody>
-                <tr><td>1. AI-native application security</td><td>The AI applications and their models</td></tr>
-                <tr><td>2. Perimeter and network</td><td>Maestro Hyperscale at the edge</td></tr>
-                <tr><td><strong>3. Host level, on the DPU</strong></td><td><strong>AI Factory Firewall on BlueField</strong></td></tr>
-                <tr><td>4. AI threat detection</td><td>NVIDIA DOCA Argus with ThreatCloud AI</td></tr>
-                <tr><td>5. Workloads and Kubernetes containers</td><td>Integrations with Illumio and Akamai Guardicore</td></tr>
-            </tbody>
-        </table>
-    </div>
-    <p class="s6k-src">"AI Data Center &amp; AI Factory", Check Point, accessed 29 November 2026. Check Point's press release of 23 March 2026 grouped the same ideas in four layers.</p>
-</div>
-
-<div class="card">
+<div class="card lk">
     <h3>The customer asks first</h3>
-    <p>Ten questions from first meetings. Choose your answer before you read the good one.</p>
-    <span class="s6k-kicker s6k-gap" id="s6_03-c-no" style="display:block"></span>
-    <div id="s6_03-c-q" style="margin:6px 0 14px;font-family:var(--font-display);font-size:22px;font-weight:650;line-height:1.3;"></div>
-    <div class="s6k-grid" id="s6_03-c-a"></div>
-    <div class="s6k-out" id="s6_03-c-out" aria-live="polite"></div>
-    <div class="s6k-row s6k-gap">
-        <button type="button" class="btn btn-primary" id="s6_03-c-next" disabled>Next question</button>
-        <span class="s6k-note" id="s6_03-c-score"></span>
-    </div>
+    <p>Ten questions from first meetings. Choose what you would say.</p>
+    <span class="lk-label" id="qNo"></span>
+    <div class="s63-ask" id="qText"></div>
+    <div class="s63-answers" id="qAns"></div>
+    <div class="lk-result" id="qOut" role="status" data-empty="Choose an answer to compare it with a good one."></div>
+    <div class="s63-act"><button type="button" class="btn btn-primary" id="qNext" disabled>Next question</button></div>
 </div>
+
+<dialog class="lk-dialog" id="score" aria-labelledby="scoreT">
+    <h2 id="scoreT"></h2>
+    <p id="scoreP"></p>
+    <footer><button class="btn" type="button" data-close>Close</button><button class="btn btn-primary" type="button" id="scoreN" autofocus>Ask me again</button></footer>
+</dialog>
 {% endblock %}
 
 {% block security %}
-<div class="security-callout">
-    <strong>Offer the limit yourself.</strong> "No, it does not see your GPU fabric, and here is why" earns more trust than three good features. The customer's architect will find the limit anyway.
-</div>
+<div class="lk-note lk-sec"><i></i><b>Security angle</b><p>Offer the limit yourself. "No, it does not see your GPU fabric, and here is why" earns more trust than three good features. The architect finds the limit anyway.</p></div>
 {% endblock %}
 
 {% block scripts %}
 <script>
+{{ js() }}
 (function () {
-    function el(id) { return document.getElementById('s6_03-' + id); }
-    function mark(box, btn) {
-        box.querySelectorAll('button').forEach(function (b) { b.classList.toggle('active', b === btn); b.setAttribute('aria-pressed', b === btn ? 'true' : 'false'); });
-    }
+    const { $, pick, say, room, set } = S63;
 
-    /* RULES-START */
-    /* names: how rules name the inference servers ('addr'|'label'); moved: the pod has a new address.
-       An address rule does not know the new address, so a moved server is no longer in the object. */
-    function members(obj, st) {
-        return { clients: ['client'], inf: st.names === 'addr' && st.moved ? [] : ['inf'], gpu: ['gpu1', 'gpu2'], repo: ['repo'], inside: ['inf', 'gpu1', 'gpu2', 'repo', 'mgmt'] }[obj];
-    }
-    var RULES = [
-        { n: 'Allow-Inference', s: ['clients'], d: ['inf'], v: ['8000', '8001', '8002', 'https'], a: 'Accept', t: 'Log' },
-        { n: 'Drop-Client-SSH', s: ['clients'], d: ['inf'], v: ['ssh'], a: 'Drop', t: 'Log' },
-        { n: 'Log-Server-To-Server', s: ['gpu'], d: ['gpu'], v: null, a: 'Accept', t: 'Log' },
-        { n: 'Allow-Model-Pull', s: ['gpu'], d: ['repo'], v: ['https'], a: 'Accept', t: 'Log' },
-        { n: 'Drop-Repository-Calls', s: ['repo'], d: null, v: null, a: 'Drop', t: 'Log, Alert' },
-        { n: 'Drop-Other-Destinations', s: ['inf', 'gpu'], not: ['inside'], v: null, a: 'Drop', t: 'Log' },
-        { n: 'Cleanup', s: null, d: null, v: null, a: 'Drop', t: 'Log' }
+    /* names: how the rules name the inference server ('addr'|'label'); moved: its pod has a new address.
+       An address rule does not know the new address, so the moved server is no longer in the object. */
+    const members = (o, st) => ({ clients: ['client'], inf: st.names === 'addr' && st.moved ? [] : ['inf'], gpu: ['gpu1', 'gpu2'], repo: ['repo'], inside: ['inf', 'gpu1', 'gpu2', 'repo', 'mgmt'] })[o];
+    const RULES = [
+        { n: 'Allow-Inference', s: ['clients'], d: ['inf'], v: ['8000', 'https'], a: 'Accept' },
+        { n: 'Drop-Client-SSH', s: ['clients'], d: ['inf'], v: ['ssh'], a: 'Drop' },
+        { n: 'Log-Server-To-Server', s: ['gpu'], d: ['gpu'], v: null, a: 'Accept' },
+        { n: 'Allow-Model-Pull', s: ['gpu'], d: ['repo'], v: ['https'], a: 'Accept' },
+        { n: 'Drop-Repository-Calls', s: ['repo'], d: null, v: null, a: 'Drop' },
+        { n: 'Drop-Other-Destinations', s: ['inf', 'gpu'], not: ['inside'], v: null, a: 'Drop' },
+        { n: 'Cleanup', s: null, d: null, v: null, a: 'Drop' }
     ];
-    function has(objs, x, st) { return objs.some(function (o) { return members(o, st).indexOf(x) > -1; }); }
+    const has = (objs, x, st) => objs.some(o => members(o, st).includes(x));
     function match(c, st) {
         if (c.reply) return -1;
-        for (var i = 0; i < RULES.length; i++) {
-            var r = RULES[i];
-            if (r.s && !has(r.s, c.s, st)) continue;
-            if (r.d && !has(r.d, c.d, st)) continue;
-            if (r.not && has(r.not, c.d, st)) continue;
-            if (r.v && r.v.indexOf(c.v) < 0) continue;
-            return i;
-        }
+        return RULES.findIndex(r => !(r.s && !has(r.s, c.s, st)) && !(r.d && !has(r.d, c.d, st)) && !(r.not && has(r.not, c.d, st)) && !(r.v && !r.v.includes(c.v)));
     }
-    /* RULES-END */
-
-    var CONN = [
-        { b: 'Client asks the model', l: 'Client to inference server, port 8000', s: 'client', d: 'inf', v: '8000', t: 'This is what the factory sells. Only the ports of the service group are open.' },
-        { b: 'Client tries SSH', l: 'Client to inference server, SSH', s: 'client', d: 'inf', v: 'ssh', t: 'The attempt is dropped, and the log names a rule that says what it was: SSH on the data path.' },
-        { b: 'One GPU node to another', l: 'GPU node 1 to GPU node 2, over the data center network', s: 'gpu1', d: 'gpu2', v: '9000', t: 'It passes, and every connection leaves a log. A perimeter firewall never sees this one. When you know what is normal, you make this rule stricter.' },
-        { b: 'A model is pulled', l: 'GPU node 1 to model repository, HTTPS', s: 'gpu1', d: 'repo', v: 'https', t: 'The log records who pulled, when, and from where.' },
-        { b: 'The reply to that pull', l: 'Model repository back to GPU node 1, same connection', s: 'repo', d: 'gpu1', v: 'https', reply: true, t: 'The firewall is stateful. These packets belong to a connection that is already accepted, so the drop rule for the repository does not touch them.' },
-        { b: 'The repository opens a connection', l: 'Model repository to GPU node 1, new connection', s: 'repo', d: 'gpu1', v: 'https', t: 'A repository should answer, not call. A new connection of its own can be a beacon or a push, so this rule also raises an alert.' },
-        { b: 'An upload to the outside', l: 'Inference server to an unknown server, HTTPS', s: 'inf', d: 'ext', v: 'https', t: 'The destination is outside the named networks. HTTPS makes it look normal, but the rule looks at where it goes.' }
+    const CONN = [
+        { b: 'Client asks the model', s: 'client', d: 'inf', v: '8000', t: 'This is what the factory sells. Only the ports of the service are open.' },
+        { b: 'Client tries SSH', s: 'client', d: 'inf', v: 'ssh', t: 'The cleanup rule would drop it too. A rule of its own says in the log what was tried.' },
+        { b: 'GPU server to GPU server', s: 'gpu1', d: 'gpu2', v: '9000', t: 'It passes over the data center network and leaves a log. When you know what is normal, make this rule stricter.' },
+        { b: 'Model pull', s: 'gpu1', d: 'repo', v: 'https', t: 'The log records who pulled, when, and from where.' },
+        { b: 'Reply to the pull', s: 'repo', d: 'gpu1', v: 'https', reply: true, t: 'The firewall is stateful. These packets belong to a connection it knows, so rule 5 does not touch them.' },
+        { b: 'Repository calls a server', s: 'repo', d: 'gpu1', v: 'https', t: 'A repository answers, it does not call. A new connection of its own is a warning sign.' },
+        { b: 'Upload to the outside', s: 'inf', d: 'ext', v: 'https', t: 'HTTPS makes it look normal. The rule looks at where it goes, not at the port.' }
     ];
-    var NAME = { clients: 'Clients', gpu: 'GPU nodes', repo: 'Model repository' };
-    var st = { names: 'addr', moved: false }, cur = 0;
-    function cell(list, neg) {
-        if (!list) return 'Any';
-        return (neg ? 'Not: ' : '') + list.map(function (o) {
-            if (o === 'inside') return 'AI data network, management network';
-            if (o === 'inf') return st.names === 'label' ? '<code>app=inference</code>' : '192.0.2.21';
-            return NAME[o];
-        }).join(', ');
-    }
-    CONN.forEach(function (c, i) {
-        var b = document.createElement('button'); b.type = 'button'; b.className = 's6k-tile';
-        b.innerHTML = '<b>' + c.b + '</b><small>' + c.l + '</small>';
-        b.addEventListener('click', function () { cur = i; draw(); }); el('conn').appendChild(b);
-    });
+    const NAME = { clients: 'Clients', gpu: 'GPU servers', repo: 'Model repository', inside: 'the named networks' };
+    const st = { names: 'addr', moved: false }; let cur = 0;
+    $('conn').innerHTML = CONN.map((c, i) => '<button type="button" data-v="' + i + '">' + c.b + '</button>').join('');
+    const cell = (list, not) => !list ? 'Any' : (not ? 'Not ' : '') + list.map(o => o === 'inf' ? (st.names === 'label' ? '<code>app=inference</code>' : '192.0.2.21') : NAME[o]).join(', ');
+    $('rb').innerHTML = RULES.map((r, i) => '<tr style="--v:' + i + '"><td>' + (i + 1) + '</td><td>' + r.n + '</td><td data-label="Source"></td><td data-label="Destination"></td><td data-label="Service">' + (!r.v ? 'Any' : r.v.length > 1 ? 'Inference ports' : r.v[0].toUpperCase()) + '</td><td data-label="Action">' + r.a + '</td></tr>').join('');
+    const STALE = x => ['is-bad', x === 0 ? 'Cleanup drops a paying customer' : 'Cleanup drops it, and the reason is lost', 'The rules still hold the old address, 192.0.2.21, but the pod has 192.0.2.34 now. ' + (x === 0 ? 'The customer calls this an outage.' : 'The log no longer says what was tried.') + ' Switch the rules to the label.'];
+    const MOVED = ' The pod has the address 192.0.2.34 now.';
     function draw() {
-        var c = CONN[cur], h = match(c, st), o = el('hit'), r = RULES[h];
-        var base = match(c, { names: 'label', moved: false }), stale = h !== base;
-        var tone = h < 0 || r.a === 'Accept' ? 'var(--green)' : 'var(--red)';
-        mark(el('conn'), el('conn').children[cur]);
-        mark(el('by'), el('by').querySelector('[data-v="' + st.names + '"]'));
-        el('move').classList.toggle('btn-tone', st.moved); el('move').style.setProperty('--tone', 'var(--violet)');
-        el('move').setAttribute('aria-pressed', st.moved ? 'true' : 'false');
-        el('move').textContent = st.moved ? 'New address is 192.0.2.34. Put the old one back' : 'Restart the pod with a new address';
-        el('rb').innerHTML = RULES.map(function (x, i) {
-            return '<tr class="' + (i === h ? 'hit' : h >= 0 && i < h ? 'passed-over' : '') + '" style="--tone:' + tone + '"><td>' + (i + 1) + '</td><td style="white-space:nowrap">' + x.n + '</td><td>' + cell(x.s) + '</td><td>' + (x.not ? cell(x.not, true) : cell(x.d)) + '</td><td>' + (!x.v ? 'Any' : x.v.length > 1 ? '8000, 8001, 8002, HTTPS' : x.v[0] === 'ssh' ? 'SSH' : 'HTTPS') + '</td><td>' + x.a + '</td><td>' + x.t + '</td></tr>';
-        }).join('');
-        o.style.setProperty('--tone', tone);
-        if (h < 0) o.innerHTML = '<h4>Accepted: part of a known connection</h4><p>' + c.t + '</p>';
-        else o.innerHTML = '<h4>Rule ' + (h + 1) + ', ' + r.n + ': ' + r.a + '</h4><p>' + (stale
-            ? 'The rule for this connection still holds the old address, 192.0.2.21, so it did not match. ' + (cur === 0 ? 'The customer has an outage after a normal restart.' : 'The drop came from the last rule, so the log no longer says what was attempted.') + ' Switch the rules to a label and send it again.'
-            : c.t) + '</p><p class="s6k-note">The log names: ' + r.n + ', action ' + r.a + (r.t.indexOf('Alert') > -1 ? ', with an alert' : '') + '.</p>';
-    }
-    el('by').addEventListener('click', function (e) { var b = e.target.closest('button'); if (b) { st.names = b.dataset.v; draw(); } });
-    el('move').addEventListener('click', function () { st.moved = !st.moved; draw(); });
-    draw();
-
-    var Q = [
-        ['It will cost me GPU cycles.', ['Only a few percent.', 'No. It runs on the card\'s own Arm cores.', 'Yes, but security is worth it.'], 1, 'Inspection runs on the DPU. Nothing is installed in the workload and no host CPU or GPU is used for it. Do not offer a percentage without a published source.'],
-        ['My perimeter firewall covers this.', ['It covers the front door. It never sees server-to-server traffic.', 'Then replace it with this one.', 'It does, if you mirror the traffic to it.'], 0, 'Lateral movement and the KV cache travel inside the data center network. The perimeter firewall stays: it is another layer of the same design.'],
-        ['Our pods change address with every deploy.', ['Install the policy after each deploy.', 'Use fixed addresses for the pods.', 'Rules name labels. The controller keeps the addresses current.'], 2, 'The contents of the object change, the rule does not. The first import of the object needs one policy install. After that, a new address needs none.'],
-        ['Does it secure my GPU interconnect?', ['No. That traffic never crosses the card.', 'Yes, with hardware acceleration on.', 'Yes, but only in software.'], 0, 'Say no, and say why. The firewall is a bump in the wire on the network card. What does not cross the card is not seen. Check Point\'s own product page says the same.'],
-        ['How is one tenant kept apart from another?', ['By a naming rule for the objects.', 'By separate Domains, each with its own Domain Management Server.', 'By separate folders in one policy.'], 1, 'Each tenant has its own Domain, administrator and policy. Domain B never sees Domain A. This is the Multi-Domain boundary of the product.'],
-        ['Zero Touch sounds like a security hole.', ['It is safe because the file is encrypted.', 'You can only use it inside a trusted network.', 'It checks the server first and sends the key only after that.'], 2, 'The fingerprint proves the server, then the API key proves the gateway. With a wrong fingerprint, the key never leaves the card. The file itself must still be handled as a credential.'],
-        ['Is my RDMA traffic inspected?', ['Yes, all of it.', 'It depends: the fabric is never seen, and RoCEv2 across the card is skipped by default when acceleration is on.', 'No, that is not possible.'], 1, 'If RoCEv2 crosses the card and must be inspected, add a Traffic Selection rule for UDP port 4791 with the action aiff. That is read at deployment.'],
-        ['What does it cost me to turn on IPS?', ['Nothing, IPS runs in the hardware.', 'A second card.', 'Hardware acceleration. The gateway then inspects everything in software.'], 2, 'Acceleration applies with the Firewall as the only blade. So first ask which blades will run. Then test with the customer\'s own traffic.'],
-        ['How do I know that nothing slips past?', ['Read the mode and the rules the gateway was deployed with.', 'Search the log for bypassed traffic.', 'Count the packets on the host.'], 0, 'Bypassed traffic is not logged, so the log cannot tell you. The proof is the configuration of the deployment.'],
-        ['Can I upgrade without an outage?', ['Yes, the new container takes over at once.', 'Plan a maintenance window.', 'Yes, with ClusterXL.'], 1, 'Traffic stops until the new container runs, and the Guide gives no duration. It names the mode bypass for planned maintenance. While that is on, nothing is inspected or logged. ClusterXL is not supported on the DPU.']
-    ];
-    var q = 0, score = 0;
-    function ask() {
-        var x = Q[q]; el('c-no').textContent = 'Question ' + (q + 1) + ' of ' + Q.length;
-        el('c-q').textContent = '\u201C' + x[0] + '\u201D';
-        el('c-a').innerHTML = ''; el('c-out').innerHTML = ''; el('c-next').disabled = true; el('c-next').textContent = q === Q.length - 1 ? 'Finish' : 'Next question';
-        x[1].forEach(function (a, i) {
-            var b = document.createElement('button'); b.type = 'button'; b.className = 's6k-tile'; b.textContent = a;
-            b.addEventListener('click', function () {
-                if (!el('c-next').disabled) return;
-                var ok = i === x[2], o = el('c-out'); if (ok) score++;
-                mark(el('c-a'), b); o.style.setProperty('--tone', ok ? 'var(--green)' : 'var(--red)');
-                o.innerHTML = '<h4>' + (ok ? 'Good answer' : 'Better: ' + x[1][x[2]]) + '</h4><p>' + x[3] + '</p>';
-                el('c-next').disabled = false; el('c-score').textContent = score + ' of ' + (q + 1) + ' right';
-            });
-            el('c-a').appendChild(b);
+        const c = CONN[cur], h = match(c, st), r = RULES[h], stale = h !== match(c, { names: 'label', moved: false });
+        set($('conn'), cur); set($('by'), st.names);
+        $('move').textContent = st.moved ? 'Put the old address back' : 'Restart the pod';
+        [...$('rb').rows].forEach((tr, i) => {
+            const x = RULES[i];
+            tr.cells[2].innerHTML = cell(x.s); tr.cells[3].innerHTML = x.not ? cell(x.not, true) : cell(x.d);
+            tr.className = i === h ? 'is-hit' + (x.a === 'Drop' ? ' is-drop' : '') : h >= 0 && i < h ? 'is-past' : '';
         });
+        const moved = st.moved ? MOVED : '';
+        if (h < 0) say($('hit'), 'is-good', 'Accepted without a rule', c.t);
+        else if (stale) say($('hit'), ...STALE(cur), 'Rule ' + (h + 1));
+        else say($('hit'), r.a === 'Accept' ? 'is-good' : 'is-bad', (r.a === 'Accept' ? 'Accepted by ' : 'Dropped by ') + r.n, c.t + moved, 'Rule ' + (h + 1));
     }
-    el('c-next').addEventListener('click', function () {
-        if (q < Q.length - 1) { q++; ask(); return; }
-        el('c-no').textContent = 'All ten answered'; el('c-q').textContent = score + ' of ' + Q.length + ' right';
-        el('c-a').innerHTML = ''; el('c-out').innerHTML = ''; q = -1; score = 0; el('c-score').textContent = ''; el('c-next').textContent = 'Ask again';
+    pick($('conn'), v => { cur = +v; draw(); });
+    pick($('by'), v => { st.names = v; draw(); });
+    $('move').addEventListener('click', () => { st.moved = !st.moved; draw(); });
+    draw(); room($('hit'), [0, 1].map(x => [...STALE(x), 'Rule 7']).concat(CONN.map(c => ['', 'Dropped by Drop-Other-Destinations', c.t + MOVED, 'Rule 7'])));
+
+    const LAYER = {
+        ssh: [3, 'is-good', 'The firewall on the card', 'The connection leaves one server and enters the next, so it crosses the card. A rule can stop it, and a log shows it.'],
+        prompt: [1, '', 'The layer of the application', 'The firewall allows the port. Whether the text tries to trick the model is a question for a guardrail. The lesson AI Guardrails, in the next stage, is about that.'],
+        flood: [2, '', 'The perimeter', 'Clients come from the outside. The firewall at the edge stays, and it is built for that load.'],
+        proc: [4, '', 'Threat detection on the host', 'A process that sends nothing never reaches a network firewall. This layer looks at what runs on the server.'],
+        gpu: [0, 'is-bad', 'Not the firewall on the card', 'The GPUs have their own fabric, and it does not cross the card. Say this before the customer asks.']
+    };
+    function layer(k) {
+        const l = LAYER[k]; set($('prob'), k);
+        [...$('layers').children].forEach((li, i) => { li.className = i + 1 === l[0] ? 'is-on' : ''; });
+        say($('layOut'), l[1], l[2], l[3], l[0] || '');
+    }
+    pick($('prob'), layer); layer('ssh'); room($('layOut'), Object.values(LAYER).map(l => ['', l[2], l[3], l[0] || '']));
+
+    const Q = [
+        ['It will cost me GPU cycles.', ['Only a few percent.', 'No. It runs on the card\'s own Arm cores.', 'Yes, but security is worth it.'], 1, 'Nothing is installed in the workload, and no CPU or GPU of the server is used. Offer no percentage without a published source.'],
+        ['My perimeter firewall covers this.', ['It covers the front door. It never sees server-to-server traffic.', 'Then replace it with this one.', 'It does, if you mirror the traffic to it.'], 0, 'Lateral movement happens inside the network. A mirror port can watch, but it cannot block. The perimeter firewall stays, as another layer.'],
+        ['Our pods change address with every deploy.', ['Install the policy after each deploy.', 'Use fixed addresses for the pods.', 'Rules name labels. The controller keeps the addresses current.'], 2, 'The content of the object changes, the rule does not. Only the first import of the object needs an install.'],
+        ['Does it secure my GPU interconnect?', ['No. That traffic never crosses the card.', 'Yes, with hardware acceleration on.', 'Yes, but only in software.'], 0, 'Say no, and say why: what does not cross the card is not seen. Check Point\'s own product page says the same.'],
+        ['How is one tenant kept apart from another?', ['By a naming rule for the objects.', 'By separate Domains, each with its own administrators and logs.', 'By separate folders in one policy.'], 1, 'Domains separate the management. The rules on the cards separate the traffic. Offer to show both with two test tenants.'],
+        ['Zero Touch sounds like a security hole.', ['It is safe because the file is encrypted.', 'You can only use it inside a trusted network.', 'It checks the server first and sends the key only after that.'], 2, 'With a wrong fingerprint, the key never leaves the card. The file itself is plain text and must be handled as a credential.'],
+        ['Is my RDMA traffic inspected?', ['Yes, all of it.', 'It depends on the path and on Traffic Selection.', 'No, that is not possible.'], 1, 'The GPU fabric is never seen. RoCEv2 across the card is skipped by default when acceleration is on. A rule for UDP port 4791 with aiff brings it in.'],
+        ['What does it cost me to turn on IPS?', ['Nothing, IPS runs in the hardware.', 'A second card.', 'The hardware acceleration. Everything is then inspected in software.'], 2, 'The published figures are 40 Gbps for the firewall and 3.3 Gbps for threat prevention. Ask which servers need IPS, then test.'],
+        ['How do I know that nothing slips past?', ['Read the mode and the rules the gateway was deployed with.', 'Search the log for bypassed traffic.', 'Count the packets on the server.'], 0, 'Bypassed traffic is not logged, so the log cannot tell you. The proof is the configuration.'],
+        ['Can I upgrade without an outage?', ['Yes, the new container takes over at once.', 'Plan a maintenance window.', 'Yes, with ClusterXL.'], 1, 'Traffic stops until the new container runs, and the Guide gives no duration. ClusterXL is not supported on the card.']
+    ];
+    let q = 0, score = 0;
+    function ask() {
+        const x = Q[q];
+        $('qNo').textContent = 'Question ' + (q + 1) + ' of ' + Q.length;
+        $('qText').textContent = '\u201C' + x[0] + '\u201D';
+        $('qAns').innerHTML = x[1].map(a => '<button type="button">' + a + '</button>').join('');
+        $('qOut').className = 'lk-result'; $('qOut').innerHTML = '';
+        $('qNext').disabled = true; $('qNext').textContent = q === Q.length - 1 ? 'Show my score' : 'Next question';
+    }
+    $('qAns').addEventListener('click', e => {
+        const b = e.target.closest('button'); if (!b || b.disabled) return;
+        const x = Q[q], all = [...$('qAns').children], ok = all.indexOf(b) === x[2];
+        if (ok) score++;
+        all.forEach((y, i) => { y.disabled = true; if (i === x[2]) y.className = 'is-good'; else if (y === b) y.className = 'is-bad'; });
+        say($('qOut'), ok ? 'is-good' : 'is-bad', ok ? 'Good answer' : 'There is a better answer', x[3]);
+        $('qNext').disabled = false;
     });
-    ask();
+    const restart = () => { q = 0; score = 0; ask(); };
+    $('qNext').addEventListener('click', () => {
+        if (q < Q.length - 1) { q++; ask(); return; }
+        $('score').className = 'lk-dialog ' + (score >= 8 ? 'is-good' : 'is-warn');
+        $('scoreT').textContent = score + ' of ' + Q.length + ' good answers';
+        $('scoreP').textContent = score >= 8 ? 'You are ready for the first meeting. For anything about versions, read sk184795 on the day before.' : 'The good answers have one shape: the short answer, one reason, then what you will check.';
+        LK.open('score');
+    });
+    $('scoreN').addEventListener('click', () => { $('score').close(); restart(); });
+    restart(); room($('qOut'), Q.map(x => ['', 'There is a better answer', x[3]]));
 })();
 </script>
 {% endblock %}

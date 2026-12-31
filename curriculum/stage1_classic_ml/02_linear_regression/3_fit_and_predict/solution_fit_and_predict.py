@@ -4,7 +4,7 @@ import matplotlib.pyplot as plt
 from sklearn.linear_model import LinearRegression
 from sklearn.model_selection import train_test_split
 
-# Rebuild the same dataset and split from previous exercises
+# Rebuild the same dataset and split as in the lab Train / Test Split
 np.random.seed(42)
 n = 500
 requests_per_second = np.random.uniform(5, 200, n)
@@ -76,4 +76,4 @@ plt.legend()
 plt.tight_layout()
 plt.show()
 
-print("\n--- Exercise 3 complete. Move to ../4_evaluate_regression/solution_evaluate_regression.py ---")
+print("\nDone: you fitted a line and used it to predict response times.")

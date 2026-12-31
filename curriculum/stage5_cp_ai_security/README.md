@@ -1,88 +1,61 @@
-# Stage 5 — Check Point AI Security
+# Stage 6: CP AI Security
 
-Stages 1 to 4 taught you how AI works from the ground up. This stage connects that knowledge to the products you sell and the problems your customers face. By the end you can explain how the suite works, demo it with technical depth and position it with confidence.
+Stages 1 to 5 showed how AI works, from the first model to the AI factory. This last stage turns that knowledge into customer conversations. You learn what Check Point's AI security products do, try them, and practise presenting them.
 
-Four sessions, 5 hours together.
+## What you can do afterwards
 
----
+- Show a customer how to find and govern the AI tools that employees use.
+- Test an application against prompt injection and jailbreaks.
+- Explain what can go wrong when an AI agent has tools, and how to limit it.
+- Say how an AI application is tested and attacked on purpose before it goes live.
+- Explain what AI changes for attackers, and what it can take over in a SOC.
+- Tell a law from a standard and a framework, and say what a customer can show an auditor.
+- Choose the right product for a concern, and name its limits yourself.
 
-## The Check Point AI Security Suite
+## The products
 
-Check Point calls its AI security as a whole the **AI Defense Plane**. The products in it are Workforce AI Security, AI Agent Security and AI Red Teaming ([checkpoint.com](https://www.checkpoint.com/ai-security/), [docs.lakera.ai](https://docs.lakera.ai/introduction)). You will also hear **AI Network Firewall**. That is the name for the AI checks on an R82.20 gateway ([release notes](https://sc1.checkpoint.com/documents/R82.20/WebAdminGuides/EN/CP_R82.20_RN/Content/Topics-RN/Introduction.htm)), and Sessions 5.1 to 5.3 say what they cover.
+Check Point calls its AI security as a whole the **AI Defense Plane** ([checkpoint.com](https://www.checkpoint.com/ai-security/)). This stage covers three products:
 
-This stage covers the first two and gives AI Guardrails its own session. AI Guardrails is the runtime layer of AI Agent Security, and customers can also buy it alone. AI Red Teaming, where experts or an automated tool attack models, applications and agents to find weaknesses, is not part of this stage ([overview](https://docs.lakera.ai/introduction), [documentation](https://docs.lakera.ai/red)).
+| Product | What it protects |
+|:--|:--|
+| **Workforce AI Security** | Company data, when employees use tools such as ChatGPT, Copilot or Cursor |
+| **AI Guardrails** | Applications built on a language model: it checks what goes in and what comes out |
+| **AI Agent Security** | Agents and their tools: it finds them, rates their risk and controls their actions |
 
-| Product                   | What It Does                                                                                                                                                                                       | Under the Hood                                                                                                                                                                                                                  |
-|:--------------------------|:---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|:--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| **Workforce AI Security** | Finds and governs the AI tools employees use (ChatGPT, Claude, Copilot, Cursor). Enforces policy: allow, ask, redact, detect, prevent, block. Protects sensitive data from leaking to AI services. | Browser extension, desktop client or R82.20 gateway. Pattern rules and AI classification for sensitive data, policy engine with real-time inline scanning                                                                       |
-| **AI Agent Security**     | Secures the AI agents an organisation builds and deploys. Finds the agents, their tools and MCP servers, rates the risk of each agent, and controls their actions at runtime.                      | Connections to cloud and agent platforms for discovery, risk findings mapped to OWASP and MITRE ATLAS, AI Guardrails as the runtime layer                                                                                       |
-| **AI Guardrails**         | Defends LLM applications and agents against prompt injection, jailbreaks, data leakage, malicious links and harmful content.                                                                       | An API that screens input and output with machine learning, language models and rules. It flags a threat, and the application decides what to do. An R82.20 gateway can make the call instead and block prompt injection itself |
+AI Guardrails is also the runtime layer of AI Agent Security. Two more names come up. **AI Red Teaming** attacks a customer's AI to find its weaknesses ([documentation](https://docs.lakera.ai/red)). It was in limited release at its launch in March 2026, and the lesson Testing and Red Teaming AI covers it. **AI Network Firewall** stands for the AI checks on an R82.20 gateway ([release notes](https://sc1.checkpoint.com/documents/R82.20/WebAdminGuides/EN/CP_R82.20_RN/Content/Topics-RN/Introduction.htm)).
 
-The documentation calls AI Agent Security an early access release whose coverage is still growing. Check its status before you promise a feature to a customer ([evaluation guide](https://docs.lakera.ai/docs/agent-security-evaluation)).
+> **Warning:** In December 2026 the [documentation](https://docs.lakera.ai/docs/agent-security) still called AI Agent Security an early access release. Check its status before you promise a feature.
 
----
+## The seven lessons
 
-## Why this stage matters
+8 hours 30 minutes together. Guardrails come before agents, because the agent lesson uses them.
 
-Many concepts from the program map to something in these products:
+| Lesson | What you do | Time |
+|:--|:--|:--|
+| 6.1 [Workforce AI Security](01_workforce_ai_security/README.md) | Build a policy and read a dashboard | 60 min |
+| 6.2 [AI Guardrails](03_ai_guardrails/README.md) | Attack a protected model in a lab, then place guardrails among the ten OWASP risks | 90 min |
+| 6.3 [AI Agent Security + MCP](02_ai_agent_security/README.md) | Build an agent with two tools, guard it and limit what it may do | 120 min |
+| 6.4 [Testing and Red Teaming AI](05_ai_red_teaming/README.md) | Measure a failure rate, build an evaluation and plan a red team | 75 min |
+| 6.5 [Attackers and Defenders with AI](06_attackers_and_defenders/README.md) | Decide which checks still stop a faked call, and what an assistant saves a SOC | 45 min |
+| 6.6 [AI Governance and Law](07_ai_governance/README.md) | Sort the rules, classify AI uses and build an inventory | 60 min |
+| 6.7 [Positioning Check Point AI Security](04_positioning_cp_ai/README.md) | Rehearse a pitch, a demo and four role-plays | 60 min |
 
-| Program Concept                   | Where It Appears in Check Point AI Security                                                                                           |
-|:----------------------------------|:--------------------------------------------------------------------------------------------------------------------------------------|
-| **Classification (Stage 1)**      | Sensitive data detection in Workforce AI Security — classifying content as PII, credentials, source code, etc.                        |
-| **Feature engineering (Stage 2)** | The fields of each event in Workforce AI Security: application, managed or unmanaged account, user action, sensitive data, risk level |
-| **Anomaly detection (Stage 2)**   | Closest match: the Dangerous Deviation detector flags dangerous tool calls that neither the user nor the system prompt asked for      |
-| **Neural networks (Stage 3)**     | NLP models powering content analysis, prompt classification, and semantic understanding                                               |
-| **Embeddings (Stage 4)**          | Comparing meaning instead of exact words: a semantic custom guardrail also catches paraphrases                                        |
-| **RAG (Stage 4)**                 | Understanding what customers are building — and what AI Guardrails protects                                                           |
-| **LLM security (Stage 4)**        | The entire AI Guardrails product — defending the systems you learned to build                                                         |
+## What it builds on
 
----
+- **Classification (stage 1):** recognising sensitive data, and the price of false alarms.
+- **Embeddings and RAG (stage 4):** what customers build, and why attacks hide in documents.
+- **Tool calling and agents (stage 4):** you built what the agent lesson now secures.
+- **AI factories (stage 5):** the fourth customer concern in the last lesson.
 
-## Sessions
+## Before you start
 
-| #       | Session                                                               | Format                | Time   | Hands-On                                                 |
-|:--------|:----------------------------------------------------------------------|:----------------------|:-------|:---------------------------------------------------------|
-| **5.1** | [Workforce AI Security](01_workforce_ai_security/README.md)           | Lecture + walkthrough | 60 min | Dashboard exploration, policy creation exercise          |
-| **5.2** | [AI Agent Security + MCP](02_ai_agent_security/README.md)             | Lecture + lab         | 90 min | cp-agentic-mcp-playground — build a Check Point workflow |
-| **5.3** | [AI Guardrails](03_ai_guardrails/README.md)                           | Lecture + lab         | 90 min | AI Guardrails playground: test attack prompts, compare defenses |
-| **5.4** | [Positioning Check Point AI Security](04_positioning_cp_ai/README.md) | Workshop              | 60 min | Build and rehearse a customer-facing demo                |
+- **Lesson 6.2:** Python 3.10 to 3.12 or Docker, an AI Guardrails account, and the [playground](https://github.com/alshawwaf/ai-guardrails-demo).
+- **Lesson 6.3:** Docker with at least 4 CPUs and 8 GB of memory (16 GB without a cloud model key), and the [agent playground](https://github.com/alshawwaf/cp-agentic-mcp-playground). That repository is private, so ask the program lead for access.
+- **Demos:** a demo tenant in the Check Point Portal, also from the program lead.
 
-### All pages of this stage
+## The end of the course
 
-| Session                       | Page                                                                                                             | Discussion guide                                                                                                                 |
-|:------------------------------|:-----------------------------------------------------------------------------------------------------------------|:---------------------------------------------------------------------------------------------------------------------------------|
-| 5.1 Workforce AI Security     | [Session page](01_workforce_ai_security/README.md): what it does, where it runs, the six policy actions, dashboard walkthrough | [Five exercises](01_workforce_ai_security/discussion_guide.md): shadow AI audit, policy matrix, debate, customer scenario        |
-| 5.2 AI Agent Security and MCP | [Session page](02_ai_agent_security/README.md): agents, MCP, what the product monitors, playground lab          | [Five exercises](02_ai_agent_security/discussion_guide.md): agent risk assessment, MCP mapping, attack the agent, customer pitch |
-| 5.3 AI Guardrails             | [Session page](03_ai_guardrails/README.md): LLM attack types, scanning pipeline, AI Guardrails playground lab                | [Five exercises](03_ai_guardrails/discussion_guide.md): attack design, false positive tuning, architecture whiteboard            |
-| 5.4 Positioning the suite     | [Session page](04_positioning_cp_ai/README.md): the pitch, competitors, demo scripts, role-play                 | [Five exercises](04_positioning_cp_ai/discussion_guide.md): elevator pitch, competitive bake-off, objection gauntlet             |
+The stage has no coding project. Its final task is the demo that you build and present in the last lesson, Positioning Check Point AI Security.
 
----
-
-## Prerequisites
-
-- Stages 1 to 4 completed (or concurrent with Stage 4)
-- Docker on macOS or Linux for Session 5.2, with at least 4 CPUs and 8 GB of memory, or 16 GB without a cloud model key (optional for Session 5.3, which also runs with Python)
-- Access to a Check Point Portal (formerly Infinity Portal) demo tenant (provided by program lead)
-- GitHub access to clone the lab repos. The repository for Session 5.2 is private, so ask the program lead for access
-
-### Lab repositories
-
-| Repo                                                                                | Used In     | Purpose                                                                                                         |
-|:------------------------------------------------------------------------------------|:------------|:----------------------------------------------------------------------------------------------------------------|
-| [cp-agentic-mcp-playground](https://github.com/alshawwaf/cp-agentic-mcp-playground) | Session 5.2 | Docker-based AI sandbox with 14 Check Point MCP servers, an MCP Gateway, n8n, Flowise, Langfuse, Ollama, Qdrant |
-| [ai-guardrails-demo](https://github.com/alshawwaf/ai-guardrails-demo)               | Session 5.3 | LLM security testing platform with 25 attack prompts and a benchmark against other guardrails                   |
-
----
-
-## What you will be able to do after Stage 5
-
-- Explain how Workforce AI Security monitors and governs AI tool usage — and why organisations need it
-- Demonstrate how AI Agent Security secures MCP-based agentic workflows
-- Test LLM applications against prompt injection and jailbreak attacks using AI Guardrails
-- Position the full Check Point AI Security suite against competitors with technical specificity
-- Deliver a customer-facing demo that connects AI fundamentals to Check Point's implementation
-
-**Start here**
-
-- [Session 5.1: Workforce AI Security](01_workforce_ai_security/README.md)
-- Background: [Stage 4: Generative AI](../stage4_genai/README.md)
+- **Start:** [Workforce AI Security](01_workforce_ai_security/README.md)
+- **Previous stage:** [Stage 5: AI Factories](../stage6_ai_factories/README.md)

@@ -1,6 +1,6 @@
 """
-Lesson 3.3 — Convolutional Neural Networks
-Flask Blueprint for the CNN workshop — from Dense failures to malware visualisation.
+Lesson 3.3: Convolutional Neural Networks
+Flask Blueprint for the CNN lesson, from Dense networks on images to malware as images.
 """
 
 from flask import Blueprint, render_template
@@ -15,89 +15,104 @@ LESSON_ID = "s3_03"
 LESSON_TITLE = "Convolutional Neural Networks"
 
 STEPS = [
-    {"id": 0, "title": "Why Dense Fails on Images",       "sub": "Flattening destroys spatial structure",  "icon": "flatten-fail"},
-    {"id": 1, "title": "Conv2D & MaxPooling",             "sub": "Sliding filters and downsampling",       "icon": "conv-filter"},
-    {"id": 2, "title": "Build & Train a CNN",             "sub": "Full CNN on MNIST digit classification", "icon": "cnn-stack"},
-    {"id": 3, "title": "Malware Visualisation Context",   "sub": "Binary-to-image for malware families",   "icon": "binary-image"},
+    {"id": 0, "title": "Why Dense Fails on Images",
+     "sub": "Move or shuffle a digit and see which network notices",         "icon": "flatten-fail"},
+    {"id": 1, "title": "Conv2D and MaxPooling",
+     "sub": "Slide one small filter over an image and keep the best match",  "icon": "conv-filter"},
+    {"id": 2, "title": "Build and Train a CNN",
+     "sub": "Draw a digit and follow it through a working network",          "icon": "cnn-stack"},
+    {"id": 3, "title": "Malware as Images",
+     "sub": "Bytes as pixels: what a picture knows that a hash does not",    "icon": "binary-image"},
 ]
 
 # ── Quiz ────────────────────────────────────────────────────────────────────
 
 QUIZ = [
     {
-        "q": "Why does a Dense (fully-connected) network struggle with images compared to a CNN?",
+        "q": "A Dense network and a CNN are both trained on centred digits. Then every test digit moves 3 pixels to the right. What happens?",
         "options": [
-            "Dense networks can't handle large datasets",
-            "Dense flattens images into a 1D vector and treats every pixel as independent &mdash; it has no concept of spatial structure (which pixels are next to which)",
-            "Dense doesn't support GPUs",
-            "Dense networks always overfit",
+            "Neither changes, because the digits are still the same",
+            "The CNN fails, because its filters are too small",
+            "The Dense network falls below half, the CNN loses less",
+            "Both networks fall to guessing",
         ],
-        "answer": 1,
-        "explanation": "Flattening a 28&times;28 image gives 784 numbers with no preserved geometry. The Dense layer treats them as 784 independent features. <strong>CNNs use small filters that look at local pixel neighbourhoods</strong>, learning edges, curves, and textures that depend on adjacency.",
+        "answer": 2,
+        "explanation": "In the lab the Dense network drops from 0.907 to 0.465 and the CNN from 0.969 to 0.729. The filters still find the strokes in their new place. The CNN suffers too, because its last layers are Dense and expect the digit near the centre.",
     },
     {
-        "q": "If you shuffle the pixels of every MNIST image with the same fixed permutation and train again, Dense accuracy barely changes. What does that prove?",
+        "q": "You shuffle the pixels of all images in the same way and train again. The Dense network scores as well as before. What does that show?",
         "options": [
-            "Dense is robust to noise",
-            "Dense has zero spatial awareness &mdash; it sees the same statistical distribution regardless of pixel positions; a CNN would lose its advantage because its filters depend on adjacency",
-            "Pixel shuffling is a security feature",
-            "MNIST is too easy",
+            "It never used which pixels are neighbours",
+            "It has learned to undo the shuffle",
+            "The shuffle was too weak",
+            "Shuffled images are easier to learn",
         ],
-        "answer": 1,
-        "explanation": "If shuffling pixels doesn't break a model, that model never used spatial structure to begin with. A CNN <em>does</em> suffer: trained on shuffled digits, the lab's CNN falls from about 0.97 to about 0.88, below the Dense model, because its 3&times;3 filters need real neighbours to detect edges. This is why CNNs win on images.",
+        "answer": 0,
+        "explanation": "To a Dense layer an image is a list of 784 numbers, and any fixed order is as good as another. The CNN falls from about 0.97 to about 0.88, because its 3 &times; 3 filters need real neighbours.",
     },
     {
-        "q": "A <code>Conv2D(32, (3,3))</code> layer on a 28&times;28&times;1 input has only ~320 parameters, while a Dense(676) layer on the same input has ~530,000. Why so few?",
+        "q": "<code>Conv2D(32, (3, 3))</code> on a grey image has 320 parameters. A Dense layer with 32 neurons has 25,120. Why is the difference so large?",
         "options": [
-            "Conv layers are slower so they need fewer params",
-            "<strong>Weight sharing</strong> &mdash; each filter (3&times;3 = 9 weights + 1 bias) is reused at every position in the image instead of having unique weights per pixel",
-            "Conv layers have a bug",
-            "Conv layers can only have 32 parameters",
+            "A convolution stores its weights in a compressed form",
+            "A convolution looks at only a part of the image",
+            "A Dense layer needs a weight for each colour",
+            "Each filter uses the same nine weights at every position",
         ],
-        "answer": 1,
-        "explanation": "A CNN learns one small filter and slides it across the entire image. This <strong>weight sharing</strong> is why a convolutional layer needs far fewer parameters than a Dense layer &mdash; and why CNNs generalise so well to images: a 'curve detector' is useful no matter where in the image the curve appears.",
+        "answer": 3,
+        "explanation": "This is <strong>weight sharing</strong>. A filter has nine weights and one bias, so 32 filters have 320 parameters, however large the image is. Each Dense neuron has its own weight for each of the 784 pixels, plus one bias.",
     },
     {
-        "q": "A malware analyst asks: <em>'Why not just use file hashes?'</em> What's the fundamental advantage of CNN-based malware visualisation?",
+        "q": "What does <code>MaxPooling2D((2, 2))</code> do with a feature map of 26 &times; 26?",
         "options": [
-            "Hashes are too slow to compute",
-            "Hashes are exact-match only &mdash; change one byte and the hash changes completely; CNNs detect <em>structural similarity</em> between malware family variants",
-            "CNNs are easier to compute",
-            "Hashes can't be stored",
+            "It averages the map and adds new weights",
+            "It keeps the largest value of each 2 &times; 2 block and returns 13 &times; 13",
+            "It removes the two outer rows and returns 24 &times; 24",
+            "It removes values at random to prevent overfitting",
         ],
         "answer": 1,
-        "explanation": "Malware authors evade hash detection by recompiling, packing, or flipping a single byte. A CNN trained on byte-as-image representations learns the <strong>visual signature</strong> of a malware family &mdash; code section layouts, data patterns &mdash; which survives minor mutations.",
+        "explanation": "Pooling has no weights. It keeps the strongest match of each block and forgets the exact place, which saves work and tolerates small shifts. Removing values at random is dropout, and losing the outer rows is what a filter without padding does.",
     },
     {
-        "q": "What does a <strong>MaxPooling</strong> layer do, and why is it useful?",
+        "q": "The CNN of the lab has 225,034 parameters. Which layer holds most of them?",
         "options": [
-            "It adds more parameters to the network",
-            "It downsamples the feature maps by keeping only the maximum value in each small window &mdash; reducing spatial size, computation, and overfitting while keeping the strongest signals",
-            "It encrypts the feature maps",
-            "It adds randomness to the model",
+            "The first convolution, because it reads the image",
+            "The second convolution, because it has 64 filters",
+            "The Dense layer after <code>Flatten</code>",
+            "The two pooling layers together",
         ],
-        "answer": 1,
-        "explanation": "MaxPooling shrinks the feature maps (e.g. 26&times;26 &rarr; 13&times;13 with 2&times;2 pooling), keeping only the strongest activation per window. This <strong>cuts computation</strong>, gives the network a small amount of <em>translation invariance</em>, and reduces the parameter count of subsequent layers.",
+        "answer": 2,
+        "explanation": "<code>Flatten</code> delivers 1,600 values, and each of the 128 neurons has a weight for every one of them: 204,928 parameters, 91% of the total. The two convolutions hold 320 and 18,496. Pooling holds none.",
+    },
+    {
+        "q": "A known malware sample arrives with one byte changed, and a second one arrives packed. What can a CNN on byte images add to a hash list?",
+        "options": [
+            "It is likely to recognise the changed sample; the packed one can still look like noise",
+            "It recognises both, because it unpacks files before it reads them",
+            "Nothing: a hash finds both samples",
+            "It recognises only the packed one, because noise is easy to learn",
+        ],
+        "answer": 0,
+        "explanation": "Both samples have a new hash, so the list misses both. One changed byte leaves the picture almost the same. Packing replaces the picture of the original with noise. That is the case for unpacking and for a sandbox, which watches what the file does.",
     },
 ]
 
 
 CHALLENGES = {
     0: {
-        "q": "You shuffle the pixels of every MNIST image with the same fixed permutation and train again. Dense accuracy barely changes. Why does this prove Dense ignores spatial structure?",
-        "a": "Dense treats the image as a <strong>flat vector of 784 independent numbers</strong>. Shuffling changes pixel positions but not the statistical distribution of values — Dense still sees the same correlations. A CNN trained on shuffled digits <strong>loses its advantage</strong> (about 0.88 instead of 0.97 in the lab setup) because its 3x3 filters rely on adjacent pixels forming local patterns (edges, curves). This proves Dense has <strong>zero spatial awareness</strong>.",
+        "q": "A customer wants to train a CNN on a table of firewall features: port, bytes sent, duration, hour. What do you tell them?",
+        "a": "A CNN gains from <strong>neighbours</strong>. In an image, the pixel next to a pixel belongs to the same stroke. In this table the order of the columns is arbitrary: you could swap port and hour, and the row would mean the same. Think of the shuffle test: without real neighbours, a filter has nothing to find. Trees or a Dense network fit better. A CNN becomes interesting when the order carries meaning, as in the raw bytes of a file or packet.",
     },
     1: {
-        "q": "A Conv2D(32, (3,3)) on a 28x28 input creates 32 feature maps of size 26x26. How many parameters does this layer have compared to a Dense(676) layer on the same flattened input?",
-        "a": "Conv2D: each filter has 3x3x1 = 9 weights + 1 bias = 10 params, times 32 filters = <strong>320 parameters</strong>. Dense(676) on 784 inputs: 784 x 676 + 676 = <strong>530,260 parameters</strong>. The Conv layer has <strong>1,657x fewer parameters</strong> through weight sharing — the same 3x3 filter is reused at every position.",
+        "q": "<code>Conv2D(32, (3, 3))</code> turns a 28 &times; 28 image into 32 maps of 26 &times; 26. How many parameters does it need, and how many would a Dense layer need to fill only one of these maps?",
+        "a": "The convolution: 3 &times; 3 weights + 1 bias = 10 for each filter, times 32 = <strong>320 parameters</strong> for all 32 maps. One map has 26 &times; 26 = 676 values, so a Dense layer needs 676 neurons: 784 &times; 676 + 676 = <strong>530,660 parameters</strong>, for a single map. The difference is weight sharing: the filter uses the same ten numbers at all 676 positions.",
     },
     2: {
-        "q": "In the lab, your CNN reaches about 97% on MNIST and your Dense baseline about 91%. Is the gap of 6 points worth the longer training? When would it matter most?",
-        "a": "The CNN cuts the error rate from about 9% to about 3%, <strong>two thirds of the mistakes</strong>. For sorting digits by hand you might live with either. In security it adds up: if your NIDS classifies 1 million events/day, 6 points mean <strong>about 60,000 more events classified correctly</strong> every day. The gap matters most when the volume or the cost of a misclassification is high.",
+        "q": "The CNN reaches 0.969, the Dense network 0.907. For which customer is the slower CNN worth it, and for which is it not?",
+        "a": "Turn the points into cases. The errors fall from about 9% to about 3%. With 1 million items a day, that is <strong>about 62,000 fewer wrong answers every day</strong>, and hardly anyone would accept the simpler model. With 50 items a day it is about three, and a person can correct those. So ask for the volume, and for the cost of one mistake. A missed attack may justify the better model even at a small volume.",
     },
     3: {
-        "q": "A malware analyst asks: 'Can we just use file hashes instead of this image stuff?' What is the fundamental limitation of hash-based detection that CNN-based visualisation addresses?",
-        "a": "Hashes are <strong>exact-match only</strong> — change one byte and the hash is completely different. Malware authors trivially evade hash detection by recompiling or packing. CNN-based visualisation detects <strong>structural similarity</strong>: variants of the same malware family produce visually similar images because they share code sections, data layouts, and execution patterns. The CNN learns these <strong>family-level patterns</strong> that survive minor modifications.",
+        "q": "A malware analyst asks: 'We block by file hash. Why should we care about pictures of files?' Answer in three sentences, and name one weakness of your own method.",
+        "a": "A hash answers one question: is this <strong>exactly</strong> the same file? One changed byte is enough to escape it, and attackers rebuild their files all the time. A model on byte images asks whether a file has the <strong>structure of a known family</strong>, so it can recognise a version nobody has seen before. The weakness: a packed file looks like noise, and clean files are flagged by mistake. So it works next to hashes, signatures and a sandbox, not instead of them.",
     },
 }
 
@@ -113,7 +128,7 @@ MATERIALS = {
     2: [("lecture", "Build and Train a CNN", f"{_base}/3_build_and_train_cnn/lecture.md"),
         ("lab", "Hands-on Lab", f"{_base}/3_build_and_train_cnn/handson.md"),
         ("solution", "Solution", f"{_base}/3_build_and_train_cnn/solution_build_and_train_cnn.py")],
-    3: [("lecture", "Malware Visualisation", f"{_base}/4_malware_visualisation_context/lecture.md"),
+    3: [("lecture", "Malware as Images", f"{_base}/4_malware_visualisation_context/lecture.md"),
         ("lab", "Hands-on Lab", f"{_base}/4_malware_visualisation_context/handson.md"),
         ("solution", "Solution", f"{_base}/4_malware_visualisation_context/solution_malware_visualisation_context.py")],
 }

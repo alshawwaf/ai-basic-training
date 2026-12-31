@@ -1,136 +1,71 @@
-# Your First LLM API Call
+# Your First API Call
 
-> **How to use this page:** Read this page first, then open the [lab](handson.md). The finished script is [solution_first_api_call.py](solution_first_api_call.py).
+How does a script ask a language model to read a log line? It sends one web request with three inputs and gets text back. There is no training, no GPU and no model file on your side. If you have ever queried a firewall's management API, you already know the pattern.
 
----
+## Three inputs shape every call
 
-## What you will learn
-
-- The structure of an LLM API request: system, messages, max_tokens
-- How to read and print the response
-- How token limits affect response length
-- The difference between a completion model and a chat model
-
----
-
-## Concept: The chat API structure
-
-An older **completion** model takes one piece of text and continues it. A **chat** model takes a list of messages with roles and writes the next one, as the assistant. All four providers in this lesson offer chat models, and their APIs share the same basic structure:
+A chat model takes a list of messages with roles and writes the next one. The four providers in this lesson share that idea, so one helper can call them all:
 
 ```python
 response = client.chat(
-    system="You are a helpful assistant.",          # sets the model's role/persona
-    messages=[
-        {"role": "user", "content": "Hello!"}       # the conversation so far
-    ],
-    max_tokens=200,                                  # hard cap on response length
+    system="You are a SOC analyst. Be concise.",
+    messages=[{"role": "user", "content": "Analyse this log entry: ..."}],
+    max_tokens=200,
 )
-
-# response is a string: the model's reply
 ```
 
-Three parameters control every call:
+| Input | What it does | Think of it as |
+|:--|:--|:--|
+| `system` | Sets the role and the rules for the whole conversation | The job description |
+| `messages` | Holds the conversation so far, each entry with a role | The case file |
+| `max_tokens` | Caps the length of the reply | A hard stop, not a target |
 
-- **`system`**: Sets who the model is and how it should behave. Not visible to the user.
-- **`messages`**: The conversation history — list of `{"role": ..., "content": ...}` dicts.
-- **`max_tokens`**: Hard upper limit on output tokens. 100 tokens is about 55 to 80 English words, depending on the model. You pay for the tokens the model writes, not for the limit.
-
-**Anatomy of a chat API call**
-
-| Side                 | What it sends/receives         | Example                                                                                     |
-|:---------------------|:-------------------------------|:--------------------------------------------------------------------------------------------|
-| **Your Python code** | request payload                | `system="You are..."`, `messages=[{"role": "user", "content": "Hello!"}]`, `max_tokens=200` |
-| **LLM provider**     | runs the model on your payload | (server-side inference)                                                                     |
-| **Your Python code** | response                       | a string with the model's reply                                                             |
-
-The whole interaction is one HTTP request and one HTTP response — there is no persistent connection.
+The picture shows both ends of the call. Everything the model knows about your case travels in the request on the left.
 
 <div class="lecture-visual">
-  <img src="/static/lecture_assets/gn_api_anatomy.png" alt="A diagram showing two tall boxes connected by HTTPS arrows. Left cyan-bordered box 'YOUR PYTHON CODE' contains the chat call: 'client.chat(', 'system=\"You are...\",', 'messages=[ {role: \"user\", content: \"...\"} ],', 'max_tokens=200', ')'. At the bottom: '→ str (the reply)'. Right orange-bordered box 'LLM PROVIDER' lists: receives JSON payload, runs the model, generates tokens one at a time until end-of-sequence, bills you per token, returns JSON response, stateless — no memory of previous calls. Two grey arrows between the boxes labelled 'HTTPS request' (going right) and 'HTTPS response' (going left).">
-  <div class="vis-caption">Anatomy of a single chat API call. Your code builds a request, sends it over HTTPS, the provider runs the model server-side, and a string comes back. The connection is stateless — there is no memory of previous calls on the server side.</div>
+  <img src="/static/lecture_assets/gn_api_anatomy.png" alt="Two boxes joined by two arrows. Left, your Python code calls client.chat with system, messages and max_tokens and gets a string. Right, the LLM provider receives the JSON payload, runs the model, generates tokens one at a time until the end or max_tokens, bills per token and returns a JSON response. It keeps no memory of previous calls.">
+  <div class="vis-caption">One HTTPS request out, one response back. The provider keeps no memory for the next call, so your code must send the context again.</div>
 </div>
 
-The provider's response also says why the model stopped. When the limit cut the answer, Claude reports `max_tokens`, OpenAI `length` and Gemini `MAX_TOKENS`. `llm_client.py` passes on only the text, so in the lab you judge by how the last sentence ends.
+## Why a reply stops
 
----
+You met tokens in the lesson How LLMs Work: the pieces of text that a model reads and writes. The model adds one token after another until it decides that the answer is complete, or until it reaches `max_tokens`.
 
-## Concept: What are tokens?
+The model does not know your limit. With `max_tokens=50`, an analysis of 120 words does not become shorter. It breaks off, often in the middle of a sentence. To get a short answer, ask for one in the prompt and leave some room above it.
 
-LLMs don't process characters or words. They process **tokens**, and each model family splits text in its own way. These counts come from `o200k_base`, a tokenizer that OpenAI publishes:
+The provider tells you which of the two happened. When the limit cut the answer, Claude reports `max_tokens`, OpenAI `length` and Gemini `MAX_TOKENS`. A script that acts on the reply should check this field first. The helper of this course returns only the text, so in the lab you judge by the last sentence.
 
-- A common word: `"the"` → 1 token
-- A longer word: `"cybersecurity"` → 3 tokens at the start of a text, 1 token after a space
-- A number: `"12345"` → 2 tokens
-- A code symbol: `"{}"` → 1 token
-- An IP address: `"45.33.32.156"` → 7 tokens
+> **Note:** Some models think before they answer, and that hidden text counts towards the limit too. With a small limit, nothing may be left for the answer.
 
-```text
-"Analyse this log entry for threats"
- → ["Analyse", " this", " log", " entry", " for", " threats"]
- → 6 tokens
-```
+## What a call costs
 
-OpenAI's older `cl100k_base` needs 7 tokens for the same sentence, because it splits `Analyse` in two.
+You pay for tokens in both directions, and written tokens cost more than read ones. These are the models that the helper calls, with prices per million tokens in December 2026:
 
-Pricing and context limits are measured in tokens:
+| Model | Input | Output |
+|:--|--:|--:|
+| [Claude Sonnet 4.6](https://platform.claude.com/docs/en/about-claude/pricing) | $3.00 | $15.00 |
+| [Gemini 3.5 Flash-Lite](https://aistudio.google.com/docs/pricing) | $0.30 | $2.50 |
+| [GPT-6 Luna](https://developers.openai.com/api/docs/models/gpt-6-luna) | $0.10 | $0.50 |
+| A local model with Ollama | none | none |
 
-1. **You pay per token, in both directions.** There is one price for the tokens you send (input) and a higher one for the tokens the model writes (output). A request that sends 2,000 tokens to get 200 tokens back costs `2000 × input_price + 200 × output_price`. `max_tokens` caps the output side only: it has no effect on how much you send.
-2. **The context window is a number of tokens.** What does not fit must be summarised, retrieved or left out.
+Take a security report of 1,000 words, which is about 1,700 tokens, and an answer of 400 tokens. With Claude Sonnet 4.6 that costs about 1 cent. One cent is nothing for a test. For 10,000 such reports a day it is about 110 dollars a day, so the choice of model and the length of the answer become design decisions. The step Choosing a Model helps with the first.
 
-The vendors' own rules of thumb for 100 tokens of English are [75 words for OpenAI](https://help.openai.com/en/articles/4936856-understanding-and-counting-tokens), [60 to 80 for Gemini](https://aistudio.google.com/docs/tokens) and [about 55 for the newest Claude models](https://platform.claude.com/docs/en/models/overview). Claude Sonnet 4.6, which `llm_client.py` calls, still has an older tokenizer with about 75 words. Security text needs more tokens, because IP addresses, CVE numbers and commands split into many pieces. The three cloud models in `llm_client.py` have context windows of about 1 million tokens, which is more than 500,000 English words.
+You pay for the tokens the model writes, not for the limit you set. A generous limit costs nothing until the model uses it. A long answer also takes longer, because the model writes it token by token.
 
-**Tokenisation of one sentence (`o200k_base`)**
+## One helper, four providers
 
-| Position | Source word | Token (with leading space when relevant) |
-|---------:|:------------|:-----------------------------------------|
-|        1 | Analyse     | `"Analyse"`                              |
-|        2 | this        | `" this"`                                |
-|        3 | log         | `" log"`                                 |
-|        4 | entry       | `" entry"`                               |
-|        5 | for         | `" for"`                                 |
-|        6 | threats     | `" threats"`                             |
-
-Total: **6 tokens** for `"Analyse this log entry for threats"`. Each token is what the model actually sees and what counts toward your context window and bill.
-
----
-
-## Concept: The `llm_client.py` abstraction
-
-This course uses a helper that auto-detects which provider you have set. It sits in `stage4_genai/`, two levels above the exercise folders:
+Each provider has its own library and its own names for the same three inputs. The file `llm_client.py` hides that difference. It looks for the provider you have set up and returns a client with one `chat()` function:
 
 ```python
-import sys, os
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", ".."))
 from llm_client import get_client
 
-provider, client = get_client()
-# provider is "claude", "openai", "gemini" or "ollama"
-# client.chat(system=..., messages=..., max_tokens=...) returns a string
+provider, client = get_client()   # "claude", "openai", "gemini" or "ollama"
 ```
 
-The same code works with any provider.
+Everything else in the four labs stays the same, whichever provider you use. That is also good practice in a product: a customer who must change the model later changes one file.
 
----
+> **Security angle:** Every call to a cloud model sends your prompt out of the network. A raw log line can carry user names, internal addresses or a customer's name, so decide what may leave before you automate. The API key is a credential like any other: keep it out of the code and replace it regularly, because whoever finds it spends your money. For data that must stay inside, run a local model and read the provider line that the helper prints before you send anything.
 
-## What each task asks you to do
+<!-- keeps the two boxes apart -->
 
-### Task 1: Load the client
-
-Import and initialise `get_client()`. Print the provider name.
-
-### Task 2: First call: ask about a security concept
-
-Send one message asking the model to explain a security concept in 2 sentences. Print the response.
-
-### Task 3: Analyse a log entry
-
-Send a log entry to the model and ask it to identify the threat. Print the response.
-
-### Task 4: Token limit experiment (bonus)
-
-Make the same request with `max_tokens=50` and `max_tokens=400`. Observe where each response stops.
-
-**Next step**
-
-- Do the [lab](handson.md)
-- Back to the [lesson index](../README.md)
+> **Takeaway:** An LLM call is an ordinary web request: a role, a conversation and a length limit go out, text comes back. The limit cuts the answer; only the prompt makes it short.

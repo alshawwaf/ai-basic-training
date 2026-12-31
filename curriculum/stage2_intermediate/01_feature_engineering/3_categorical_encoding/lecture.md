@@ -1,187 +1,43 @@
-# Categorical Encoding
+# Encode Categories
 
-> Back to [Lesson 2.1: Feature Engineering](../README.md)
+The `protocol` column holds three words: TCP, UDP and ICMP. A model needs numbers, so why not count them 0, 1, 2? Because the model believes the numbers. In the lab that shortcut costs five points of accuracy, and the script runs without any warning.
 
----
+## Counting the values invents an order
 
-## What You Will Learn
+`LabelEncoder` sorts the words by the alphabet and numbers them: ICMP becomes 0, TCP 1, UDP 2. A linear model multiplies this number by one weight. It then has to assume that TCP lies halfway between ICMP and UDP, and that the risk rises or falls evenly along the way.
 
-- The difference between `LabelEncoder` and `OneHotEncoder`
-- Why one-hot encoding is usually preferred for nominal categories
-- What the "dummy variable trap" is and how to avoid it
-- How to use `pd.get_dummies()` as a quick alternative
+The log says something else. The firewall blocks 76% of the ICMP connections, 15% of TCP and 66% of UDP. Both ends are risky and the middle is safe. No straight line through 0, 1 and 2 can say that.
 
----
+The picture sets the two ways of encoding side by side. On the right, every row has exactly one 1.
 
-## Concept: LabelEncoder vs OneHotEncoder
+<div class="lecture-visual"><img src="/static/lecture_assets/fe_label_vs_onehot.png" alt="The same five protocol values encoded twice. LabelEncoder writes TCP as 1, UDP as 2 and ICMP as 0. OneHotEncoder writes three columns with a single 1 in each row."><div class="vis-caption">One column with an invented order on the left. On the right one column per protocol, and no protocol lies between two others.</div></div>
 
-**LabelEncoder** assigns an integer to each category:
+## One column for each value
 
-```text
-ICMP → 0, TCP → 1, UDP → 2
-```
+**One-hot encoding** asks a yes or no question for each value: is it TCP? Is it UDP? Is it ICMP? The model learns a separate weight for each answer. Same rows, same model, only the encoding differs:
 
-**Problem:** This implies an ordering (UDP > TCP > ICMP) and a distance (ICMP to UDP is "2 apart") that doesn't exist. A linear model will try to learn coefficients that treat 0, 1, 2 as a scale — leading to incorrect behaviour.
+<div class="lecture-visual"><img src="/static/lecture_assets/fe_encoding_accuracy.png" alt="Bar chart of test accuracy: 0.755 with label encoding, 0.807 with one-hot encoding. A line at 0.693 marks the score of always answering ALLOW."><div class="vis-caption">Measured in the lab on 400 test rows. The line at 0.693 is what you get by always answering ALLOW, so only the part above it counts.</div></div>
 
-**OneHotEncoder** creates one binary column per category. The single `protocol` column expands into one column per category:
+The number of the category is not always wrong. Tree models split at thresholds and can cut out the middle value with two splits, so they cope with it. A real order, such as low, medium and high severity, should even be kept: use `OrdinalEncoder` and give it the order yourself. `LabelEncoder` is meant for the label `y`, as its name says.
 
-| Original `protocol` | `proto_TCP` | `proto_UDP` | `proto_ICMP` |
-|:--------------------|:------------|:-----------:|:------------:|
-| TCP                 | **1**       |      0      |      0       |
-| UDP                 | 0           |    **1**    |      0       |
-| ICMP                | 0           |      0      |    **1**     |
-| TCP                 | **1**       |      0      |      0       |
+## Why one column can go
 
-One column becomes three. Each protocol now lives in its own dimension, with no implied ordering or distance between them.
+If a row is neither TCP nor UDP, it must be ICMP. The third column repeats what the first two already say. A plain linear model then has many equally good sets of weights and cannot choose between them. This is known as the **dummy variable trap**.
 
-Now there is no implied ordering. Each protocol is independent.
+`drop='first'` removes the first column. ICMP becomes the reference: both remaining columns are 0.
 
-| Encoding         | Use when                                                                            |
-|:-----------------|:------------------------------------------------------------------------------------|
-| LabelEncoder     | Target variable (y), not features; or tree-based models (which don't use distances) |
-| OneHotEncoder    | Linear models, neural networks, any model that uses distances                       |
-| Ordinal encoding | Categories have a natural order (low/medium/high)                                   |
+<div class="lecture-visual"><img src="/static/lecture_assets/fe_dummy_trap.png" alt="Three one-hot columns, then two after the ICMP column was dropped. The ICMP row now has a 0 in both columns."><div class="vis-caption">Nothing is lost when one column goes. The weights for TCP and UDP now mean "compared with ICMP".</div></div>
 
-<div class="lecture-visual">
-  <img src="/static/lecture_assets/fe_label_vs_onehot.png" alt="Side-by-side panels. Left panel 'LabelEncoder' in red shows a two-column table with protocol on the left and protocol_label on the right: TCP encoded as 1, UDP as 2, ICMP as 0. Italic caption beneath: model thinks TCP is halfway between ICMP and UDP. Right panel 'OneHotEncoder' in green shows a four-column table (protocol, proto_ICMP, proto_TCP, proto_UDP) where every row has exactly one cell highlighted in green. Italic caption beneath: each protocol gets its own flag column, no implied distance.">
-  <div class="vis-caption">Same five protocol values, two encodings. LabelEncoder forces a fake order; OneHotEncoder gives each category its own dimension.</div>
-</div>
+Trees do not need this. scikit-learn's `LogisticRegression` also copes with all three columns, because it keeps its weights small by default.
 
-> **Want to go deeper?** [One-hot encoding (Wikipedia)](https://en.wikipedia.org/wiki/One-hot)
+## Values you have not seen, and values you have too many of
 
----
+One day a GRE packet arrives, and the encoder has never seen GRE. By default it stops with an error. With `handle_unknown='ignore'` it writes 0 in every column. If you also dropped ICMP, GRE now looks exactly like ICMP. For live traffic, keep all columns.
 
-## Concept: The Dummy Variable Trap
+Too many values are the other limit. One-hot encoding every source address would give you a column per address, most of them nearly empty. Keep the most frequent values, group the rest as "other", or use a property such as "private".
 
-With one-hot encoding, the three protocol columns sum to exactly 1 for every row (`TCP + UDP + ICMP = 1`). This causes **perfect multicollinearity** in linear models — the model cannot distinguish the individual effect of each protocol.
+> **Security angle:** Logs are full of codes that look like quantities: event IDs, rule numbers, ICMP types, VLANs. Windows event 4625 (failed logon) is not one more than 4624 (successful logon). When someone shows you a model on such data, ask how these fields were encoded.
 
-The fix: drop one column (`drop='first'`). With two columns (TCP, UDP), the third (ICMP) is implied when both are 0.
+<!-- -->
 
-**With `drop='first'` (ICMP dropped as the reference category)**
-
-| Original `protocol` | `proto_TCP` | `proto_UDP` |                     What both 0s mean                     |
-|:--------------------|:-----------:|:-----------:|:---------------------------------------------------------:|
-| TCP                 |    **1**    |      0      |                             —                             |
-| UDP                 |      0      |    **1**    |                             —                             |
-| ICMP                |      0      |      0      | row falls back to the dropped reference → ICMP is implied |
-
-<div class="lecture-visual">
-  <img src="/static/lecture_assets/fe_dummy_trap.png" alt="Two side-by-side encoding tables. Left table 'Naive one-hot (3 columns)' shows proto_ICMP, proto_TCP, proto_UDP for three rows TCP/UDP/ICMP, with the ICMP row's proto_ICMP cell highlighted in red to show the redundancy. A green arrow labelled 'drop reference' points to the right table 'drop=first (2 columns)' which now has only proto_TCP and proto_UDP, where the ICMP row has 0 in both columns. Caption: if proto_TCP=0 and proto_UDP=0 the row must be ICMP.">
-  <div class="vis-caption">The third column carries no new information. Dropping it removes perfect collinearity without losing any signal: ICMP becomes the implicit reference category.</div>
-</div>
-
-```python
-# sklearn
-ohe = OneHotEncoder(drop='first', sparse_output=False)
-
-# pandas
-pd.get_dummies(df['protocol'], drop_first=True)
-```
-
-**When does it matter?** For tree-based models (decision trees, random forests) it does not matter — they split on individual features and are not affected by multicollinearity. For a linear model without regularisation, drop one column. scikit-learn's `LogisticRegression` is regularised by default, so it also works with all three.
-
----
-
-## Concept: Handling High-Cardinality Categoricals
-
-`src_ip` might have thousands of unique values. One-hot encoding 1000 IPs creates 1000 columns, most of which have very few 1s. This is impractical. Instead:
-
-- Keep only the top-N most frequent values as separate columns
-- Group rare values into an "other" category
-- Extract meaningful sub-features (subnet, is_private, etc.)
-
----
-
-## What Each Task Asks You to Do
-
-### Task 1: LabelEncoder on Protocol
-
-Apply `LabelEncoder` to `raw_df['protocol']`. Print the mapping (class_ → integer). Explain in a comment why this would be problematic for a logistic regression.
-
-### Task 2: OneHotEncoder on Protocol
-
-Apply `OneHotEncoder(sparse_output=False, drop='first')` to `raw_df[['protocol']]`. Print the resulting column names and one encoded row per protocol.
-
-### Task 3: pd.get_dummies Comparison
-
-Use `pd.get_dummies(raw_df['protocol'], prefix='proto', drop_first=True)`. Verify it produces the same result as OneHotEncoder. Print one row per protocol.
-
-### Task 4 (BONUS) — Encoding Comparison Demo
-
-Fit a LogisticRegression with LabelEncoded protocol vs OneHotEncoded protocol. Compare test accuracy, and compare both with always answering ALLOW. See how much the encoding choice changes the score.
-
-<div class="lecture-visual">
-  <img src="/static/lecture_assets/fe_encoding_accuracy.png" alt="Bar chart with two bars on a test accuracy axis. Left bar in red labelled LabelEncoded reaches 0.755, right bar in green labelled OneHotEncoded reaches 0.807. A dashed grey line at 0.693 marks the score of always answering ALLOW. Title 'Same model, same features, only the encoding differs'. Caption beneath: difference in accuracy +0.052, one-hot wins for linear models.">
-  <div class="vis-caption">The lab's own numbers. Only the encoding of <code>protocol</code> changes, and logistic regression gains about 5 points. Always answering ALLOW scores 0.693.</div>
-</div>
-
----
-
-## Expected Outputs
-
-These lines come from a run of the solution script. `...` marks lines left out.
-
-```text
-TASK 1 — LabelEncoder on protocol
-
-LabelEncoder mapping:
-  ICMP -> 0
-  TCP -> 1
-  UDP -> 2
-
-Problem: treats TCP (1) as halfway between ICMP (0) and UDP (2) — meaningless!
-A logistic regression would learn a coefficient for this number,
-implying 'distance' between protocols that does not exist.
-
-TASK 2 — OneHotEncoder on protocol (drop first)
-
-Feature names: ['protocol_TCP', 'protocol_UDP']
-Dropped reference category: ICMP
-
-One encoded row per protocol:
-    protocol_TCP  protocol_UDP
-0            1.0           0.0
-6            0.0           1.0
-19           0.0           0.0
-
-TASK 3 — pd.get_dummies comparison
-
-pd.get_dummies result (one row per protocol):
-    proto_TCP  proto_UDP
-0        True      False
-6       False       True
-19      False      False
-
-Values match OneHotEncoder: True
-
-TASK 4 (BONUS) — Encoding comparison demo
-
-  LabelEncoded         accuracy: 0.755
-  OneHotEncoded        accuracy: 0.807
-  Always ALLOW         accuracy: 0.693
-
-  Difference: +0.052  (OHE is better)
-...
-```
-
-One-hot encoding scores about 5 points higher on the same rows. In this log the firewall blocks mostly ICMP (code 0) and UDP (code 2) and lets most TCP (code 1) through. One slope over 0, 1, 2 cannot describe that; two separate columns can.
-
----
-
-## Common Mistakes
-
-| Mistake                                               | Consequence                                  | Fix                                      |
-|:------------------------------------------------------|:---------------------------------------------|:-----------------------------------------|
-| Using LabelEncoder on features for linear models      | Implied numerical ordering corrupts training | Use OneHotEncoder for nominal features   |
-| Forgetting `drop='first'`                             | Dummy variable trap — multicollinearity      | Drop one in unregularised linear models  |
-| Fitting the encoder on test data                      | Data leakage                                 | Fit encoder on train set, transform both |
-| Calling `get_dummies` on train and test separately    | Columns can differ, then `predict` fails     | `OneHotEncoder(handle_unknown='ignore')` |
-
----
-
-## Where next
-
-- **Do the lab:** [Lab 3: Categorical Encoding](handson.md)
-- **Solution script:** [solution_categorical_encoding.py](solution_categorical_encoding.py)
-- **Next exercise:** [Scaling and Validation](../4_scaling_and_validation/lecture.md)
-- **Lesson index:** [Lesson 2.1: Feature Engineering](../README.md)
+> **Takeaway:** A code is a name, even when it is written in digits. Give each value its own column, unless the order is real.

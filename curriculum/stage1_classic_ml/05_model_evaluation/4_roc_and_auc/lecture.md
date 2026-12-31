@@ -1,167 +1,56 @@
 # ROC Curve and AUC
 
-> Back to [Lesson 1.5: Model Evaluation](../README.md)
+Two vendors show you their results, each at a threshold they picked themselves. Is one model better, or is it only set differently? The ROC curve answers this. It shows a model at every threshold at once, so you compare the models and not their settings. AUC is the area below that curve, one number for the whole picture.
 
----
+## From one threshold to a curve
 
-## What You Will Learn
+Pick a threshold and count two shares. The **true positive rate** is the share of attacks caught, which you know as recall. The **false positive rate** is the share of benign events that raise an alert. The two shares give one point: false alarms to the right, catches upwards.
 
-- What the ROC curve plots and what it tells you about a classifier
-- What AUC (Area Under the Curve) measures
-- How to compare multiple models on a single ROC plot
-- How to interpret AUC values in a security context
+Now lower the threshold bit by bit. Every step adds alerts, so the point moves up when it catches an attack and to the right when it raises a false alarm. Its path is the curve. In the picture, find the red point first. It is the usual threshold of 0.5.
 
----
+<div class="lecture-visual"><img src="/static/lecture_assets/me_roc_single.png" alt="ROC curve of the logistic regression. It rises steeply at the left edge and then runs along the top. A red point marks the threshold 0.5 at a false positive rate of 0.003 and a true positive rate of 0.770. The area below is 0.983."><div class="vis-caption">The logistic regression of the lab. The upper left corner would be perfect: every attack and no false alarm. The dashed diagonal is what guessing gives.</div></div>
 
-## Concept: The ROC Curve
+The start at the bottom left is a detector that never alerts. The end at the top right alerts on everything. In between, a good model climbs far before it moves to the right.
 
-> **Want to go deeper?** [Receiver operating characteristic — Wikipedia](https://en.wikipedia.org/wiki/Receiver_operating_characteristic)
+## What AUC tells you
 
-The ROC (Receiver Operating Characteristic) curve plots:
+AUC has a meaning you can say aloud. Draw one attack and one benign event at random. AUC is the chance that the model gives the attack the higher score. For the logistic regression it is 0.983, so it ranks about 98 of 100 such pairs correctly. Guessing gives 0.5.
 
-- **x-axis**: False Positive Rate (FPR) = FP / (FP + TN) = 1 - Specificity
-- **y-axis**: True Positive Rate (TPR) = TP / (TP + FN) = Recall
-
-At every possible threshold, you get one (FPR, TPR) point. Connecting all those points gives the ROC curve.
-
-**Key points on the curve:**
-
-- **(0, 0)**: Threshold = 1.0 — predict nothing as positive; no TP, no FP
-- **(1, 1)**: Threshold = 0.0 — predict everything as positive; all TP, all FP
-- **(0, 1)**: Perfect classifier — catches all attacks, no false alarms
-- **Diagonal line**: Random classifier (AUC = 0.5) — no better than chance
-
-A good classifier's curve bulges toward the upper-left corner.
-
-| Classifier | Shape of the curve |
-|:--|:--|
-| **Perfect** (AUC = 1.0) | Straight up from (0,0) to (0,1), then right to (1,1): a right angle in the upper-left corner |
-| **Good** (AUC = 0.95) | Rises steeply from (0,0) and bulges toward the upper-left corner |
-| **Random** (AUC = 0.5) | Follows the diagonal from (0,0) to (1,1) |
-
-The point (0,1) means all attacks caught with zero false alarms. The closer the curve hugs that corner, the better the model.
-
-<div class="lecture-visual">
-  <img src="/static/lecture_assets/me_roc_single.png" alt="ROC curve for the trained LogisticRegression. The cyan curve rises steeply along the left edge, bends close to the upper-left corner and runs along the top to (1,1). A diagonal grey dashed line shows the random baseline AUC=0.5. A red dot marks the threshold=0.5 operating point at FPR 0.003 and TPR 0.770. The shaded area under the curve is the AUC of 0.983">
-  <div class="vis-caption">Real ROC curve from the lab LogisticRegression. The red dot is the default threshold; moving the threshold moves the operating point along the curve. Area under the curve = AUC = 0.983.</div>
-</div>
-
----
-
-## Concept: AUC — Area Under the ROC Curve
-
-AUC is the area under the ROC curve, ranging from 0 to 1.
-
-| AUC     | Interpretation                               |
-|:--------|:---------------------------------------------|
-| 1.0     | Perfect classifier                           |
-| 0.9–1.0 | Excellent                                    |
-| 0.8–0.9 | Good                                         |
-| 0.7–0.8 | Acceptable                                   |
-| 0.5–0.7 | Poor                                         |
-| 0.5     | No better than random guessing               |
-| < 0.5   | Worse than random (predictions are inverted) |
-
-**Probabilistic interpretation:** AUC = P(random attack scores higher than random benign). An AUC of 0.95 means that if you pick a random attack and a random benign sample, there is a 95% chance the model assigns a higher probability of being an attack to the actual attack.
-
----
-
-## Concept: Why AUC is Better Than Accuracy for Imbalanced Data
-
-AUC evaluates the model across **all possible thresholds**, not just the default 0.5. The share of attacks does not move it either, because TPR looks only at the attacks and FPR only at the benign events. A model that always predicts "benign" has AUC = 0.5, not 0.95.
-
-AUC is threshold-independent, making it useful for comparing models before you have decided on an operational threshold.
-
-| | Model A: DummyClassifier | Model B: LogisticRegression |
-|:--|:--|:--|
-| **What it does** | Always predicts "benign" | Learns real patterns |
-| **Accuracy** | 0.950 (misleading) | 0.986 |
-| **AUC** | 0.500 (exposes it) | 0.983 (genuine skill) |
-
-AUC = 0.5 means "no better than random", whatever the class imbalance.
-
-<div class="lecture-visual">
-  <img src="/static/lecture_assets/me_roc_compare.png" alt="ROC curves for three models on the same axes. DummyClassifier follows the diagonal (AUC=0.500). DecisionTree (violet) is made of straight lines and reaches AUC=0.938. LogisticRegression (cyan) comes closest to the upper-left corner with AUC=0.983. A diagonal black dashed line marks random">
-  <div class="vis-caption">Three lab models on one ROC plot. DummyClassifier sits on the random diagonal; LogisticRegression comes closest to the upper-left corner. AUC ranks them by one number, without choosing a threshold.</div>
-</div>
-
----
-
-## Concept: Using sklearn for ROC
+You need the scores for this, not the finished yes or no answers:
 
 ```python
-from sklearn.metrics import roc_curve, roc_auc_score
-
-fpr, tpr, thresholds = roc_curve(y_test, y_scores)  # y_scores = P(attack)
-auc = roc_auc_score(y_test, y_scores)
-
-plt.plot(fpr, tpr, label=f'Model (AUC = {auc:.2f})')
-plt.plot([0,1],[0,1],'k--', label='Random')
+scores = model.predict_proba(X_test)[:, 1]    # P(attack), not 0 or 1
+fpr, tpr, thresholds = roc_curve(y_test, scores)
+auc = roc_auc_score(y_test, scores)
 ```
 
----
+Two things make AUC useful. It needs no threshold, and it does not reward doing nothing. The model that always says "benign" has an accuracy of 0.950 but an AUC of 0.500.
 
-## What Each Task Asks You to Do
+## Compare the curves, not only the number
 
-### Task 1: ROC Curve for One Model
+Put several models on one plot and the higher curve is the better one, as long as the curves do not cross. In the picture, look at the upper left. The regression and the tree run close together there, and further right they part.
 
-Plot the ROC curve for LogisticRegression. Mark the operating point at threshold=0.5. Print the AUC score.
+<div class="lecture-visual"><img src="/static/lecture_assets/me_roc_compare.png" alt="ROC curves of three models. The dummy follows the diagonal with AUC 0.500, the decision tree has AUC 0.938, the logistic regression comes closest to the upper left corner with AUC 0.983."><div class="vis-caption">The three models of the lab. The tree has long straight lines, because it gives only a few different scores and so offers only a few thresholds.</div></div>
 
-### Task 2: Compare Three Models
+The regression wins on area, 0.983 against 0.938. But you never run a model on the whole curve. You run it at one point, and in security that point lies near the left edge. Look only there, and the order can change:
 
-Plot ROC curves for DummyClassifier, LogisticRegression, and DecisionTreeClassifier on the same axes. Label each with its AUC. Identify which model wins.
+| False alarms allowed, of 1,900 benign events | Regression catches | Tree catches |
+|--:|--:|--:|
+| 6 | **78** | 76 |
+| 11 | 78 | **81** |
+| 19 | **83** | 81 |
+| 95 | **94** | 88 |
 
-### Task 3: Find the Optimal Threshold on the ROC Curve
+With 11 false alarms allowed, the tree is ahead. The lead is only three attacks out of 100, so it may be luck. The lesson stands all the same: compare at the false alarm rate you can afford.
 
-The "optimal" threshold is where TPR is highest and FPR is lowest. One heuristic is the threshold closest to the top-left corner: minimise `sqrt((1-TPR)² + FPR²)`. Find and print that threshold.
+## A small rate can be a large queue
 
-### Task 4 (BONUS) — AUC for All Three Models in a Table
+The lab also looks for the point closest to the upper left corner. It lies at the threshold 0.086, with 94% of the attacks caught and a false positive rate of 3.3%. That sounds like an excellent deal.
 
-Print a formatted summary table of all three models' accuracy, precision, recall, F1, and AUC. This is the complete model evaluation scorecard.
+Take it to a network with 1,000,000 events a day and 1,000 attacks. You catch 940 of them. But 3.3% of 999,000 benign events is about 32,600 false alarms, and fewer than 3 alerts in 100 are real. The curve cannot show this, because neither axis knows how rare the attacks are. So choose a model with ROC, then check the precision at the attack rate you expect.
 
----
+> **Security angle:** When a vendor quotes an AUC, ask for one more figure: how many attacks are caught at a false positive rate of 0.1%? On a million benign events that still means 1,000 false alarms a day. That narrow strip at the left edge is the part of the curve where a SOC works. A high AUC can hide a weak start there.
 
-## Expected Outputs
+<!-- keeps the two boxes apart -->
 
-```text
-TASK 1 — ROC curve for LogisticRegression
-LogisticRegression AUC: 0.983
-
-TASK 2 — ROC curves for three models
-DummyClassifier           AUC: 0.500
-LogisticRegression        AUC: 0.983
-DecisionTree              AUC: 0.938
-
-TASK 3 — Optimal threshold from ROC curve
-Optimal threshold (min distance to top-left): 0.086
-At this threshold: TPR=0.940, FPR=0.033
-
-TASK 4 (BONUS) — Full evaluation scorecard
-Model                     Accuracy Precision  Recall      F1     AUC
-----------------------------------------------------------------------
-DummyClassifier              0.950     0.000   0.000   0.000   0.500
-LogisticRegression           0.986     0.928   0.770   0.842   0.983
-DecisionTree                 0.984     0.878   0.790   0.832   0.938
-```
-
-> **The winner, and a warning:** LogisticRegression wins on AUC, 0.983 against 0.938. The threshold closest to the top-left corner catches 94 of 100 attacks, but 62 of its 156 alerts are false. With so few attacks, a false positive rate of 0.033 is still a lot of analyst work.
-
----
-
-## Common Mistakes
-
-| Mistake                                     | Consequence                 | Fix                                                                    |
-|:--------------------------------------------|:----------------------------|:-----------------------------------------------------------------------|
-| Passing hard labels (0/1) to roc_auc_score  | Score will be wrong         | Pass probability scores `predict_proba()[:, 1]`                        |
-| Expecting a curve from DummyClassifier      | It gives every sample the same score, so AUC is 0.5 | Read it as the baseline, not as an error        |
-| Confusing AUC of ROC with AUC of PR curve   | Different metrics           | Specify which AUC you mean                                             |
-| Claiming a model is good based on AUC alone | Ignores threshold selection | AUC is a ranking metric; still need to pick a threshold for deployment |
-
----
-
-## Where next
-
-- **Do the lab:** [Lab 4: ROC Curve and AUC](handson.md)
-- **Solution script:** [solution_roc_and_auc.py](solution_roc_and_auc.py)
-- **Next exercise:** [Threshold Tuning for Your Use Case](../5_threshold_tuning/lecture.md)
-- **Lesson index:** [Lesson 1.5: Model Evaluation](../README.md)
+> **Takeaway:** AUC says how well a model ranks attacks above normal traffic. It does not say how it performs at your threshold. Compare models where you will run them.

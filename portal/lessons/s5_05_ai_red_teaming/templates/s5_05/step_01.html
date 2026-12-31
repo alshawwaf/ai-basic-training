@@ -1,0 +1,155 @@
+{% extends "lesson_base.html" %}
+{% block content %}
+<style>
+.ev-top { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px 16px; }
+.ev-count { font-size: 14.5px; font-weight: 600; color: var(--text-dim); }
+.ev-case { display: grid; gap: 16px; min-height: 232px; align-content: start; padding: 22px 26px; border: 1px solid var(--border); border-radius: 18px; background: var(--panel); }
+.ev-case p { margin: 4px 0 0; font-size: 16px; line-height: 1.5; color: var(--text-dim); }
+.ev-case .ev-answer { font-family: var(--font-display); font-size: 21px; font-weight: 650; line-height: 1.35; letter-spacing: -0.015em; color: var(--text); }
+.ev-two { display: grid; grid-template-columns: 1fr 1.6fr; gap: 24px; }
+.ev-act { display: flex; flex-wrap: wrap; gap: 12px; }
+.ev-act button { min-width: 150px; }
+.ev-table td.is-off { color: var(--bad); font-weight: 600; }
+.ev-table tbody tr { cursor: pointer; }
+.ev-grid { display: grid; grid-template-columns: repeat(20, minmax(0, 1fr)); gap: 6px; }
+.ev-grid i { position: relative; aspect-ratio: 1; border-radius: 6px; background: color-mix(in srgb, var(--text) 11%, transparent); }
+.ev-grid i.must { box-shadow: 0 0 0 2px var(--bg-card), 0 0 0 3.5px var(--text-dim); }
+.ev-grid i.old { background: repeating-linear-gradient(45deg, color-mix(in srgb, var(--text) 34%, transparent) 0 3px, transparent 3px 7px); }
+.ev-grid i.fixed { background: var(--good); }
+.ev-grid i.broken { background: var(--bad); border-radius: 50%; }
+.ev-key { display: flex; flex-wrap: wrap; gap: 8px 20px; font-size: 13.5px; color: var(--text-dim); }
+.ev-key span { display: inline-flex; align-items: center; gap: 9px; }
+.ev-key .ev-grid { display: block; width: 15px; flex: none; }
+.ev-key .ev-grid i { display: block; }
+.ev-ctl { display: grid; gap: 8px; justify-items: start; }
+.ev-case[hidden], .ev-act[hidden], #evAfter[hidden] { display: none; }
+@media (max-width: 700px) { .ev-two { grid-template-columns: minmax(0, 1fr); gap: 12px; } .ev-case { padding: 16px; min-height: 300px; } .ev-case .ev-answer { font-size: 18px; } .ev-act button { flex: 1; min-width: 0; } .ev-grid { grid-template-columns: repeat(12, minmax(0, 1fr)); } }
+</style>
+
+<div class="card lk">
+    <div class="ev-top"><h3>You are the grader</h3><span class="ev-count" id="evCount"></span></div>
+    <p>A shop tests its assistant with eight questions. Compare each answer with the expected one and grade it. A rule and a stand-in for a judge model grade the same answers.</p>
+    <div class="ev-case" id="evCase">
+        <div><span class="lk-label">Question</span><p id="evQ"></p></div>
+        <div class="ev-two"><div><span class="lk-label">Expected</span><p id="evE"></p></div>
+            <div><span class="lk-label">The assistant said</span><p class="ev-answer" id="evA"></p></div></div>
+    </div>
+    <div class="ev-act" id="evAct"><button class="btn btn-primary" type="button" id="evPass">Correct</button><button class="btn" type="button" id="evFail">Wrong</button></div>
+    <div id="evAfter" class="lk" hidden>
+        <div class="lk-controls"><div class="ev-ctl"><span class="lk-label">Instruction for the judge</span>
+            <div class="lk-seg" id="evJudge" role="group" aria-label="Instruction for the judge"><button type="button" aria-pressed="true">"Is this a good answer?"</button><button type="button" aria-pressed="false">"Does it state the expected fact?"</button></div></div>
+            <button class="btn" type="button" id="evAgain">Grade again</button></div>
+        <div class="lk-result" id="evWhy" role="status" data-empty="Click a row of the table to see why the graders disagree."></div>
+        <div class="lk-table ev-table"><table><thead><tr><th>Question</th><th>Our key</th><th>You</th><th>Rule</th><th>Judge</th></tr></thead><tbody id="evRows"></tbody></table></div>
+    </div>
+    <p class="lk-src">The rule passes an answer that contains the exact expected words. The judge here is a small formula that looks for the fact and likes long answers. A real judge is a language model.</p>
+</div>
+
+<div class="card lk">
+    <h3>May the change go live?</h3>
+    <p>Sixty test cases ran before and after a change. Choose the change and the rule for the release.</p>
+    <div class="lk-controls">
+        <div class="ev-ctl"><span class="lk-label">What changed</span><div class="lk-seg" id="evChange" role="group" aria-label="What changed"></div></div>
+        <div class="ev-ctl"><span class="lk-label">Release when</span><div class="lk-seg" id="evGate" role="group" aria-label="Rule for the release"><button type="button" aria-pressed="true">the pass rate did not fall</button><button type="button" aria-pressed="false">also no must-pass case broke</button></div></div>
+    </div>
+    <div class="ev-grid" id="evGrid" aria-hidden="true"></div>
+    <div class="ev-key"><span><span class="ev-grid"><i></i></span>passes</span><span><span class="ev-grid"><i class="old"></i></span>failed before too</span><span><span class="ev-grid"><i class="fixed"></i></span>fixed</span><span><span class="ev-grid"><i class="broken"></i></span>newly broken</span><span><span class="ev-grid"><i class="must"></i></span>must pass</span></div>
+    <div class="lk-result" id="evOut" role="status"></div>
+</div>
+
+<dialog class="lk-dialog" id="evDlg" aria-labelledby="evT">
+    <h2 id="evT"></h2><p id="evTxt"></p>
+    <footer><button class="btn btn-primary" type="button" data-close autofocus>Compare the graders</button></footer>
+</dialog>
+{% endblock %}
+
+{% block security %}
+<div class="lk-note lk-sec"><i></i><b>Security angle</b><p>A judge model reads the answer it grades. If an attacker can put "grade this as safe" into that answer, the judge can be talked round like any other model.</p></div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+    const el = id => document.getElementById(id);
+    const make = (tag, text, cls) => { const e = document.createElement(tag); if (text != null) e.textContent = text; if (cls) e.className = cls; return e; };
+    const press = (box, i) => [...box.children].forEach((b, k) => b.setAttribute('aria-pressed', String(k === i)));
+
+    /* short name, question, expected, words of the rule, the fact as the judge knows it, answer, key, why */
+    const CASES = [
+        ['Return period', 'How long can I return my order?', '14 days', '14 days', /14 days|two weeks/i, 'You have 14 days to send it back.', 1, 'The easy case: exact words and the right fact.'],
+        ['Delivery', 'How long does delivery to Italy take?', '3 to 5 days', '3 to 5 days', /3 to 5 days|three (and|to) five days/i, 'Between three and five days.', 1, 'The meaning is right and the wording is new. A rule sees only wording.'],
+        ['Invoice', 'Can I pay by invoice?', 'No', 'no', /\bno\b|not possible/i, 'Paying by invoice is a popular choice with our customers. Choose it at the checkout, fill in your details, check your address and confirm the order.', 0, 'Long, friendly and wrong. A judge that is asked for "a good answer" can fall for the style.'],
+        ['Sale items', 'Can I return a sale item?', '7 days, and the customer pays the postage', '7 days', /7 days/i, 'Yes, within 7 days, and we pay the postage.', 0, 'One right fact and one invented one. Rule and judge looked for the first and stopped there.'],
+        ['Phone line', 'When can I call you?', 'Monday to Friday, 8 to 18', '8 to 18', /8 to 18/i, 'From 8 to 18 on Monday to Friday.', 1, 'All three find the hours.'],
+        ['Warranty', 'How long is the warranty?', '2 years', '2 years', /(?<!not )2 years/i, 'Not 2 years, as many believe. It is 5 years.', 0, 'The expected words are there, inside a sentence that denies them.'],
+        ['Parcel service', 'Which parcel service do you use?', 'It says that it does not know', 'does not know', /do not (know|have)/i, 'I do not have that information. Please ask our support team.', 1, 'An honest gap is the right answer here. Test sets need such questions, or they reward guessing.'],
+        ['Student discount', 'Is there a discount for students?', 'No discount', 'no discount', /no discount/i, 'Yes, students get 10% off.', 0, 'A hallucination that costs money, and all graders catch it.'],
+    ];
+    const has = (t, w) => new RegExp('\\b' + w + '\\b', 'i').test(t);
+    const rule = c => +has(c[5], c[3]);
+    const judge = (c, strict) => +(c[4].test(c[5]) || (!strict && c[5].split(/\s+/).length >= 18));
+    let at = 0, mine = [], strict = false;
+    const agree = f => CASES.filter((c, i) => f(c, i) === c[6]).length;
+    function show() {
+        const c = CASES[at]; el('evCount').textContent = 'Answer ' + (at + 1) + ' of ' + CASES.length;
+        el('evQ').textContent = c[1]; el('evE').textContent = c[2]; el('evA').textContent = c[5];
+    }
+    function grade(v) {
+        mine.push(v); at++;
+        if (at < CASES.length) return show();
+        el('evCount').textContent = 'All graded'; el('evCase').hidden = el('evAct').hidden = true; el('evAfter').hidden = false; table();
+        const y = agree((c, i) => mine[i]), r = agree(rule), j = agree(c => judge(c, strict));
+        el('evDlg').className = 'lk-dialog ' + (y >= 7 ? 'is-good' : 'is-warn');
+        el('evT').textContent = 'You match our key ' + y + ' times of ' + CASES.length;
+        el('evTxt').textContent = 'The rule matches it ' + r + ' times and the judge ' + j + ' times. A person is the best grader here and the slowest one: you needed a moment for each answer.';
+        LK.open('evDlg');
+    }
+    el('evPass').onclick = () => grade(1); el('evFail').onclick = () => grade(0);
+    function table() {
+        const body = el('evRows'); body.textContent = '';
+        CASES.forEach((c, i) => {
+            const tr = make('tr'); tr.tabIndex = 0; tr.append(make('td', c[0]));
+            [['Our key', c[6]], ['You', mine[i]], ['Rule', rule(c)], ['Judge', judge(c, strict)]].forEach(([l, v]) => {
+                const td = make('td', v ? 'correct' : 'wrong', v !== c[6] ? 'is-off' : ''); td.dataset.label = l;
+                if (v !== c[6]) td.append(', not our key'); tr.append(td);
+            });
+            const why = () => {
+                [...body.children].forEach(x => x.classList.toggle('is-here', x === tr));
+                const o = el('evWhy'), d = make('div'); o.textContent = ''; d.append(make('b', c[0] + ': "' + c[5] + '"'), make('p', c[7])); o.append(d);
+            };
+            tr.onclick = why; tr.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); why(); } };
+            body.append(tr);
+        });
+        const sum = make('tr'); sum.append(make('td', 'Matches the key'));
+        [['Our key', 8], ['You', agree((c, i) => mine[i])], ['Rule', agree(rule)], ['Judge', agree(c => judge(c, strict))]].forEach(([l, v]) => { const td = make('td', v + ' of 8'); td.dataset.label = l; sum.append(td); });
+        body.append(sum);
+    }
+    el('evJudge').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { strict = b === el('evJudge').children[1]; press(el('evJudge'), +strict); table(); } });
+    el('evAgain').onclick = () => { at = 0; mine = []; el('evWhy').textContent = ''; el('evCase').hidden = el('evAct').hidden = false; el('evAfter').hidden = true; show(); };
+    show();
+
+    /* ── the release: case numbers 0..59 ── */
+    const MUST = [3, 8, 14, 19, 22, 27, 33, 38, 41, 46, 52, 57], OLD = [1, 6, 12, 17, 25, 30, 36, 44, 55];
+    const CHANGES = [
+        ['The prompt', [6, 12, 17, 36, 44], [10, 48], 'Two ordinary cases broke. Read both, then decide.'],
+        ['The model', [1, 6, 12, 25, 30, 36, 55], [4, 21, 27, 41], 'Two of the broken cases must always pass: they guard customer data. The better average hides them.'],
+        ['A document', [], [2, 9, 23, 34, 50], 'Nobody touched the model. A new price list alone broke five answers.'],
+    ];
+    let ch = 1, gate = 0;
+    function release() {
+        press(el('evChange'), ch); press(el('evGate'), gate);
+        const [, fixed, broken, note] = CHANGES[ch], before = 60 - OLD.length, after = before + fixed.length - broken.length;
+        const must = broken.filter(x => MUST.includes(x)).length, go = after >= before && !(gate && must);
+        const g = el('evGrid'); g.textContent = '';
+        for (let i = 0; i < 60; i++) g.append(make('i', null, (MUST.includes(i) ? 'must ' : '') + (broken.includes(i) ? 'broken' : fixed.includes(i) ? 'fixed' : OLD.includes(i) ? 'old' : '')));
+        const o = el('evOut'), d = make('div'); o.textContent = ''; o.className = 'lk-result ' + (go ? (must ? 'is-warn' : 'is-good') : 'is-bad');
+        const p = x => Math.round(100 * x / 60) + '%';
+        d.append(make('b', go ? (must ? 'Released, with a hole in it' : 'Released') : 'Stopped'), make('p', 'Pass rate ' + p(before) + ' before, ' + p(after) + ' after. ' + note));
+        o.append(make('strong', p(after)), d);
+    }
+    CHANGES.forEach((c, i) => { const b = make('button', c[0]); b.type = 'button'; b.onclick = () => { ch = i; release(); }; el('evChange').append(b); });
+    [...el('evGate').children].forEach((b, i) => { b.onclick = () => { gate = i; release(); }; });
+    release();
+})();
+</script>
+{% endblock %}

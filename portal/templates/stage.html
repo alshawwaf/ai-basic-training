@@ -6,14 +6,14 @@
 {% block body %}
 <div class="portal-home hm hm-solo {{ stage.id }}">
     <nav class="hm-solo-bar" aria-label="Stages">
-        <a href="/#stage-{{ stage.id }}" class="welcome-back"><span aria-hidden="true">&larr;</span> All stages</a>
+        <a href="/#stage-{{ stage.id }}" class="welcome-back"><i class="nv-ico is-page is-back" aria-hidden="true"></i> All stages</a>
         <span class="hm-solo-steps">
-            {% if at > 0 %}<a class="welcome-back" href="/stage/{{ stages[at - 1].id }}"><span aria-hidden="true">&larr;</span> Stage {{ stages[at - 1].num }}</a>{% endif %}
-            {% if at < stages | length - 1 %}<a class="welcome-back" href="/stage/{{ stages[at + 1].id }}">Stage {{ stages[at + 1].num }} <span aria-hidden="true">&rarr;</span></a>{% endif %}
+            {% if at > 0 %}<a class="welcome-back" href="/stage/{{ stages[at - 1].id }}"><i class="nv-ico is-page is-back" aria-hidden="true"></i> Stage {{ stages[at - 1].num }}</a>{% endif %}
+            {% if at < stages | length - 1 %}<a class="welcome-back" href="/stage/{{ stages[at + 1].id }}">Stage {{ stages[at + 1].num }} <i class="nv-ico is-page" aria-hidden="true"></i></a>{% endif %}
         </span>
     </nav>
     <div class="hm-stages">
-        {{ stage_band(stage) }}
+        {{ stage_band(stage, solo=true) }}
     </div>
     <nav class="hm-solo-next" aria-label="The stages next to this one">
         {% if at > 0 %}{% set other = stages[at - 1] %}
@@ -26,7 +26,7 @@
         <a class="hm-solo-card is-next {{ other.id }}" href="/stage/{{ other.id }}">
             <span class="seal" aria-hidden="true">{{ other.num }}</span>
             <span class="hm-solo-card-text"><small>Next stage</small><b>{{ other.title }}</b><span>{{ other.desc }}</span></span>
-            <i aria-hidden="true">&rarr;</i>
+            <i class="nv-round" aria-hidden="true"><b class="nv-ico is-page"></b></i>
         </a>
         {% endif %}
     </nav>
@@ -37,6 +37,14 @@
         let visited = {};
         try { visited = JSON.parse(localStorage.getItem('portalProgress') || '{}') || {}; } catch (e) {}
         hmReadStages(visited);
+
+        // The button of the stage: what is left here, or the stage after this one.
+        const goal = Course.inStage({{ stage.id | tojson }}), go = document.getElementById('stageGo');
+        const set = w => { go.href = w.href; ['no', 'title', 'sub', 'go'].forEach(k => { go.querySelector('[data-go="' + k + '"]').textContent = w[k]; }); };
+        if (goal) set(Course.words(goal));
+        else {{ '{' }}{% if at < stages | length - 1 %} set({ href: '/stage/{{ stages[at + 1].id }}', no: '{{ stages[at + 1].num }}', title: {{ stages[at + 1].title | tojson }}, sub: 'Stage {{ stage.num }} is finished', go: 'Next stage' });
+        {% else %} set({ href: '/', no: '{{ stage.num }}', title: 'See your progress', sub: 'Stage {{ stage.num }} is finished', go: 'All stages' });
+        {% endif %}{{ '}' }}
 
         // The ring of this stage: one arc per lesson, as long as the lesson has steps, lit as far as you have seen it.
         const lessons = {{ ((nav_stages | selectattr('id', 'equalto', stage.id) | first).lessons) | tojson }};

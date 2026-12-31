@@ -1,4 +1,4 @@
-# Exercise 4 — Scaling and Validation
+# The Scaling Problem and Feature Impact
 #
 # Goal: Assemble a complete feature matrix, scale it properly
 #       (fit on train, transform both), compare StandardScaler vs MinMaxScaler,
@@ -6,15 +6,14 @@
 
 import numpy as np
 import pandas as pd
-from sklearn.preprocessing import StandardScaler, MinMaxScaler, OneHotEncoder
+from sklearn.preprocessing import StandardScaler, MinMaxScaler
 from sklearn.linear_model import LogisticRegression
 from sklearn.neighbors import KNeighborsClassifier
 from sklearn.model_selection import train_test_split
 from sklearn.pipeline import Pipeline
-from sklearn.metrics import accuracy_score
 
 # ── Rebuild features from scratch (self-contained) ──────────────────────────
-# The same 2,000 connections are used in all four exercises of this lesson
+# The same 2,000 connections are used in every lab of this lesson
 np.random.seed(42)
 n = 2000
 timestamps = pd.date_range('2024-01-15 08:00', periods=n, freq='45min')
@@ -47,7 +46,7 @@ raw_df = pd.DataFrame({
     'action': actions
 })
 
-# Derive the features built in exercises 2 and 3
+# Derive the features from the labs Parse Hidden Numbers and Encode Categories
 raw_df['bytes_per_second'] = np.where(raw_df['duration'] > 0,
                                        raw_df['bytes_sent'] / raw_df['duration'], 0)
 raw_df['packet_rate']      = np.where(raw_df['duration'] > 0,
@@ -186,4 +185,4 @@ for name, model in [("LogisticRegression", LogisticRegression(max_iter=1000)),
     scaled = scaled.fit(X_train, y_train).score(X_test, y_test)
     print(f"{name:<20} {unscaled:>8.3f} {scaled:>8.3f}")
 
-print("\n--- Exercise 4 complete. Lesson 2.1 workshop done! ---")
+print("\nDone: you scaled the features and trained a pipeline on them.")

@@ -1,102 +1,93 @@
 {% extends "lesson_base.html" %}
 {% block content %}
-<div class="card">
-    <h3>The full picture: connecting all stages</h3>
-    <p>What you learned across the program helps you explain Workforce AI Security. Here's the map.</p>
-
-    <div class="pipeline-flow">
-        <div class="pipe-stage">
-            <div class="pipe-icon">&#128200;</div>
-            <div class="pipe-title">Discover</div>
-            <div class="pipe-detail">Find all AI apps</div>
-        </div>
-        <div class="pipe-arrow">&rarr;</div>
-        <div class="pipe-stage">
-            <div class="pipe-icon">&#128269;</div>
-            <div class="pipe-title">Classify</div>
-            <div class="pipe-detail">Tag sensitive data</div>
-        </div>
-        <div class="pipe-arrow">&rarr;</div>
-        <div class="pipe-stage">
-            <div class="pipe-icon">&#128737;</div>
-            <div class="pipe-title">Enforce</div>
-            <div class="pipe-detail">Apply policy actions</div>
-        </div>
-        <div class="pipe-arrow">&rarr;</div>
-        <div class="pipe-stage highlight">
-            <div class="pipe-icon">&#128202;</div>
-            <div class="pipe-title">Monitor</div>
-            <div class="pipe-detail">Dashboard &amp; alerts</div>
-        </div>
+{% include "s5_01/_ws.html" %}
+<style>
+    .fp-flow .lk-node { min-height: 92px; }
+    .fp-ans { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+    .fp-ans button { padding: 16px 20px; border: 1px solid var(--border-strong); border-radius: 14px; background: var(--panel); color: var(--text); font: 500 15.5px/1.5 var(--font-ui); text-align: left; cursor: pointer; }
+    .fp-ans button:hover { background: var(--card-hover); }
+    .fp-ans .right { border-color: var(--good); background: color-mix(in srgb, var(--good) 12%, transparent); }
+    .fp-ans .wrong { border-color: var(--bad); background: color-mix(in srgb, var(--bad) 12%, transparent); }
+    @media (max-width: 700px) { .fp-ans { grid-template-columns: minmax(0, 1fr); } .fp-flow .lk-node { min-height: auto; } }
+    #out, #fb { --room: 113px; }
+    @media (max-width: 700px) { #out { --room: 223px; } #fb { --room: 158px; } }
+</style>
+<div class="card lk">
+    <h3>Six stages on the path of one prompt</h3>
+    <p>A prompt leaves the keyboard and passes five stations. Choose a stage of the program and see at which station you use it.</p>
+    <div class="lk-controls"><div class="lk-seg" id="stage" role="group" aria-label="Stage of the program">
+        <button type="button" data-v="0" aria-pressed="true">1 Classic ML</button><button type="button" data-v="1" aria-pressed="false">2 Intermediate ML</button><button type="button" data-v="2" aria-pressed="false">3 Neural Networks</button><button type="button" data-v="3" aria-pressed="false">4 Generative AI</button><button type="button" data-v="4" aria-pressed="false">5 AI Factories</button><button type="button" data-v="5" aria-pressed="false">6 CP AI Security</button></div></div>
+    <div class="lk-flow fp-flow" id="flow">
+        <div class="lk-node"><b>Capture</b>Extension, client or gateway sees the prompt</div>
+        <div class="lk-node"><b>Analyse</b>Patterns and AI look for sensitive data</div>
+        <div class="lk-node"><b>Decide</b>The rules choose one of six actions</div>
+        <div class="lk-node"><b>AI service</b>The model reads what was let through</div>
+        <div class="lk-node"><b>Record</b>The event feeds the dashboard and a SIEM</div>
     </div>
+    <div class="lk-result" id="out" role="status"></div>
+</div>
 
-    <div class="card" style="margin-top:16px;">
-        <h3>Program knowledge map</h3>
-        <table class="log-table" style="font-size:13px;">
-            <thead><tr><th>Stage</th><th>What You Learned</th><th>Where It Appears in Workforce AI Security</th></tr></thead>
-            <tbody>
-                <tr><td><strong>Stage 1</strong><br>Classic ML</td>
-                    <td>Classification, features, labels, accuracy traps</td>
-                    <td>Sensitive data classification — PII, credentials and source code, with pattern rules and AI</td></tr>
-                <tr><td><strong>Stage 2</strong><br>Intermediate ML</td>
-                    <td>Feature engineering, anomaly detection, scaling</td>
-                    <td>Event fields as features (application, account, action, data type). Closest match to anomaly detection: the Dangerous Deviation detector, which has no learned baseline</td></tr>
-                <tr><td><strong>Stage 3</strong><br>Neural Networks</td>
-                    <td>Deep learning, activation functions, architecture</td>
-                    <td>Context data types, which use AI to judge the meaning of text</td></tr>
-                <tr><td><strong>Stage 4</strong><br>Generative AI</td>
-                    <td>Tokenisation, embeddings, attention, LLM internals</td>
-                    <td>Understanding what data enters the AI service with each prompt</td></tr>
-                <tr><td><strong>Stage 5</strong><br>CP AI Security</td>
-                    <td>Policy design, dashboard interpretation, risk governance</td>
-                    <td>This lesson — and the foundation for Sessions 5.2 (Agent Security) and 5.3 (Guardrails)</td></tr>
-            </tbody>
-        </table>
-    </div>
+<div class="card lk">
+    <h3>What do you answer?</h3>
+    <p>Four sentences you will hear from customers. For each one, choose the answer that keeps the conversation going.</p>
+    <div class="lk-controls"><div class="lk-seg" id="obj" role="group" aria-label="Objection">
+        <button type="button" data-v="0" aria-pressed="true">"We block all AI"</button><button type="button" data-v="1" aria-pressed="false">"Our DLP does this"</button><button type="button" data-v="2" aria-pressed="false">"Nobody here uses AI"</button><button type="button" data-v="3" aria-pressed="false">"We build our own"</button></div></div>
+    <div class="fp-ans" id="ans"></div>
+    <div class="lk-result" id="fb" role="status" data-empty="Choose one of the two answers."></div>
+</div>
 
-    <div class="card" style="margin-top:16px;">
-        <h3>What you learned in this lesson</h3>
-        <table class="log-table" style="font-size:13px;">
-            <thead><tr><th>Step</th><th>Concept</th><th>Key takeaway</th></tr></thead>
-            <tbody>
-                <tr><td>1</td><td>Shadow AI discovery</td><td>You can't govern what you can't see — discovery comes first</td></tr>
-                <tr><td>2</td><td>Data classification</td><td>Monitored prompts are classified in real time: PII, credentials, code, financial, medical</td></tr>
-                <tr><td>3</td><td>Six policy actions</td><td>Allow, Prevent, Redact, Detect, Block, Ask — graduated response, not binary</td></tr>
-                <tr><td>4</td><td>Policy matrix</td><td>Different tools + different data types = different actions</td></tr>
-                <tr><td>5</td><td>Redaction</td><td>Strip sensitive data while preserving prompt utility</td></tr>
-                <tr><td>6</td><td>Dashboard</td><td>Metrics tell a story — adoption, risk, enforcement, shadow AI</td></tr>
-                <tr><td>7</td><td>Risk scoring</td><td>A score you can build from exported events — anomaly detection from Stage 2, new data source</td></tr>
-            </tbody>
-        </table>
-    </div>
-
-    <div style="display:grid; grid-template-columns:1fr 1fr; gap:16px; margin-top:16px;">
-        <div class="card" style="margin:0;">
-            <h3 style="color:var(--red);">Common customer objections</h3>
-            <ul style="font-size:13px; line-height:1.8; color:var(--text);">
-                <li>"We just block all AI" &rarr; Drives usage underground</li>
-                <li>"Our DLP handles this" &rarr; It finds data, not AI apps, personal accounts or MCP tools</li>
-                <li>"Our employees don't use AI" &rarr; The average organisation runs ten AI apps a month (Check Point AI Security Report 2026)</li>
-                <li>"We'll build our own" &rarr; Real-time inline scanning at scale is hard</li>
-            </ul>
-        </div>
-        <div class="card" style="margin:0;">
-            <h3 style="color:var(--green);">What's next</h3>
-            <ul style="font-size:13px; line-height:1.8; color:var(--text);">
-                <li><strong>5.2</strong> — AI Agent Security: securing autonomous AI workflows</li>
-                <li><strong>5.3</strong> — AI Guardrails: defending LLM apps against attacks</li>
-                <li><strong>5.4</strong> — Positioning: building customer-facing demos</li>
-            </ul>
-        </div>
-    </div>
+<div class="card lk">
+    <h3>What comes next in this stage</h3>
+    <ol class="lk-steps">
+        <li><b>AI Guardrails</b>Protect the chatbot that a customer builds for its own clients.</li>
+        <li><b>AI Agent Security + MCP</b>Control AI that calls tools and acts on its own.</li>
+        <li><b>Positioning Check Point AI Security</b>Choose the right product for the worry you hear.</li>
+    </ol>
 </div>
 {% endblock %}
 
 {% block security %}
-<div class="security-callout">
-    <strong>Cybersecurity tie-in:</strong> Workforce AI Security is where <strong>everything converges</strong>.
-    Classification from Stage 1, event data and scoring from Stage 2, neural networks from Stage 3 and
-    LLM understanding from Stage 4 all help you with a real, immediate security problem.
-    You now understand <em>how</em> it works, not just <em>what</em> it does.
-</div>
+<div class="lk-note lk-sec"><i></i><b>Security angle</b><p>Name the limits yourself: no private phones, no text that somebody reads and types elsewhere. A customer who hears the gaps from you believes the rest.</p></div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+    const $ = id => document.getElementById(id);
+    const STAGE = [
+        [[1], 'Classification, and what an accuracy score hides', 'Each prompt gets labels, such as personal data or credentials. Precision and recall tell you whether a rule is ready to stop people.'],
+        [[4], 'Features and anomaly detection', 'Application, account, action and kind of data are the features of an event. In your SIEM they become a score per user.'],
+        [[1], 'Networks that learn from examples', 'Context data types use AI to judge the meaning of a sentence that no pattern describes.'],
+        [[3], 'Tokens, context and attention', 'The model reads everything in its context. Whatever passes the rules, secrets included, is part of its input.'],
+        [[3], 'Where the model runs', 'Most staff use a model in somebody else\'s data centre, so the prompt leaves the company. A model on your own servers keeps it inside, and you pay for the machines.'],
+        [[0, 2], 'Discovery, policy and the six actions', 'This lesson: find the tools, choose an action for each kind of data, start with Detect and read the events.']
+    ];
+    function stage(i) {
+        const [at, t, p] = STAGE[i];
+        [...$('flow').children].forEach((n, k) => n.classList.toggle('is-here', at.includes(k)));
+        WS.say($('out'), '', t, p, +i + 1);
+    }
+    WS.seg($('stage'), stage); stage(0);
+
+    /* two answers, the index of the better one, and the reason */
+    const OBJ = [
+        ['A block does not work, people always find a way around it.', 'For some tools that is right. What do you see of private accounts and phones today?', 1, 'The better answer agrees with the concern and then shows the gap. The first one calls the customer\'s decision useless.'],
+        ['Keep it, it finds data. Does it also show which AI tools, private accounts and MCP servers are in use?', 'Classic DLP cannot read prompts, so you need to replace it.', 0, 'The data rules here are DLP rules too. The difference is what comes with them: discovery, accounts, agents, Ask and Redact.'],
+        ['Then you are safe, and we can talk about something else.', 'That would be unusual: the average organisation runs ten AI applications a month. Shall we check together?', 1, 'The figure comes from the Check Point AI Security Report 2026. An offer to look is stronger than a contradiction.'],
+        ['Good for your own model. How will you check prompts to the tools you did not build, while the user waits?', 'You will never manage that, our research team is larger.', 0, 'Own tools and bought tools can live side by side. The question leads to the work: every browser, every app, every new service.']
+    ];
+    let cur = 0;
+    function obj(i) {
+        cur = +i; $('ans').innerHTML = OBJ[cur].slice(0, 2).map((t, k) => `<button type="button" data-k="${k}">${t}</button>`).join('');
+        $('fb').className = 'lk-result'; $('fb').textContent = '';
+    }
+    $('ans').addEventListener('click', e => {
+        const b = e.target.closest('button'); if (!b) return;
+        const good = OBJ[cur][2], ok = +b.dataset.k === good;
+        [...$('ans').children].forEach((x, k) => { x.className = k === good ? 'right' : +b.dataset.k === k ? 'wrong' : ''; });
+        WS.say($('fb'), ok ? 'good' : 'bad', ok ? 'Yes, this keeps the door open' : 'The other answer is better', OBJ[cur][3]);
+    });
+    WS.seg($('obj'), obj); obj(0);
+})();
+</script>
 {% endblock %}

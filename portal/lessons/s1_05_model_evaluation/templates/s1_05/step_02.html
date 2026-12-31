@@ -1,61 +1,93 @@
 {% extends "lesson_base.html" %}
 {% block content %}
-<div class="card">
-    <h3>Precision vs Recall</h3>
-    <p><strong>Precision</strong> answers: "Of all the alerts my system raised, what fraction were real attacks?"</p>
-    <p><strong>Recall</strong> answers: "Of all the real attacks that occurred, what fraction did my system catch?"</p>
-    <table class="info-table">
-        <thead><tr><th>Metric</th><th>Formula</th><th>High means</th><th>Low means</th></tr></thead>
-        <tbody>
-            <tr><td><strong>Precision</strong></td><td>TP / (TP + FP)</td><td>Few false alarms</td><td>Alert fatigue</td></tr>
-            <tr><td><strong>Recall</strong></td><td>TP / (TP + FN)</td><td>Few missed attacks</td><td>Threats slip through</td></tr>
-            <tr><td><strong>F1</strong></td><td>2 &times; P &times; R / (P + R)</td><td>Balanced performance</td><td>One metric is collapsing</td></tr>
-        </tbody>
-    </table>
+{% include "s1_05/_lab.html" %}
+<style>
+    .pr-grids { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 26px; width: 100%; }
+    .pr-half { display: grid; gap: 8px; justify-items: center; min-width: 0; text-align: center; }
+    .pr-half svg { display: block; width: min(100%, 210px); height: auto; margin: 0 auto; }
+    .pr-half > div { width: 100%; }
+    .pr-half > b { font-family: var(--font-display); font-size: 17px; font-weight: 650; color: var(--text); }
+    .pr-half > span { font-size: 14px; line-height: 1.4; color: var(--text-dim); }
+    .pr-half .hit { fill: var(--good); }
+    .pr-half .fail { fill: none; stroke: var(--bad); stroke-width: 0.1; }
+    .pr-half .none { fill: color-mix(in srgb, var(--text) 9%, transparent); }
+    .pr-tools { display: grid; gap: 0; }
+    .pr-tool { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 20px; padding: 10px 0; border-bottom: 1px solid var(--border); font-size: 15.5px; color: var(--text); }
+    .pr-tool:last-child { border-bottom: 0; }
+</style>
+<div class="card lk">
+    <h3>Trust in the alerts, coverage of the attacks</h3>
+    <p>Set how many attacks a detector catches and how many false alarms it raises. Try to make one score perfect and see what F1 says about it.</p>
+    <div class="ev-bench"><div class="ev-side">
+        <div class="lk-controls">
+            <div class="lk-seg" id="preset" role="group" aria-label="Detector">
+                <button type="button" data-v="77,5" aria-pressed="true">Regression</button><button type="button" data-v="79,7" aria-pressed="false">Tree</button><button type="button" data-v="40,1" aria-pressed="false">Very strict</button><button type="button" data-v="100,20" aria-pressed="false">Flag all</button></div>
+            <label class="lk-ctl"><span>Attacks caught, of 100</span><output id="cOut"></output><input id="c" type="range" min="0" max="100" step="1" value="77"></label>
+            <label class="lk-ctl"><span>False alarms, of 1,900</span><output id="fOut"></output><input id="f" type="range" min="0" max="20" step="1" value="5"></label>
+        </div>
+        <div class="lk-bars" aria-live="polite">
+            <div class="lk-bar"><span>Precision</span><i id="bp"></i><output id="tp"></output></div>
+            <div class="lk-bar"><span>Recall</span><i id="br"></i><output id="tr"></output></div>
+            <div class="lk-bar is-info"><span>Plain average</span><i id="bm"></i><output id="tm"></output></div>
+            <div class="lk-bar is-good"><span>F1</span><i id="b1"></i><output id="t1"></output></div>
+            <div class="lk-bar is-good"><span>F2, recall counts more</span><i id="b2"></i><output id="t2"></output></div>
+        </div>
+    </div>
+    <figure class="lk-fig">
+        <div class="pr-grids">
+            <div class="pr-half"><b>Precision: 100 of your alerts</b><div id="gP"></div><span id="sP"></span></div>
+            <div class="pr-half"><b>Recall: 100 real attacks</b><div id="gR"></div><span id="sR"></span></div>
+        </div>
+        <div class="lk-legend"><span style="--c:var(--good)">Real alert, or attack caught</span><span style="--c:var(--bad)">False alert, or attack missed</span></div>
+        <figcaption><b>F1 stays close to the weaker score.</b> The plain average can be fooled by one extreme.</figcaption>
+    </figure></div>
 </div>
 
-<div class="card">
-    <h3>The Fundamental Tradeoff</h3>
-    <p>These two metrics pull in opposite directions:</p>
-    <ul>
-        <li><strong>Lower threshold</strong> &rarr; more alerts &rarr; higher recall &rarr; but lower precision</li>
-        <li><strong>Higher threshold</strong> &rarr; fewer, confident alerts &rarr; higher precision &rarr; but lower recall</li>
-    </ul>
-    <p>You cannot have both perfect precision and perfect recall simultaneously (unless the model is perfect).</p>
-</div>
-
-<div class="card">
-    <h3>When to Prioritise Which</h3>
-    <table class="info-table">
-        <thead><tr><th>Security tool</th><th>Priority</th><th>Why</th></tr></thead>
-        <tbody>
-            <tr><td>Email phishing scanner</td><td style="color:var(--green);">Recall</td><td>Missing a phish leads to credential theft</td></tr>
-            <tr><td>Auto-blocking firewall</td><td style="color:var(--green);">Precision</td><td>Blocking legitimate traffic has business impact</td></tr>
-            <tr><td>SOC triage queue</td><td style="color:var(--green);">F1 (balanced)</td><td>Analysts need both trust and coverage</td></tr>
-            <tr><td>Malware sandbox</td><td style="color:var(--green);">Recall</td><td>Missing malware = network compromise</td></tr>
-        </tbody>
-    </table>
-</div>
-
-<div class="card">
-    <h3>Key Code Pattern</h3>
-    <pre><code class="language-python">from sklearn.metrics import classification_report, precision_score, recall_score, f1_score
-
-print(classification_report(y_test, y_pred,
-                            target_names=['benign', 'attack']))
-
-# Individual metrics
-p = precision_score(y_test, y_pred)
-r = recall_score(y_test, y_pred)
-f = f1_score(y_test, y_pred)
-print(f"Precision: {p:.3f}  Recall: {r:.3f}  F1: {f:.3f}")</code></pre>
+<div class="card lk">
+    <h3>Which score leads?</h3>
+    <p>Ask what happens after a mistake, then choose for each product.</p>
+    <div class="pr-tools" id="tools"></div>
+    <div class="lk-result" id="verdict" role="status" data-empty="Choose a score for one of the products."></div>
 </div>
 {% endblock %}
 
 {% block security %}
-<div class="security-callout">
-    <strong>Cybersecurity tie-in:</strong> Alert fatigue is real. A model with 10% precision means
-    9 out of 10 alerts are false. Analysts learn to ignore it, and the 1 real alert gets missed too.
-    <strong>High recall without acceptable precision is operationally useless.</strong>
-</div>
+<div class="lk-note lk-sec"><i></i><b>Security angle</b><p>At 10% precision, nine alerts in ten are false. Analysts learn to skip them, and then even a caught attack goes unread.</p></div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+    const $ = id => document.getElementById(id);
+    const FA = [0, 1, 2, 3, 4, 6, 8, 11, 15, 20, 30, 50, 75, 105, 150, 200, 300, 500, 900, 1400, 1900];   // slider steps: finer where it matters
+    const grid = (n, empty) => { let hit = '', fail = '';
+        for (let i = 0; i < 100; i++) { const x = i % 10, y = Math.floor(i / 10); if (!empty && i < n) hit += `M${x + 0.1} ${y + 0.1}h.8v.8h-.8z`; else fail += `M${x + 0.15} ${y + 0.15}h.7v.7h-.7z`; }
+        return `<svg viewBox="0 0 10 10" aria-hidden="true"><path class="hit" d="${hit}"/><path class="${empty ? 'none' : 'fail'}" d="${fail}"/></svg>`; };
+    function draw() {
+        const c = +$('c').value, f = FA[+$('f').value], n = c + f;
+        const p = n ? c / n : 0, r = c / 100, fb = b => p + r ? (1 + b) * p * r / (b * p + r) : 0;
+        $('cOut').textContent = c; $('fOut').textContent = EV.n(f);
+        [['p', p], ['r', r], ['m', (p + r) / 2], ['1', fb(1)], ['2', fb(4)]].forEach(([k, v]) => { $('b' + k).style.setProperty('--v', v * 100 + '%'); $('t' + k).textContent = v.toFixed(3); });
+        $('gP').innerHTML = grid(Math.round(p * 100), !n); $('gR').innerHTML = grid(c);
+        $('sP').textContent = n ? `${Math.round(p * 100)} are real. This detector raises ${EV.n(n)}` : 'No alerts, so nothing to trust. It counts as 0';
+        $('sR').textContent = `${c} are caught, ${100 - c} pass unseen`;
+    }
+    ['c', 'f'].forEach(id => $(id).addEventListener('input', () => { EV.press($('preset'), $('c').value + ',' + $('f').value); draw(); }));
+    EV.seg($('preset'), v => { const [c, f] = v.split(','); $('c').value = c; $('f').value = f; LK.fill($('c')); LK.fill($('f')); draw(); });
+    draw();
+
+    const TOOLS = [
+        ['Email quarantine, a held mail can be released', 'Recall', 'A missed phish can cost a password. A held mail costs one click.'],
+        ['Rule that blocks an IP address by itself', 'Precision', 'Nobody checks before it acts, so each false hit cuts off real traffic.'],
+        ['Files sent to a sandbox for a second look', 'Recall', 'An extra file costs minutes of computing. A missed one can cost the network.'],
+        ['Alert that wakes the on-call team at night', 'Precision', 'After a few false calls, people stop getting up.']
+    ];
+    $('tools').innerHTML = TOOLS.map((t, i) => `<div class="pr-tool"><span>${t[0]}</span><div class="lk-seg" role="group" aria-label="${t[0]}" data-i="${i}"><button type="button" data-v="Precision" aria-pressed="false">Precision</button><button type="button" data-v="Recall" aria-pressed="false">Recall</button></div></div>`).join('');
+    document.querySelectorAll('#tools .lk-seg').forEach(s => EV.seg(s, v => {
+        const t = TOOLS[+s.dataset.i], ok = v === t[1], el = $('verdict');
+        el.className = 'lk-result ' + (ok ? 'is-good' : 'is-warn');
+        el.innerHTML = `<div><b>${ok ? 'Yes, ' + v.toLowerCase() + ' leads here' : 'Rather ' + t[1].toLowerCase()}</b><p>${t[2]}</p></div>`;
+    }));
+})();
+</script>
 {% endblock %}

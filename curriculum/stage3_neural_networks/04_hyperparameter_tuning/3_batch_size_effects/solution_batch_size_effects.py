@@ -1,4 +1,4 @@
-# Exercise 3 — Batch Size Effects
+# Batch Size Effects
 #
 # Batch size controls how many samples are used per gradient update.
 # Small batches (32): noisy gradients, good generalisation, slower wall-clock.
@@ -11,7 +11,6 @@ import os
 os.environ['TF_ENABLE_ONEDNN_OPTS'] = '0'   # set before importing tensorflow: fewer differences between PCs
 
 import time
-import numpy as np
 import tensorflow as tf
 from tensorflow import keras
 from sklearn.datasets import make_classification
@@ -19,7 +18,7 @@ from sklearn.model_selection import train_test_split
 from sklearn.preprocessing import StandardScaler
 
 print("=" * 60)
-print("EXERCISE 3 — Batch Size Effects")
+print("Batch Size Effects")
 print("=" * 60)
 
 keras.utils.set_random_seed(42)                  # Python, NumPy and TensorFlow seeds
@@ -125,4 +124,4 @@ print("  - Smaller batches: noisier gradients, many updates per epoch")
 print("  - Larger batches:  smoother gradients, few updates, need more epochs")
 print("  - In practice, 32-128 is a good starting range for most problems")
 
-print("\n--- Exercise 3 complete. Move to ../4_architecture_search/solution_architecture_search.py ---")
+print("\nDone: you compared three batch sizes on the same network.")

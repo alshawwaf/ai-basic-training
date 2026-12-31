@@ -1,165 +1,176 @@
 """
 Generate visuals for the What the Model Actually Sees lecture.
     python portal/static/lecture_assets/_generate_what_model_sees.py
+
+Every picture is written for both looks of the site: "x.png" and "x.dark.png".
 """
-from pathlib import Path
 import numpy as np
 import pandas as pd
 import matplotlib.pyplot as plt
 from sklearn.datasets import load_digits
 
-OUT = Path(__file__).resolve().parent
+from _look import each_look, save
+
 digits = load_digits()
-
-DPI = 140
-SAVE = dict(dpi=DPI, bbox_inches="tight", facecolor="white")
-ACCENT = "#0891b2"
-RED = "#dc2626"
-
-
-# ── 1. Human view -> model view -> flat vector ────────────────────────────
 sample = digits.images[0]   # a 0
-fig = plt.figure(figsize=(10, 5.2))
-gs = fig.add_gridspec(2, 2, height_ratios=[2.4, 1], width_ratios=[1, 1.05],
-                      hspace=0.5, wspace=0.25)
 
-# Panel 1 (top-left): human view
-ax = fig.add_subplot(gs[0, 0])
-ax.imshow(sample, cmap="gray_r")
-ax.set_title('1. Human sees\n(an image)', fontsize=10, family="monospace")
-ax.axis("off")
-
-# Panel 2 (top-right): model sees the 8x8 numbers
-ax = fig.add_subplot(gs[0, 1])
-ax.imshow(np.ones_like(sample), cmap="gray_r", vmin=0, vmax=20)
-for i in range(8):
-    for j in range(8):
-        v = int(sample[i, j])
-        ax.text(j, i, v, ha="center", va="center",
-                fontsize=9, color=ACCENT, family="monospace")
-ax.set_title('2. The 8x8 numpy array', fontsize=10, family="monospace")
-ax.set_xticks([])
-ax.set_yticks([])
-
-# Panel 3 (bottom row, full width): flat 64-vector
-ax = fig.add_subplot(gs[1, :])
-flat = sample.flatten().astype(int)
-ax.imshow(np.ones((1, 64)), cmap="gray_r", vmin=0, vmax=20, aspect="auto")
-for k, v in enumerate(flat):
-    ax.text(k, 0, str(v), ha="center", va="center",
-            fontsize=8, color=ACCENT, family="monospace")
-ax.set_xticks([0, 8, 16, 24, 32, 40, 48, 56, 63])
-ax.set_yticks([])
-ax.set_title('3. What the model actually receives — one flat row of 64 numbers',
-             fontsize=10, family="monospace", color=RED)
-
-plt.savefig(OUT / "model_sees_pipeline.png", **SAVE)
-plt.close(fig)
-
-
-# ── 2. Correlation heatmap on the 8x8 grid ────────────────────────────────
 df = pd.DataFrame(digits.data, columns=[f"pixel_{i}" for i in range(64)])
 df["target"] = digits.target
-corr_values = df.drop(columns=["target"]).corrwith(df["target"]).abs().values
+with np.errstate(invalid="ignore", divide="ignore"):
+    corr_values = df.drop(columns=["target"]).corrwith(df["target"]).abs().values
 corr_values = np.nan_to_num(corr_values, nan=0.0)  # zero-variance pixels -> 0
 corr_grid = corr_values.reshape(8, 8)
 
-fig, axes = plt.subplots(1, 2, figsize=(8.4, 4.0))
 
-# Left panel: heatmap of correlations
-ax = axes[0]
-im = ax.imshow(corr_grid, cmap="hot", vmin=0, vmax=corr_values.max())
-ax.set_title("|correlation| with target",
-             fontsize=10, family="monospace")
-ax.set_xticks(range(8))
-ax.set_yticks(range(8))
-for i in range(8):
-    for j in range(8):
-        v = corr_grid[i, j]
-        color = "white" if v < 0.2 else "#000"
-        ax.text(j, i, f"{v:.2f}", ha="center", va="center",
-                fontsize=7, color=color, family="monospace")
-plt.colorbar(im, ax=ax, fraction=0.046, pad=0.04)
-
-# Right panel: the 3 pixels with the highest correlation highlighted on a digit
-ax = axes[1]
-sample_3 = digits.images[digits.target == 3][0]
-ax.imshow(sample_3, cmap="gray_r")
-top_indices = np.argsort(corr_values)[::-1][:3]
-for idx in top_indices:
-    r, c = idx // 8, idx % 8
-    ax.add_patch(plt.Rectangle((c - 0.5, r - 0.5), 1, 1,
-                               fill=False, edgecolor=ACCENT, linewidth=2.5))
-    ax.text(c - 0.65, r, f"#{idx}", ha="right", va="center",
-            fontsize=8, color=ACCENT, family="monospace", weight="bold",
-            bbox=dict(boxstyle="round,pad=0.15", facecolor="white", edgecolor="none"))
-ax.set_title("top-3 correlated pixels on a real 3",
-             fontsize=10, family="monospace", color=ACCENT)
-ax.axis("off")
-
-plt.tight_layout()
-plt.savefig(OUT / "model_sees_correlation.png", **SAVE)
-plt.close(fig)
+def frame(ax, P):
+    ax.grid(False)
+    ax.set_xticks([])
+    ax.set_yticks([])
+    for spine in ax.spines.values():
+        spine.set_visible(True)
 
 
-# ── 3. Pixel-index → row,col mapping diagram ──────────────────────────────
-fig, ax = plt.subplots(figsize=(5, 5))
-ax.imshow(np.ones((8, 8)), cmap="gray_r", vmin=0, vmax=20)
-for i in range(8):
-    for j in range(8):
-        idx = i * 8 + j
-        ax.text(j, i, str(idx), ha="center", va="center",
-                fontsize=10, color=ACCENT, family="monospace")
-# Highlight pixel 52 (row 6, col 4)
-r, c = 52 // 8, 52 % 8
-ax.add_patch(plt.Rectangle((c - 0.5, r - 0.5), 1, 1,
-                           fill=False, edgecolor=RED, linewidth=2.5))
-ax.set_xticks(range(8))
-ax.set_yticks(range(8))
-ax.set_xlabel("col = i % 8", family="monospace")
-ax.set_ylabel("row = i // 8", family="monospace")
-ax.set_title("Pixel index to row/col\n(pixel_52 = row 6, col 4)",
-             fontsize=11, family="monospace", color=RED)
-plt.tight_layout()
-plt.savefig(OUT / "model_sees_index_grid.png", **SAVE)
-plt.close(fig)
+def grid_8x8(ax, P):
+    ax.set_xlim(-0.5, 7.5)
+    ax.set_ylim(7.5, -0.5)
+    ax.set_aspect("equal")
+    ax.set_facecolor(P.soft(P.c2, 0.06))
+
+
+# ── 1. Human view -> model view -> flat vector ────────────────────────────
+def draw_pipeline(P):
+    fig = plt.figure(figsize=(6.6, 4.9))
+    ax = fig.add_axes([0.02, 0.40, 0.44, 0.53])
+    ax.imshow(sample, cmap=P.cmap_ink)
+    frame(ax, P)
+    ax.set_title("1. What you see")
+
+    ax = fig.add_axes([0.54, 0.40, 0.44, 0.53])
+    grid_8x8(ax, P)
+    frame(ax, P)
+    for i in range(8):
+        for j in range(8):
+            v = int(sample[i, j])
+            ax.text(j, i, v, ha="center", va="center", fontsize=11,
+                    color=P.info if v else P.faint)
+    ax.set_title("2. The 8x8 array")
+
+    # the flat row: all 64 cells as a strip, its two ends as readable numbers
+    flat = sample.flatten().astype(int)
+    ax = fig.add_axes([0.02, 0.195, 0.96, 0.055])
+    ax.imshow(flat.reshape(1, 64), cmap=P.cmap_ink, aspect="auto")
+    frame(ax, P)
+    ax.set_title("3. What the model receives: one flat row of 64 numbers", color=P.c1)
+
+    ax = fig.add_axes([0.02, 0.055, 0.96, 0.085])
+    cells = [str(v) for v in flat[:9]] + ["…"] + [str(v) for v in flat[-7:]]
+    n = len(cells)
+    ax.set_xlim(-0.5, n - 0.5)
+    ax.set_ylim(-0.5, 0.5)
+    frame(ax, P)
+    ax.set_facecolor(P.soft(P.c1, 0.10))
+    for k, v in enumerate(cells):
+        ax.text(k, -0.03, v, ha="center", va="center", fontsize=12.5, fontweight="bold")
+    ax.text(0, -0.75, "pixel_0", ha="left", va="top", fontsize=10.5, color=P.dim,
+            transform=ax.transData)
+    ax.texts[-1].set_x(-0.5)
+    ax.text(n - 0.5, -0.75, "pixel_63", ha="right", va="top", fontsize=10.5, color=P.dim)
+    save(fig, "model_sees_pipeline", P)
+
+
+# ── 2. Correlation heatmap on the 8x8 grid ────────────────────────────────
+def draw_correlation(P):
+    fig, axes = plt.subplots(1, 2, figsize=(6.6, 3.75),
+                             gridspec_kw=dict(width_ratios=[1.45, 1], wspace=0.1))
+    ax = axes[0]
+    ax.imshow(corr_grid, cmap=P.cmap(), vmin=0, vmax=corr_values.max())
+    ax.grid(False)
+    ax.set_xticks(range(8))
+    ax.set_yticks(range(8))
+    ax.tick_params(length=0)
+    ax.set_title("|correlation| with label")
+    for i in range(8):
+        for j in range(8):
+            v = corr_grid[i, j]
+            strong = v > 0.72 * corr_values.max()
+            ax.text(j, i, f"{v:.2f}", ha="center", va="center", fontsize=10,
+                    color=P.card if strong else P.text,
+                    fontweight="bold" if strong else "normal")
+
+    # Right: the 3 pixels with the highest correlation on a real digit
+    ax = axes[1]
+    ax.imshow(digits.images[digits.target == 3][0], cmap=P.cmap_ink)
+    frame(ax, P)
+    for idx in np.argsort(corr_values)[::-1][:3]:
+        r, c = idx // 8, idx % 8
+        ax.add_patch(plt.Rectangle((c - 0.5, r - 0.5), 1, 1, fill=False,
+                                   edgecolor=P.c2, linewidth=3))
+        ax.text(c - 0.75, r, str(idx), ha="right", va="center", fontsize=11,
+                color=P.info, fontweight="bold",
+                bbox=dict(boxstyle="round,pad=0.2", facecolor=P.card, edgecolor=P.c2, linewidth=1))
+    ax.set_title("top 3 on a real 3")
+    save(fig, "model_sees_correlation", P)
+
+
+# ── 3. Pixel index -> row, col mapping ────────────────────────────────────
+def draw_index(P):
+    fig, ax = plt.subplots(figsize=(5.2, 5.2))
+    grid_8x8(ax, P)
+    r, c = 52 // 8, 52 % 8
+    ax.axhspan(r - 0.5, r + 0.5, color=P.soft(P.dim, 0.14), zorder=0)
+    ax.axvspan(c - 0.5, c + 0.5, color=P.soft(P.dim, 0.14), zorder=0)
+    for idx in range(64):
+        hit = idx == 52
+        ax.text(idx % 8, idx // 8, str(idx), ha="center", va="center",
+                fontsize=14 if hit else 12.5, color=P.seal if hit else P.info,
+                fontweight="bold" if hit else "normal")
+    ax.add_patch(plt.Rectangle((c - 0.5, r - 0.5), 1, 1, fill=False,
+                               edgecolor=P.seal, linewidth=3, zorder=4))
+    ax.set_xticks(range(8))
+    ax.set_yticks(range(8))
+    ax.tick_params(length=0, labelsize=11.5)
+    ax.grid(False)
+    for spine in ax.spines.values():
+        spine.set_visible(True)
+    ax.set_xlabel("col = i % 8", family="monospace", fontsize=12)
+    ax.set_ylabel("row = i // 8", family="monospace", fontsize=12)
+    save(fig, "model_sees_index_grid", P)
 
 
 # ── 4. Security-equivalent comparison ─────────────────────────────────────
-fig, axes = plt.subplots(2, 1, figsize=(9, 3.6))
+def draw_parallel(P):
+    fig, axes = plt.subplots(2, 1, figsize=(6.6, 3.0), gridspec_kw=dict(hspace=0.95))
 
-# Top: digits flat vector
-ax = axes[0]
-ax.imshow(np.ones((1, 10)), cmap="gray_r", vmin=0, vmax=20, aspect="auto")
-digit_vals = [0, 0, 5, 13, 9, 1, 0, 0, 0, 0]
-for k, v in enumerate(digit_vals):
-    ax.text(k, 0, str(v), ha="center", va="center",
-            fontsize=12, color=ACCENT, family="monospace")
-ax.set_xticks([])
-ax.set_yticks([])
-ax.set_title("Digits: first 10 pixel values     ->     label = 0",
-             fontsize=10, family="monospace", loc="left")
+    def row(ax, values, names, title, label, tone, widths=None):
+        edges = np.concatenate([[0], np.cumsum(widths or [1] * len(values))])
+        ax.set_xlim(0, edges[-1])
+        ax.set_ylim(-0.5, 0.5)
+        frame(ax, P)
+        ax.set_facecolor(P.soft(P.c2, 0.08))
+        for k, v in enumerate(values):
+            x = (edges[k] + edges[k + 1]) / 2
+            ax.text(x, 0.17 if names else -0.02, v, ha="center", va="center",
+                    fontsize=11.5, color=P.info, fontweight="bold")
+            if names:
+                ax.text(x, -0.24, names[k], ha="center", va="center", fontsize=10.5, color=P.dim)
+            if k:
+                ax.axvline(edges[k], color=P.line, linewidth=0.9)
+        ax.set_title(title, loc="left", fontsize=11.5, pad=7)
+        ax.set_title("label = " + label, loc="right", fontsize=11.5, color=tone, pad=7)
 
-# Bottom: security flat vector
-ax = axes[1]
-ax.imshow(np.ones((1, 9)), cmap="gray_r", vmin=0, vmax=20, aspect="auto")
-sec_vals = ["1048576", "443", "2.4", "1024", "0", "3", "1", "0.87", "1024"]
-sec_names = ["bytes", "port", "secs", "pkts", "rst", "syn", "fin", "entropy", "size"]
-for k, (v, name) in enumerate(zip(sec_vals, sec_names)):
-    ax.text(k, -0.05, v, ha="center", va="center",
-            fontsize=10, color=ACCENT, family="monospace")
-    ax.text(k, 0.3, name, ha="center", va="center",
-            fontsize=8, color="#666", family="monospace", style="italic")
-ax.set_xticks([])
-ax.set_yticks([])
-ax.set_title("Security: 9 connection features     ->     label = malicious",
-             fontsize=10, family="monospace", loc="left")
-
-fig.suptitle("Same shape — flat row of numbers + label. Only the meaning changes.",
-             fontsize=11, family="monospace", color=RED)
-plt.tight_layout()
-plt.savefig(OUT / "model_sees_security_parallel.png", **SAVE)
-plt.close(fig)
+    row(axes[0], [str(v) for v in sample.flatten().astype(int)[:10]], None,
+        "Digit: first 10 of 64 pixels", "0", P.c1)
+    row(axes[1], ["1048576", "443", "2.4", "1024", "0", "3", "1", "0.87", "1024"],
+        ["bytes", "port", "secs", "pkts", "rst", "syn", "fin", "entropy", "size"],
+        "Security: 9 connection features", "malicious", P.bad,
+        widths=[1.55, 0.95, 0.95, 1.05, 0.8, 0.8, 0.8, 1.2, 1.05])
+    save(fig, "model_sees_security_parallel", P)
 
 
-print("Wrote 4 what-model-sees images")
+for P in each_look():
+    draw_pipeline(P)
+    draw_correlation(P)
+    draw_index(P)
+    draw_parallel(P)
+
+print("Wrote 4 what-model-sees images in both looks")

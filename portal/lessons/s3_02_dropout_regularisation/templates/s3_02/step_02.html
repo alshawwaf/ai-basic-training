@@ -1,79 +1,142 @@
 {% extends "lesson_base.html" %}
 {% block content %}
-<div class="card">
-    <h3>Internal covariate shift</h3>
-    <p>As training progresses, early layer weights change, shifting the distribution of inputs to later layers. Layer 2 might receive inputs with <code>mean=0.5</code> at epoch 1 but <code>mean=2.1</code> at epoch 10. Each layer must constantly re-adapt to a moving target -- slowing convergence and causing instability.</p>
-
-    <table class="info-table">
-        <thead><tr><th>Epoch</th><th>Layer 2 input mean</th><th>Layer 2 input std</th><th>Effect</th></tr></thead>
-        <tbody>
-            <tr><td>1</td><td>0.5</td><td>1.2</td><td>Layer 2 calibrated for this range</td></tr>
-            <tr><td>10</td><td>2.1</td><td>3.8</td><td>Distribution shifted -- layer must re-adapt</td></tr>
-            <tr><td>20</td><td>-0.3</td><td>0.4</td><td>Shifted again -- training is unstable</td></tr>
-        </tbody>
-    </table>
+<style>
+    .two .lk-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .bn-canvas { display: block; width: 100%; height: 252px; }
+</style>
+<div class="card lk">
+    <h3>Pull the numbers back to the middle</h3>
+    <p>One neuron handles 32 connections at a time, one dot each. Move the incoming batch far off with the first two sliders. What happens to the lower row?</p>
+    <div class="lk-controls">
+        <label class="lk-ctl"><span>Incoming: middle</span><output id="mOut"></output><input type="range" id="m" min="-6" max="6" step="0.1" value="2.1"></label>
+        <label class="lk-ctl"><span>Incoming: spread</span><output id="sOut"></output><input type="range" id="s" min="0.2" max="4" step="0.1" value="3.8"></label>
+        <label class="lk-ctl"><span>Learned scale γ</span><output id="gOut"></output><input type="range" id="g" min="0.2" max="3" step="0.1" value="1"></label>
+        <label class="lk-ctl"><span>Learned shift β</span><output id="bOut"></output><input type="range" id="b" min="-4" max="4" step="0.1" value="0"></label>
+        <button class="btn btn-primary" type="button" id="fresh">New batch</button>
+        <button class="btn" type="button" id="reset">Reset</button>
+    </div>
+    <div class="lk-split">
+    <figure class="lk-fig">
+        <canvas class="bn-canvas" id="dots" role="img" aria-label="Two rows of 32 dots on a number line: the batch as it arrives, and after batch normalisation"></canvas>
+        <figcaption>Computed in your browser. The ringed dot is one and the same connection in both rows.</figcaption>
+    </figure>
+    <div class="two"><div class="lk-stats">
+        <div class="lk-stat"><span class="lk-label">Arrives: mean</span><b id="im"></b><span>set by the layers before</span></div>
+        <div class="lk-stat"><span class="lk-label">Arrives: spread</span><b id="is"></b><span>standard deviation</span></div>
+        <div class="lk-stat is-good"><span class="lk-label">Leaves: mean</span><b id="om"></b><span>always β</span></div>
+        <div class="lk-stat is-good"><span class="lk-label">Leaves: spread</span><b id="os"></b><span>always γ</span></div>
+    </div></div>
+    </div>
 </div>
 
-<div class="card">
-    <h3>What BatchNormalization does</h3>
-    <p>For each mini-batch, <code>BatchNormalization()</code> normalises each feature to mean=0, std=1, then applies learned scale and shift parameters:</p>
-
-    <table class="info-table">
-        <thead><tr><th>Step</th><th>Operation</th><th>Formula</th></tr></thead>
-        <tbody>
-            <tr><td>1</td><td>Compute batch statistics</td><td>mean and variance of each feature across the batch</td></tr>
-            <tr><td>2</td><td>Normalise</td><td><code>z = (x - mean) / sqrt(var + epsilon)</code></td></tr>
-            <tr><td>3</td><td>Scale and shift</td><td><code>output = gamma * z + beta</code> (gamma and beta are learned)</td></tr>
-        </tbody>
-    </table>
-
-    <p style="margin-top:12px;">The result: the next layer receives inputs with a stable mean and spread, regardless of what happened in earlier layers. Training starts with gamma=1 and beta=0, so with mean=0 and std=1, and then adjusts both.</p>
-</div>
-
-<div class="card">
-    <h3>Placement: before or after the activation</h3>
-    <p>The original design, shown here, places it between the Dense layer and its activation function. This normalises the values before the non-linearity is applied. The lab uses the simpler order, <code>Dense(256, activation='relu')</code> and then <code>BatchNormalization()</code>. The difference is small for most problems.</p>
-
-    <pre><code class="language-python">model = keras.Sequential([
-    # Block 1
-    keras.layers.Dense(256, input_shape=(10,)),   # no activation here
-    keras.layers.BatchNormalization(),
-    keras.layers.Activation('relu'),
-    keras.layers.Dropout(0.3),
-
-    # Block 2
-    keras.layers.Dense(256),
-    keras.layers.BatchNormalization(),
-    keras.layers.Activation('relu'),
-    keras.layers.Dropout(0.3),
-
-    # Block 3
-    keras.layers.Dense(256),
-    keras.layers.BatchNormalization(),
-    keras.layers.Activation('relu'),
-    keras.layers.Dropout(0.3),
-
-    # Output
-    keras.layers.Dense(1, activation='sigmoid'),
-])</code></pre>
-</div>
-
-<div class="card">
-    <h3>BatchNorm benefits</h3>
-    <table class="info-table">
-        <thead><tr><th>Benefit</th><th>How</th><th>Practical impact</th></tr></thead>
-        <tbody>
-            <tr><td>Faster training</td><td>Stable input distributions allow higher learning rates</td><td>Reach convergence in fewer epochs</td></tr>
-            <tr><td>Reduced sensitivity to initialisation</td><td>BatchNorm re-centres values regardless of starting weights</td><td>Less time tuning initialisation</td></tr>
-            <tr><td>Mild regularisation</td><td>Batch statistics add noise (each batch has slightly different mean/var)</td><td>Works alongside dropout</td></tr>
-            <tr><td>Smoother loss curves</td><td>Gradients flow more evenly through normalised layers</td><td>Easier to diagnose training issues</td></tr>
-        </tbody>
-    </table>
+<div class="card lk">
+    <h3>Faster is not the same as better</h3>
+    <p>Four measured runs of the lab. Switch between the two losses: BatchNorm wins one of them.</p>
+    <div class="lk-controls">
+        <div class="lk-seg" role="group" aria-label="Which loss" id="which">
+            <button type="button" aria-pressed="true" data-k="train">Training loss</button>
+            <button type="button" aria-pressed="false" data-k="val">Validation loss</button>
+        </div>
+    </div>
+    <div class="lk-split">
+    <figure class="lk-fig">
+        <div class="lk-legend"><span style="--c:var(--c1)">Neither</span><span style="--c:var(--c2)">BatchNorm</span><span style="--c:var(--c3)">Dropout(0.3)</span><span style="--c:var(--c4)">Both</span></div>
+        <div class="lk-plot" style="--h:290px"><canvas id="runs" role="img" aria-label="Loss over 50 epochs of four networks"></canvas></div>
+        <figcaption>3 × 256 neurons, 50 epochs. Lower is better.</figcaption>
+    </figure>
+    <div class="lk">
+        <div class="lk-result" id="runNote" role="status" style="--room:160px"></div>
+        <div><span class="lk-label" id="barsLabel"></span><div class="lk-bars" id="bars"></div></div>
+    </div>
+    </div>
 </div>
 {% endblock %}
 
 {% block security %}
-<div class="security-callout">
-    <strong>Cybersecurity tie-in:</strong> In security ML, models are often retrained on fresh data as the threat landscape evolves. BatchNorm makes retraining more <strong>stable and predictable</strong> -- you can confidently update a malware classifier weekly without worrying that shifting feature distributions will cause the model to diverge during fine-tuning.
-</div>
+<div class="lk-note lk-sec"><i></i><b>Security angle</b><p>During prediction the layer no longer looks at a batch. It uses the mean and spread it stored in training, so a score does not depend on what arrives beside it. Judged by its batch, one harmless connection scored 93% among normal traffic and 0% among attacks. That was the extreme case in our test.</p></div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+    const RUNS = {
+        "w256": {"train":[0.351,0.199,0.168,0.147,0.132,0.119,0.107,0.095,0.086,0.075,0.068,0.059,0.056,0.056,0.07,0.062,0.045,0.035,0.038,0.034,0.048,0.04,0.029,0.03,0.019,0.021,0.023,0.017,0.024,0.027,0.02,0.014,0.057,0.031,0.018,0.028,0.017,0.016,0.016,0.007,0.007,0.005,0.003,0.002,0.001,0.001,0.001,0.001,0.001,0.001],"val":[0.268,0.245,0.249,0.258,0.265,0.271,0.275,0.282,0.284,0.305,0.312,0.32,0.342,0.353,0.425,0.324,0.38,0.372,0.373,0.387,0.365,0.427,0.42,0.459,0.478,0.513,0.526,0.544,0.548,0.597,0.603,0.667,0.529,0.456,0.565,0.544,0.558,0.549,0.6,0.655,0.648,0.649,0.675,0.687,0.709,0.726,0.741,0.755,0.767,0.779]},
+        "bn": {"train":[0.55,0.247,0.136,0.077,0.047,0.033,0.025,0.019,0.019,0.024,0.044,0.041,0.044,0.047,0.034,0.018,0.006,0.003,0.002,0.002,0.002,0.001,0.001,0.001,0.001,0.001,0.001,0.001,0.001,0.001,0.001,0.001,0.001,0.001,0.001,0.001,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0],"val":[0.442,0.331,0.287,0.275,0.273,0.268,0.27,0.269,0.295,0.312,0.302,0.4,0.533,0.41,0.433,0.405,0.434,0.435,0.439,0.443,0.449,0.454,0.459,0.465,0.47,0.475,0.48,0.485,0.49,0.494,0.499,0.503,0.507,0.511,0.515,0.519,0.523,0.526,0.53,0.534,0.537,0.54,0.544,0.547,0.55,0.553,0.556,0.559,0.562,0.565]},
+        "do0.3": {"train":[0.38,0.242,0.206,0.189,0.176,0.161,0.172,0.163,0.149,0.146,0.138,0.141,0.134,0.132,0.124,0.125,0.108,0.103,0.118,0.11,0.102,0.105,0.12,0.099,0.093,0.098,0.093,0.101,0.091,0.093,0.084,0.089,0.08,0.083,0.075,0.086,0.078,0.077,0.064,0.065,0.064,0.069,0.07,0.06,0.066,0.065,0.072,0.061,0.053,0.044],"val":[0.294,0.267,0.261,0.258,0.248,0.261,0.252,0.249,0.257,0.253,0.277,0.244,0.285,0.266,0.271,0.248,0.271,0.283,0.265,0.278,0.266,0.263,0.262,0.271,0.276,0.29,0.271,0.269,0.291,0.271,0.288,0.322,0.284,0.281,0.301,0.293,0.306,0.3,0.309,0.327,0.301,0.355,0.337,0.333,0.316,0.344,0.32,0.317,0.326,0.353]},
+        "bndo": {"train":[0.697,0.416,0.3,0.237,0.218,0.188,0.165,0.17,0.154,0.152,0.143,0.126,0.129,0.123,0.124,0.108,0.1,0.102,0.091,0.106,0.083,0.093,0.085,0.084,0.094,0.077,0.075,0.075,0.056,0.068,0.064,0.056,0.051,0.067,0.049,0.053,0.047,0.051,0.047,0.038,0.054,0.051,0.039,0.046,0.035,0.05,0.03,0.058,0.037,0.035],"val":[0.416,0.342,0.318,0.31,0.309,0.282,0.275,0.251,0.244,0.259,0.29,0.285,0.319,0.268,0.313,0.267,0.307,0.313,0.314,0.307,0.294,0.307,0.338,0.323,0.307,0.294,0.301,0.353,0.337,0.332,0.352,0.338,0.324,0.363,0.339,0.338,0.359,0.381,0.36,0.364,0.34,0.351,0.397,0.339,0.357,0.342,0.357,0.382,0.363,0.375]}
+    };
+    const $ = id => document.getElementById(id);
+    let base = [], lift = [];
+
+    function batch() {                       /* 32 draws from a normal distribution, set to mean 0 and spread 1 */
+        const z = Array.from({ length: 32 }, () => Math.sqrt(-2 * Math.log(1 - Math.random())) * Math.cos(2 * Math.PI * Math.random()));
+        const [m, s] = stats(z); base = z.map(v => (v - m) / s); lift = z.map(() => Math.random() * 2 - 1);
+    }
+    function stats(a) { const m = a.reduce((x, y) => x + y, 0) / a.length; return [m, Math.sqrt(a.reduce((x, y) => x + (y - m) ** 2, 0) / a.length)]; }
+    const num = v => (Math.abs(v) < 0.005 ? 0 : v).toFixed(2).replace('-', '−');
+
+    function draw() {
+        const val = id => +$(id).value;
+        const x = base.map(v => val('m') + val('s') * v), [m, s] = stats(x);
+        const y = x.map(v => val('g') * (v - m) / Math.sqrt(s * s + 0.001) + val('b')), [om, os] = stats(y);
+        ['m', 's', 'g', 'b'].forEach(k => { $(k + 'Out').textContent = val(k).toFixed(1).replace('-', '−'); });
+        $('im').textContent = num(m); $('is').textContent = num(s); $('om').textContent = num(om); $('os').textContent = num(os);
+
+        const el = $('dots'), k = window.devicePixelRatio || 1, w = el.clientWidth, h = el.clientHeight;
+        el.width = w * k; el.height = h * k;
+        const g = el.getContext('2d'); g.setTransform(k, 0, 0, k, 0, 0);
+        const L = -17, R = 17, px = v => 14 + (w - 28) * (Math.max(L, Math.min(R, v)) - L) / (R - L);
+        const font = getComputedStyle(document.body).fontFamily, dim = LK.c('--text-dim'), text = LK.c('--text');
+        const row = (data, cy, colour, mean, title) => {
+            g.fillStyle = LK.c(colour, 0.10); const a = stats(data);
+            g.beginPath(); g.roundRect(px(mean - a[1]), cy - 34, Math.max(4, px(mean + a[1]) - px(mean - a[1])), 68, 8); g.fill();
+            g.strokeStyle = LK.c('--border-strong'); g.lineWidth = 1.5; g.beginPath(); g.moveTo(8, cy); g.lineTo(w - 8, cy); g.stroke();
+            g.strokeStyle = LK.c(colour); g.lineWidth = 2.5; g.beginPath(); g.moveTo(px(mean), cy - 38); g.lineTo(px(mean), cy + 38); g.stroke();
+            g.fillStyle = LK.c(colour); data.forEach((v, i) => { g.globalAlpha = i ? 0.6 : 1; g.beginPath(); g.arc(px(v), cy + lift[i] * 24, 5, 0, 7); g.fill(); });
+            g.globalAlpha = 1; g.strokeStyle = text; g.lineWidth = 2; g.beginPath(); g.arc(px(data[0]), cy + lift[0] * 24, 8.5, 0, 7); g.stroke();
+            g.fillStyle = text; g.font = '600 14px ' + font; g.textAlign = 'left'; g.fillText(title, 8, cy - 48);
+        };
+        row(x, 72, '--c1', m, 'Arrives'); row(y, 184, '--c2', om, 'Leaves');
+        g.fillStyle = dim; g.font = '13px ' + font; g.textAlign = 'center';
+        g.strokeStyle = LK.c('--c-grid'); g.lineWidth = 1;
+        [-15, -10, -5, 0, 5, 10, 15].forEach(t => { g.fillText(String(t).replace('-', '−'), px(t), 243); g.beginPath(); g.moveTo(px(t), 32); g.lineTo(px(t), 228); g.stroke(); });
+    }
+    ['m', 's', 'g', 'b'].forEach(k => { $(k).oninput = draw; });
+    $('fresh').onclick = () => { batch(); draw(); };
+    $('reset').onclick = () => { [['m', 2.1], ['s', 3.8], ['g', 1], ['b', 0]].forEach(([k, v]) => { $(k).value = v; LK.fill($(k)); }); draw(); };
+    LK.onTheme(draw); addEventListener('resize', draw);
+    batch(); draw();
+
+    let key = 'train';
+    const NAMES = { w256: 'Neither', bn: 'BatchNorm', 'do0.3': 'Dropout(0.3)', bndo: 'Both' };
+    const drawRuns = LK.chart($('runs'), () => ({
+        type: 'line',
+        data: { labels: RUNS.w256.val.map((_, i) => i + 1), datasets: Object.keys(NAMES).map((k, i) => ({ label: NAMES[k], data: RUNS[k][key], borderColor: LK.c('--c' + (i + 1)), borderWidth: 2.5, pointRadius: 0, tension: 0.15 })) },
+        options: {
+            animation: { duration: 350 }, interaction: { mode: 'index', intersect: false },
+            scales: { x: { title: { display: true, text: 'Epoch' }, grid: { display: false }, ticks: { autoSkip: false, maxRotation: 0, callback: (v, i) => i === 0 || (i + 1) % 10 === 0 ? i + 1 : null } }, y: { min: 0, max: key === 'val' ? 0.9 : 0.8, title: { display: true, text: 'Loss' } } },
+            plugins: { tooltip: { callbacks: { title: t => 'Epoch ' + t[0].label, label: t => t.dataset.label + ': ' + t.parsed.y.toFixed(3) } } }
+        }
+    }));
+    const ROSE = { w256: 12, bn: 4, 'do0.3': 17, bndo: 15 };   /* counted on the unrounded losses */
+    const NOTE = {
+        "train": ["is-good","4 of 49","BatchNorm trains faster and steadier","Its training loss went up only 4 times from one epoch to the next, against 12 times for the plain network. It starts higher and leads by epoch 3."],
+        "val": ["is-warn","0.56","BatchNorm alone still overfits","Dropout ends at 0.35 and both together at 0.37. On this data the work against overfitting is done by dropout."]
+    };
+    function showRuns() {
+        const n = NOTE[key];
+        $('runNote').className = 'lk-result ' + n[0];
+        $('runNote').innerHTML = '<strong>' + n[1] + '</strong><div><b>' + n[2] + '</b><p>' + n[3] + '</p></div>';
+        const rose = key === 'train', v = Object.keys(NAMES).map(k => rose ? ROSE[k] : RUNS[k].val[49]), top = rose ? 20 : 0.8;
+        $('barsLabel').textContent = rose ? 'Epochs in which the training loss rose' : 'Validation loss after epoch 50';
+        $('bars').innerHTML = Object.values(NAMES).map((n, i) => '<div class="lk-bar"><span>' + n + '</span><i style="--v:' + 100 * v[i] / top + '%"></i><output>' + (rose ? v[i] : v[i].toFixed(3)) + '</output></div>').join('');
+        drawRuns();
+    }
+    $('which').onclick = e => {
+        const b = e.target.closest('button'); if (!b) return;
+        $('which').querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b)); key = b.dataset.k; showRuns();
+    };
+    showRuns();
+})();
+</script>
 {% endblock %}

@@ -1,98 +1,89 @@
 {% extends "lesson_base.html" %}
+{% from "s4_01/_parts.html" import parts_style, parts_script %}
 {% block content %}
-<div class="card">
-    <h3>Context vectors: attention in action</h3>
-    <p>The attention weights determine how much each word contributes to the <strong>context vector</strong> — a new representation that captures meaning from surrounding words. This page uses the 4 toy numbers of each word. The lab uses its own values with 5 numbers per word, so its result looks different.</p>
-
-    <div class="controls">
-        <label>Compute context for:
-            <select id="ctx-word" onchange="computeContext()">
-                {% for w in attn_sentence %}
-                <option value="{{ loop.index0 }}" {{ 'selected' if loop.index0 == 2 }}>{{ w }}</option>
-                {% endfor %}
-            </select>
-        </label>
-    </div>
-
-    <div id="ctx-display" style="margin-top:20px;"></div>
-
-    <div class="info-box blue" id="ctx-info" style="margin-top:16px;"></div>
-
-    <div class="card" style="margin-top:16px;">
-        <h3>Why this matters</h3>
-        <div style="display:grid; grid-template-columns:1fr 1fr; gap:16px;">
-            <div class="info-box" style="background:rgba(244,63,94,0.08);border-left:4px solid var(--red);">
-                <strong>Without attention:</strong> "blocked" would have the same representation regardless of context.
-                "Firewall blocked traffic" = "Road blocked ahead" = same vector. Meaningless!
-            </div>
-            <div class="info-box green">
-                <strong>With attention:</strong> "blocked" in "firewall blocked malicious" gets a context vector
-                enriched by "firewall" and "malicious" — the model knows it's a <em>security action</em>.
-            </div>
-        </div>
+{{ parts_style() }}
+<style>
+.pt-text { padding: 18px 22px; border: 1px solid var(--border-strong); border-radius: 14px; background: var(--bg-card); font-size: 19px; line-height: 1.5; color: var(--text-dim); min-height: 92px; }
+.pt-text b { color: var(--stage-accent); font-weight: 650; }
+.pt-ctl { max-width: none; }
+</style>
+<div class="card lk">
+    <h3>From noise to knowledge</h3>
+    <p>Every weight of a new model is a random number. Drag the slider through its training and watch how it completes the same sentence.</p>
+    <div class="lk-controls"><label class="lk-ctl pt-ctl"><span>Tokens read so far</span><output id="seen"></output><input type="range" id="stage" min="0" max="5" step="1" value="0"></label></div>
+    <div class="lk-split">
+        <figure class="lk-fig"><div class="lk-plot" style="--h:220px"><canvas id="curve" role="img" aria-label="The loss falls from 11.5 before training to 1.7 after ten trillion tokens"></canvas></div>
+            <figcaption><b>The loss falls fast, then slowly.</b> Texts and values are an illustration of the typical shape, not the log of a real run.</figcaption></figure>
+        <div class="hw-part"><span class="lk-label">The model writes</span>
+            <div class="pt-text">The firewall blocked the <b id="done"></b></div>
+            <div class="lk-result" role="status" id="say" style="--room:150px"></div></div>
     </div>
 </div>
+
+<div class="card lk">
+    <h3>One prediction, one correction</h3>
+    <p>The text goes on with <b>malicious</b>, but the model prefers "door". The <button type="button" class="lk-term" data-term="Loss" data-def="A number for the error: minus the natural logarithm of the probability that the right token got. A sure and right answer gives 0.">loss</button> measures this error. Train a step and watch both.</p>
+    <div class="lk-controls">
+        <button class="btn btn-primary" type="button" id="one">Train one step</button>
+        <button class="btn" type="button" id="ten">Train ten steps</button>
+        <button class="btn" type="button" id="reset">Start again</button>
+    </div>
+    <div class="lk-split">
+        <div class="hw-part"><span class="lk-label">Probability of the next token</span><div class="lk-bars" id="bars"></div></div>
+        <div class="lk-result" role="status" id="loss" style="--room:190px"></div>
+    </div>
+    <p class="lk-src">Your browser calculates these steps for five scores. In a real run, one step moves billions of weights a little and averages over millions of tokens.</p>
+</div>
+
+<div class="lk-note"><b>After training, the weights are frozen</b><p>Your questions do not teach the model anything. You can only change the text you send, and every later lesson of this stage builds on that.</p></div>
 {% endblock %}
 
 {% block security %}
-<div class="security-callout">
-    <strong>Cybersecurity tie-in:</strong> Context vectors are why LLMs can distinguish
-    "port 443 is <strong>open</strong>" (network status) from "please <strong>open</strong> the attachment" (phishing).
-    The word "open" gets different context vectors depending on surrounding tokens.
-</div>
+<div class="lk-note lk-sec"><i></i><b>Security angle</b><p>A model does not know a CVE from yesterday or your new policy, because its training ended months ago. The lesson Retrieval-Augmented Generation shows how to put fresh documents into the text you send.</p></div>
 {% endblock %}
 
 {% block scripts %}
+{{ parts_script() }}
 <script>
-    const sentence = {{ attn_sentence | tojson }};
-    const weights = {{ attn_weights | tojson }};
-    const allEmb = {{ embeddings | tojson }};
-    const vocabMap = {{ vocab | tojson }};
-
-    // Get embeddings for attention sentence words
-    const sentenceEmb = sentence.map(w => allEmb[vocabMap[w]]);
-
-    function computeContext() {
-        const idx = parseInt(document.getElementById('ctx-word').value);
-        const attn = weights[idx];
-
-        // Weighted sum: context = sum(attn[j] * embedding[j])
-        const dims = sentenceEmb[0].length;
-        const context = new Array(dims).fill(0);
-        const contributions = [];
-
-        sentence.forEach((w, j) => {
-            const contrib = sentenceEmb[j].map(v => v * attn[j]);
-            contributions.push({word: w, weight: attn[j], contrib});
-            contrib.forEach((v, d) => context[d] += v);
-        });
-
-        // Sort by weight descending
-        contributions.sort((a, b) => b.weight - a.weight);
-
-        const display = document.getElementById('ctx-display');
-        display.innerHTML = `<div style="text-align:center;font-size:14px;margin-bottom:16px;">
-            Context vector for "<strong>${sentence[idx]}</strong>" =
-            <span style="font-family:var(--font-mono);">[${context.map(v => v.toFixed(2)).join(', ')}]</span>
-        </div>` +
-        contributions.filter(c => c.weight > 0.01).map(c => {
-            const pct = (c.weight * 100).toFixed(0);
-            return `<div style="display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--border);">
-                <span style="min-width:100px;font-weight:600;">${c.word}</span>
-                <span style="min-width:40px;color:var(--text-dim);font-size:12px;">${pct}%</span>
-                <span style="font-family:var(--font-mono);font-size:11px;color:var(--text-dim);">
-                    [${c.contrib.map(v => v.toFixed(3)).join(', ')}]
-                </span>
-            </div>`;
-        }).join('');
-
-        const topWord = contributions[0].word;
-        const info = document.getElementById('ctx-info');
-        info.innerHTML = `The context vector for "<strong>${sentence[idx]}</strong>" is dominated by
-            "<strong>${topWord}</strong>" (${(contributions[0].weight*100).toFixed(0)}% weight).
-            This means when the model processes "${sentence[idx]}", it "thinks about" "${topWord}" most.`;
+(function () {
+    const $ = HW.id;
+    const STAGES = [
+        ['0', 'qz $$ k7 ;; xx vv', 11.5, 'Pure chance', 'With 100,000 possible tokens, a random guess has a loss of about 11.5.'],
+        ['1 million', 'the the the the the', 7.2, 'It knows which words are frequent', '"the" is common, so repeating it is the cheapest way to be right now and then.'],
+        ['100 million', 'door and went home', 4.6, 'It knows how sentences are built', 'The order of the words is right. The content makes no sense.'],
+        ['1 billion', 'user from accessing the website', 3.4, 'It writes good English', 'The sentence holds together, but it could stand in any text about computers.'],
+        ['100 billion', 'suspicious connection and logged the event', 2.3, 'It knows what firewalls do', 'Enough security texts were in the data. Nobody added this knowledge by hand.'],
+        ['10 trillion', 'malicious traffic on port 443 and raised an alert', 1.7, 'It is specific and fits the topic', 'The loss never reaches 0, because most sentences can go on in more than one way.']
+    ];
+    let at = 0;
+    const chart = LK.chart($('curve'), () => ({
+        type: 'line',
+        data: { labels: ['0', '1M', '100M', '1B', '100B', '10T'], datasets: [{ data: STAGES.map(s => s[2]), borderColor: LK.c('--c1'), borderWidth: 3, tension: 0.35,
+            pointRadius: STAGES.map((s, i) => i === at ? 9 : 4), pointHoverRadius: 9, pointBackgroundColor: STAGES.map((s, i) => LK.c(i === at ? '--stage-accent' : '--c1')), pointBorderColor: LK.c('--bg-card'), pointBorderWidth: STAGES.map((s, i) => i === at ? 3 : 0) }] },
+        options: { animation: false, clip: false, layout: { padding: { top: 10, right: 12 } }, scales: { y: { min: 0, max: 12, title: { display: true, text: 'Loss', font: { size: 13 } }, ticks: { stepSize: 4, font: { size: 13 } } }, x: { title: { display: true, text: 'Tokens read', font: { size: 13 } }, grid: { display: false }, ticks: { font: { size: 13 } } } } }
+    }));
+    function draw() {
+        const s = STAGES[at];
+        $('seen').textContent = s[0]; $('done').textContent = s[1];
+        HW.say($('say'), '', s[2].toFixed(1), s[3], s[4]); chart();
     }
+    $('stage').addEventListener('input', () => { at = +$('stage').value; draw(); });
+    draw();
 
-    computeContext();
+    // Real gradient steps on five scores: move each score by rate * (target - probability)
+    const TOK = ['door', 'connection', 'traffic', 'malicious', 'all others'], START = [0.40, 0.20, 0.05, 0.03, 0.32], RIGHT = 3, RATE = 0.5;
+    let z, n, first;
+    const probs = () => { const e = z.map(Math.exp), t = e.reduce((a, b) => a + b, 0); return e.map(x => x / t); };
+    function show() {
+        const p = probs(), l = -Math.log(p[RIGHT]);
+        $('bars').innerHTML = TOK.map((t, i) => `<div class="lk-bar${i === RIGHT ? ' is-good' : ''}"><span>${t}${i === RIGHT ? ' (right)' : ''}</span><i style="--v:${(p[i] * 100).toFixed(1)}%"></i><output>${(p[i] * 100).toFixed(0)}%</output></div>`).join('');
+        HW.say($('loss'), p[RIGHT] > 0.5 ? 'good' : '', l.toFixed(2), n ? 'Loss after ' + n + (n === 1 ? ' step' : ' steps') : 'Loss before the first step',
+            n ? 'The right token rose from 3% to ' + (p[RIGHT] * 100).toFixed(0) + '%, and all the others fell. Nobody told the model a rule.' : 'It is \u2212ln(0.03), because the right token got only 3%. With 100% the loss would be 0.');
+    }
+    function step(k) { while (k--) { const p = probs(); z = z.map((v, i) => v + RATE * ((i === RIGHT ? 1 : 0) - p[i])); n++; } show(); }
+    function reset() { z = START.map(Math.log); n = 0; show(); }
+    $('one').onclick = () => step(1); $('ten').onclick = () => step(10); $('reset').onclick = reset;
+    reset();
+})();
 </script>
 {% endblock %}

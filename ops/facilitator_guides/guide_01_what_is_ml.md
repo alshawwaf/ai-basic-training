@@ -1,12 +1,14 @@
 # Facilitator Guide — Session 1.1: What is Machine Learning?
 
 > **Stage:** 1  |  **Week:** 1  |  **Lecture deck:** `Lecture-1-What-is-ML.pptx`  |  **Total time:** 60 min
+>
+> **Steps of the lesson (9):** What is Machine Learning? · Pixels Are Numbers · Spot the Difference · Dataset Shape · Useless Pixels · Class Balance · Accuracy Trap · Pixel Importance · Model's Eye View
 
 ---
 
 ## Pre-Session Checklist
 
-- [ ] Reviewed the lecture slides (27 slides) and all 5 exercise guides
+- [ ] Reviewed the lecture slides (27 slides) and the 8 labs of the lesson
 - [ ] Verified Python environment: scikit-learn, matplotlib, pandas installed and working
 - [ ] Loaded the digits dataset yourself — confirmed `load_digits()` runs without errors
 - [ ] Prepared a brief phishing example to illustrate "rules vs learning"
@@ -20,9 +22,9 @@
 | 0:00 – 0:05 | Welcome | Transition from Stage 0 to Stage 1. Set expectations: "We're writing code now." |
 | 0:05 – 0:15 | Rules vs ML | Walk through traditional if/else phishing rules vs a model that learns from data. Draw the contrast: rules break when attackers adapt, ML generalises. |
 | 0:15 – 0:25 | Three types of ML | Cover supervised, unsupervised, reinforcement learning. Ask: "Which type do you think most security products use?" (Answer: supervised.) |
-| 0:25 – 0:35 | ML workflow and EDA | Walk through the training loop and the full ML workflow. Introduce exploratory data analysis with the digits dataset. Demo Exercise 1 (loading data) live. |
-| 0:35 – 0:50 | Hands-on exercises | Participants work through Exercises 2-5: statistics, class balance, visualisation, what the model sees. Circulate and help with Python issues. |
-| 0:50 – 0:55 | Class imbalance discussion | Tie Exercise 3 (class balance) back to security: "Suppose 99% of the emails you receive are legitimate. What does that mean for your model?" |
+| 0:25 – 0:35 | ML workflow and EDA | Walk through the training loop and the full ML workflow. Introduce exploratory data analysis with the digits dataset. Demo the lab Dataset Shape live. |
+| 0:35 – 0:50 | Hands-on exercises | Participants start with the labs Pixels Are Numbers, Spot the Difference, Useless Pixels and Class Balance. The labs Accuracy Trap, Pixel Importance and Model's Eye View are homework. Circulate and help with Python issues. |
+| 0:50 – 0:55 | Class imbalance discussion | Tie the steps Class Balance and Accuracy Trap back to security: "Suppose 99% of the emails you receive are legitimate. What does that mean for your model?" |
 | 0:55 – 1:00 | Wrap-up | Preview Session 1.2 (linear regression). Assign: "Think about a security metric you'd want to predict as a number — we'll use that next session." |
 
 ---
@@ -60,7 +62,7 @@ A: ML is the engine inside most "AI" security products. Stage 0 gave you the voc
 
 - This is the first coding session. Expect 5-10 minutes of environment issues (wrong Python version, missing packages, Jupyter not launching). Front-load troubleshooting before the exercises.
 - The digits dataset is deliberately non-security. If participants push back, explain: "We learn to drive on quiet roads before hitting the motorway. Security data comes in Session 1.3."
-- Exercise 5 (what the model sees) is the "aha moment" — when participants see a digit as a pixel grid, they understand that all ML input is just numbers. Give this exercise enough time.
+- The step Pixels Are Numbers is the "aha moment" — when participants see a digit as a pixel grid, they understand that all ML input is just numbers. Give this step enough time.
 
 ---
 

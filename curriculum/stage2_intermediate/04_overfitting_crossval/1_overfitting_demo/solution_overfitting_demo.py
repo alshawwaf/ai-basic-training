@@ -1,4 +1,4 @@
-# Exercise 1 — Overfitting Demo
+# Train, Validation, Test
 #
 # Goal: See how a decision tree overfits as max_depth increases.
 #       Use a three-way split (train/val/test) and a depth sweep to
@@ -134,4 +134,4 @@ for d in key_depths:
     va = val_accs[d - 1]
     print(f"{d:>5} | {tr:>7.3f} | {va:>7.3f} | {tr - va:>8.3f}")
 
-print("\n--- Exercise 1 complete. Move to ../2_bias_variance/solution_bias_variance.py ---")
+print("\nDone: you split the data in three and found the depth where overfitting begins.")

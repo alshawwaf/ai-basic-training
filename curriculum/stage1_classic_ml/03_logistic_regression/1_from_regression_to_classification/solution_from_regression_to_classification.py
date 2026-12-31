@@ -26,7 +26,7 @@ lin_model = LinearRegression().fit(X_demo, y_demo)
 # Extreme URL lengths produce predictions outside [0,1] — not valid probabilities
 for length in [5, 500]:
     pred = lin_model.predict([[length]])[0]
-    valid = "valid" if 0 <= pred <= 1 else "INVALID — outside [0,1]!"
+    valid = "valid" if 0 <= pred <= 1 else "INVALID — outside [0,1]"
     print(f"url_length={length:4d}: prediction={pred:.3f}  ← {valid}")
 
 print("\n" + "=" * 60)

@@ -6,9 +6,9 @@
 
 ## What This Program Is
 
-The AI Ninja Program is a 13-week, cohort-based training program that teaches AI and machine learning from the ground up using real cybersecurity scenarios. You will go from understanding how AI claims work in the market to building and demoing a working RAG-based Security Analyst Assistant to stakeholders.
+The AI Ninja Program is a 15-week, cohort-based training program that teaches AI and machine learning from the ground up using real cybersecurity scenarios. You will go from understanding how AI claims work in the market to building and demoing a working RAG-based Security Analyst Assistant to stakeholders.
 
-This is not a webinar series. You will write code in every stage, pass 4 graded assessments, and present a live capstone demo in Week 13.
+This is not a webinar series. You will write code in Stages 1 to 4, pass 4 graded assessments, and present a live capstone demo in Week 15.
 
 **By the end, you will be able to:**
 
@@ -17,6 +17,8 @@ This is not a webinar series. You will write code in every stage, pass 4 graded 
 - Handle the top 8 AI objections with frameworks and technical anchors
 - Build a working machine learning classifier from scratch
 - Build and demo a RAG-based Security Analyst Assistant loaded with real threat intelligence
+- Explain how an AI factory works and where its firewall stands
+- Position Check Point's AI Security products (Workforce AI Security, AI Guardrails, AI Agent Security)
 
 ---
 
@@ -29,9 +31,11 @@ This is not a webinar series. You will write code in every stage, pass 4 graded 
 | 5–6 | Stage 2: Intermediate ML | Feature engineering, random forests, clustering, cross-validation | Gate 2: Timed Project (60 min) |
 | 8–9 | Stage 3: Neural Networks | Neurons from scratch, Keras, CNNs, hyperparameter tuning | Gate 3: Architecture Review |
 | 11–12 | Stage 4: Generative AI | LLMs, HuggingFace, API calls, RAG pipelines | — |
-| 13 | Capstone | Live demo of your Security Analyst Assistant | Gate 4: Demo Day |
+| 13 | Stage 5: AI Factories | How tokens are made at scale, how the factory is protected, time to catch up | — |
+| 14–15 | Stage 6: Check Point AI Security | Workforce AI Security, AI Guardrails, AI Agent Security + MCP, positioning | — |
+| 15 (end) | Capstone | Live demo of your Security Analyst Assistant and of one Check Point AI Security product | Gate 4: Demo Day |
 
-Weeks 4, 7, and 10 are assessment weeks. Week 13 is Demo Day.
+Weeks 4, 7, and 10 are assessment weeks. Demo Day is at the end of Week 15.
 
 ---
 

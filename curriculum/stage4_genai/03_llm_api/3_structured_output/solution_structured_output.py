@@ -1,4 +1,4 @@
-# Exercise 3 — Structured JSON Output
+# Structured JSON Output
 #
 # Instructs the LLM to return machine-readable JSON instead of prose,
 # parses the response, and prints a formatted results table.
@@ -145,4 +145,4 @@ for r in results:
         continue
     print(f"{r['severity']:<10} | {r['technique_id']:<10} | {r['confidence']:.2f} | {r['summary'][:55]}")
 
-print("\n--- Exercise 3 complete. Move to ../4_conversation/solution_conversation.py ---")
+print("\nDone: you asked for JSON, checked it and printed a table.")

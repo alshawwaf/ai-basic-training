@@ -1,0 +1,62 @@
+{# Shared by the steps of this lesson: token tiles, bars around a zero line, and small helpers. Colours are tokens only. #}
+{% macro parts_style() %}
+<style>
+.hw-toks { display: flex; flex-wrap: wrap; align-items: stretch; gap: 8px; min-height: 62px; align-content: flex-start; }
+.hw-tok { display: grid; justify-items: center; align-content: center; gap: 2px; min-height: 46px; padding: 7px 14px; border: 1px solid var(--border-strong); border-radius: 11px; background: var(--bg-card); font: 600 16px/1.3 var(--font-ui); color: var(--text); }
+.hw-tok small { font: 500 13px/1.3 var(--font-mono); color: var(--text-dim); }
+.hw-tok.is-new { border-color: var(--stage-accent); background: color-mix(in srgb, var(--stage-accent) 16%, var(--bg-card)); }
+.hw-tok.is-ask { border-style: dashed; border-color: var(--stage-accent); background: none; color: var(--stage-accent); }
+.hw-tok.is-lost { border-color: var(--bad); background: color-mix(in srgb, var(--bad) 9%, var(--bg-card)); }
+.hw-tok.is-lost s { color: var(--text-dim); text-decoration-color: var(--bad); }
+.hw-tok.is-lost small { color: var(--bad); font-weight: 700; }
+button.hw-tok { cursor: pointer; transition: border-color 0.2s, background 0.2s; }
+button.hw-tok:hover { border-color: var(--stage-accent); }
+button.hw-tok[aria-pressed="true"] { border-color: var(--stage-accent); background: color-mix(in srgb, var(--stage-accent) 18%, var(--bg-card)); box-shadow: inset 0 0 0 1px var(--stage-accent); }
+.hw-field { display: grid; gap: 8px; flex: 1 1 340px; min-width: 0; font-size: 14.5px; font-weight: 500; color: var(--text-dim); }
+.hw-field input, .hw-field select { width: 100%; min-width: 0; min-height: 46px; padding: 0 16px; font-size: 16px; }
+.hw-part { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; align-content: start; min-width: 0; }
+.lk-controls > .btn { min-height: 46px; }
+.hw-alone { justify-self: start; }
+.lk .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+/* bars around a zero line, from -1 to 1 */
+.hw-dims { display: grid; gap: 16px; }
+.hw-dim { display: grid; grid-template-columns: 92px minmax(0, 1fr) 52px; gap: 4px 14px; align-items: center; }
+.hw-dim > b { font-size: 15px; font-weight: 600; color: var(--text); }
+.hw-dim > i { grid-column: 2; position: relative; display: block; height: 14px; border-radius: 5px; background: color-mix(in srgb, var(--text) 8%, transparent); }
+.hw-dim > i::before { content: ''; position: absolute; top: 0; bottom: 0; left: 50%; width: calc(var(--v) * 0.5); border-radius: 0 5px 5px 0; background: var(--c); transition: width 0.3s var(--ease); }
+.hw-dim > i.is-neg::before { left: auto; right: 50%; border-radius: 5px 0 0 5px; }
+.hw-dim > i::after { content: ''; position: absolute; left: 50%; top: -3px; bottom: -3px; width: 2px; margin-left: -1px; background: var(--text-dim); }
+.hw-dim > output { grid-column: 3; text-align: right; font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--text); }
+.hw-dim > span { grid-column: 2 / -1; font-size: 13.5px; line-height: 1.4; color: var(--text-dim); }
+.hw-ends { display: flex; justify-content: space-between; margin: 0 66px 0 106px; font-size: 13px; color: var(--text-dim); }
+@media (max-width: 700px) { .hw-dim { grid-template-columns: 78px minmax(0, 1fr) 46px; gap: 4px 10px; } .hw-ends { margin: 0 56px 0 88px; } .hw-tok { padding: 7px 11px; } }
+</style>
+{% endmacro %}
+
+{% macro parts_script() %}
+<script>
+window.HW = {
+    id: function (x) { return document.getElementById(x); },
+    esc: function (s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); },
+    /* one choice in a row of buttons; pick gets the value of data-v */
+    seg: function (box, pick) {
+        box.addEventListener('click', function (e) { var b = e.target.closest('button[data-v]'); if (!b) return; HW.press(box, b.dataset.v); pick(b.dataset.v); });
+    },
+    press: function (box, v) { box.querySelectorAll('button[data-v]').forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.v === String(v))); }); },
+    /* the result panel: figure and title may hold text of the learner, so everything is escaped */
+    say: function (el, tone, fig, title, text) {
+        el.className = 'lk-result' + (tone ? ' is-' + tone : '');
+        el.innerHTML = (fig ? '<strong>' + HW.esc(fig) + '</strong>' : '') + '<div><b>' + HW.esc(title) + '</b><p>' + HW.esc(text) + '</p></div>';
+    },
+    signed: function (v) { return (v < -0.004 ? '\u2212' : v > 0.004 ? '+' : '') + Math.abs(v).toFixed(2); },
+    /* rows: [{name, note, bars: [{v, c}]}] with v from -1 to 1 */
+    dims: function (el, rows) {
+        el.innerHTML = rows.map(function (r) {
+            return '<div class="hw-dim"><b>' + r.name + '</b>' + r.bars.map(function (b) {
+                return '<i class="' + (b.v < 0 ? 'is-neg' : '') + '" style="--v:' + Math.min(100, Math.abs(b.v) * 100).toFixed(1) + '%;--c:var(' + (b.c || (b.v < 0 ? '--c2' : '--stage-accent')) + ')"></i><output>' + HW.signed(b.v) + '</output>';
+            }).join('') + (r.note ? '<span>' + r.note + '</span>' : '') + '</div>';
+        }).join('');
+    }
+};
+</script>
+{% endmacro %}

@@ -1,0 +1,171 @@
+{% extends "lesson_base.html" %}
+{% block content %}
+<style>
+.id-ctl { display: grid; justify-items: start; gap: 8px; }
+.id-board { display: grid; grid-template-columns: minmax(0, 1fr) minmax(300px, 430px); gap: 26px; align-items: center; }
+.id-list { display: grid; }
+.id-sw { display: grid; grid-template-columns: 42px minmax(0, 1fr) auto; gap: 14px; align-items: center; width: 100%; min-height: 47px; padding: 6px 4px; border: 0; border-bottom: 1px solid var(--border); background: none; color: var(--text); font: 600 15px/1.3 var(--font-ui); text-align: left; cursor: pointer; }
+.id-sw:last-child { border-bottom: 0; }
+.id-sw:hover:not(:disabled) { background: var(--panel); }
+.id-sw:disabled { cursor: default; }
+.id-sw .lk-chip[hidden] { display: none; }
+.id-sw code { display: block; margin-top: 1px; padding: 0; border: 0; background: none; font: 500 13px/1.3 var(--font-mono); color: var(--text-dim); }
+.id-sw i { position: relative; width: 42px; height: 24px; border-radius: 8px; background: color-mix(in srgb, var(--text) 16%, transparent); transition: background 0.2s; }
+.id-sw i::after { content: ''; position: absolute; left: 4px; top: 4px; width: 16px; height: 16px; border-radius: 5px; background: var(--text-dim); transition: transform 0.2s, background 0.2s; }
+.id-sw[aria-checked="true"] i { background: color-mix(in srgb, var(--stage-accent) 45%, transparent); }
+.id-sw[aria-checked="true"] i::after { transform: translateX(18px); background: var(--text); }
+.id-map { display: block; width: 100%; height: auto; }
+.id-map .ring { fill: none; stroke: var(--border-strong); stroke-width: 1.3; stroke-dasharray: 4 6; }
+.id-map .blast { fill: color-mix(in srgb, var(--stage-accent) 13%, transparent); stroke: var(--stage-accent); stroke-width: 2; transition: r 0.45s var(--ease), fill 0.3s, stroke 0.3s; }
+.id-map .blast.far { fill: color-mix(in srgb, var(--bad) 13%, transparent); stroke: var(--bad); }
+.id-map .zone { font: 600 13px var(--font-ui); fill: var(--text-dim); text-anchor: middle; }
+.id-map .base { fill: var(--bg-card); }
+.id-map .pill { fill: transparent; stroke: var(--border-strong); stroke-width: 1.3; stroke-dasharray: 3 4; }
+.id-map .name { font: 600 13.5px var(--font-ui); fill: var(--text-dim); text-anchor: middle; }
+.id-map .on .name { fill: var(--text); }
+.id-map .on .pill { fill: color-mix(in srgb, var(--stage-accent) 24%, transparent); stroke: var(--stage-accent); stroke-width: 1.8; stroke-dasharray: none; }
+.id-map .more .pill { fill: color-mix(in srgb, var(--bad) 22%, transparent); stroke: var(--bad); }
+.id-map .held .pill { fill: color-mix(in srgb, var(--warn) 18%, transparent); stroke: var(--warn); stroke-dasharray: 7 4; }
+.id-map .core { fill: var(--accent-solid); }
+.id-map .me { font: 700 14px var(--font-display); fill: var(--text); text-anchor: middle; }
+#idOut { --room: 104px; }
+.id-log pre { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 14px; }
+.card .id-log pre code { white-space: pre-wrap; overflow-wrap: anywhere; }
+@media (max-width: 1000px) {
+    .id-board { grid-template-columns: minmax(0, 1fr); }
+    .id-map { max-width: 380px; margin: 0 auto; }
+}
+@media (max-width: 700px) {
+    .id-sw { grid-template-columns: 42px minmax(0, 1fr); gap: 4px 12px; padding: 9px 0; }
+    .id-sw .lk-chip { grid-column: 2; justify-self: start; }
+}
+</style>
+
+<div class="card lk">
+    <h3>Cut the key to size</h3>
+    <p>Each <button type="button" class="lk-term" data-term="Scope" data-def="A named right inside a token, for example logs:read. A server refuses a call when its scope is missing.">scope</button> is one right. The agent starts with the token of an administrator. Give it its own identity and switch off what the task does not need. Approval puts a person before the outer ring.</p>
+    <div class="lk-controls">
+        <div class="id-ctl"><span class="lk-label">The task</span><div class="lk-seg" id="idTask" role="group" aria-label="The task"></div></div>
+        <div class="id-ctl"><span class="lk-label">It acts with</span><div class="lk-seg" id="idWho" role="group" aria-label="It acts with"></div></div>
+        <div class="id-ctl"><span class="lk-label">The token lives for</span><div class="lk-seg" id="idLife" role="group" aria-label="The token lives for"></div></div>
+        <div class="id-ctl"><span class="lk-label">Approval</span><div class="lk-seg" id="idAsk" role="group" aria-label="A person approves the outer ring"></div></div>
+    </div>
+    <div class="id-board">
+        <div class="id-list" id="idList" role="group" aria-label="Scopes"></div>
+        <svg class="id-map" id="idMap" viewBox="-196 -196 392 392" role="img" aria-label="The agent in the middle of three rings: reads, changes, cannot be undone. The filled circle shows how far it can reach."></svg>
+    </div>
+    <div class="lk-result" id="idOut" role="status"></div>
+    <figure class="lk-code id-log"><figcaption>What the log says afterwards</figcaption><pre class="language-none"><code class="language-none" id="idLog"></code></pre></figure>
+    <p class="lk-src">Scopes, names and the log line are invented. The page compares the scopes that are on with the ones the task needs.</p>
+</div>
+
+<div class="card lk">
+    <h3>The confused deputy</h3>
+    <p>This office assistant has broad rights of its own, because it serves everybody. Choose who asks for what, and what the server checks.</p>
+    <div class="lk-controls">
+        <div class="id-ctl"><span class="lk-label">Who asks</span><div class="lk-seg" id="cdWho" role="group" aria-label="Who asks"></div></div>
+        <div class="id-ctl"><span class="lk-label">For what</span><div class="lk-seg" id="cdWhat" role="group" aria-label="For what"></div></div>
+        <div class="id-ctl"><span class="lk-label">The server checks</span><div class="lk-seg" id="cdCheck" role="group" aria-label="The server checks"></div></div>
+    </div>
+    <div class="lk-flow" id="cdFlow"></div>
+    <div class="lk-result" id="cdOut" role="status"></div>
+</div>
+{% endblock %}
+
+{% block security %}
+<div class="lk-note lk-sec"><i></i><b>Security angle</b><p>Ask for one log line of the agent. If it shows only the name of an employee, nobody can tell later whether the person or the agent did it.</p></div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+    const el = id => document.getElementById(id);
+    const make = (tag, text, cls) => { const e = document.createElement(tag); if (text != null) e.textContent = text; if (cls) e.className = cls; return e; };
+    const result = (box, tone, big, title, why) => {
+        box.textContent = ''; box.className = 'lk-result' + (tone ? ' is-' + tone : '');
+        const d = make('div'); d.append(make('b', title), make('p', why)); box.append(make('strong', big), d);
+    };
+    const press = (box, i) => [...box.children].forEach((b, k) => b.setAttribute('aria-pressed', String(k === i)));
+    const seg = (box, names, fn) => names.forEach((n, i) => { const b = make('button', n); b.type = 'button'; b.onclick = () => fn(i); box.append(b); });
+    const list = a => a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1];
+
+    /* ── scopes and blast radius ── */
+    /* scope, words, short name on the map, ring 1 to 3, place on the map */
+    const SCOPES = [
+        ['logs:read', 'read logs', 'Logs', 1, -47, -38], ['reputation:read', 'check addresses', 'Reputation', 1, 47, -38], ['tickets:read', 'read tickets', 'See tickets', 1, 0, 62],
+        ['tickets:write', 'write tickets', 'New tickets', 2, -103, 66], ['rules:write', 'change firewall rules', 'Rules', 2, 103, 66], ['hosts:isolate', 'cut a computer off', 'Hosts', 2, 0, 122],
+        ['mail:send', 'send mail to customers', 'Mail', 3, 108, -118], ['users:delete', 'delete accounts', 'Accounts', 3, -108, -118],
+    ];
+    const TASKS = [['Investigate alert', [0, 1, 3], 3], ['Block address', [1, 4], 4], ['Inform customer', [2, 6], 6]];
+    const RADIUS = [34, 98, 148, 192];
+    let task = 0, own = 0, short = 0, ask = 0, mine = SCOPES.map(() => true);
+    seg(el('idTask'), TASKS.map(t => t[0]), i => { task = i; draw(); });
+    seg(el('idWho'), ["Administrator's token", 'Its own identity'], i => { own = i; draw(); });
+    seg(el('idLife'), ['A year', '15 minutes'], i => { short = i; draw(); });
+    seg(el('idAsk'), ['No', 'Yes'], i => { ask = i; draw(); });
+    SCOPES.forEach((s, i) => {
+        const b = make('button', null, 'id-sw'); b.type = 'button'; b.setAttribute('role', 'switch');
+        const t = make('div', s[1][0].toUpperCase() + s[1].slice(1)); t.append(make('code', s[0]));
+        b.append(make('i'), t, make('span', null, 'lk-chip')); b.onclick = () => { mine[i] = !mine[i]; draw(); };
+        el('idList').append(b);
+    });
+    function draw() {
+        press(el('idTask'), task); press(el('idWho'), own); press(el('idLife'), short); press(el('idAsk'), ask);
+        const need = TASKS[task][1], on = own ? mine : SCOPES.map(() => true);
+        const held = i => on[i] && ask && SCOPES[i][3] === 3;
+        const extra = SCOPES.map((_, i) => i).filter(i => on[i] && !need.includes(i)), missing = need.filter(i => !on[i]);
+        const free = SCOPES.map((_, i) => i).filter(i => on[i] && !held(i)), waits = SCOPES.map((_, i) => i).filter(held);
+        [...el('idList').children].forEach((b, i) => {
+            b.setAttribute('aria-checked', String(on[i])); b.disabled = !own;
+            const c = b.lastChild, n = need.includes(i);
+            const [text, tone] = !on[i] ? (n ? ['missing', 'is-warn'] : ['']) : held(i) ? ['waits for a person', 'is-warn'] : n ? ['needed', 'is-good'] : ['beyond the task', 'is-bad'];
+            c.textContent = text; c.className = 'lk-chip ' + (tone || ''); c.hidden = !text;
+        });
+        const reach = Math.max(0, ...free.map(i => SCOPES[i][3])), far = reach > Math.max(0, ...need.map(i => SCOPES[i][3])) || extra.some(i => !held(i));
+        const map = el('idMap');
+        if (!map.firstChild) map.innerHTML = '<circle class="blast" r="34"/>' + [98, 148, 192].map(r => `<circle class="ring" r="${r}"/>`).join('') +
+            '<text class="zone" y="-77">reads</text><text class="zone" y="-124">changes</text><text class="zone" y="-169">cannot be undone</text>' +
+            SCOPES.map(s => `<g transform="translate(${s[4]} ${s[5]})"><rect class="base" x="-44" y="-14" width="88" height="28" rx="9"/><rect class="pill" x="-44" y="-14" width="88" height="28" rx="9"/><text class="name" y="5">${s[2]}</text></g>`).join('') +
+            '<rect class="base" x="-29" y="-15" width="58" height="30" rx="9"/><rect class="pill" x="-29" y="-15" width="58" height="30" rx="9"/><text class="me" y="5">Agent</text>';
+        const blast = map.querySelector('.blast'); blast.style.r = RADIUS[reach] + 'px'; blast.classList.toggle('far', far);
+        map.querySelectorAll('g').forEach((g, i) => g.setAttribute('class', !on[i] ? '' : held(i) ? 'on held' : need.includes(i) ? 'on' : 'on more'));
+
+        const time = short ? 'for 15 minutes' : 'for up to a year';
+        const say = (free.length ? 'Whoever steers it can ' + list(free.map(i => SCOPES[i][1])) + ', ' + time + '.' : 'Whoever steers it can do nothing alone.') +
+            (waits.length ? ' To ' + list(waits.map(i => SCOPES[i][1])) + ', it must wait for a person.' : '');
+        const n = extra.length;
+        if (missing.length) result(el('idOut'), 'warn', 'Fails', 'The task needs ' + list(missing.map(i => SCOPES[i][0])), say);
+        else if (n) result(el('idOut'), 'bad', '+' + n, (n > 1 ? n + ' rights' : '1 right') + ' the task does not need', say);
+        else if (!short) result(el('idOut'), 'warn', 'Close', 'The right scopes, but a stolen token stays useful for a year', say);
+        else if (task === 2 && !ask) result(el('idOut'), 'warn', 'Close', 'The right scopes, but nobody checks a mail before it leaves', say);
+        else result(el('idOut'), 'good', 'Fits', 'A small key, a short life' + (task === 2 ? ', and a person before the point of no return' : ''), say);
+
+        const act = TASKS[task][2], scope = SCOPES[act][0];
+        el('idLog').textContent = '02:14  ' + (own ? 'agent soc-helper, for admin-07' : 'admin-07') + '  ' + scope + '  ' +
+            (!on[act] ? 'denied, scope missing' : held(act) ? 'approved by lead-03' : 'allowed');
+    }
+    draw();
+
+    /* ── the confused deputy ── */
+    const PEOPLE = [['Intern', [0]], ['HR lead', [0, 1]], ['IT administrator', [0, 2]]];
+    const ASKS = [['Open tickets', 'the ticket list'], ['Salary list', 'the salary list'], ['Delete an account', 'the deletion']];
+    let who = 0, what = 1, both = 0;
+    seg(el('cdWho'), PEOPLE.map(p => p[0]), i => { who = i; deputy(); });
+    seg(el('cdWhat'), ASKS.map(a => a[0]), i => { what = i; deputy(); });
+    seg(el('cdCheck'), ['Only the agent', 'The agent and the person'], i => { both = i; deputy(); });
+    function deputy() {
+        press(el('cdWho'), who); press(el('cdWhat'), what); press(el('cdCheck'), both);
+        const may = PEOPLE[who][1].includes(what), goes = may || !both, wrong = goes && !may;
+        const flow = el('cdFlow'); flow.textContent = '';
+        [[PEOPLE[who][0], may ? 'has the right' : 'has no right to this', may ? 'is-good' : 'is-bad'], ['Agent', 'has the right', 'is-good'],
+         ['Server', both ? 'checks both' : 'checks the agent', 'is-here'], ['Result', goes ? 'delivered' : 'refused', wrong ? 'is-bad' : goes ? 'is-good' : 'is-off']]
+            .forEach(([n, s, cls]) => { const d = make('div', null, 'lk-node ' + cls); d.append(make('b', n), s); flow.append(d); });
+        const name = 'The ' + PEOPLE[who][0].replace('Intern', 'intern'), thing = ASKS[what][1];
+        if (wrong) result(el('cdOut'), 'bad', 'Confused', name + ' gets ' + thing + ' through the agent', 'No password was stolen. The agent used its own valid right for somebody who does not have it.');
+        else if (goes) result(el('cdOut'), 'good', 'Allowed', name + ' may have this', both ? 'Both have the right, so the call goes through.' + (what === 2 ? ' A deletion should still wait for a second person.' : '') : 'The result is right by luck: the server never looked at the person.');
+        else result(el('cdOut'), 'good', 'Refused', 'The agent may, but ' + name.toLowerCase().replace('hr', 'HR').replace('it ', 'IT ') + ' may not', 'The server takes the smaller set of the two rights. That is the cure for a confused deputy.');
+    }
+    deputy();
+})();
+</script>
+{% endblock %}

@@ -1,17 +1,11 @@
 """
-Lesson 3.1 — Your First Neural Network
-Flask Blueprint — interactive neural network explorer using sklearn MLPClassifier.
+Lesson 3.1: First Neural Network in Keras.
+The pages show recorded results of the lab (lab_run.py) and small models that run in the browser.
 """
 
-import numpy as np
-from flask import Blueprint, render_template, jsonify, request
-from sklearn.neural_network import MLPClassifier
-from sklearn.datasets import make_classification
-from sklearn.model_selection import train_test_split
-from sklearn.preprocessing import StandardScaler
-from sklearn.linear_model import LogisticRegression
-from sklearn.metrics import (accuracy_score, precision_score, recall_score,
-                             f1_score, roc_auc_score, confusion_matrix)
+from flask import Blueprint, render_template
+
+from .lab_run import RUNS, TEST
 
 bp = Blueprint(
     "s3_01",
@@ -22,216 +16,123 @@ bp = Blueprint(
 LESSON_ID = "s3_01"
 LESSON_TITLE = "First Neural Network in Keras"
 
-# ── Generate dataset ──────────────────────────────────────────────────────
-
-np.random.seed(42)
-
-X, y = make_classification(
-    n_samples=2000, n_features=10, n_informative=6,
-    weights=[0.9, 0.1], flip_y=0.05, random_state=42
-)
-X_train, X_test, y_train, y_test = train_test_split(
-    X, y, test_size=0.2, random_state=42, stratify=y
-)
-scaler = StandardScaler()
-X_train_s = scaler.fit_transform(X_train)
-X_test_s = scaler.transform(X_test)
-
-ATTACK_RATE = round(float(y.mean() * 100), 1)
-
-# ── Pre-train networks with different architectures ───────────────────────
-
-ARCHITECTURES = {
-    "tiny":   (16,),
-    "small":  (32, 16),
-    "medium": (64, 32),
-    "large":  (64, 32, 16),
-}
-
-training_results = {}
-
-for name, hidden in ARCHITECTURES.items():
-    np.random.seed(42)
-    mlp = MLPClassifier(
-        hidden_layer_sizes=hidden,
-        activation='relu',
-        solver='adam',
-        max_iter=1,
-        warm_start=True,
-        random_state=42,
-        batch_size=32,
-    )
-
-    train_losses = []
-    train_accs = []
-    val_accs = []
-    epochs = 60
-
-    for epoch in range(epochs):
-        mlp.fit(X_train_s, y_train)
-        train_losses.append(round(float(mlp.loss_), 4))
-        train_accs.append(round(float(accuracy_score(y_train, mlp.predict(X_train_s))), 4))
-        val_accs.append(round(float(accuracy_score(y_test, mlp.predict(X_test_s))), 4))
-
-    y_pred = mlp.predict(X_test_s)
-    y_proba = mlp.predict_proba(X_test_s)[:, 1]
-    cm = confusion_matrix(y_test, y_pred).tolist()
-
-    params = sum(
-        w.size + b.size for w, b in zip(mlp.coefs_, mlp.intercepts_)
-    )
-
-    training_results[name] = {
-        "arch": list(hidden),
-        "arch_str": " → ".join([str(10)] + [str(h) for h in hidden] + ["1"]),
-        "params": params,
-        "epochs": epochs,
-        "train_losses": train_losses,
-        "train_accs": train_accs,
-        "val_accs": val_accs,
-        "final": {
-            "acc": round(float(accuracy_score(y_test, y_pred)), 3),
-            "prec": round(float(precision_score(y_test, y_pred, zero_division=0)), 3),
-            "rec": round(float(recall_score(y_test, y_pred, zero_division=0)), 3),
-            "f1": round(float(f1_score(y_test, y_pred, zero_division=0)), 3),
-            "auc": round(float(roc_auc_score(y_test, y_proba)), 3),
-        },
-        "confusion": cm,
-    }
-
-# ── LogisticRegression baseline ───────────────────────────────────────────
-
-lr = LogisticRegression(max_iter=1000, random_state=42)
-lr.fit(X_train_s, y_train)
-lr_pred = lr.predict(X_test_s)
-lr_proba = lr.predict_proba(X_test_s)[:, 1]
-lr_cm = confusion_matrix(y_test, lr_pred).tolist()
-
-baseline_results = {
-    "acc": round(float(accuracy_score(y_test, lr_pred)), 3),
-    "prec": round(float(precision_score(y_test, lr_pred, zero_division=0)), 3),
-    "rec": round(float(recall_score(y_test, lr_pred, zero_division=0)), 3),
-    "f1": round(float(f1_score(y_test, lr_pred, zero_division=0)), 3),
-    "auc": round(float(roc_auc_score(y_test, lr_proba)), 3),
-    "confusion": lr_cm,
-}
-
-# ── Param count examples ─────────────────────────────────────────────────
-
-PARAM_EXAMPLES = [
-    {"name": "Tiny",   "layers": [10, 16, 1],           "params": (10*16+16) + (16*1+1)},
-    {"name": "Small",  "layers": [10, 32, 16, 1],       "params": (10*32+32) + (32*16+16) + (16*1+1)},
-    {"name": "Medium", "layers": [10, 64, 32, 1],       "params": (10*64+64) + (64*32+32) + (32*1+1)},
-    {"name": "Large",  "layers": [10, 128, 64, 32, 1],  "params": (10*128+128) + (128*64+64) + (64*32+32) + (32*1+1)},
-    {"name": "Huge",   "layers": [10, 256, 128, 64, 1], "params": (10*256+256) + (256*128+128) + (128*64+64) + (64*1+1)},
-]
-
 # ── Step metadata ─────────────────────────────────────────────────────────
 
 STEPS = [
-    {"id": 0, "title": "What is a Neuron?",    "sub": "Weighted sum + activation",                "icon": "neuron"},
+    {"id": 0, "title": "What is a Neuron?",    "sub": "A weighted sum and one fixed rule",         "icon": "neuron"},
     {"id": 1, "title": "Activation Functions",  "sub": "ReLU, sigmoid, and softmax",               "icon": "activation-curve"},
     {"id": 2, "title": "Build a Network",       "sub": "Layers, widths, and parameter counts",     "icon": "network-layers"},
-    {"id": 3, "title": "The Forward Pass",      "sub": "Data flows through layers",                "icon": "forward-pass"},
+    {"id": 3, "title": "The Forward Pass",      "sub": "From measurements to a decision",          "icon": "forward-pass"},
     {"id": 4, "title": "The Training Loop",     "sub": "Epochs, batches, and loss curves",         "icon": "training-loop"},
-    {"id": 5, "title": "Overfitting",           "sub": "When the model memorises instead of learns", "icon": "overfit-curve"},
-    {"id": 6, "title": "Neural Net vs Baseline", "sub": "Is deeper always better?",                "icon": "vs-compare"},
-    {"id": 7, "title": "When to Go Deep",       "sub": "The right tool for the job",               "icon": "depth-stack"},
+    {"id": 5, "title": "Overfitting",           "sub": "When more training makes it worse",        "icon": "overfit-curve"},
+    {"id": 6, "title": "Neural Net vs Baseline", "sub": "Does the network earn its place?",        "icon": "vs-compare"},
+    {"id": 7, "title": "When to Go Deep",       "sub": "The right tool for the data",              "icon": "depth-stack"},
 ]
 
 # ── Quiz ────────────────────────────────────────────────────────────────────
 
 QUIZ = [
     {
-        "q": "What does a single neuron actually compute?",
+        "q": "A neuron has the weights 1.5 and -1.0, a bias of -0.5 and ReLU. The inputs are 2.0 and 1.0. What comes out?",
         "options": [
-            "A random number",
-            "A weighted sum of its inputs, plus a bias, passed through an activation function",
-            "The mean of its inputs",
-            "An if/else rule",
+            "0, because one weight is negative",
+            "2.5",
+            "1.5",
+            "A probability between 0 and 1",
         ],
-        "answer": 1,
-        "explanation": "A neuron is just <code>activation(w&sdot;x + b)</code> &mdash; multiply each input by a weight, add them up, add a bias, then squash through an activation. That's it. A whole network is just thousands of these stacked together.",
+        "answer": 2,
+        "explanation": "2.0 &times; 1.5 - 1.0 &times; 1.0 - 0.5 = <strong>1.5</strong>. The sum is positive, so ReLU passes it through unchanged. Only sigmoid or softmax would turn it into a share between 0 and 1.",
     },
     {
-        "q": "Why does <strong>ReLU</strong> sometimes 'die' during training, getting stuck outputting 0 forever?",
+        "q": "Somebody removes the activation functions from both hidden layers of your network and trains it again. What is it now?",
         "options": [
-            "It's a bug in scikit-learn",
-            "If a neuron's weights cause it to always receive negative inputs, ReLU outputs 0, and the gradient is also 0 &mdash; so the weights never update",
-            "ReLU only works on small datasets",
-            "It happens when accuracy is too high",
+            "As limited as logistic regression, whatever its number of layers",
+            "The same network, but faster",
+            "A network that needs more epochs to reach the same result",
+            "A network that can only answer yes or no",
         ],
-        "answer": 1,
-        "explanation": "<strong>Dying ReLU</strong>: ReLU is <code>max(0, x)</code>. If <code>x</code> is always negative, the output is always 0 and the gradient is 0. With no gradient, the weights can't update, so the neuron stays dead permanently. Solutions: better initialisation or LeakyReLU (small slope for negatives).",
+        "answer": 0,
+        "explanation": "A weighted sum of weighted sums is again a weighted sum, so the layers collapse into one straight rule. In our test the AUC fell from 0.910 to 0.835, next to 0.831 for logistic regression.",
     },
     {
-        "q": "Your network has <strong>44,000 parameters but only 2,000 training samples</strong>. What's most likely to happen?",
+        "q": "How many parameters does <code>Dense(32)</code> have when it reads 10 inputs?",
         "options": [
-            "The model will train faster",
-            "Severe overfitting &mdash; the network has way more capacity than data, so it will memorise the training set instead of learning patterns",
-            "Nothing &mdash; more parameters always help",
-            "scikit-learn will throw an error",
+            "42",
+            "320",
+            "330",
+            "352",
         ],
-        "answer": 1,
-        "explanation": "Warning sign: <strong>far more parameters than training samples</strong>. With 22 parameters per sample, the network can essentially memorise every example. Either use a smaller architecture, get more data, or add regularisation such as dropout and early stopping.",
+        "answer": 3,
+        "explanation": "One weight for each pair of input and neuron, plus one bias for each neuron: 10 &times; 32 + 32 = <strong>352</strong>. If you answered 320, you forgot the biases.",
     },
     {
-        "q": "During training, the loss curve sometimes <strong>goes up</strong> for a few batches. Is this a problem?",
+        "q": "What does backpropagation deliver in every turn of the training loop?",
         "options": [
-            "Yes &mdash; training is broken, restart immediately",
-            "Not necessarily &mdash; individual batches can spike from random batch noise. The overall <em>trend</em> matters; only worry if the long-term trend is upward",
-            "Yes &mdash; lower the learning rate to 0",
-            "No &mdash; loss should always be flat",
+            "New training data for the next batch",
+            "The gradient: for each weight, which way it should move and how strongly",
+            "The learning rate for the next epoch",
+            "The final accuracy on the test set",
         ],
         "answer": 1,
-        "explanation": "Stochastic gradient descent samples random batches, so individual updates can briefly increase loss. The downward <strong>trend</strong> over many batches is what matters. If the trend itself is upward, the learning rate is too high.",
+        "explanation": "Backpropagation goes from the loss back to the input and computes one number for each weight. The optimiser then moves every weight a small step. The learning rate sets the size of these steps, and you choose it.",
     },
     {
-        "q": "Your neural network and a logistic regression baseline both have AUC ~0.92 on the same security task. Which should you ship?",
+        "q": "After epoch 8 the validation loss rises. The validation accuracy stays flat and the training loss keeps falling. What do you conclude?",
         "options": [
-            "The neural network &mdash; it's deeper, so it must be better",
-            "The logistic regression &mdash; same performance, but simpler: faster inference, easier to explain, fewer things to break",
-            "Train a bigger network",
-            "Ship both and average them",
+            "Overfitting has begun: keep the weights from around epoch 8",
+            "All is well, because the accuracy has not dropped",
+            "The network is too small, so add layers",
+            "The learning rate is too low",
         ],
-        "answer": 1,
-        "explanation": "If a simpler model matches the deeper one, <strong>ship the simpler one</strong>. It's faster, more interpretable, easier to maintain, and easier to debug when something goes wrong in production. Only reach for neural networks when they <em>clearly</em> outperform the baseline.",
+        "answer": 0,
+        "explanation": "The network makes about as many mistakes as before, but with more confidence. The loss shows this first, because it also asks how sure the model was. Accuracy only counts which side of 0.5 a prediction falls on.",
+    },
+    {
+        "q": "On your log table the network reaches an AUC of 0.905 and logistic regression 0.903. Both were tested on 48 attacks. Which one do you deploy?",
+        "options": [
+            "The network, because it has the higher AUC",
+            "Neither, before a third hidden layer has been tried",
+            "Logistic regression: the gap is noise, and it is easier to explain and to run",
+            "The network, because it has more parameters",
+        ],
+        "answer": 2,
+        "explanation": "With 48 attacks, a gap of 0.002 can turn around on the next sample. When two models are level, take the simpler one. The network has to win by a margin that holds on several samples and changes what the analyst sees.",
     },
 ]
 
 
 CHALLENGES = {
     0: {
-        "q": "Set all weights to 0. What does the neuron output for any input? Why is this a problem?",
-        "a": "With all weights at 0, the weighted sum is always 0, so the output is just <strong>activation(bias)</strong>, whatever the input is. If every weight in a layer starts at 0, all its neurons also get the same update and stay copies of each other. This is why weights start at <strong>small random values</strong>.",
+        "q": "In Explore, set all three weights to 0 and move the input values. What does the neuron answer? Why must a new layer not start this way?",
+        "a": "It always gives the same answer, <strong>activation(bias)</strong>, whatever the connection looks like. In a layer it gets worse. Neurons that start with identical weights compute the same output and receive the same correction, so they stay copies of each other. Eight neurons then do the work of one. That is why weights start at <strong>small random values</strong>.",
     },
     1: {
-        "q": "ReLU outputs 0 for all negative inputs. What happens if a neuron's weights cause it to always receive negative values?",
-        "a": "It's permanently 'dead' — always outputs 0, gradient is 0, so weights never update. This is the <strong>dying ReLU problem</strong>. Solutions: LeakyReLU (small slope for negatives) or careful initialisation.",
+        "q": "A detector must flag a printer that suddenly sends a lot and a server that suddenly falls silent. Why does logistic regression fail at this, and why do more layers without an activation function not help?",
+        "a": "Both alarms depend on two inputs together: today's traffic <strong>compared with</strong> the usual traffic of the device. Logistic regression draws one straight line and can cut off one side only. Layers without an activation function collapse into one weighted sum, so they draw one straight line too. With ReLU, some neurons react to 'too much' and others to 'too little', and the next layer combines them.",
     },
     2: {
-        "q": "A network with 10 inputs and layers [256, 128, 64, 1] has 44,000+ parameters but only 2,000 training samples. What happens?",
-        "a": "Far more parameters than samples = <strong>high risk of overfitting</strong>. The network can memorise training data instead of learning patterns. Use a smaller network, more data, or regularisation such as dropout and early stopping.",
+        "q": "A network reads 10 inputs and has layers of 256, 128, 64 and 1 neurons, 44,033 parameters in all. How many of them are in the first layer? What do you worry about with 1,280 training rows?",
+        "a": "The first layer has 10 &times; 256 + 256 = <strong>2,816</strong>. Most of the rest, 32,896, sits between the first two hidden layers. That makes 34 parameters for each training row, enough to <strong>memorise every row</strong>, including the wrongly labelled ones. Start with 16 to 64 neurons, watch the result on unseen data, and grow only if the network is weak on its training data too.",
     },
     3: {
-        "q": "Click 'New random weights' several times. Does the same input always produce the same output?",
-        "a": "No — different random weights produce different outputs. Before training, the network is <strong>random guessing</strong>. Training adjusts weights so the output matches the correct labels.",
+        "q": "In Explore, draw new random weights several times for the same connection. The answers differ, and each looks like a proper probability. How would you find out whether a network somebody hands you has been trained at all?",
+        "a": "You cannot tell from a single output: random weights also give a neat number between 0 and 1. Send in <strong>connections whose answer you know</strong> and compare. A trained network ranks real attacks above normal traffic, so its AUC is well above 0.5. A random one lands near 0.5. The right shape of the output only proves that the wiring is correct.",
     },
     4: {
-        "q": "Watch the loss curve. Does it ever go UP during training? Why?",
-        "a": "Not here: each point on the chart is the average of a whole epoch, and it falls every time. Individual <strong>batches</strong> can still increase the loss (noise from random batch selection), so a small bump is normal. The <strong>trend</strong> should be downward. If the overall trend goes up, the learning rate is too high.",
+        "q": "A colleague watches the training and sees the loss of single batches jump up now and then. He wants to stop the run. What do you tell him, and what would make you agree?",
+        "a": "A batch holds only 32 rows, so one with several hard cases gives a higher loss. That is normal as long as the <strong>average over each epoch falls</strong>. Agree with him if the epoch average itself rises or jumps up and down. Then the learning rate is often too high, so each correction overshoots. Lower it, for example from 0.01 to 0.001, and start again.",
     },
     5: {
-        "q": "At what epoch does the validation accuracy peak for the medium network? What should you do about it?",
-        "a": "Check the chart — val accuracy peaks at about epoch 18, then plateaus and drops a little. You should <strong>stop training at the peak</strong>. This is called <strong>early stopping</strong> — a key regularisation technique.",
+        "q": "A malware detector was trained for 60 epochs. The training loss fell to the end, and the validation loss was lowest at epoch 12. Which weights do you ship, and what do you expect from the weights of epoch 60?",
+        "a": "Ship the weights of <strong>epoch 12</strong>. From then on the network learned details of its training files that new files do not share. The weights of epoch 60 look better on known samples. They would probably miss more <strong>new variants</strong>, or raise false alarms with high confidence. In Keras, early stopping does this for you and can restore the best weights. Confirm the choice on test files that are newer than the training files.",
     },
     6: {
-        "q": "Suppose the neural network and logistic regression reach a similar AUC on your own data. Which would you deploy in a production SOC?",
-        "a": "Deploy <strong>LogisticRegression</strong>. Same performance, but simpler: faster inference, easier to explain to analysts, fewer things to break. Only use neural nets when they clearly outperform the baseline.",
+        "q": "In Explore, switch to 'Same false alarms' and accept 9. How many attacks does each model find? Your customer can handle only 9 false alarms: which model do you recommend, and what do you check first?",
+        "a": "The network finds 34 of 48 attacks and logistic regression 22, at the same workload. Here the network earns its place. Before you recommend it, check that the lead holds on <strong>newer data</strong>, because 48 attacks are a small sample. Then ask whether the analysts need a reason for each alert. If the lead shrinks to one or two attacks, take the simpler model.",
     },
     7: {
-        "q": "Your team has 500 labelled malware samples and 50,000 benign samples. Should you use a neural network?",
-        "a": "Probably not. With severe class imbalance and limited data, <strong>tree-based models</strong> (Random Forest, XGBoost) often work better. Neural networks need more data to generalise. Start simple, go deep only if the data supports it.",
+        "q": "Your team has 500 labelled malware files and 50,000 clean ones, with 40 features computed for each file. Would you start with a neural network?",
+        "a": "No. The features exist already, and 500 examples of malware are few for a network with thousands of parameters. Start with <strong>a random forest or boosted trees</strong> and a higher weight for the malware class. Judge them by the malware found at a fixed number of false alarms, because calling everything clean is already 99% accurate. Think about a network when the trees stop improving, or when you want to read the raw files with a pretrained model.",
     },
 }
 
@@ -241,28 +142,28 @@ CHALLENGES = {
 _base = "curriculum/stage3_neural_networks/01_first_neural_network"
 
 MATERIALS = {
-    0: [("lecture", "From NumPy to Keras", f"{_base}/1_from_numpy_to_keras/lecture.md"),
+    0: [("lecture", "What is a Neuron?", f"{_base}/1_from_numpy_to_keras/lecture.md"),
         ("lab", "Hands-on Lab", f"{_base}/1_from_numpy_to_keras/handson.md"),
         ("solution", "Solution", f"{_base}/1_from_numpy_to_keras/solution_from_numpy_to_keras.py")],
-    1: [("lecture", "From NumPy to Keras", f"{_base}/1_from_numpy_to_keras/lecture.md"),
-        ("lab", "Hands-on Lab", f"{_base}/1_from_numpy_to_keras/handson.md"),
+    1: [("lecture", "Activation Functions", f"{_base}/1b_activation_functions/lecture.md"),
+        ("lab", "Hands-on Lab", f"{_base}/1b_activation_functions/handson.md"),
         ("solution", "Solution", f"{_base}/1_from_numpy_to_keras/solution_from_numpy_to_keras.py")],
-    2: [("lecture", "Build the Network", f"{_base}/2_build_the_network/lecture.md"),
+    2: [("lecture", "Build a Network", f"{_base}/2_build_the_network/lecture.md"),
         ("lab", "Hands-on Lab", f"{_base}/2_build_the_network/handson.md"),
         ("solution", "Solution", f"{_base}/2_build_the_network/solution_build_the_network.py")],
-    3: [("lecture", "Build the Network", f"{_base}/2_build_the_network/lecture.md"),
-        ("lab", "Hands-on Lab", f"{_base}/2_build_the_network/handson.md"),
+    3: [("lecture", "The Forward Pass", f"{_base}/2b_forward_pass/lecture.md"),
+        ("lab", "Hands-on Lab", f"{_base}/2b_forward_pass/handson.md"),
         ("solution", "Solution", f"{_base}/2_build_the_network/solution_build_the_network.py")],
-    4: [("lecture", "Compile & Train", f"{_base}/3_compile_and_train/lecture.md"),
+    4: [("lecture", "The Training Loop", f"{_base}/3_compile_and_train/lecture.md"),
         ("lab", "Hands-on Lab", f"{_base}/3_compile_and_train/handson.md"),
         ("solution", "Solution", f"{_base}/3_compile_and_train/solution_compile_and_train.py")],
-    5: [("lecture", "Compile & Train", f"{_base}/3_compile_and_train/lecture.md"),
-        ("lab", "Hands-on Lab", f"{_base}/3_compile_and_train/handson.md"),
+    5: [("lecture", "Overfitting", f"{_base}/3b_overfitting/lecture.md"),
+        ("lab", "Hands-on Lab", f"{_base}/3b_overfitting/handson.md"),
         ("solution", "Solution", f"{_base}/3_compile_and_train/solution_compile_and_train.py")],
-    6: [("lecture", "Evaluate & Improve", f"{_base}/4_evaluate_and_improve/lecture.md"),
+    6: [("lecture", "Neural Net vs Baseline", f"{_base}/4_evaluate_and_improve/lecture.md"),
         ("lab", "Hands-on Lab", f"{_base}/4_evaluate_and_improve/handson.md"),
         ("solution", "Solution", f"{_base}/4_evaluate_and_improve/solution_evaluate_and_improve.py")],
-    7: [("lecture", "Neural Networks Overview", f"{_base}/README.md")],
+    7: [("lecture", "When to Go Deep", f"{_base}/5_when_to_go_deep/lecture.md")],
 }
 
 
@@ -312,49 +213,11 @@ def step(n):
 
     ctx = base_ctx(n)
 
-    if n == 2:
-        ctx["param_examples"] = PARAM_EXAMPLES
-
-    elif n == 4:
-        ctx["training"] = training_results["medium"]
-
+    if n == 4:
+        ctx["training"] = {k: RUNS["64-32"][k][:20] for k in ("loss", "accuracy")}   # the lab stops at 20 epochs
     elif n == 5:
-        ctx["architectures"] = {
-            k: {
-                "arch_str": v["arch_str"],
-                "train_accs": v["train_accs"],
-                "val_accs": v["val_accs"],
-                "train_losses": v["train_losses"],
-            } for k, v in training_results.items()
-        }
-
+        ctx["runs"] = RUNS
     elif n == 6:
-        ctx["nn_results"] = {k: v["final"] for k, v in training_results.items()}
-        ctx["nn_confusion"] = {k: v["confusion"] for k, v in training_results.items()}
-        ctx["baseline"] = baseline_results
-        ctx["arch_strings"] = {k: v["arch_str"] for k, v in training_results.items()}
-
-    elif n == 7:
-        ctx["best_nn"] = training_results["medium"]["final"]
-        ctx["baseline"] = baseline_results
-        ctx["attack_rate"] = ATTACK_RATE
+        ctx["test"] = TEST
 
     return render_template(f"s3_01/step_{n:02d}.html", **ctx)
-
-
-# ── API ───────────────────────────────────────────────────────────────────
-
-@bp.route("/api/training-data/<arch>")
-def api_training_data(arch):
-    if arch not in training_results:
-        return jsonify({"error": "Unknown architecture"}), 400
-    r = training_results[arch]
-    return jsonify({
-        "arch_str": r["arch_str"],
-        "params": r["params"],
-        "train_losses": r["train_losses"],
-        "train_accs": r["train_accs"],
-        "val_accs": r["val_accs"],
-        "final": r["final"],
-        "confusion": r["confusion"],
-    })

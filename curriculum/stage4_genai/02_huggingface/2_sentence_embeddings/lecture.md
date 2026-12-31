@@ -1,140 +1,73 @@
 # Sentence Embeddings
 
-> **How to use this page:** Read this page first, then open the [lab](handson.md). The finished script is [solution_sentence_embeddings.py](solution_sentence_embeddings.py).
+Two tickets arrive: "The server is not responding" and "The host is down". A keyword rule sees two different problems, because the important words do not match. An embedding model turns each sentence into one list of numbers, and the two lists turn out to be similar. This is how software groups texts by what they are about.
 
----
+## One vector for the whole sentence
 
-## What you will learn
+In the lesson How LLMs Work you compared single words with cosine similarity. The formula stays the same here. Two things are new: the vectors come from a real model with 384 numbers each, and one vector stands for a whole sentence.
 
-- How sentence-transformers encode entire sentences as single dense vectors
-- Why sentence embeddings differ from word embeddings
-- How cosine similarity enables semantic comparison
-- What a high score means, and what it does not mean
-- The search step of the RAG system you build in Lesson 4.4
+How does a sentence become one vector? The model first gives every token a vector that takes in its neighbours, as you saw with attention. Then it averages these vectors and scales the result to length 1. The average is the **sentence embedding**.
 
----
+| Sentence | First 3 of 384 numbers | Score with the first row |
+|:--|:--|--:|
+| The system was compromised via phishing | -0.051, 0.056, -0.008 | 1.00 |
+| A spear-phishing email led to the breach | -0.079, 0.047, 0.063 | 0.66 |
+| Pizza delivery takes 30 minutes | 0.010, 0.040, 0.014 | 0.05 |
 
-## Concept: Sentence embeddings vs word embeddings
-
-In Lesson 4.1 you wrote a toy embedding matrix by hand (20 tokens, 4 numbers each) and computed cosine similarity with `np.dot` and `np.linalg.norm`. The calculation in this lesson is the same. Two things change:
-
-- The vectors are real output of a trained model, with **384 numbers** each.
-- One vector stands for **a whole sentence**, not for one token.
-
-Word embeddings give one vector per token. There is no vector for the sentence as a whole.
-
-Sentence embeddings encode the **entire sentence** into one vector that captures what it is about:
-
-```text
-"The system was compromised via phishing"   → [-0.051,  0.056, -0.008, ...]   (384 dimensions)
-"A spear-phishing email led to the breach"  → [-0.079,  0.047,  0.063, ...]
-"Pizza delivery takes 30 minutes"           → [ 0.010,  0.040,  0.014, ...]
-```
-
-You cannot see from the first few numbers which two sentences belong together. A single number has no meaning of its own. The likeness shows when you compare all 384 numbers at once, which is what cosine similarity does.
-
-**Sentence embedding — one vector for the whole sentence**
-
-| Sentence                                     | 384-dim vector                 | Cosine similarity with row 1 |
-|:---------------------------------------------|:-------------------------------|:-----------------------------|
-| `"The system was compromised via phishing"`  | `[-0.051, 0.056, -0.008, ...]` | 1.00                         |
-| `"A spear-phishing email led to the breach"` | `[-0.079, 0.047, 0.063, ...]`  | 0.66, same topic             |
-| `"Pizza delivery takes 30 minutes"`          | `[0.010, 0.040, 0.014, ...]`   | 0.05, unrelated              |
-
----
-
-## Concept: The SentenceTransformer model
+The first numbers do not show which sentences belong together. No single number has a meaning of its own. The likeness appears when all 384 are compared at once:
 
 ```python
 from sentence_transformers import SentenceTransformer
-
-model = SentenceTransformer("all-MiniLM-L6-v2")  # 91 MB download, runs on a CPU
-embeddings = model.encode(["sentence one", "sentence two"])
-
-# shape: (2, 384)
-```
-
-`all-MiniLM-L6-v2` was trained on more than 1 billion sentence pairs. Sentences that belong together were pulled together, the others pushed apart (contrastive learning). It is small, so it is a good model to learn with. It reads only the first 256 word pieces of a text and ignores the rest ([model card](https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2)).
-
----
-
-## Concept: Picking an embedding model
-
-`all-MiniLM-L6-v2` is a common first choice, but it is one of many. Models differ in quality, in language, in how much text they read, and in the length of their vectors. Longer vectors need more storage and make the search slower.
-
-| Embedding model                                 | Numbers per vector | Notes                                          |
-|:------------------------------------------------|-------------------:|:-----------------------------------------------|
-| `all-MiniLM-L6-v2` (free, runs locally)         |                384 | Small and fast, good for learning              |
-| Cohere `embed-v5.0-pro`                         |              2,048 | API, shorter vectors (from 256) can be chosen  |
-| OpenAI `text-embedding-3-small`                 |              1,536 | API, about 6 times cheaper than the large one  |
-| OpenAI `text-embedding-3-large`                 |              3,072 | API, slightly better on the MTEB benchmark     |
-
-Lengths are the defaults given by [OpenAI](https://developers.openai.com/api/docs/guides/embeddings) and [Cohere](https://docs.cohere.com/docs/cohere-embed).
-
-> **Important:** all vectors that you compare must come from the **same model**. A MiniLM vector and an OpenAI vector have nothing to do with each other. Pick one model when you build your index, and use the same model for the queries.
-
----
-
-## Concept: Cosine similarity
-
-```python
 from sklearn.metrics.pairwise import cosine_similarity
 
-# cosine_similarity(A, B) returns values from -1 (opposite direction) to +1 (same direction)
-scores = cosine_similarity(embeddings)  # shape: (N, N)
+model = SentenceTransformer("all-MiniLM-L6-v2")   # 91 MB, runs on a CPU
+vectors = model.encode(["first sentence", "second sentence"])  # shape (2, 384)
+scores = cosine_similarity(vectors)               # shape (2, 2)
 ```
 
-**Cosine similarity matrix (N × N)** for the three sentences above, in the same order:
+## Why related sentences end up close together
 
-|            | Sent A | Sent B | Sent C |
-|:-----------|-------:|-------:|-------:|
-| **Sent A** |   1.00 |   0.66 |   0.05 |
-| **Sent B** |   0.66 |   1.00 |   0.11 |
-| **Sent C** |   0.05 |   0.11 |   1.00 |
+`all-MiniLM-L6-v2` learned from about 1.17 billion pairs of texts that belong together, such as a question and its answer ([model card](https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2)). Training pulled the two halves of a pair together and pushed the other texts away. This is called **contrastive learning**.
 
-The diagonal is always 1.00 (every sentence is identical to itself). Sentences A and B score 0.66: the same event in other words. Sentence C scores 0.05 and 0.11 with them: unrelated.
+So the model learned what appears together, not what is true or dangerous. The next picture compares five short security messages and one about a parcel. Look for two pairs that stand out a little from the rest.
 
 <div class="lecture-visual">
-  <img src="/static/lecture_assets/gn_sentence_similarity.png" alt="A 6 by 6 heatmap of cosine similarities from all-MiniLM-L6-v2 for six sentences: outbound connection to a suspicious IP after powershell, powershell launched with an encoded command from word.exe, user logged in from a new location, DNS query to a known C2 domain, multiple failed login attempts, and an order shipped via FedEx. The diagonal is 1.00. The highest other scores are 0.31 for the two PowerShell sentences and 0.22 for the two login sentences. All other pairs lie between -0.09 and 0.18.">
-  <div class="vis-caption">Six other sentences, every pair compared with the same model. Only two pairs share a topic: the two PowerShell sentences (0.31) and the two login sentences (0.22). The other security sentences score hardly higher with each other than with the FedEx sentence in the last row.</div>
+  <img src="/static/lecture_assets/gn_sentence_similarity.png" alt="A table of similarities between six sentences. The two PowerShell sentences score 0.31, the two login sentences 0.22. All other pairs lie between -0.09 and 0.18, also the pairs of two security sentences.">
+  <div class="vis-caption">Six sentences, every pair compared with all-MiniLM-L6-v2. Only the two PowerShell sentences (0.31) and the two login sentences (0.22) stand out. There is no block of "attacks".</div>
 </div>
 
----
+## A high score means the same topic
 
-## Concept: What the score does not tell you
+These scores come from the same model. Read the last column from top to bottom:
 
-A high score means that two sentences are about the same thing. It does not mean that they say the same thing, and it does not tell good from bad. These are real scores from `all-MiniLM-L6-v2`:
+| Kind of pair | Example | Score |
+|:--|:--|--:|
+| Unrelated | "The system was compromised via phishing" and "Pizza delivery takes 30 minutes" | 0.05 |
+| Same meaning, other words | "The server is not responding" and "The host is down" | 0.44 |
+| One normal, one attack | "Administrator created a new user account on DC-01" and "Attacker created a new user account on DC-01" | 0.79 |
+| Opposite meaning | "The host is infected" and "The host is not infected" | 0.95 |
 
-| Kind of pair                        | Example                                                                                                | Score | Range in a small test  |
-|:------------------------------------|:-------------------------------------------------------------------------------------------------------|------:|:-----------------------|
-| Unrelated                           | "The system was compromised via phishing" and "Pizza delivery takes 30 minutes"                        |  0.05 | -0.01 to 0.05, 6 pairs |
-| Same meaning, other words           | "The server is not responding" and "The host is down"                                                  |  0.44 | 0.44 to 0.73, 7 pairs  |
-| Same action, one normal, one attack | "Administrator created a new user account on DC-01" and "Attacker created a new user account on DC-01" |  0.79 | 0.44 to 0.86, 6 pairs  |
-| Opposite meaning                    | "The host is infected" and "The host is not infected"                                                  |  0.95 | 0.87 to 0.96, 6 pairs  |
+The pair with the opposite meaning wins, because the two sentences share almost every word. So no fixed number means "the same". Compare scores with each other, and use them to find texts about a topic.
 
-The pairs with the opposite meaning score highest. The two sentences differ by only one word, and one word changes little for this model. So do not use one fixed number as "same" or "different", and do not use similarity to decide whether an event is an attack. Use it to find text about a topic.
+## How to choose an embedding model
 
----
+Models differ in quality, in language and in how much text they read. `all-MiniLM-L6-v2` reads only the first 256 word pieces and ignores the rest. Longer vectors can hold more detail, but they need more storage and more time to compare.
 
-## What each task asks you to do
+| Model | Numbers per vector | Where it runs |
+|:--|--:|:--|
+| `all-MiniLM-L6-v2` | 384 | on your own computer, free |
+| OpenAI `text-embedding-3-small` | 1,536 | API |
+| Cohere `embed-v5.0-pro` | 2,048 | API |
+| OpenAI `text-embedding-3-large` | 3,072 | API |
 
-### Task 1: Load model and encode sentences
+The lengths are the defaults given by [OpenAI](https://developers.openai.com/api/docs/guides/embeddings) and [Cohere](https://docs.cohere.com/docs/cohere-embed) in December 2026.
 
-Load `all-MiniLM-L6-v2`. Encode 6 security sentences. Print the shape of the result.
+> **Warning:** Compare only vectors from the same model. A MiniLM vector and an OpenAI vector have nothing to do with each other. If you change the model, you must encode every stored text again.
 
-### Task 2: Similarity matrix
+<!-- keeps the two boxes apart -->
 
-Compute a 6×6 cosine similarity matrix. Print it rounded to 2 decimal places. Check whether the attacks form a group.
+> **Security angle:** Similarity is good for grouping: fifty tickets about the same outage land next to each other. It is a poor alarm, because the normal and the hostile account creation score 0.79. Also ask where the texts are encoded. With an API model, every ticket or log line leaves the network for the provider. A small local model keeps them inside.
 
-### Task 3: Semantic search
+<!-- keeps the two boxes apart -->
 
-For a query sentence, find and print the most similar entry in the set.
-
-### Task 4: Batch timing benchmark (bonus)
-
-Compare `model.encode(texts)` vs `model.encode(texts, batch_size=1)` on 100 sentences. Batch encoding should be faster. By how much depends on your computer.
-
-**Next step**
-
-- Do the [lab](handson.md)
-- Back to the [lesson index](../README.md)
+> **Takeaway:** A sentence embedding places a whole text by its topic. It finds texts that belong together, but it does not decide whether an event is good or bad.

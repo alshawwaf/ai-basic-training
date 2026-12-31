@@ -1,30 +1,17 @@
 # Structured JSON Output
 
-> **How to use this page:** Read this page first, then open the [lab](handson.md). The finished script is [solution_structured_output.py](solution_structured_output.py).
+A good paragraph about a brute-force attack helps an analyst. A SIEM, a ticket system or a playbook cannot do anything with it. When a program reads the answer, ask the model for JSON with fixed fields, and check it before you use it.
 
----
+## From a paragraph to a record
 
-## What you will learn
-
-- How to instruct an LLM to return JSON instead of prose
-- How to parse the JSON response, and what to check before you use it
-- How to handle malformed output gracefully
-- Why structured output is essential for pipeline integration
-
----
-
-## Concept: LLMs as classification APIs
-
-When you need ML output to feed into another system, you need structured, parseable output — not prose. Compare:
-
-**Prose response (hard to parse automatically):**
+Here is one finding in two forms. First as prose:
 
 ```text
-The log entry indicates a brute-force attack. The severity is high because there were
-198 failed attempts in 60 seconds. I recommend blocking the IP immediately.
+The log entry indicates a brute-force attack. The severity is high because there
+were 198 failed attempts in 60 seconds. I recommend blocking the IP immediately.
 ```
 
-**JSON response (machine-readable, with example values):**
+And as JSON, with example values:
 
 ```json
 {
@@ -36,115 +23,53 @@ The log entry indicates a brute-force attack. The severity is high because there
 }
 ```
 
-The JSON version can be consumed directly by a SIEM, ticketing system, or automated response playbook.
-
-**Structured output — log entry to actionable record**
-
-| Stage                | What it does                                  | Example                                                   |
-|:---------------------|:----------------------------------------------|:----------------------------------------------------------|
-| 1. Log entry         | raw text input                                | `"198 failed logins in 60s from 45.33.32.156"`            |
-| 2. LLM call          | runs the model with a JSON-only system prompt | model returns a JSON string                               |
-| 3. `json.loads()`    | parses to a Python dict                       | `{"threat_type": "brute_force", "severity": "High", ...}` |
-| 4. Downstream system | consumes the dict directly                    | SIEM / SOAR / ticket system / response playbook           |
-
-The whole point: every step after the LLM is just normal Python code working on a dict — no scraping, no regex on prose.
+To read the severity from the first form, your code would have to understand English. From the second it reads `data["severity"]`. The picture shows the path: the model is the only step whose result you cannot predict, and all the code after it is ordinary Python.
 
 <div class="lecture-visual">
-  <img src="/static/lecture_assets/gn_json_pipeline.png" alt="A four-stage horizontal pipeline. Stage 1 grey 'Log entry' box contains '198 failed logins in 60s from 45.33.32.156'. Stage 2 cyan 'LLM call' box contains 'system: JSON only + user log'. Stage 3 orange 'json.loads()' box contains 'dict with threat_type, severity, ...'. Stage 4 green 'Downstream' box contains 'SIEM / ticket / SOAR playbook'. Arrows connect each stage. Caption below: 'every step after the LLM is normal Python on a dict — no scraping prose'.">
-  <div class="vis-caption">The structured-output pipeline. The LLM is the only fuzzy step in the chain — everything before and after is deterministic plain Python. When the model returns JSON with a fixed set of fields, and your code checks it, downstream systems can use the answer directly.</div>
+  <img src="/static/lecture_assets/gn_json_pipeline.png" alt="Four boxes joined by arrows. Log entry: 198 failed logins in 60 seconds from 45.33.32.156. LLM call: a system prompt that asks for JSON only, plus the user's log. json.loads: a dict with threat_type, severity and more. Downstream: SIEM, ticket or SOAR playbook.">
+  <div class="vis-caption">The path of one log entry. The model turns text into fields, and your code decides whether the fields may go on to the next system.</div>
 </div>
 
----
+## Ask for it, or enforce it
 
-## Concept: How to request JSON output
+The lab uses the simple way: the system prompt describes the format.
 
-The simplest technique, and the one the lab uses, is to tell the model in the system prompt:
-
-```python
-SYSTEM = """You are a log classification API.
-Respond ONLY with valid JSON. No prose, no markdown code blocks, no explanation.
-The JSON must have exactly these fields:
+```text
+You are a log classification API.
+Respond ONLY with valid JSON. No prose, no markdown code blocks.
+Return exactly these fields:
   threat_type: string
-  technique_id: string (MITRE T-number or "none")
-  severity: "Critical" | "High" | "Medium" | "Low"
-  confidence: number between 0 and 1
-  summary: string (one sentence)
-"""
+  severity: one of "Critical", "High", "Medium", "Low"
+  ...
 ```
 
-Then parse with:
+This works most of the time, but it is a request and not a guarantee. When a pipeline depends on the format, use the provider's structured outputs. You hand over a JSON schema, and the model can then write only what fits it. [Claude](https://platform.claude.com/docs/en/build-with-claude/structured-outputs), [OpenAI](https://developers.openai.com/api/docs/guides/structured-outputs), [Gemini](https://aistudio.google.com/docs/structured-output) and [Ollama](https://docs.ollama.com/capabilities/structured-outputs) all offer this. Keep the error handling in both cases, because a refusal or the token limit can still end an answer early.
+
+## Four ways an answer goes wrong
+
+| What arrives | What happens without a check | The check |
+|:--|:--|:--|
+| JSON inside a Markdown code fence | `json.loads()` raises an error | Remove the fence first |
+| JSON cut off by `max_tokens` | `json.loads()` raises an error | Catch it, keep the raw text |
+| Valid JSON without `severity` | A `KeyError` somewhere later | Compare with a list of required fields |
+| `"severity": "Very High"` | No rule matches, and nobody notices | Compare with the allowed values |
+
+The order matters: format first, then fields, then values. The first two problems are loud, because your program stops at once. The third stops it too, but later and far from the cause. The last one is silent, and that makes it the worst of the four. The check for missing fields takes three lines:
 
 ```python
-import json
-data = json.loads(response)
-```
-
-This is a request, not a guarantee. When a pipeline depends on the format, use the provider's structured outputs, which make the response follow a JSON schema: [Claude](https://platform.claude.com/docs/en/build-with-claude/structured-outputs), [OpenAI](https://developers.openai.com/api/docs/guides/structured-outputs), [Gemini](https://aistudio.google.com/docs/structured-output) and [Ollama](https://docs.ollama.com/capabilities/structured-outputs) all offer them. Even then, a refusal or the token limit can end a response early, so keep the error handling. `llm_client.py` does not use structured outputs.
-
-**From prompt to Python dict**
-
-| Step                      | What you have                                                                   | Type                 |
-|:--------------------------|:--------------------------------------------------------------------------------|:---------------------|
-| 1. Prompt                 | system prompt + user log entry                                                  | strings              |
-| 2. Model output           | `'{"threat_type": "brute_force", "severity": "High", "confidence": 0.92, ...}'` | str (JSON text)      |
-| 3. `json.loads(response)` | `{"threat_type": "brute_force", "severity": "High", "confidence": 0.92, ...}`   | dict                 |
-| 4. Field access           | `data["severity"]` → `"High"`, `data["confidence"]` → `0.92`                    | normal Python values |
-
----
-
-## Concept: Handling malformed output
-
-LLMs sometimes wrap JSON in markdown:
-
-````text
-```json
-{"key": "value"}
-```
-````
-
-Strip the fencing before parsing:
-
-```python
-text = response.strip()
-if text.startswith("```"):
-    text = text.split("```")[1]
-    if text.startswith("json"):
-        text = text[4:]
-data = json.loads(text.strip())
-```
-
-Valid JSON can still lack a field, and then `data["severity"]` stops your program with a `KeyError`. So check the fields right after parsing:
-
-```python
-required = ["threat_type", "technique_id", "severity", "confidence", "summary"]
-missing = [field for field in required if field not in data]
+missing = [field for field in REQUIRED_FIELDS if field not in data]
 if missing:
     raise ValueError(f"missing field(s): {', '.join(missing)}")
 ```
 
-A complete record can still hold a wrong answer. Before you use it, check that `severity` is one of the four values and that the technique ID exists in MITRE ATT&CK. `confidence` is the model's own estimate, not a measured probability.
+## Correct form, wrong content
 
----
+An answer can pass every check and still be wrong. Send a line of random characters, and the model may return a tidy record with a technique ID and a confidence of 0.85. It was asked for JSON, so it fills in the fields.
 
-## What each task asks you to do
+Two habits help. Offer a way out in the prompt, such as `"none"` for the technique ID, so that the model does not have to invent one. And do not read `confidence` as a probability. The model writes that number the same way it writes any other word. The scores of the classifiers in stage 1 were computed from counts or weights; this one is an estimate in text form.
 
-### Task 1: Get JSON for one log entry
+> **Security angle:** Think about what the record triggers. A wrong ticket costs an analyst five minutes. A wrong block rule can cut off a customer, and an attacker who controls the log text may even choose which address gets blocked. Let the model's record enrich an alert or open a ticket, and ask for a person's approval before anything is blocked, deleted or isolated.
 
-Request structured JSON output for one log entry. Parse it. Print each field.
+<!-- keeps the two boxes apart -->
 
-### Task 2: Process multiple log entries
-
-Loop over 4 log entries. For each, get JSON output, parse it, and build a summary table.
-
-### Task 3: Print a formatted results table
-
-Print all results as an aligned table: `severity | technique_id | confidence | summary`.
-
-### Task 4: Error handling (bonus)
-
-Wrap the JSON parsing in a try/except. If parsing fails or a field is missing, print a warning and the raw response. The lab does this in Steps 4 and 5, where you can test it with `max_tokens=20`, which cuts the JSON off.
-
-**Next step**
-
-- Do the [lab](handson.md)
-- Back to the [lesson index](../README.md)
+> **Takeaway:** JSON makes an answer readable for a machine, not correct. Check the format, the fields and the values, and let a person approve what is hard to undo.

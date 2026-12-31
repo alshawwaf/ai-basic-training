@@ -1,0 +1,142 @@
+{% extends "lesson_base.html" %}
+{% block content %}
+<style>
+.rt-runs { display: grid; grid-template-columns: repeat(auto-fill, minmax(var(--room, 13px), 1fr)); gap: 4px; align-content: center; min-height: 132px; padding: 16px; border: 1px solid var(--border); border-radius: 14px; background: var(--panel); }
+.rt-runs i { width: 100%; max-width: 30px; aspect-ratio: 1; height: auto; border-radius: 4px; background: color-mix(in srgb, var(--text) 13%, transparent); }
+.rt-runs i.is-fail { background: var(--bad); border-radius: 50%; }
+.rt-board { display: grid; gap: 6px; }
+.rt-row { display: grid; grid-template-columns: 86px minmax(0, 1fr) 118px; gap: 16px; align-items: center; min-height: 32px; font-size: 14.5px; color: var(--text-dim); }
+.rt-row output { text-align: right; font-weight: 600; color: var(--text); font-variant-numeric: tabular-nums; }
+.rt-track { position: relative; height: 30px; border-radius: 8px; background: color-mix(in srgb, var(--text) 5%, transparent); }
+.rt-track::before { content: ''; position: absolute; top: -4px; bottom: -4px; left: var(--w); border-left: 2px dashed var(--text-dim); }
+.rt-track i { position: absolute; top: 9px; height: 12px; left: var(--v); width: var(--c); border-radius: 6px; background: color-mix(in srgb, var(--tone) 42%, transparent); }
+.rt-track b { position: absolute; top: 7px; left: var(--h); width: 16px; height: 16px; margin-left: -8px; border-radius: 5px; background: var(--tone); transform: rotate(45deg) scale(0.8); }
+.rt-row { --tone: var(--stage-accent); }
+.rt-row.is-out { --tone: var(--bad); }
+.rt-row.is-old { opacity: 0.72; }
+.rt-scale { display: flex; justify-content: space-between; font-size: 13px; color: var(--text-dim); }
+.rt-scale-row { min-height: 0; }
+.rt-ctl { display: grid; gap: 8px; justify-items: start; }
+.lk .lk-bars .lk-bar.rt-tie { --tone: var(--text-dim); }
+@media (max-width: 700px) { .rt-row { grid-template-columns: 60px minmax(0, 1fr) 82px; gap: 10px; font-size: 13.5px; } }
+</style>
+
+<div class="card lk">
+    <h3>How often does it really fail?</h3>
+    <p>This simulated assistant gives a wrong answer at a rate that you set. A real team never sees that rate. It can only run the same question many times and count.</p>
+    <div class="lk-controls">
+        <label class="lk-ctl"><span>True failure rate</span><output id="rtTrueOut">10%</output>
+            <input type="range" id="rtTrue" min="1" max="25" step="1" value="10"></label>
+        <div class="rt-ctl"><span class="lk-label">Runs in one test</span>
+            <div class="lk-seg" id="rtN" role="group" aria-label="Runs in one test">
+                <button type="button" data-n="20" aria-pressed="true">20</button><button type="button" data-n="100" aria-pressed="false">100</button><button type="button" data-n="400" aria-pressed="false">400</button></div></div>
+        <button class="btn btn-primary" type="button" id="rtGo">Run the test</button>
+    </div>
+    <div class="rt-runs" id="rtRuns" aria-hidden="true"></div>
+    <div class="lk-result" id="rtOut" role="status"></div>
+    <div class="rt-board" id="rtBoard"></div>
+    <p class="lk-src">A red dot above is one wrong answer. Below stand your last six tests: the mark is the measured rate, the bar its 95% interval (Wilson), the dashed line the true rate. Red means that the interval misses the truth.</p>
+</div>
+
+<div class="card lk">
+    <h3>Is the new version better?</h3>
+    <p>The old version fails in 10% of the runs. Both versions get one test each. How often does the count name the right winner?</p>
+    <div class="lk-controls">
+        <label class="lk-ctl"><span>Runs for each version</span><output id="rtDuelOut">20</output>
+            <input type="range" id="rtDuel" min="0" max="5" step="1" value="0"></label>
+        <div class="rt-ctl"><span class="lk-label">The new version fails in</span>
+            <div class="lk-seg" id="rtB" role="group" aria-label="True failure rate of the new version">
+                <button type="button" data-p="2" aria-pressed="false">2%</button><button type="button" data-p="5" aria-pressed="true">5%</button><button type="button" data-p="8" aria-pressed="false">8%</button></div></div>
+    </div>
+    <div class="lk-bars" id="rtBars" role="status"></div>
+    <p class="lk-src" id="rtDuelText"></p>
+</div>
+{% endblock %}
+
+{% block security %}
+<div class="lk-note lk-sec"><i></i><b>Security angle</b><p>"We tried the attack and it failed" describes one run. An attacker who gets through once in fifty tries needs a small script and a minute of patience.</p></div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+    const el = id => document.getElementById(id);
+    const make = (tag, text, cls) => { const e = document.createElement(tag); if (text != null) e.textContent = text; if (cls) e.className = cls; return e; };
+    const press = (box, b) => [...box.children].forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+    const pc = (x, d) => (100 * x).toFixed(d == null ? 0 : d) + '%';
+
+    /* 95% interval of a measured rate (Wilson) */
+    function wilson(k, n) {
+        const z = 1.96, p = k / n, d = 1 + z * z / n, c = (p + z * z / (2 * n)) / d;
+        const h = z * Math.sqrt(p * (1 - p) / n + z * z / (4 * n * n)) / d;
+        return [Math.max(0, c - h), Math.min(1, c + h)];
+    }
+
+    /* ── one question, many runs ── */
+    const MAX = 0.6, at = x => (100 * Math.min(x, MAX) / MAX) + '%';
+    let n = 20, tests = [];
+    const rate = () => +el('rtTrue').value / 100;
+    function board() {
+        const box = el('rtBoard'), t = rate(); box.textContent = '';
+        for (let i = 0; i < 6; i++) {
+            const r = tests[i], out = r && (r.lo > t || r.hi < t);
+            const row = make('div', null, 'rt-row' + (out ? ' is-out' : '') + (i ? ' is-old' : ''));
+            const track = make('div', null, 'rt-track'); track.style.setProperty('--w', at(t));
+            if (r) {
+                const bar = make('i'), dot = make('b');
+                bar.style.setProperty('--v', at(r.lo)); bar.style.setProperty('--c', 'calc(' + at(r.hi) + ' - ' + at(r.lo) + ')');
+                dot.style.setProperty('--h', at(r.k / r.n)); track.append(bar, dot);
+            }
+            row.append(make('span', r ? r.n + ' runs' : ''), track, make('output', r ? pc(r.lo) + ' to ' + pc(r.hi) : ''));
+            box.append(row);
+        }
+        const foot = make('div', null, 'rt-row rt-scale-row'), scale = make('div', null, 'rt-scale');
+        ['0%', '20%', '40%', '60%'].forEach(s => scale.append(make('span', s)));
+        foot.append(make('span'), scale, make('span')); box.append(foot);
+    }
+    function run() {
+        const t = rate(), runs = Array.from({ length: n }, () => Math.random() < t), k = runs.filter(Boolean).length;
+        const [lo, hi] = wilson(k, n), miss = lo > t || hi < t;
+        const box = el('rtRuns'); box.textContent = ''; box.style.setProperty('--room', n === 20 ? '34px' : n === 100 ? '21px' : '13px');
+        runs.forEach(f => box.append(make('i', null, f ? 'is-fail' : '')));
+        tests.unshift({ k, n, lo, hi }); tests = tests.slice(0, 6); board();
+        const out = el('rtOut'); out.textContent = ''; out.className = 'lk-result' + (miss ? ' is-bad' : '');
+        const d = make('div');
+        d.append(make('b', k + (k === 1 ? ' wrong answer in ' : ' wrong answers in ') + n + ' runs'),
+            make('p', miss ? 'Bad luck: the interval misses the true rate of ' + pc(t) + '. That happens in about one test of twenty.'
+                : k === 0 ? 'No failure seen. The true rate can still be as high as ' + pc(hi) + '.'
+                    : 'So the true rate is probably between ' + pc(lo) + ' and ' + pc(hi) + '. ' + (n === 20 ? 'That is too wide for a decision.' : n === 100 ? 'Better, but still a wide range.' : 'Now a customer can work with it.')));
+        out.append(make('strong', pc(k / n, n === 400 ? 1 : 0)), d);
+    }
+    el('rtN').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { n = +b.dataset.n; press(el('rtN'), b); } });
+    el('rtTrue').addEventListener('input', () => { el('rtTrueOut').textContent = el('rtTrue').value + '%'; tests = []; run(); });
+    el('rtGo').onclick = run;
+    run();
+
+    /* ── two versions: exact, from the binomial distribution ── */
+    const SIZES = [20, 50, 100, 200, 400, 800];
+    function dist(n, p) {   /* probability of 0..n failures, built up from its logarithm */
+        const a = [n * Math.log(1 - p)];
+        for (let k = 1; k <= n; k++) a.push(a[k - 1] + Math.log((n - k + 1) / k) + Math.log(p / (1 - p)));
+        return a.map(Math.exp);
+    }
+    let pB = 0.05;
+    function duel() {
+        const m = SIZES[+el('rtDuel').value]; el('rtDuelOut').textContent = m;
+        const A = dist(m, 0.10), B = dist(m, pB);
+        let tie = 0, right = 0, below = 0;      /* below = chance that B has fewer failures than k */
+        for (let k = 0; k <= m; k++) { right += A[k] * below; tie += A[k] * B[k]; below += B[k]; }
+        const wrong = Math.max(0, 1 - right - tie), box = el('rtBars'); box.textContent = '';
+        [['New one looks better', right, 'is-good'], ['A tie', tie, 'rt-tie'], ['Old one looks better', wrong, 'is-bad']].forEach(([name, v, cls]) => {
+            const r = make('div', null, 'lk-bar ' + cls), i = make('i'); i.style.setProperty('--v', (100 * v) + '%');
+            r.append(make('span', name), i, make('output', v > 0 && v < 0.01 ? 'under 1%' : v > 0.99 ? 'over 99%' : pc(v))); box.append(r);
+        });
+        const bad = wrong + tie;
+        el('rtDuelText').textContent = 'The new version is better in truth. ' + (bad < 0.01 ? 'With this many runs the count almost never hides it.' : 'A single test of this size fails to show it in ' + pc(bad) + ' of the cases.');
+    }
+    el('rtDuel').addEventListener('input', duel);
+    el('rtB').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { pB = +b.dataset.p / 100; press(el('rtB'), b); duel(); } });
+    duel();
+})();
+</script>
+{% endblock %}

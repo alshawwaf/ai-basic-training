@@ -1,69 +1,174 @@
 {% extends "lesson_base.html" %}
 {% block content %}
-<div class="card">
-    <h3>Bias and Variance</h3>
-    <p><strong>Bias</strong> is the error from wrong assumptions. A high-bias model is too simple to capture the true pattern &mdash; it underfits. Every time you train it on different data, you get the same wrong answer.</p>
-    <p><strong>Variance</strong> is the error from sensitivity to training data fluctuations. A high-variance model is too complex &mdash; it overfits. Train it on different data subsets and you get wildly different models.</p>
-    <table class="info-table">
-        <thead><tr><th></th><th>High Bias (underfit)</th><th>High Variance (overfit)</th></tr></thead>
-        <tbody>
-            <tr><td><strong>Training error</strong></td><td>High</td><td>Low</td></tr>
-            <tr><td><strong>Test error</strong></td><td>High</td><td>High</td></tr>
-            <tr><td><strong>Gap</strong></td><td>Small</td><td>Large</td></tr>
-            <tr><td><strong>Fix</strong></td><td>More complex model</td><td>Regularisation, more data</td></tr>
-        </tbody>
-    </table>
+<style>
+.cv-top { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.cv-top .lk-controls { align-items: center; }
+.cv-top .lk-result { --room: 120px; }
+@media (max-width: 1400px) { .cv-top .lk-result { --room: 140px; } }
+@media (max-width: 1100px) { .cv-top { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 700px) { .cv-top .lk-result { --room: 158px; } .lk-stats > :last-child { grid-column: 1 / -1; } }
+.cv-map { display: grid; gap: 8px; min-width: 0; margin: 0; }
+.cv-map canvas { display: block; width: 100%; height: 250px; }
+.cv-map > b { font-family: var(--font-display); font-size: 16px; font-weight: 650; color: var(--text); }
+.cv-maps { width: 100%; }
+.lk-legend .cv-dot::before { width: 10px; height: 10px; border-radius: 50%; }
+.lk-legend .cv-tri::before { width: 12px; height: 11px; border-radius: 0; clip-path: polygon(50% 0, 100% 100%, 0 100%); }
+.lk-legend .cv-dash::before { width: 22px; height: 0; border-radius: 0; background: none; border-top: 2px dashed var(--c); }
+</style>
+<div class="card lk">
+    <h3>Two weeks, two trees</h3>
+    <p>How much traffic is normal depends on the hour. The dashed line is the true limit. Two trees of the same depth each learn it from a different week. Do they agree?</p>
+    <div class="cv-top">
+    <div class="lk-controls">
+        <div class="lk-seg" role="group" aria-label="Depth of both trees" id="depth"><button type="button" aria-pressed="true" data-d="1">Depth 1</button><button type="button" aria-pressed="false" data-d="4">4</button><button type="button" aria-pressed="false" data-d="8">8</button><button type="button" aria-pressed="false" data-d="20">20</button></div>
+        <button class="btn btn-primary" type="button" id="deal">Draw two new weeks</button>
+    </div>
+    <div class="lk-result" id="res" role="status"></div>
+    </div>
+    <figure class="lk-fig">
+        <div class="lk-legend"><span class="cv-dot" style="--c:var(--c2)">Labelled normal</span><span class="cv-tri" style="--c:var(--bad)">Labelled attack</span><span class="cv-dash" style="--c:var(--text)">True limit</span></div>
+        <div class="lk-cols cv-maps">
+            <div class="cv-map"><b>Tree from week A</b><canvas id="mA" role="img" aria-label="Map of the verdicts of the first tree"></canvas></div>
+            <div class="cv-map"><b>Tree from week B</b><canvas id="mB" role="img" aria-label="Map of the verdicts of the second tree"></canvas></div>
+            <div class="cv-map"><b id="mDt">Where they disagree</b><canvas id="mD" role="img" aria-label="Areas where the two trees give different verdicts"></canvas></div>
+        </div>
+        <figcaption>Across: hour of the day. Up: connections per minute. Shaded red: the tree raises an alarm. A simplified world: 300 points a week, one label in ten wrong.</figcaption>
+    </figure>
+    <div class="lk-stats">
+        <div class="lk-stat"><span class="lk-label">Own week</span><b id="sTr"></b><span>correct on the training data</span></div>
+        <div class="lk-stat"><span class="lk-label">New week</span><b id="sNw"></b><span>correct on data never seen</span></div>
+        <div class="lk-stat"><span class="lk-label">Disagreement</span><b id="sDi"></b><span>verdicts that depend on the week</span></div>
+    </div>
+    <p class="lk-src">Averages over 40 pairs of weeks, computed in your browser. About 90% is the best possible score, because new labels contain errors too.</p>
 </div>
 
-<div class="card">
-    <h3>Three Regimes Visualised</h3>
-    <table class="info-table">
-        <thead><tr><th>Regime</th><th>Depth</th><th>Train Acc</th><th>Val Acc</th><th>Gap</th><th>Decision boundary</th></tr></thead>
+<div class="card lk">
+    <h3>Same score, different damage</h3>
+    <p>In the lab, two of three trees tie on validation. Their mistakes differ:</p>
+    <div class="lk-table"><table>
+        <thead><tr><th>Tree</th><th class="num">Training</th><th class="num">Validation</th><th class="num">Missed of 200 attacks</th><th class="num">False alarms of 200</th></tr></thead>
         <tbody>
-            <tr><td><strong>UNDERFIT</strong></td><td>1</td><td>0.767</td><td>0.787</td><td>&minus;0.020</td><td>A single split &mdash; too simple to learn the pattern</td></tr>
-            <tr><td><strong>GOOD FIT</strong></td><td>5</td><td>0.882</td><td>0.863</td><td>0.019</td><td>Clean boundary &mdash; captures the real decision surface</td></tr>
-            <tr><td><strong>OVERFIT</strong></td><td>50</td><td>1.000</td><td>0.787</td><td>0.213</td><td>Wiggly boundary around noise &mdash; memorises every point</td></tr>
+            <tr><td>Depth 1, underfit</td><td class="num" data-label="Training">0.767</td><td class="num" data-label="Validation">0.787</td><td class="num" data-label="Missed of 200 attacks">64</td><td class="num" data-label="False alarms of 200">21</td></tr>
+            <tr class="is-here"><td>Depth 5, good fit</td><td class="num" data-label="Training">0.882</td><td class="num" data-label="Validation">0.863</td><td class="num" data-label="Missed of 200 attacks">30</td><td class="num" data-label="False alarms of 200">25</td></tr>
+            <tr><td>Depth 50, overfit</td><td class="num" data-label="Training">1.000</td><td class="num" data-label="Validation">0.787</td><td class="num" data-label="Missed of 200 attacks">38</td><td class="num" data-label="False alarms of 200">47</td></tr>
         </tbody>
-    </table>
-    <p>The sweet spot is the depth where both bias and variance are low enough &mdash; validation accuracy is highest and the gap is small.</p>
-</div>
-
-<div class="card">
-    <h3>Comparing Three Models</h3>
-    <pre><code class="language-python">from sklearn.tree import DecisionTreeClassifier
-
-models = {
-    "Underfit (depth=1)": DecisionTreeClassifier(max_depth=1, random_state=42),
-    "Good fit (depth=5)": DecisionTreeClassifier(max_depth=5, random_state=42),
-    "Overfit (depth=50)": DecisionTreeClassifier(max_depth=50, random_state=42),
-}
-
-for name, model in models.items():
-    model.fit(X_train, y_train)
-    tr = model.score(X_train, y_train)
-    va = model.score(X_val, y_val)
-    print(f"{name:25s}  train={tr:.3f}  val={va:.3f}  gap={tr-va:.3f}")</code></pre>
-</div>
-
-<div class="card">
-    <h3>Security Implications</h3>
-    <table class="info-table">
-        <thead><tr><th>Regime</th><th>Security impact</th></tr></thead>
-        <tbody>
-            <tr><td>Underfit (high bias)</td><td>Misses many attacks (32% in the lab) &mdash; model is too simple to learn attack patterns</td></tr>
-            <tr><td>Good fit</td><td>Balanced detection rate and false-positive rate (85% of attacks found, 12.5% false alarms in the lab)</td></tr>
-            <tr><td>Overfit (high variance)</td><td>Catches training attacks but fails on new variants in production</td></tr>
-        </tbody>
-    </table>
-    <p>An overfit intrusion detector may pass all tests in the lab but miss novel attack variants the moment it goes live. The bias-variance tradeoff is not just theory &mdash; it directly determines whether your model protects the network or gives a false sense of security.</p>
+    </table></div>
 </div>
 {% endblock %}
 
 {% block security %}
-<div class="security-callout">
-    <strong>Cybersecurity tie-in:</strong> Attackers constantly evolve their techniques. A model with high variance has memorised
-    <strong>specific past attack signatures</strong>, not general attack behaviour. When the attacker changes one byte, the
-    overfit model fails. A properly-tuned model with low variance learns the <strong>underlying pattern</strong> (e.g., "high
-    connection rate + many destination ports") that persists across attack variations.
-</div>
+<div class="lk-note lk-sec"><i></i><b>Security angle</b><p>One fixed threshold for the whole day is the depth-1 tree. A blocklist of file hashes is the depth-20 tree: perfect on yesterday's files, blind once a single byte changes.</p></div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+    const $ = id => document.getElementById(id), NOISE = 0.1, ROWS = 300, H = 24, TOP = 100;
+    const rng = a => () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+    const limit = h => 30 + 45 * Math.exp(-Math.pow((h - 13) / 4, 2));        // the true limit, high around midday
+
+    function week(r, n) {                                                       // rows of [hour, connections, label]
+        const rows = [];
+        for (let i = 0; i < n; i++) { const x = H * r(), y = TOP * r(), a = y > limit(x) ? 1 : 0; rows.push([x, y, r() < NOISE ? 1 - a : a]); }
+        return rows;
+    }
+    // A small decision tree: at every node, the split with the lowest Gini impurity, as in scikit-learn.
+    function grow(rows, depth) {
+        const n = rows.length; let k = 0; for (const p of rows) k += p[2];
+        const leaf = { y: k * 2 > n ? 1 : 0 };
+        if (!depth || !k || k === n) return leaf;
+        let best = null, low = Infinity;
+        for (let f = 0; f < 2; f++) {
+            const s = [...rows].sort((a, b) => a[f] - b[f]); let l = 0;
+            for (let i = 1; i < n; i++) {
+                l += s[i - 1][2]; if (s[i][f] === s[i - 1][f]) continue;
+                const q = k - l, g = l * (i - l) / i + q * (n - i - q) / (n - i);
+                if (g < low - 1e-9) { low = g; best = { f, t: (s[i][f] + s[i - 1][f]) / 2 }; }
+            }
+        }
+        if (!best) return leaf;
+        return Object.assign(best, { l: grow(rows.filter(p => p[best.f] <= best.t), depth - 1), r: grow(rows.filter(p => p[best.f] > best.t), depth - 1) });
+    }
+    const ask = (t, x, y) => { while (t.f !== undefined) t = (t.f ? y : x) <= t.t ? t.l : t.r; return t.y; };
+    const score = (t, rows) => rows.filter(p => ask(t, p[0], p[1]) === p[2]).length / rows.length;
+
+    const cache = {};
+    function averages(d) {
+        if (cache[d]) return cache[d];
+        const s = [0, 0, 0], runs = 40;
+        for (let i = 0; i < runs; i++) {
+            const r = rng(1000 + i), a = week(r, ROWS), b = week(r, ROWS), fresh = week(r, 1000), ta = grow(a, d), tb = grow(b, d);
+            s[0] += (score(ta, a) + score(tb, b)) / 2; s[1] += (score(ta, fresh) + score(tb, fresh)) / 2;
+            s[2] += fresh.filter(p => ask(ta, p[0], p[1]) !== ask(tb, p[0], p[1])).length / fresh.length;
+        }
+        return cache[d] = s.map(v => v / runs);
+    }
+
+    function map(id, areas, rows) {
+        const c = $(id), w = c.clientWidth, h = c.clientHeight, k = window.devicePixelRatio || 1, g = c.getContext('2d');
+        if (!w) return;
+        c.width = w * k; c.height = h * k; g.scale(k, k);
+        const L = 30, B = 24, pw = w - L - 6, ph = h - B - 6, X = x => L + x / H * pw, Y = y => 6 + ph - y / TOP * ph;
+        const text = LK.c('--text-dim'), bad = LK.c('--bad'), ok = LK.c('--c2');
+        g.fillStyle = LK.c('--c2', 0.08); g.fillRect(L, 6, pw, ph);
+        areas(X, Y, g);
+        g.font = "13px 'Instrument Sans', sans-serif"; g.fillStyle = text; g.textBaseline = 'middle';
+        g.textAlign = 'right'; [0, 50, 100].forEach(v => g.fillText(v, L - 6, Math.min(Y(v), Y(0) - 5) + (v === 100 ? 6 : 0)));
+        g.textBaseline = 'top'; [0, 6, 12, 18, 24].forEach(v => { g.textAlign = v === 24 ? 'right' : v ? 'center' : 'left'; g.fillText(v + 'h', X(v), Y(0) + 7); });
+        if (rows) for (const [x, y, a] of rows) {
+            g.fillStyle = a ? bad : ok; g.globalAlpha = 0.85; g.beginPath();
+            if (a) { g.moveTo(X(x), Y(y) - 3.4); g.lineTo(X(x) + 3.2, Y(y) + 2.6); g.lineTo(X(x) - 3.2, Y(y) + 2.6); } else g.arc(X(x), Y(y), 2.3, 0, 7);
+            g.fill(); g.globalAlpha = 1;
+        }
+        g.strokeStyle = LK.c('--text'); g.lineWidth = 2; g.setLineDash([6, 5]); g.beginPath();
+        for (let x = 0; x <= H; x += 0.25) x ? g.lineTo(X(x), Y(limit(x))) : g.moveTo(X(x), Y(limit(x)));
+        g.stroke(); g.setLineDash([]);
+        g.strokeStyle = LK.c('--border-strong'); g.lineWidth = 1; g.strokeRect(L + 0.5, 6.5, pw - 1, ph - 1);
+    }
+    const alarms = t => (X, Y, g) => {
+        g.fillStyle = LK.c('--bad', 0.24);
+        (function walk(t, x0, x1, y0, y1) {
+            if (t.f === undefined) { if (t.y) g.fillRect(X(x0), Y(y1), X(x1) - X(x0), Y(y0) - Y(y1)); return; }
+            if (t.f) { walk(t.l, x0, x1, y0, t.t); walk(t.r, x0, x1, t.t, y1); } else { walk(t.l, x0, t.t, y0, y1); walk(t.r, t.t, x1, y0, y1); }
+        })(t, 0, H, 0, TOP);
+    };
+
+    let depth = 1, seed = 7, a, b, ta, tb;
+    const TEXT = {
+        1: ['is-warn', 'High bias: too simple', 'One question draws one straight limit. It is wrong at night and at midday, whichever week it learned from.'],
+        4: ['is-good', 'A good balance', 'Four questions in a row can follow the curve, but not yet the wrong labels. The score on new data is highest here.'],
+        8: ['is-warn', 'Variance takes over', 'The trees start to fence off single points. Their own week looks better, the new week looks worse.'],
+        20: ['is-bad', 'High variance: too complex', 'Each tree is perfect on its own week, wrong labels included. One verdict in five depends on which week it saw.']
+    };
+    function draw() {
+        map('mA', alarms(ta), a); map('mB', alarms(tb), b);
+        let diff = 0; const N = 120;
+        map('mD', (X, Y, g) => {
+            g.fillStyle = LK.c('--stage-accent');
+            for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) {
+                const x = (i + 0.5) / N * H, y = (j + 0.5) / N * TOP;
+                if (ask(ta, x, y) !== ask(tb, x, y)) { diff++; g.fillRect(X(i / N * H), Y((j + 1) / N * TOP), X(1 / N * H) - X(0) + 0.4, Y(0) - Y(1 / N * TOP) + 0.4); }
+            }
+        });
+        $('mDt').textContent = 'They disagree on ' + Math.round(diff / N / N * 100) + '% of the map';
+    }
+    function update() {
+        ta = grow(a, depth); tb = grow(b, depth); draw();
+        const [tr, nw, di] = averages(depth), T = TEXT[depth], pct = v => Math.round(v * 100) + '<small>%</small>';
+        $('sTr').innerHTML = pct(tr); $('sNw').innerHTML = pct(nw); $('sDi').innerHTML = pct(di);
+        $('res').className = 'lk-result ' + T[0];
+        $('res').innerHTML = '<div><b>' + T[1] + '</b><p>' + T[2] + '</p></div>';
+    }
+    function deal() { const r = rng(seed); a = week(r, ROWS); b = week(r, ROWS); update(); }
+    $('depth').addEventListener('click', e => {
+        const btn = e.target.closest('button'); if (!btn) return;
+        depth = +btn.dataset.d;
+        $('depth').querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === btn));
+        update();
+    });
+    $('deal').addEventListener('click', () => { seed++; deal(); });
+    deal(); LK.onTheme(draw);
+    new ResizeObserver(draw).observe($('mA').parentElement);
+})();
+</script>
 {% endblock %}

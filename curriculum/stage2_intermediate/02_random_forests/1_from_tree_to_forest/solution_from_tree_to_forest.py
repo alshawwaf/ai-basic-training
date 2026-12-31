@@ -1,4 +1,4 @@
-# Exercise 1 — From Tree to Forest
+# From Tree to Forest
 #
 # Goal: See why a single unlimited decision tree overfits, how manual
 #       bagging (bootstrap aggregation) improves things, and how
@@ -131,7 +131,7 @@ for i in range(n_runs):
 tree_accs   = np.array(tree_accs)
 forest_accs = np.array(forest_accs)
 
-print(f"20 single trees:   mean={tree_accs.mean():.3f}, std={tree_accs.std():.3f}  <- high variance!")
+print(f"20 single trees:   mean={tree_accs.mean():.3f}, std={tree_accs.std():.3f}  <- high variance")
 print(f"20 random forests: mean={forest_accs.mean():.3f}, std={forest_accs.std():.3f}  <- much more stable")
 print(f"\nStd ratio: {tree_accs.std() / forest_accs.std():.1f}x higher for single trees")
 
@@ -157,4 +157,4 @@ print(f"Test score:   {test_score:.4f}")
 print(f"Difference:   {abs(oob_score - test_score):.4f}")
 print(f"\nOOB is a reliable proxy for test performance — no extra data needed.")
 
-print("\n--- Exercise 1 complete. Move to ../2_train_random_forest/solution_train_random_forest.py ---")
+print("\nDone: you compared one tree with many and saw the scores settle.")

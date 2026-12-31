@@ -1,81 +1,89 @@
 {% extends "lesson_base.html" %}
+{% from "s4_01/_parts.html" import parts_style, parts_script %}
 {% block content %}
-<div class="card">
-    <h3>Words become fingerprints</h3>
-    <p>A computer can't read text. So each word gets replaced by <strong>4 numbers</strong> &mdash; its embedding "fingerprint". Words with <strong>similar meanings have similar fingerprints</strong>. A real model learns its numbers during training. The numbers here are written by hand, and each one tracks one property of meaning.</p>
-    <p style="font-size:13px;color:var(--text-dim);margin-top:6px;">Real models use hundreds or thousands of numbers per token, for example 768 or 4&nbsp;096. We use 4 here so you can read every one of them.</p>
-</div>
-
-<!-- ── Dimension legend ─────────────────────────────────────────── -->
-<div class="card" style="margin-top:16px;">
-    <h3>What the 4 numbers mean</h3>
-    <p style="color:var(--text-dim);font-size:13px;margin:0 0 12px 0;">In a real LLM the dimensions are abstract &mdash; humans can't name them. In this toy model we hand-picked four meanings so you can read each fingerprint at a glance.</p>
-    <div class="dim-legend">
-        <div class="dim-card" style="border-left-color:var(--red);">
-            <div class="dim-card-name" style="color:var(--red);">Threat</div>
-            <div class="dim-card-desc">High &rarr; danger (<em>malicious</em>, <em>attack</em>)<br>Low &rarr; safe (<em>benign</em>, <em>normal</em>)</div>
-        </div>
-        <div class="dim-card" style="border-left-color:var(--cyan);">
-            <div class="dim-card-name" style="color:var(--cyan);">Network</div>
-            <div class="dim-card-desc">High &rarr; networking term (<em>network</em>, <em>port</em>, <em>traffic</em>)</div>
-        </div>
-        <div class="dim-card" style="border-left-color:var(--orange);">
-            <div class="dim-card-name" style="color:var(--orange);">Action</div>
-            <div class="dim-card-desc">High &rarr; doing/permitting (<em>scan</em>, <em>allowed</em>)<br>Negative &rarr; stopping (<em>blocked</em>, <em>malicious</em>)</div>
-        </div>
-        <div class="dim-card" style="border-left-color:var(--violet);">
-            <div class="dim-card-name" style="color:var(--violet);">Detection</div>
-            <div class="dim-card-desc">High &rarr; spotting/alerting (<em>alert</em>, <em>detected</em>)</div>
-        </div>
+{{ parts_style() }}
+<style>
+.em-row { font: 600 15px/1.5 var(--font-mono); color: var(--text); }
+.em-guess { display: grid; gap: 10px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.em-guess .btn { min-height: 56px; padding: 8px 10px; font-size: 16px; }
+.lk-dialog .btn[hidden] { display: none; }
+</style>
+<div class="card lk">
+    <h3>Every word has a fingerprint of numbers</h3>
+    <p>The ID of a word says nothing about its meaning. So the model looks up a row of numbers for it, its embedding. Select a word and read its fingerprint.</p>
+    <div class="lk-seg hw-alone" role="group" aria-label="Word" id="words">
+        {% for w in words %}{% if w not in ['<UNK>', '<EOS>', 'the', 'is'] %}<button type="button" data-v="{{ w }}" aria-pressed="{{ 'true' if w == 'attack' else 'false' }}">{{ w }}</button>{% endif %}{% endfor %}
+    </div>
+    <div class="lk-flow">
+        <div class="lk-node"><b id="fWord"></b>a token from the list</div>
+        <div class="lk-node"><b id="fId"></b>its place in the list</div>
+        <div class="lk-node is-here"><b class="em-row" id="fRow"></b>its row in the table</div>
+    </div>
+    <div class="lk-split">
+        <div class="hw-part"><div class="hw-dims" id="dims"></div><div class="hw-ends" aria-hidden="true"><span>&minus;1</span><span>0</span><span>+1</span></div></div>
+        <div class="lk-note is-warn"><b>Four readable numbers are a teaching aid</b><p>We wrote these values by hand and gave each column a name. A real model learns hundreds or thousands of numbers per token, and no single one has a clear meaning.</p></div>
     </div>
 </div>
 
-<!-- ── Concrete example ─────────────────────────────────────────── -->
-<div class="card" style="margin-top:16px;">
-    <h3>Reading a fingerprint</h3>
-    <p>Here is the embedding vector for the word <strong>"attack"</strong> &mdash; four numbers that encode its meaning:</p>
-    <table class="info-table" style="max-width:520px;">
-        <thead><tr><th>Dimension</th><th>Value</th><th>Interpretation</th></tr></thead>
-        <tbody>
-            <tr><td style="color:var(--red);font-weight:700;">Threat</td><td><code>+0.95</code></td><td>Very high &mdash; makes sense</td></tr>
-            <tr><td style="color:var(--cyan);font-weight:700;">Network</td><td><code>+0.40</code></td><td>Moderately network-related</td></tr>
-            <tr><td style="color:var(--orange);font-weight:700;">Action</td><td><code>-0.30</code></td><td>Negative &mdash; harmful / destructive</td></tr>
-            <tr><td style="color:var(--violet);font-weight:700;">Detection</td><td><code>+0.50</code></td><td>Something you'd want to detect</td></tr>
-        </tbody>
-    </table>
-    <p>Each value makes intuitive sense, because we chose it. A real model gets no such labels: it learns its numbers from how a word appears in context across billions of sentences, and no single number has a clear meaning. In the next step, you'll compare two fingerprints side-by-side and see which words are close and which are not.</p>
+<div class="card lk">
+    <h3>Whose fingerprint is this?</h3>
+    <p>Now the other way round: read the bars and choose the word.</p>
+    <div class="lk-split">
+        <div class="hw-part"><div class="hw-dims" id="quizDims"></div></div>
+        <div class="em-guess" id="guess"></div>
+    </div>
 </div>
 
-<style>
-.dim-legend {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
-    gap: 10px;
-}
-.dim-card {
-    border: 1px solid var(--border);
-    border-left: 4px solid var(--accent);
-    padding: 10px 12px;
-    border-radius: 4px;
-    background: rgba(255, 255, 255, 0.02);
-}
-.dim-card-name {
-    font-weight: 700;
-    font-size: 14px;
-    letter-spacing: 0.4px;
-    text-transform: uppercase;
-}
-.dim-card-desc {
-    font-size: 12px;
-    color: var(--text-dim);
-    margin-top: 4px;
-    line-height: 1.5;
-}
-</style>
+<dialog class="lk-dialog" id="verdict" aria-labelledby="vHead">
+    <h2 id="vHead"></h2><p id="vSay"></p>
+    <footer><button class="btn" type="button" id="back" data-close>Close</button><button class="btn btn-primary" type="button" id="next">Next fingerprint</button></footer>
+</dialog>
 {% endblock %}
 
 {% block security %}
-<div class="security-callout">
-    <strong>Cybersecurity tie-in:</strong> In real LLMs, "malware" and "ransomware" end up with similar fingerprints because they appear in similar contexts in the training data. This is how the model "knows" they are related &mdash; not from a dictionary, but from <strong>distributional semantics</strong>: words that hang out with the same neighbours mean similar things.
-</div>
+<div class="lk-note lk-sec"><i></i><b>Security angle</b><p>In real models "malware" and "ransomware" get similar rows, because they appear in similar sentences. So a search can find reports about one of them when you ask for the other, without a list of synonyms.</p></div>
+{% endblock %}
+
+{% block scripts %}
+{{ parts_script() }}
+<script>
+(function () {
+    const $ = HW.id, emb = {{ embeddings | tojson }}, all = {{ words | tojson }}, dims = {{ dim_labels | tojson }};
+    const NOTE = ['how dangerous it sounds', 'how close it is to networking', 'plus: permits, minus: stops', 'how close it is to spotting something'];
+    const row = w => emb[all.indexOf(w)];
+    function show(w) {
+        const v = row(w);
+        $('fWord').textContent = '"' + w + '"'; $('fId').textContent = 'ID ' + all.indexOf(w);
+        $('fRow').textContent = '[' + v.map(x => x.toFixed(2)).join(', ') + ']';
+        HW.dims($('dims'), dims.map((d, i) => ({ name: d, note: NOTE[i], bars: [{ v: v[i] }] })));
+    }
+    HW.seg($('words'), show); show('attack');
+
+    // Each round: the word, three others, and what gives it away
+    const ROUNDS = [
+        ['firewall', ['benign', 'firewall', 'alert', 'attack'], 'Network is by far the longest bar, and Action is slightly negative: a firewall stops things.'],
+        ['benign', ['malicious', 'traffic', 'benign', 'detected'], 'It is the only one of the four with a negative Threat value, and Action points to "permits".'],
+        ['alert', ['port', 'blocked', 'normal', 'alert'], 'Detection is the longest bar, followed by Threat. An alert spots something dangerous.'],
+        ['blocked', ['blocked', 'allowed', 'scan', 'suspicious'], 'Action is strongly negative, which means "stops", while Threat is close to zero.']
+    ];
+    let round = 0;
+    function ask() {
+        const r = ROUNDS[round % ROUNDS.length], v = row(r[0]);
+        HW.dims($('quizDims'), dims.map((d, i) => ({ name: d, bars: [{ v: v[i] }] })));
+        $('guess').innerHTML = r[1].map(w => `<button type="button" class="btn" data-w="${w}">${w}</button>`).join('');
+    }
+    $('guess').addEventListener('click', e => {
+        const b = e.target.closest('[data-w]'); if (!b) return;
+        const r = ROUNDS[round % ROUNDS.length], ok = b.dataset.w === r[0];
+        $('verdict').className = 'lk-dialog ' + (ok ? 'is-good' : 'is-bad');
+        $('vHead').textContent = ok ? 'Right: it is "' + r[0] + '"' : 'Not "' + b.dataset.w + '"';
+        $('vSay').textContent = ok ? r[2] : 'The row of "' + b.dataset.w + '" is [' + row(b.dataset.w).map(x => x.toFixed(2)).join(', ') + ']. Compare the signs and the longest bar, then try again.';
+        // After a wrong guess the way leads back to the bars, after a right one to the next word
+        $('next').hidden = !ok; $('back').textContent = ok ? 'Close' : 'Try again'; $('back').classList.toggle('btn-primary', !ok);
+        LK.open('verdict'); (ok ? $('next') : $('back')).focus();
+    });
+    $('next').onclick = () => { $('verdict').close(); round++; ask(); };
+    ask();
+})();
+</script>
 {% endblock %}

@@ -21,13 +21,13 @@ A **15-week, cohort-based internal training program** that takes a security engi
 3. **Build** working ML classifiers for real security use cases — phishing detection, intrusion detection, anomaly scoring
 4. **Design and critique** neural network architectures for security applications
 5. **Demonstrate** a live AI-powered security assistant to customers using our own threat data
-6. **Position** our AI Security product line (Workforce AI Security, AI Agent Security, AI Guardrails) with the same technical authority we already bring to firewalls
+6. **Position** our AI Security product line (Workforce AI Security, AI Guardrails, AI Agent Security) with the same technical authority we already bring to firewalls
 
-The program is built around a single operating principle: **people learn AI by manipulating it, not by reading about it.** Every lesson includes hands-on Python coding against real or realistic security data. Theory comes after the experiment, not before.
+The program is built around a single operating principle: **people learn AI by manipulating it, not by reading about it.** Every lesson is hands-on, and Stages 1 to 4 include Python coding against real or realistic security data. Theory comes after the experiment, not before.
 
 ## How it's structured
 
-**21 lessons across 5 stages, organized into 3 progressive certification tiers.** This matters because not everyone needs the full depth — a senior architect who only needs credibility in customer conversations can stop at Tier 1, while engineers building tools go through to Tier 3.
+**28 lessons across 6 stages, plus an opening Stage 0 without code, organised into 3 progressive certification tiers.** This matters because not everyone needs the full depth — a senior architect who only needs credibility in customer conversations can stop at Tier 1, while engineers building tools go through to Tier 3.
 
 | Tier | Name | Duration | Capability earned |
 |---|---|---|---|
@@ -35,7 +35,7 @@ The program is built around a single operating principle: **people learn AI by m
 | **2** | AI Practitioner | Weeks 8–10 | Can prototype a neural network and assess AI solution architectures |
 | **3** | AI Ninja | Weeks 11–15 | Can build AI-powered security tools and lead AI-driven engagements |
 
-**The five stages**, from foundations to applied:
+**Stage 0 and the six stages**, from foundations to applied:
 
 | Stage | What it covers | Why a security engineer needs it |
 |---|---|---|
@@ -44,7 +44,8 @@ The program is built around a single operating principle: **people learn AI by m
 | **2. Intermediate ML** | Feature engineering, random forests, clustering & anomaly detection, cross-validation | The techniques that power real-world IDS, EDR, and UEBA products |
 | **3. Neural Networks** | First neural network, dropout, CNNs, hyperparameter tuning | Lets engineers critique deep-learning vendor claims and build prototypes |
 | **4. Generative AI** | How LLMs work, HuggingFace, LLM APIs, RAG | The current frontier — and what most customers are actually asking about |
-| **5. Applied (CP-specific)** | Workforce AI Security, AI Agent Security, AI Guardrails, positioning Check Point AI | Connects the foundations directly to our product line |
+| **5. AI Factories** | How tokens are made, what an AI factory costs, the firewall on the network card | Prepares engineers for customers who build or rent their own GPU infrastructure |
+| **6. Check Point AI Security** | Workforce AI Security, AI Guardrails, AI Agent Security, positioning Check Point AI | Connects the foundations directly to our product line |
 
 ## How we know it will work
 
@@ -83,4 +84,4 @@ I would welcome 20 minutes to walk you through the program portal and the capsto
 - Strategic blueprint and rationale: [NINJA_PROGRAM_BLUEPRINT.md](NINJA_PROGRAM_BLUEPRINT.md)
 - Tightened half-page version: [EXEC_SUMMARY_SHORT.md](EXEC_SUMMARY_SHORT.md)
 - Slide-deck version: [EXEC_SUMMARY_DECK.md](EXEC_SUMMARY_DECK.md)
-- Live training portal (21 lessons, hands-on labs, interactive explorers): can be demo'd in person
+- Live training portal (28 lessons, hands-on labs, interactive explorers): can be demo'd in person

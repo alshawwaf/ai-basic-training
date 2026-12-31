@@ -1,13 +1,16 @@
-# Facilitator Guide — Session 5.4: Positioning Check Point AI Security
+# Facilitator Guide — Session 6.4: Positioning Check Point AI Security
 
-> **Stage:** 5  |  **Week:** 15  |  **Content:** `stage5_cp_ai_security/04_positioning_cp_ai/`  |  **Total time:** 60 min
+> **Stage:** 6  |  **Week:** 15  |  **Content:** `stage5_cp_ai_security/04_positioning_cp_ai/`  |  **Total time:** 60 min
+>
+> **Steps of the lesson (4):** Four Customer Concerns · Competitive Positioning · Building Your Demo · Role-Play Scenarios
 
 ---
 
 ## Pre-Session Checklist
 
-- [ ] Reviewed the README.md and discussion_guide.md in the content folder
-- [ ] Prepared the 3 role-play scenario briefs from the discussion guide (printed or screen-shared)
+- [ ] Read the four lectures, and the discussion guide for the exercises and their times (`discussion_guide.md` in the content folder)
+- [ ] Asked participants to prepare their pitch, and to read the fact table of the exercise "The All-Microsoft Customer"
+- [ ] Prepared the briefs for the all-Microsoft customer, the hot seat and the factory customer (printed or screen-shared)
 - [ ] Planned the program wrap-up celebration — acknowledge graduates, connect to capstone deliverables
 
 ---
@@ -16,11 +19,11 @@
 
 | Time | Section | Activity |
 |------|---------|----------|
-| 0:00 – 0:05 | Recap | Recap 5.3. Ask: "What was the most creative attack someone in your group designed against the guardrails — and what did it teach you about the product?" |
-| 0:05 – 0:15 | Unified pitch delivery | Walk through positioning all three pillars together: Workforce AI Security (visibility + control), AI Agent Security (agent discovery, risk rating and runtime checks), and AI Guardrails (LLM protection). Demonstrate a 2-minute unified pitch. Ask: "What would you change for your top account?" |
-| 0:15 – 0:25 | Competitive positioning | Cover head-to-head positioning against key competitors and open-source alternatives. For each competitor, identify: what they do well, where Check Point differentiates, and the question to ask the customer. The large vendors now cover employees, applications and agents too, so nobody should say that a competitor has nothing in an area. Lakera is part of Check Point, not a competitor. |
-| 0:25 – 0:50 | Role-play scenarios | Run all 3 scenarios from the discussion guide (~8 min each). One participant plays the SE, another plays the customer. Rest of group observes and debriefs. Rotate roles across scenarios. |
-| 0:50 – 1:00 | Program wrap-up | Celebrate the full AI Ninja Program completion. Recap the journey: from "What is ML?" to building a RAG assistant to positioning AI security. Connect to capstone: graduates now demo BOTH their RAG assistant AND Check Point AI Security. |
+| 0:00 – 0:05 | Recap | Recap 6.3. Ask: "What was the most dangerous agent threat you identified in the lab — and how would you explain it to a customer?" |
+| 0:05 – 0:15 | Unified pitch delivery | Start from the four customer concerns. Employees: Workforce AI Security (visibility + control). Own applications: AI Guardrails (LLM protection). Agents: AI Agent Security (agent discovery, risk rating and runtime checks). Own GPU servers: the AI Factory Firewall from Stage 5, an infrastructure product next to the three AI Security products. Demonstrate a 2-minute unified pitch. Ask: "What would you change for your top account?" |
+| 0:15 – 0:35 | Competitive positioning | Cover head-to-head positioning against key competitors and open-source alternatives, then play "The All-Microsoft Customer" in pairs. For each competitor, identify: what they do well, where Check Point differentiates, and the question to ask the customer. The large vendors now cover employees, applications and agents too, so nobody should say that a competitor has nothing in an area. Lakera is part of Check Point, not a competitor. |
+| 0:35 – 0:50 | Role-play scenarios | Run the hot seat (10 min): one person answers objections, 60 seconds each. Then the factory customer (5 min): one participant plays the SE, another the operator of GPU servers. Rest of group observes and debriefs. |
+| 0:50 – 1:00 | Next meeting + program wrap-up | Each participant names one real customer, the product to lead with and a date. Then celebrate the full AI Ninja Program completion. Recap the journey: from "What is ML?" to building a RAG assistant, to the AI factory, to positioning AI security. Connect to capstone: graduates now demo BOTH their RAG assistant AND Check Point AI Security. |
 
 ---
 
@@ -28,7 +31,7 @@
 
 1. **Lead with customer concern, not product name** — never open with "Let me tell you about Workforce AI Security." Open with the customer's pain: "Your employees are already using AI tools — do you know which ones?" The product is the answer to a question the customer is already asking.
 2. **The Ninja knowledge IS the differentiator** — every competitor has a product datasheet. What participants have that competitors' SEs don't is the ability to explain WHY the technology works: what models detect prompt injection, how classification catches sensitive data, why traditional security misses LLM attacks. Technical depth builds trust.
-3. **Demo over deck** — a 5-minute live demo of Workforce AI Security discovering shadow AI tools, or guardrails blocking a prompt injection in real time, is worth more than 30 slides. Always push to show, not tell. The hands-on lab experience from Sessions 5.2 and 5.3 prepares participants to run these demos confidently.
+3. **Demo over deck** — a 5-minute live demo of Workforce AI Security discovering shadow AI tools, or guardrails blocking a prompt injection in real time, is worth more than 30 slides. Always push to show, not tell. The hands-on lab experience from Sessions 6.2 and 6.3 prepares participants to run these demos confidently.
 
 ---
 
@@ -36,7 +39,7 @@
 
 - "You have 2 minutes with a CISO in an elevator. They say 'We're not worried about AI security yet.' What do you say?"
 - "A customer is evaluating three AI security vendors. They ask: 'Why Check Point?' Give your answer — then the group will critique it."
-- "Think about your top account. Which of the three pillars (Workforce, Agent, Guardrails) would you lead with — and why?"
+- "Think about your top account. Which of the four concerns (employees, own applications, agents, own GPU servers) would you lead with — and why?"
 
 ---
 

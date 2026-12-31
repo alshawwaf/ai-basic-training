@@ -1,8 +1,8 @@
-# Exercise 2 — Bias-Variance Tradeoff
+# Bias and Variance
 #
 # Goal: Compare three decision-tree regimes (underfit, good, overfit),
 #       visualise their decision boundaries in PCA space, and plot
-#       learning curves to see the bias-variance tradeoff in action.
+#       learning curves to see the bias-variance trade-off in action.
 
 import numpy as np
 import pandas as pd
@@ -56,7 +56,7 @@ X_train, X_val, y_train, y_val = train_test_split(
 # TASK 1 — Three regimes: underfit vs good vs overfit
 # ============================================================
 # depth=1 is too simple (high bias, low variance — underfit).
-# depth=5 is just right (balanced bias-variance — good fit).
+# depth=5 balances the two (good fit).
 # depth=50 memorises the training data (low bias, high variance — overfit).
 print("=" * 60)
 print("TASK 1 — Three regimes: underfit vs good vs overfit")
@@ -166,4 +166,4 @@ plt.savefig('lesson2_4_ex2_learning_curves.png')
 plt.show()
 print("Learning curves plot saved.")
 
-print("\n--- Exercise 2 complete. Move to ../3_kfold_crossval/solution_kfold_crossval.py ---")
+print("\nDone: you compared a model that is too simple, one that fits and one that memorises.")

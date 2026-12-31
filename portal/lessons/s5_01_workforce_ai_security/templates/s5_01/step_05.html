@@ -1,157 +1,83 @@
 {% extends "lesson_base.html" %}
 {% block content %}
-<div class="card">
-    <h3>Dashboard deep dive</h3>
-    <p>This simulated dashboard shows 30 days of invented data from a 2,000-employee enterprise. The Overview page of the product has other widgets, such as Top Applications, Managed vs Unmanaged and Top-Risk Users. Explore the metrics and answer: <strong>what's the story this data tells?</strong></p>
-
-    <div style="display:grid; grid-template-columns:repeat(4, 1fr); gap:12px; margin-bottom:20px;">
-        <div class="metric-card" style="text-align:center;">
-            <div style="font-size:24px; font-weight:700; color:var(--cyan);">{{ dashboard.total_interactions | int }}</div>
-            <div style="font-size:11px; color:var(--text-dim);">Total Interactions</div>
-        </div>
-        <div class="metric-card" style="text-align:center;">
-            <div style="font-size:24px; font-weight:700; color:var(--green);">{{ dashboard.adoption_pct }}%</div>
-            <div style="font-size:11px; color:var(--text-dim);">Employee Adoption</div>
-        </div>
-        <div class="metric-card" style="text-align:center;">
-            <div style="font-size:24px; font-weight:700; color:var(--red);">{{ dashboard.sensitive_events }}</div>
-            <div style="font-size:11px; color:var(--text-dim);">Sensitive Data Events</div>
-        </div>
-        <div class="metric-card" style="text-align:center;">
-            <div style="font-size:24px; font-weight:700; color:var(--orange);">{{ dashboard.shadow_apps }}</div>
-            <div style="font-size:11px; color:var(--text-dim);">Shadow AI Apps</div>
-        </div>
+{% include "s5_01/_ws.html" %}
+<style>
+    .db-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+    .db-w { display: grid; grid-template-rows: auto 1fr auto; gap: 14px; min-width: 0; padding: 16px 18px; border: 1px solid var(--border); border-radius: 16px; background: var(--panel); transition: border-color 0.25s; }
+    .db-w > b { font: 650 16px/1.3 var(--font-display); color: var(--text); }
+    .db-w p { margin: 0; font-size: 14px; line-height: 1.5; color: var(--text-dim); }
+    .db-w .lk-bars { align-content: center; }
+    .db-w .lk-plot { position: relative; height: 224px; }
+    .db-w .ws-col { align-content: center; }
+    .db-w .ws-stack { height: 34px; }
+    .is-asking .db-w:not(.on) :is(.lk-bar > i, .ws-stack) { opacity: 0.3; }
+    .is-asking .db-w:not(.on) canvas { opacity: 0.6; }
+    .is-asking .db-w:not(.on) > b, .is-asking .lk-stat:not(.on) > b, .is-asking .db-w:not(.on) output { color: var(--text-dim); }
+    .is-asking .db-w:not(.on) { background: none; }
+    .is-asking .db-w.on { border-color: var(--stage-accent); }
+    .db-stats .lk-stat.on { box-shadow: inset 0 3px 0 var(--stage-accent); }
+    @media (max-width: 900px) { .db-grid { grid-template-columns: minmax(0, 1fr); } }
+    #out { --room: 113px; }
+    @media (max-width: 700px) { #out { --room: 245px; } }
+</style>
+{% set d = dashboard %}
+<div class="card lk" id="board">
+    <h3>Ask the dashboard a question</h3>
+    <p>These are 30 invented days in a company with 2,000 employees. A page of numbers has no story until somebody asks for one. Go through the five questions in order.</p>
+    <div class="lk-controls"><div class="lk-seg" id="ask" role="group" aria-label="Question">
+        <button type="button" data-v="reach" aria-pressed="false">Who uses it?</button><button type="button" data-v="data" aria-pressed="false">What goes in?</button><button type="button" data-v="end" aria-pressed="false">How does it end?</button><button type="button" data-v="blind" aria-pressed="false">What was hidden?</button><button type="button" data-v="mislead" aria-pressed="false">What misleads?</button></div></div>
+    <div class="lk-result" id="out" role="status" data-empty="Choose a question. The numbers that answer it stay bright."></div>
+    <div class="lk-stats db-stats">
+        <div class="lk-stat" data-q="reach mislead"><span class="lk-label">Interactions</span><b>{{ '{:,}'.format(d.total_interactions) }}</b><span>in 30 days</span></div>
+        <div class="lk-stat" data-q="reach"><span class="lk-label">People</span><b>{{ d.unique_users }}</b><span>{{ d.adoption_pct }}% of all employees</span></div>
+        <div class="lk-stat" data-q="data end"><span class="lk-label">Sensitive events</span><b>{{ '{:,}'.format(d.sensitive_events) }}</b><span>one in 35 interactions</span></div>
+        <div class="lk-stat" data-q="blind"><span class="lk-label">New tools</span><b>{{ d.shadow_apps }}</b><span>nobody knew about them</span></div>
     </div>
-
-    <div style="display:grid; grid-template-columns:1fr 1fr; gap:16px;">
-        <div class="card" style="margin:0;">
-            <h3 style="font-size:14px;">Daily AI interactions (30 days)</h3>
-            <canvas id="trend-chart" height="180"></canvas>
-        </div>
-        <div class="card" style="margin:0;">
-            <h3 style="font-size:14px;">Traffic by application</h3>
-            <canvas id="app-chart" height="180"></canvas>
-        </div>
+    <div class="db-grid">
+        <div class="db-w" data-q="end"><b>How the sensitive events ended</b>
+            <div class="ws-col"><div class="ws-stack"><i style="--v:{{ d.warnings_continued }};--c:var(--bad)"></i><i style="--v:{{ d.pii_redacted }};--c:var(--good)"></i><i style="--v:{{ d.code_blocked }};--c:var(--neutral)"></i></div>
+            <div class="ws-key"><span style="--c:var(--bad)">Asked, continued <b>{{ d.warnings_continued }}</b></span><span style="--c:var(--good)">Redacted <b>{{ d.pii_redacted }}</b></span><span style="--c:var(--neutral)">Code upload blocked <b>{{ d.code_blocked }}</b></span></div></div>
+            <p>Only in the first part did the data leave. Together: {{ '{:,}'.format(d.sensitive_events) }}.</p></div>
+        <div class="db-w" data-q="data"><b>Sensitive data by kind</b><div class="lk-bars">
+            {% for s in d.sensitive_by_type %}<div class="lk-bar"><span>{{ s.type }}</span><i style="--v:{{ (s.count / 4.87) | round(1) }}%"></i><output>{{ s.count }}</output></div>{% endfor %}</div></div>
+        <div class="db-w" data-q="mislead"><b>Interactions per day</b><div class="lk-plot"><canvas id="trend" role="img" aria-label="Interactions per day, rising over 30 days, with a drop at each weekend"></canvas></div>
+            <p>{{ d.after_hours_pct }}% of them happen before 8 am or after 6 pm.</p></div>
+        <div class="db-w" data-q="reach blind"><b>Traffic by tool and account</b><div class="ws-col"><div class="lk-bars">
+            {% for a in d.by_app %}<div class="lk-bar"><span>{{ a.name }}</span><i style="--v:{{ a.pct }}%"></i><output>{{ a.pct }} %</output></div>{% endfor %}</div></div>
+            <div class="ws-col"><div class="ws-stack"><i style="--v:{{ d.managed_pct }};--c:var(--good)"></i><i style="--v:{{ d.unmanaged_pct }};--c:var(--bad)"></i></div>
+            <div class="ws-key"><span style="--c:var(--good)">Managed <b>{{ d.managed_pct }} %</b></span><span style="--c:var(--bad)">Unmanaged <b>{{ d.unmanaged_pct }} %</b></span></div></div></div>
     </div>
-
-    <div style="display:grid; grid-template-columns:1fr 1fr; gap:16px; margin-top:16px;">
-        <div class="card" style="margin:0;">
-            <h3 style="font-size:14px;">Sensitive data by type</h3>
-            <canvas id="sensitive-chart" height="180"></canvas>
-        </div>
-        <div class="card" style="margin:0;">
-            <h3 style="font-size:14px;">Managed vs Unmanaged</h3>
-            <canvas id="managed-chart" height="180"></canvas>
-            <div style="text-align:center; margin-top:8px;">
-                <div style="display:inline-flex; gap:16px; font-size:12px;">
-                    <span><span style="color:var(--green);">&#9632;</span> Managed ({{ dashboard.managed_pct }}%)</span>
-                    <span><span style="color:var(--red);">&#9632;</span> Unmanaged ({{ dashboard.unmanaged_pct }}%)</span>
-                </div>
-            </div>
-        </div>
-    </div>
-
-    <div class="card" style="margin-top:16px;">
-        <h3 style="font-size:14px;">Policy enforcement breakdown</h3>
-        <div style="display:grid; grid-template-columns:repeat(3, 1fr); gap:12px;">
-            <div style="text-align:center; padding:12px; border-radius:8px; background:rgba(16,185,129,0.08);">
-                <div style="font-size:20px; font-weight:700; color:var(--green);">{{ dashboard.pii_redacted }}</div>
-                <div style="font-size:11px; color:var(--text-dim);">PII Redacted</div>
-            </div>
-            <div style="text-align:center; padding:12px; border-radius:8px; background:rgba(124,58,237,0.08);">
-                <div style="font-size:20px; font-weight:700; color:var(--violet);">{{ dashboard.code_blocked }}</div>
-                <div style="font-size:11px; color:var(--text-dim);">Code Uploads Blocked</div>
-            </div>
-            <div style="text-align:center; padding:12px; border-radius:8px; background:rgba(217,119,6,0.08);">
-                <div style="font-size:20px; font-weight:700; color:var(--orange);">{{ dashboard.warnings_continued }}</div>
-                <div style="font-size:11px; color:var(--text-dim);">Ask Dialogs (User Continued)</div>
-            </div>
-        </div>
-    </div>
+    <p class="lk-src">A practice board. The Overview page of the product has other widgets, such as Top Applications, Policy Enforcement and Top-Risk Users.</p>
 </div>
 {% endblock %}
 
 {% block security %}
-<div class="security-callout">
-    <strong>Cybersecurity tie-in:</strong> A dashboard is only as good as the <strong>questions you ask it</strong>.
-    The same data can tell different stories to a CISO ("we have exposure"), a compliance officer
-    ("we need audit trails"), and an IT manager ("we need to approve more tools").
-    Learn to read dashboards like a SOC analyst reads a SIEM.
-</div>
+<div class="lk-note lk-sec"><i></i><b>Security angle</b><p>The CISO sees exposure in these numbers, the compliance officer sees logged reasons, and the head of IT sees which tool to license next. Bring one number to each of them.</p></div>
 {% endblock %}
 
 {% block scripts %}
-<script src="https://cdn.jsdelivr.net/npm/chart.js@4"></script>
 <script>
-    const dashboard = {{ dashboard | tojson }};
-
-    // Daily trend chart
-    new Chart(document.getElementById('trend-chart'), {
+(function () {
+    const $ = id => document.getElementById(id), days = {{ dashboard.daily_trend | tojson }};
+    const Q = {
+        reach: ['', 'Four in ten employees, 58 times a month', '47,200 interactions divided by 812 people. ChatGPT carries 61% of the traffic, so a rule for it reaches most users.', '41 %'],
+        data: ['warn', 'Personal data comes first, source code second', '1,340 of 47,200 interactions held sensitive data. Together the two kinds make up 60% of these events. Credentials are few, but each one opens a door.', '2.8 %'],
+        end: ['bad', 'Almost half of the sensitive data went out', 'In 635 of 1,340 cases the person gave a reason and continued. Read those reasons before you write another rule.', '47 %'],
+        blind: ['bad', 'More than a third of the traffic is unmanaged', 'Seven tools were on nobody\'s list. Look at them first, then ask which approved tool their users miss.', '38 %'],
+        mislead: ['', 'The curve rises. Is that risk, or a successful rollout?', 'The total cannot say. Divide by users first. The 31% outside office hours may be a team in another time zone. You work this figure out from the events, it is no widget.', '31 %']
+    };
+    function ask(v) {
+        $('board').classList.add('is-asking');
+        document.querySelectorAll('#board [data-q]').forEach(e => e.classList.toggle('on', e.dataset.q.split(' ').includes(v)));
+        WS.say($('out'), ...Q[v]);
+    }
+    WS.seg($('ask'), ask);
+    LK.chart($('trend'), () => ({
         type: 'line',
-        data: {
-            labels: dashboard.daily_trend.map((_, i) => 'Day ' + (i + 1)),
-            datasets: [{
-                label: 'AI Interactions',
-                data: dashboard.daily_trend,
-                borderColor: '#06b6d4',
-                backgroundColor: 'rgba(6,182,212,0.1)',
-                fill: true, tension: 0.3, pointRadius: 2,
-            }]
-        },
-        options: {
-            responsive: true, plugins: {legend: {display: false}},
-            scales: {y: {beginAtZero: true, grid: {color: 'rgba(128,128,128,0.1)'}}, x: {display: false}}
-        }
-    });
-
-    // App breakdown (horizontal bar)
-    new Chart(document.getElementById('app-chart'), {
-        type: 'bar',
-        data: {
-            labels: dashboard.by_app.map(a => a.name),
-            datasets: [{
-                data: dashboard.by_app.map(a => a.pct),
-                backgroundColor: ['#06b6d4', '#8b5cf6', '#f59e0b', '#10b981', '#6366f1'],
-            }]
-        },
-        options: {
-            indexAxis: 'y', responsive: true, plugins: {legend: {display: false}},
-            scales: {x: {beginAtZero: true, max: 70, grid: {color: 'rgba(128,128,128,0.1)'},
-                ticks: {callback: v => v + '%'}}, y: {grid: {display: false}}}
-        }
-    });
-
-    // Sensitive data by type (doughnut)
-    new Chart(document.getElementById('sensitive-chart'), {
-        type: 'doughnut',
-        data: {
-            labels: dashboard.sensitive_by_type.map(s => s.type),
-            datasets: [{
-                data: dashboard.sensitive_by_type.map(s => s.count),
-                backgroundColor: dashboard.sensitive_by_type.map(s => s.color),
-            }]
-        },
-        options: {
-            responsive: true,
-            plugins: {legend: {position: 'right', labels: {boxWidth: 12, font: {size: 11}}}}
-        }
-    });
-
-    // Managed vs Unmanaged (doughnut)
-    new Chart(document.getElementById('managed-chart'), {
-        type: 'doughnut',
-        data: {
-            labels: ['Managed', 'Unmanaged'],
-            datasets: [{
-                data: [dashboard.managed_pct, dashboard.unmanaged_pct],
-                backgroundColor: ['#10b981', '#e11d48'],
-            }]
-        },
-        options: {
-            responsive: true,
-            plugins: {legend: {display: false}},
-            cutout: '65%',
-        }
-    });
+        data: { labels: days.map((_, i) => 'Day ' + (i + 1)), datasets: [{ data: days, borderColor: LK.c('--c2'), backgroundColor: LK.c('--c2', 0.14), fill: true, tension: 0.25, borderWidth: 2.5, pointRadius: 0, pointHoverRadius: 5 }] },
+        options: { interaction: { mode: 'index', intersect: false }, plugins: { tooltip: { displayColors: false } },
+            scales: { y: { beginAtZero: true, border: { display: false }, ticks: { font: { size: 13 }, maxTicksLimit: 5, callback: v => v.toLocaleString('en-GB') } }, x: { grid: { display: false }, ticks: { font: { size: 13 }, maxRotation: 0, autoSkip: true, maxTicksLimit: 5 } } } }
+    }));
+})();
 </script>
 {% endblock %}

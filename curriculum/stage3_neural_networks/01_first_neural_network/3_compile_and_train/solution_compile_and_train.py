@@ -1,4 +1,4 @@
-# Exercise 3 — Compile and Train
+# The Training Loop and Overfitting
 #
 # Demonstrates the training loop (model.fit), the history object,
 # and how to interpret training vs validation curves to detect
@@ -18,13 +18,13 @@ from sklearn.model_selection import train_test_split
 from sklearn.preprocessing import StandardScaler
 
 print("=" * 60)
-print("EXERCISE 3 — Compile and Train")
+print("The Training Loop and Overfitting")
 print("=" * 60)
 
 keras.utils.set_random_seed(42)                  # Python, NumPy and TensorFlow seeds
 tf.config.experimental.enable_op_determinism()   # same run, same numbers
 
-# ── Dataset setup (same as exercise 2) ───────────────────────────────────────────
+# ── Dataset setup (same as in the lab Build a Network) ───────────────────────────
 X, y = make_classification(
     n_samples=2000, n_features=10, n_informative=6,
     weights=[0.9, 0.1], flip_y=0.05, random_state=42
@@ -38,7 +38,7 @@ X_test_s  = scaler.transform(X_test)
 
 print(f"Training samples: {len(X_train)} | Test samples: {len(X_test)}")
 
-# ── Build and compile the model (same architecture as exercise 2) ────────────────
+# ── Build and compile the model (as in the lab Build a Network) ──────────────────
 keras.utils.set_random_seed(42)
 model = keras.Sequential([
     keras.layers.Dense(64, activation='relu', input_shape=(X_train_s.shape[1],)),
@@ -158,4 +158,4 @@ print(f"Lowest val loss:    {min(val_losses):.4f} at epoch {best_loss_epoch}")
 print(f"Final val loss:     {val_losses[-1]:.4f}")
 print("(After the lowest val loss, more training only overfits.)")
 
-print("\n--- Exercise 3 complete. Move to ../4_evaluate_and_improve/solution_evaluate_and_improve.py ---")
+print("\nDone: you trained the network and found the epoch where overfitting begins.")

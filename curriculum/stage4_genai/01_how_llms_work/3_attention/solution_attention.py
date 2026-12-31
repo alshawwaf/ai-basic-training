@@ -1,4 +1,4 @@
-# Exercise 3 — Attention: Which Words Matter to Which
+# Attention and Context Vectors
 #
 # Demonstrates the attention mechanism — the core innovation that makes
 # transformers powerful. We use a toy 5-word sentence to show how each
@@ -108,4 +108,4 @@ for i, lbl in enumerate(labels):
 # to "firewall" (subject) and "malicious" (modifier) rather than treating all
 # words equally.
 
-print("\n--- Exercise 3 complete. Next: Lesson 4.2, HuggingFace ---")
+print("\nDone: you read an attention matrix and computed a context vector.")

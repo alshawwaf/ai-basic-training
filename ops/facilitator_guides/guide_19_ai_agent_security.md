@@ -1,14 +1,17 @@
-# Facilitator Guide — Session 5.2: AI Agent Security + MCP
+# Facilitator Guide — Session 6.3: AI Agent Security + MCP
 
-> **Stage:** 5  |  **Week:** 14  |  **Content:** `stage5_cp_ai_security/02_ai_agent_security/`  |  **Total time:** 90 min
+> **Stage:** 6  |  **Week:** 15  |  **Content:** `stage5_cp_ai_security/02_ai_agent_security/`  |  **Total time:** 105 min
+>
+> **Steps of the lesson (6):** From Chat to Agents · MCP Protocol · Security Challenges · Hands-On Lab · Bridging Agents & Guardrails · Guardrails in a Workflow
 
 ---
 
 ## Pre-Session Checklist
 
-- [ ] Reviewed the README.md and discussion_guide.md in the content folder
+- [ ] Read the six lectures, and the discussion guide for the exercises and their times (`discussion_guide.md` in the content folder)
 - [ ] Verified Docker is installed and running on your machine; tested the cp-agentic-mcp-playground lab end-to-end (private repository, ask the program lead for access for you and the participants)
 - [ ] Confirmed participants received the Docker setup instructions at least 1 week before this session
+- [ ] Checked that participants finished Session 6.2 (AI Guardrails): the last two steps use its Guard API and its project
 - [ ] Prepared the pre-recorded lab walkthrough video as backup for participants who cannot run Docker
 
 ---
@@ -17,12 +20,13 @@
 
 | Time | Section | Activity |
 |------|---------|----------|
-| 0:00 – 0:05 | Recap | Recap 5.1. Ask: "What was the most surprising thing your group found in the Workforce AI Security discussion?" |
-| 0:05 – 0:15 | Chat → Copilot → Agent | Walk through the evolution: Chat (human drives, AI responds) → Copilot (AI suggests, human approves) → Agent (AI acts autonomously). Ask: "Where on this spectrum are your customers today? Where will they be in 12 months?" |
-| 0:15 – 0:30 | MCP deep dive | Explain the Model Context Protocol: what it is, how it connects agents to tools and data sources, and why it creates a new attack surface. Draw the parallel: "MCP is to AI agents what APIs are to web applications — and we know how that attack surface played out." |
-| 0:30 – 0:40 | Agent security threats | Cover the threat categories: prompt injection through tool results, excessive permissions, data exfiltration via agent actions, and lateral movement between connected tools. For each threat, ask: "What's the blast radius if this agent is compromised?" |
-| 0:40 – 1:20 | Hands-on lab | Run the cp-agentic-mcp-playground lab. Participants start the lab with 14 Check Point MCP servers, build an agent workflow in n8n, and review what the agent could do if it were compromised. Circulate and help with Docker issues in the first 5 minutes. |
-| 1:20 – 1:30 | Lab debrief + wrap-up | Debrief the lab: "What surprised you? What would you show a customer?" Preview Session 5.3: "Next session, we'll go inside the guardrails that protect AI models themselves." |
+| 0:00 – 0:05 | Recap | Recap 6.2. Ask: "What was the most creative attack someone in your group designed against the guardrails — and what did it teach you about the product?" |
+| 0:05 – 0:12 | Chat → Copilot → Agent | Walk through the evolution: Chat (human drives, AI responds) → Copilot (AI suggests, human approves) → Agent (AI acts autonomously). Ask: "Where on this spectrum are your customers today? Where will they be in 12 months?" |
+| 0:12 – 0:20 | MCP deep dive | Explain the Model Context Protocol: what it is, how it connects agents to tools and data sources, and why it creates a new attack surface. Draw the parallel: "MCP is to AI agents what APIs are to web applications — and we know how that attack surface played out." |
+| 0:20 – 0:30 | Agent security threats | Cover the threat categories: prompt injection through tool results, excessive permissions, data exfiltration via agent actions, and lateral movement between connected tools. For each threat, ask: "What's the blast radius if this agent is compromised?" |
+| 0:30 – 1:10 | Hands-on lab | Run the cp-agentic-mcp-playground lab. Participants start the lab with 14 Check Point MCP servers, build an agent workflow in n8n, and review what the agent could do if it were compromised. The setup belongs before the session. Circulate and help with Docker issues in the first 5 minutes. |
+| 1:10 – 1:35 | Bridging Agents & Guardrails | Participants put the AI Guardrails check from Session 6.2 in front of their agent, attack it, and look for the hole that one check leaves open: the result of a tool. The step Guardrails in a Workflow closes it and is homework. |
+| 1:35 – 1:45 | Lab debrief + wrap-up | Debrief the lab: "What surprised you? What would you show a customer?" Preview Session 6.4: "Next session, you'll bring everything together — workforce security, guardrails, agent security and the AI factory — into a positioning that you can deliver to any customer." |
 
 ---
 
@@ -57,8 +61,8 @@ A: No. AI Agent Security finds agents on the platforms you connect, such as Micr
 
 ## Facilitator Notes
 
-- The lab requires Docker pre-installed. Send setup instructions 1 week before the session. Have the pre-recorded lab walkthrough ready for participants who can't run Docker — they should watch and follow along even if they can't execute hands-on.
-- The Chat → Copilot → Agent evolution slide is critical for framing. Spend time here. Many participants (and their customers) conflate chatbots with agents. If participants don't internalise this distinction, the rest of the session won't land.
+- The lab requires Docker pre-installed. Send setup instructions 1 week before the session, and ask everybody to run the setup the day before. Have the pre-recorded lab walkthrough ready for participants who can't run Docker — they should watch and follow along even if they can't execute hands-on.
+- The Chat → Copilot → Agent evolution is critical for framing. Spend time here. Many participants (and their customers) conflate chatbots with agents. If participants don't internalise this distinction, the rest of the session won't land.
 - During the lab, the most common issues are Docker networking and port conflicts. Have participants run `docker ps` at the start to confirm Docker is healthy. If someone is stuck for more than 3 minutes, pair them with a neighbour who has it working.
 - The MCP deep dive can get abstract quickly. Anchor every concept to a concrete example: "Imagine an agent connected to your SIEM via MCP. A malicious log entry contains a prompt injection. The agent reads the log, follows the injected instruction, and sends the data out via another MCP tool." The Check Point MCP servers in the lab change no firewall rules, so do not use that as the example.
 

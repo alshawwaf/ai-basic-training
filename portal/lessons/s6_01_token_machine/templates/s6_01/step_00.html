@@ -1,87 +1,59 @@
 {% extends "lesson_base.html" %}
 {% from "s6_01/_player.html" import tm_player, tm_scripts %}
+{% from "s6_01/_lab.html" import lab_style, lab_script %}
 {% block content %}
+{{ lab_style() }}
 {{ tm_player(
-    "Stage 1: the rules of the game",
-    "A language model is hard to picture, so this lesson uses a machine you can follow by eye. Your prompt is broken into tokens. The machine makes one calculation through all of its tubes, and at the bottom it has a score for every word it could say next. While the film plays, keep your eye on the small knobs that sit on the tubes.",
-    "Animation, stage 1 of 10. Five tokens, the cat sat on the, run down a board of tubes with a knob on each tube. The bottom row gives a score for each of six words. One knob is turned and the scores shift. Then every knob is set right and the word mat wins with 53 percent."
+    "Scene 1: the rules of the game",
+    "You know the parts from the lesson \"How LLMs Work\". Here you see the machine run as a whole. Five words fall through a board of tubes, and the bottom row scores every word that could come next. Watch the small knobs on the tubes.",
+    "Animation, scene 1 of 10. Five tokens, the cat sat on the, run down a board of tubes with a knob on each tube. The bottom row gives a score for each of six words. One knob is turned and the scores shift. Then every knob is set right and the word mat wins with 53 percent."
 ) }}
 
-<div class="card">
-    <h3>Try it: the same machine with two sets of knobs</h3>
-    <p>This is the model behind the film, running in your browser. It has 108 knobs and knows six words. Choose how much of the sentence the machine can see and which settings its knobs have. The tubes never change. Only the settings do.</p>
-
-    <div class="s6k-grid">
-        <div>
-            <div class="s6k-kicker">The machine sees</div>
-            <div class="btn-group s6k-row s6k-gap" id="s601Len" role="group" aria-label="Words the machine can see"></div>
-        </div>
-        <div>
-            <div class="s6k-kicker">Knob settings</div>
-            <div class="btn-group s6k-row s6k-gap" id="s601Set" role="group" aria-label="Knob settings">
-                <button type="button" class="btn btn-sm active" data-set="random">Random</button>
-                <button type="button" class="btn btn-sm" data-set="trained">Set right (trained)</button>
-            </div>
-        </div>
+<div class="card lk">
+    <h3>Try it: turn a knob yourself</h3>
+    <p>This is the model behind the film, running in your browser. A thick tube has an open knob, and a coloured tube carries part of the answer. Turn the marked knob, which feeds "mat". Then change all 108 at once.</p>
+    <div class="lk-controls">
+        <div class="lk-seg" id="s601Set" role="group" aria-label="Knob settings"></div>
+        <div class="lk-seg" id="s601Len" role="group" aria-label="Words the machine sees"></div>
+        <label class="lk-ctl"><span>The marked knob</span><output id="s601KnobV"></output><input type="range" id="s601Knob" min="1" max="99" step="1" value="5"></label>
     </div>
-
-    <div class="s6k-gap" id="s601Bars" aria-live="polite"></div>
-    <div class="s6k-out" id="s601Out"></div>
-    <p class="s6k-src">The scores are calculated on this page by the same small model the animation draws. They are the numbers you see in the film.</p>
-</div>
-
-<div class="card">
-    <h3>The machine in three numbers</h3>
-    <div class="s6k-grid s6k-tight">
-        <div class="metric-card"><div class="name">Tokens in the prompt</div><div class="val">5</div></div>
-        <div class="metric-card"><div class="name">Knobs (weights)</div><div class="val">108</div></div>
-        <div class="metric-card"><div class="name">Words it can say</div><div class="val">6</div></div>
-    </div>
-    <p class="s6k-gap">The knobs sit in three bands of tubes, 36 in each: from the tokens to layer 1, from layer 1 to layer 2, and from layer 2 to the six word bins. A pass is one calculation: each number goes down every tube below it, scaled by that tube's knob, and each node adds up what arrives. Nothing in a pass is random. The same settings always give the same scores.</p>
+    <div class="s601-board"><svg class="s601-svg" id="s601Board" role="img" aria-label="The board: five tokens at the top, two layers of six nodes, and six word bins with their scores at the bottom. The result is repeated in words below."></svg></div>
+    <div class="lk-result" id="s601Out" role="status"></div>
 </div>
 {% endblock %}
 
 {% block security %}
-<div class="security-callout">
-    <strong>Why a security engineer should care:</strong> everything this machine knows is in its knob settings. The rest of the lesson follows those settings: how they are found, how they leave the lab as a file, and where they end up, on the GPUs of an AI factory behind a firewall.
-</div>
+<div class="lk-note lk-sec"><i></i><b>Security angle</b><p>Everything this machine knows is in its settings. The lesson follows them: how they are found, how they leave the lab as a file, and where they end up, on the GPUs of an AI factory.</p></div>
 {% endblock %}
 
 {% block scripts %}
 {{ tm_scripts([0]) }}
+{{ lab_script() }}
 <script>
 (function () {
-    var L = TMLab, n = 5, set = 'random';
-    var lenBox = document.getElementById('s601Len'), setBox = document.getElementById('s601Set');
-    var bars = document.getElementById('s601Bars'), out = document.getElementById('s601Out');
-
-    for (var i = 1; i <= 5; i++) (function (k) {
-        var b = document.createElement('button');
-        b.type = 'button'; b.className = 'btn btn-sm' + (k === n ? ' active' : '');
-        b.textContent = L.TEXT.slice(0, k).join(' ').toLowerCase();
-        b.onclick = function () { n = k; render(); };
-        lenBox.appendChild(b);
-    })(i);
-    setBox.querySelectorAll('button').forEach(function (b) {
-        b.onclick = function () { set = b.getAttribute('data-set'); render(); };
-    });
+    var S = S601, L = TMLab, n = 5, set = 'random', th = L.random(), moved = false;
+    /* one knob on the way to "mat" for each set: the one the film turns, and the one that carries "mat" after training */
+    var KNOB = { random: [2, 1, 3], trained: [2, 5, 3] };
+    var slider = S.id('s601Knob');
+    function base() { return set === 'random' ? L.random() : L.trained(); }
+    function share() { var k = KNOB[set]; return TM.probs(th)[k[0]][k[1]][k[2]]; }
+    var draw = S.board(S.id('s601Board'), function () { return { th: th, n: n, knob: KNOB[set] }; });
 
     function render() {
-        var th = set === 'random' ? L.random() : L.trained();
-        var q = L.scores(th, n), right = L.target(n), pick = L.top(q);
-        L.bars(bars, q, { right: right, pick: pick });
-        lenBox.querySelectorAll('button').forEach(function (b, j) { b.classList.toggle('active', j + 1 === n); });
-        setBox.querySelectorAll('button').forEach(function (b) { b.classList.toggle('active', b.getAttribute('data-set') === set); });
-        var word = L.WORDS[right], ok = pick === right;
-        out.style.setProperty('--tone', ok ? 'var(--green)' : 'var(--red)');
-        out.innerHTML = '<h4>' + (ok ? 'The right word wins' : 'The machine picks the wrong word') + '</h4>' +
-            '<p>After "' + L.TEXT.slice(0, n).join(' ').toLowerCase() + '" the next word of the sentence is <strong>' + word + '</strong>. ' +
-            'With ' + (set === 'random' ? 'random' : 'trained') + ' knobs it gets <strong>' + L.pct(q[right]) + '</strong>, and the machine\u2019s top word is <strong>' + L.WORDS[pick] + '</strong> with ' + L.pct(q[pick]) + '.</p>' +
-            (set === 'random'
-                ? '<p>Random knobs give nearly the same scores whatever the machine sees. Now switch to the trained settings.</p>'
-                : '<p>Same tubes, same prompt. Only the 108 settings are different. The answer lives in the settings.</p>');
+        draw();
+        S.id('s601KnobV').textContent = Math.round(share() * 100) + '%';
+        var q = L.scores(th, n), t = L.target(n), p = L.top(q), ok = t === p, more;
+        if (moved) {
+            var before = L.scores(base(), n)[t];
+            more = 'Before you turned the knob it had ' + L.pct(before) + '. ' + (set === 'random' ? 'One knob moves the scores, but it does not set the machine right.' : 'One knob is enough to spoil an answer. Setting it right took all of them.');
+        } else more = set === 'random' ? 'Random knobs give nearly the same scores whatever the machine sees.' : 'The tubes and the prompt are the same as before. Only the 108 settings differ, so the answer is in the settings.';
+        S.say(S.id('s601Out'), ok ? 'good' : 'bad', L.pct(q[t]), 'After "' + S.seen(n) + '" the right word is "' + L.WORDS[t] + '", and "' + L.WORDS[p] + '" is on top', more);
     }
-    render();
+    function reset() { th = base(); moved = false; slider.value = Math.round(share() * 100); LK.fill(slider); render(); }
+    S.seg(S.id('s601Set'), [['random', 'Random knobs'], ['trained', 'All 108 set right']], set, function (v) { set = v; reset(); });
+    S.seg(S.id('s601Len'), [1, 2, 3, 4, 5].map(function (k) { return [k, S.seen(k)]; }), n, function (v) { n = v; render(); });
+    slider.oninput = function () { th = S.turn(base(), KNOB[set], slider.value / 100); moved = true; render(); };
+    reset();
 })();
 </script>
 {% endblock %}

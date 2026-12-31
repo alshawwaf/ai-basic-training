@@ -17,7 +17,7 @@ LESSON_TITLE = "Hyperparameters & Tuning"
 STEPS = [
     {"id": 0, "title": "What Are Hyperparameters?",     "sub": "Parameters vs hyperparameters",            "icon": "dial-tuning"},
     {"id": 1, "title": "Learning Rate Sensitivity",     "sub": "The most important knob to turn",          "icon": "learning-rate"},
-    {"id": 2, "title": "Batch Size Effects",            "sub": "Gradient noise vs training stability",     "icon": "batch-stack"},
+    {"id": 2, "title": "Batch Size Effects",            "sub": "Many rough corrections or few exact ones", "icon": "batch-stack"},
     {"id": 3, "title": "Architecture Search",           "sub": "Systematic search over width and depth",   "icon": "arch-search"},
 ]
 
@@ -25,86 +25,97 @@ STEPS = [
 
 QUIZ = [
     {
-        "q": "What is the difference between a <strong>parameter</strong> and a <strong>hyperparameter</strong>?",
+        "q": "Which of these numbers does training change by itself?",
         "options": [
-            "There is no difference",
-            "Parameters (weights, biases) are <em>learned</em> by gradient descent during training; hyperparameters (learning rate, batch size, depth) are <em>set by the engineer</em> before training",
-            "Hyperparameters are bigger numbers",
-            "Parameters live in the cloud, hyperparameters live locally",
+            "The learning rate",
+            "The number of units in a layer",
+            "The weights and biases",
+            "The batch size",
         ],
-        "answer": 1,
-        "explanation": "The model <strong>learns</strong> weights and biases. The engineer <strong>chooses</strong> hyperparameters. This distinction matters for reproducibility &mdash; hyperparameters must be version-controlled because the same training script with different hyperparameters produces a different model.",
+        "answer": 2,
+        "explanation": "Weights and biases are the <strong>parameters</strong>: training corrects them after every batch. The other three are <strong>hyperparameters</strong>. You set them before the run, and they only change when you start a new one.",
     },
     {
-        "q": "You train with <code>lr=0.1</code> and the loss oscillates wildly. You switch to <code>lr=0.0001</code> and the loss barely moves after 50 epochs. What should you try next?",
+        "q": "You train with a learning rate of 0.1. The loss jumps up and down and ends higher than it began. What do you try next?",
         "options": [
-            "Give up on neural networks",
-            "<code>lr=0.001</code> &mdash; the Adam default. 0.1 overshoots the minimum (steps too big), 0.0001 takes steps too small to make progress; the middle ground balances stability and speed",
-            "Use lr=10 to be safe",
-            "Use lr=0",
+            "A learning rate of 0.01, then 0.001",
+            "A learning rate of 1",
+            "The same rate with ten times as many epochs",
+            "A network with more layers",
         ],
-        "answer": 1,
-        "explanation": "Learning rate is the <strong>most important hyperparameter</strong>. Too high = oscillation/divergence; too low = slow or no progress. <code>1e-3</code> is the Adam default for a reason &mdash; it's a sane starting point for most problems.",
+        "answer": 0,
+        "explanation": "Jumping means that the steps are too large, so go down in factors of ten. More epochs do not help: the weights keep jumping across the valley. In the lab, 0.1 ends at 63% validation accuracy and 0.001 at 90%.",
     },
     {
-        "q": "You train a phishing detector with <code>batch_size=1024</code> on 10,000 samples (~10 updates per epoch). What's the likely problem?",
+        "q": "In the lab, a batch size of 32 reaches 0.90 after 30 epochs and the full batch only 0.73. What is the main reason?",
         "options": [
-            "Nothing &mdash; bigger batches always help",
-            "Very few weight updates: after the same number of epochs the model has learned much less, and its smooth gradients may settle in a sharp minimum that generalises poorly; try batch_size=32 or 64",
-            "The model will train too slowly",
-            "scikit-learn won't allow it",
+            "The full batch uses fewer rows in each epoch",
+            "The gradient of the full batch is less exact",
+            "The full batch needs a different loss function",
+            "The full batch made 30 corrections, the small one 1,500",
         ],
-        "answer": 1,
-        "explanation": "With a fixed number of epochs, fewer updates mean <strong>undertraining</strong>: in the lab, 30 epochs reach about 0.90 with batch size 32 (1,500 updates), but about 0.73 with the full batch (30 updates). Smaller batches also add gradient noise that can help the model find <strong>flatter, better-generalising</strong> minima.",
+        "answer": 3,
+        "explanation": "Both read all 1,600 rows in every epoch, and the full batch even gets the more exact gradient. But it corrects the weights once per epoch and not 50 times. With 1,500 corrections it reaches 0.87.",
     },
     {
-        "q": "Your grid search tests <strong>3 widths &times; 3 depths &times; 3 learning rates &times; 3 batch sizes = 81 models</strong>, each taking 2 minutes. What's a faster alternative that often finds equally good hyperparameters?",
+        "q": "One network scores 0.8900 with 35,841 parameters, another 0.8825 with 5,569. Both were scored on the same 400 rows. Which one do you put on a gateway?",
         "options": [
-            "Run the grid search twice for redundancy",
-            "<strong>Random search</strong> &mdash; sample 20-30 random combinations; Bergstra &amp; Bengio (2012) showed it finds good hyperparameters in fewer trials than grid search",
-            "Skip tuning entirely",
-            "Use only the default values",
+            "The large one, because the higher score always wins",
+            "The small one: the gap is 3 of 400 rows, and it costs less to run",
+            "Neither, because both scores are below 0.90",
+            "The large one, because more parameters are safer",
         ],
         "answer": 1,
-        "explanation": "Random search wins because grid search wastes effort on unimportant dimensions (e.g. testing 3 batch sizes when only learning rate matters). Random search explores <strong>more unique values per dimension</strong> in the same number of trials &mdash; usually finding better configurations faster.",
+        "explanation": "Three rows are within the noise; another seed or another data set can turn the order around. The small network needs less memory and answers faster, on every connection it checks.",
     },
     {
-        "q": "Why must you document and version-control your hyperparameters?",
+        "q": "You want to tune four settings, and a grid would need 81 runs of two minutes each. Why is a random search with 20 runs often good enough?",
         "options": [
-            "It's a legal requirement",
-            "Reproducibility &mdash; if a security model's detection rate changes after a retrain, you need to know exactly which hyperparameters changed to debug what happened",
-            "It speeds up training",
-            "It improves accuracy directly",
+            "It tries a new value of every setting in each run, so the settings that matter are covered better",
+            "It always finds the best combination",
+            "Each random run trains faster than a grid run",
+            "It needs no validation data",
         ],
-        "answer": 1,
-        "explanation": "Hyperparameters are part of the model's identity. If your IDS recall drops from 92% to 78% after a retrain, the first question is <em>'what did we change?'</em>. Without versioned hyperparameters, you can't answer that &mdash; and you can't roll back.",
+        "answer": 0,
+        "explanation": "The grid tests only three values of each setting, however many runs you pay for. Usually one or two settings matter most, and 20 random runs try 20 values of them. That takes 40 minutes and not 162. It gives no guarantee of finding the very best combination.",
+    },
+    {
+        "q": "The recall of a detector falls from 92% to 78% after a retraining. Which record helps you most to find the cause?",
+        "options": [
+            "The number of parameters of the network",
+            "The accuracy on the training data",
+            "The settings, the seed and the data version of both runs",
+            "The time each training took",
+        ],
+        "answer": 2,
+        "explanation": "The first question is what changed. With settings, seed and data version of both runs you can compare them, repeat the old run and go back to it. Keep this record under version control, next to the model.",
     },
 ]
 
 
 CHALLENGES = {
     0: {
-        "q": "Your colleague says 'the model learned a learning rate of 0.001.' Why is this statement wrong, and why does the distinction matter for reproducible security ML?",
-        "a": "Learning rate is a <strong>hyperparameter</strong> — set by the engineer before training, not learned by gradient descent. The model learns <strong>weights and biases</strong> (parameters). This matters because hyperparameters must be <strong>documented and version-controlled</strong> for reproducibility. If a security model's detection rate drops after retraining, you need to know exactly which hyperparameters changed.",
+        "q": "A colleague shows you a new detector: 'I changed the dropout rate, and accuracy went up from 0.930 to 0.938.' There was one run of each version. What do you ask before you believe it?",
+        "a": "Ask <strong>how large the noise is</strong>. In the lab, the same network with the same settings scored 0.9375 and 0.9275 in two runs, a gap of 0.010. A gain of 0.008 can be luck. Ask for several runs of each version with different seeds, scored on the same rows, and compare the averages. Also ask whether dropout was the only setting that changed, and whether the settings and seeds are written down.",
     },
     1: {
-        "q": "You train a threat classifier with lr=0.1 and the loss oscillates wildly, never converging. You switch to lr=0.0001 and the loss barely moves after 50 epochs. What should you try, and why?",
-        "a": "Try <strong>lr=0.001</strong> — the Adam optimizer default. Learning rate 0.1 overshoots the loss minimum (too large steps), while 0.0001 takes steps too small to make progress in your epoch budget. In security ML, time matters: you need the model retrained and deployed <strong>before the threat landscape shifts</strong>. The middle ground balances convergence speed with stability.",
+        "q": "A detector is retrained every night without anybody watching. One morning it misses most attacks, but the job reported success. How can a learning rate cause this, and which check would have stopped it?",
+        "a": "A wrong learning rate raises no error. If the new data no longer suits the old rate, the loss <strong>hardly moves</strong> or <strong>jumps up and down</strong>, and the job still saves a model. Put a gate before the release: score the new model and the one in production on the same validation rows, look at recall, and keep the old model if the new one is worse. Store the loss curve too. It tells you whether to raise or to lower the rate.",
     },
     2: {
-        "q": "You train a phishing detector with batch_size=1024 on 10,000 samples. That is only ~10 gradient updates per epoch. What problem might this cause, and what batch size would you try instead?",
-        "a": "With only 10 updates per epoch, the model is likely to be <strong>undertrained</strong> when training stops: it needs many more epochs to make the same number of updates. Try <strong>batch_size=32 or 64</strong>, which gives 157-313 updates per epoch. The noisier gradients can also help the model find <strong>flatter minima that generalise better</strong> to unseen phishing samples.",
+        "q": "You train a phishing detector on 10,000 mails, of which 1% are phishing. Compare a batch size of 32 with 1,024: how many corrections does each make per epoch, and what does each mean for the rare phishing mails?",
+        "a": "Batch size 32 makes <strong>313 corrections</strong> per epoch, 1,024 makes only <strong>10</strong>. So the large batch needs many more epochs to learn as much. But 72% of the small batches contain no phishing mail at all, while a batch of 1,024 has about ten. A sensible start is 64 to 256 together with a higher weight for the phishing class (<code>class_weight</code>). Judge the result by recall, because a model that lets everything through is already 99% accurate.",
     },
     3: {
-        "q": "Your grid search tests 3 widths x 3 depths x 3 learning rates x 3 batch sizes = 81 models. Each takes 2 minutes to train. How long does this take, and what is a faster alternative?",
-        "a": "81 models x 2 min = <strong>162 minutes (2.7 hours)</strong>. A faster alternative is <strong>random search</strong>: sample 20-30 random combinations from the same space. Research by Bergstra & Bengio (2012) showed random search finds good hyperparameters in <strong>fewer trials</strong> than grid search because it explores more unique values per dimension. For security teams with limited compute, random search is the practical choice.",
+        "q": "A vendor says: 'We tested 500 network designs, and the best one reaches 99.2% on our validation data.' Which two questions do you ask?",
+        "a": "First: <strong>was the 99.2% measured on data that played no part in the search?</strong> With 500 candidates, one of them also wins by luck on exactly these rows, so its score is a little too good. A fair number comes from a third set that was used once. Second: <strong>how large is it, and how good was the smallest design that came close?</strong> In the lab, a network with a sixth of the parameters was only 3 of 400 rows behind. On a gateway, that is the better deal.",
     },
 }
 
 _base = "curriculum/stage3_neural_networks/04_hyperparameter_tuning"
 
 MATERIALS = {
-    0: [("lecture", "What Are Hyperparameters", f"{_base}/1_what_are_hyperparameters/lecture.md"),
+    0: [("lecture", "What Are Hyperparameters?", f"{_base}/1_what_are_hyperparameters/lecture.md"),
         ("lab", "Hands-on Lab", f"{_base}/1_what_are_hyperparameters/handson.md"),
         ("solution", "Solution", f"{_base}/1_what_are_hyperparameters/solution_what_are_hyperparameters.py")],
     1: [("lecture", "Learning Rate Sensitivity", f"{_base}/2_learning_rate_sensitivity/lecture.md"),

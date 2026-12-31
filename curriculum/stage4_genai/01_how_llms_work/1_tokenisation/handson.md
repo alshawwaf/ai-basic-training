@@ -1,30 +1,18 @@
-# Lab — Exercise 1: Tokenisation: Text as Token IDs
+# Lab: Tokenisation
 
-> **How to use this page:** Read the [lecture](lecture.md) first. Then follow each step in order and write the code into your script file as you go. By the final step you have a complete, runnable Python script.
+You build a tokeniser with a list of 20 tokens, then you turn a sentence into IDs and back again. It needs no library. The lab of the next step, Vocabulary Limits, continues with the same file.
 
----
+## Step 1: Create your script
 
-## Step 1: Create your script file
-
-Create a new file called `01_tokenisation.py` in this folder.
-
----
-
-## Step 2: Add the imports
-
-No external libraries are needed. Add this comment to the top of your file so it is clear this is pure Python:
+Create a file called `01_tokenisation.py`. A comment at the top reminds you that nothing has to be installed:
 
 ```python
-# No external libraries needed — this is pure Python
+# No external libraries needed: this is pure Python
 ```
 
----
+## Step 2: Build the vocabulary
 
-## Step 3: Build the vocabulary
-
-A vocabulary maps every word the model knows to an integer ID. `<UNK>` (ID 0) handles any word not in the vocabulary, and `<EOS>` (ID 19) signals the end of a sequence.
-
-Add this to your file:
+The vocabulary gives every known word a number. `<UNK>` has ID 0 and stands for any word that is not on the list. `<EOS>` has ID 19 and marks the end of a text.
 
 ```python
 vocab = {
@@ -42,37 +30,21 @@ for word, id_ in vocab.items():
     print(f"  {id_:2d}: {word}")
 ```
 
-Run your file. You should see:
+Run the file. The list starts and ends like this:
 
 ```text
 Vocabulary (20 tokens):
    0: <UNK>
    1: the
    2: network
-   3: connection
-   4: is
-   5: suspicious
-   6: malicious
-   7: benign
-   8: port
-   9: scan
-  10: firewall
-  11: blocked
-  12: allowed
-  13: traffic
-  14: alert
-  15: endpoint
-  16: detected
-  17: attack
+   ...
   18: normal
   19: <EOS>
 ```
 
----
+## Step 3: Turn sentences into IDs
 
-## Step 4: Encode sentences to token IDs
-
-The `encode` function splits text on spaces, maps each word to its ID (using 0 for unknowns), and appends the end-of-sequence token.
+`encode` cuts the text at the spaces, looks up each word and adds the end token. The `0` in `vocab.get(word, 0)` is the answer for unknown words.
 
 ```python
 def encode(text):
@@ -87,20 +59,18 @@ print(f'"{sentence1}" -> {encode(sentence1)}')
 print(f'"{sentence2}" -> {encode(sentence2)}')
 ```
 
-Output:
-
 ```text
 "the network connection is suspicious" -> [1, 2, 3, 4, 5, 19]
 "port scan detected on endpoint" -> [8, 9, 16, 0, 15, 19]
 ```
 
-Note: "on" is not in the vocabulary, so it maps to 0 (`<UNK>`).
+The second list contains a 0. The word "on" is missing from the vocabulary, so it became `<UNK>`.
 
----
+> **Tip:** If you see a `KeyError`, you wrote `vocab[word]`. Square brackets stop at an unknown word, while `.get(word, 0)` returns 0 and goes on.
 
-## Step 5: Decode token IDs back to text
+## Step 4: Turn the IDs back into text
 
-The reverse vocabulary maps IDs back to words. The `decode` function reconstructs the sentence from a list of IDs.
+For the way back you need the list the other way round, from ID to word. Then you check that nothing was lost. The only difference is the end token, because `encode` added it.
 
 ```python
 id_to_word = {id_: word for word, id_ in vocab.items()}
@@ -114,52 +84,11 @@ print(f"{encoded} -> \"{decoded}\"")
 print(f"Round-trip successful: {decoded == sentence1 + ' <EOS>'}")
 ```
 
-Output:
-
 ```text
 [1, 2, 3, 4, 5, 19] -> "the network connection is suspicious <EOS>"
 Round-trip successful: True
 ```
 
----
+## Check your work
 
-## Step 6: Observe OOV handling (bonus)
-
-Words not in the vocabulary all collapse to the same `<UNK>` token — the model cannot distinguish between them. This is the OOV (out-of-vocabulary) problem.
-
-```python
-oov_sentence = "the ransomware encrypted all files on the endpoint"
-oov_encoded = encode(oov_sentence)
-oov_decoded = decode(oov_encoded)
-print(f"\nOriginal : {oov_sentence}")
-print(f"Encoded : {oov_encoded}")
-print(f"Decoded : {oov_decoded}")
-print("Note: ransomware, encrypted, all, files, on -> all become <UNK> (ID 0). "
-      "The model cannot distinguish between these unknown words.")
-
-print("\n--- Exercise 1 complete. Next: Exercise 2, embeddings ---")
-```
-
-Output:
-
-```text
-Original : the ransomware encrypted all files on the endpoint
-Encoded : [1, 0, 0, 0, 0, 0, 1, 15, 19]
-Decoded : the <UNK> <UNK> <UNK> <UNK> <UNK> the endpoint <EOS>
-Note: ransomware, encrypted, all, files, on -> all become <UNK> (ID 0). The model cannot distinguish between these unknown words.
-
---- Exercise 1 complete. Next: Exercise 2, embeddings ---
-```
-
-Real tokenisers rarely need `<UNK>`. They split a word they do not know into smaller pieces that are in the vocabulary, so the word is not lost. GPT-4o's tokeniser (`o200k_base`), for example, splits "ransomware" at the start of a text into `r`, `ansom` and `ware`. Inside this sentence, with a space in front of it, the word is a single token.
-
----
-
-## Your completed script
-
-At this point your file contains all the working code. If anything looks different, compare it with [solution_tokenisation.py](solution_tokenisation.py). The solution uses the same data and prints the same lines, with a heading above each task.
-
-**Next step**
-
-- [Exercise 2: Embeddings: Tokens as Vectors](../2_embeddings/lecture.md)
-- Back to the [lesson index](../README.md)
+Your file now does tasks 1 to 3 of the finished script. That script also prints a heading above each task. Before you go on, replace `encode(sentence1)` with `encode(sentence2)` and the comparison in the last line with `sentence2`. What does the round trip say now, and why? Then change both back.

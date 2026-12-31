@@ -1,156 +1,145 @@
 {% extends "lesson_base.html" %}
-{% from "s6_03/_draw.html" import box, tip %}
+{% from "s6_03/_draw.html" import box, tip, js %}
 {% block content %}
-<link rel="stylesheet" href="/static/lecture_assets/stage6.css">
 <link rel="stylesheet" href="/static/lecture_assets/s6_03-draw.css">
-<div class="card">
-    <h3>Two roles, one management server</h3>
-    <p>In an AI factory, the company that runs the building and the company that runs the model can be two different companies.</p>
-    <div class="s6k-grid">
-        <div class="card"><h3>Data Center Provider</h3><p class="s6k-note">Owns the Management Server. Creates one Domain for each tenant and hands over what the tenant needs to connect.</p></div>
-        <div class="card"><h3>End-Customer, the tenant</h3><p class="s6k-note">Owns the workloads on the host servers. Installs the firewall on the cards and works inside its own Domain.</p></div>
-    </div>
-    <p class="s6k-gap">Domain B never sees Domain A. The isolation between tenants is the product's own Multi-Domain boundary. Six pieces to know by name:</p>
-    <div class="s6k-scroll">
-        <table class="info-table">
-            <thead><tr><th>Piece</th><th>What it is</th></tr></thead>
-            <tbody>
-                <tr><td><strong>MDSMS</strong></td><td>Multi-Domain Security Management Server: one management server with isolated Domains</td></tr>
-                <tr><td><strong>Domain</strong></td><td>One per tenant, with its own Domain Management Server</td></tr>
-                <tr><td><strong>GPC</strong></td><td>Group Policy Controller: a Security Gateway with the Firewall and Identity Awareness blades. It is the identity hub of one Domain, one per Domain</td></tr>
-                <tr><td><strong>CloudGuard Controller</strong></td><td>The part of management that reads the tenant's Kubernetes objects</td></tr>
-                <tr><td><strong>SIC</strong></td><td>Secure Internal Communication: the encrypted channel between management and what it manages</td></tr>
-                <tr><td><strong>The gateway</strong></td><td>The AI Factory Firewall in its container, on each DPU</td></tr>
-            </tbody>
-        </table>
-    </div>
-    <p class="s6k-note s6k-gap">A tenant can also use a single Security Management Server or Smart-1 Cloud. Both are supported.</p>
-</div>
-
-<div class="card">
+<div class="card lk">
     <h3>Three flows that do not share a path</h3>
-    <p>Choose a flow and a tenant, then go through it hop by hop. Watch what the GPC does and what it does not do.</p>
-    <div class="s6k-row s6k-gap">
-        <div class="btn-group" id="s6_03-flow" role="group" aria-label="Flow">
-            <button type="button" class="btn btn-sm" data-v="pol">Policy</button>
-            <button type="button" class="btn btn-sm" data-v="ide">Identities</button>
-            <button type="button" class="btn btn-sm" data-v="log">Logs</button>
-        </div>
-        <div class="btn-group" id="s6_03-ten" role="group" aria-label="Tenant">
-            <button type="button" class="btn btn-sm" data-v="A">Tenant A</button>
-            <button type="button" class="btn btn-sm" data-v="B">Tenant B</button>
-        </div>
+    <p>One provider runs the management server, and each tenant has a <button type="button" class="lk-term" data-term="Domain" data-def="A management server of its own inside the shared one: own objects, rules, administrators and logs.">Domain</button> on it. Choose a flow and go through it hop by hop. Watch what the Group Policy Controller (GPC) does, and what it does not do.</p>
+    <div class="lk-controls">
+        <div class="s63-set"><span class="lk-label">Flow</span><div class="lk-seg" id="flow" role="group" aria-label="Flow"><button type="button" data-v="pol">Policy</button><button type="button" data-v="ide">Identities</button><button type="button" data-v="log">Logs</button></div></div>
+        <div class="s63-set"><span class="lk-label">Tenant</span><div class="lk-seg" id="ten" role="group" aria-label="Tenant"><button type="button" data-v="A">A</button><button type="button" data-v="B">B</button></div></div>
+        <div class="s63-act"><button type="button" class="btn" id="back">Back</button><button type="button" class="btn btn-primary" id="next">Next hop</button></div>
     </div>
-    <div class="s6k-split s6k-gap">
-        <div class="s63-draw">
-            <svg viewBox="0 0 390 352" role="img" aria-label="One management server with a Domain for each of two tenants. Each tenant has a CloudGuard Controller, a Group Policy Controller, two gateways and a Kubernetes cluster">
-                <rect class="s63-board" x="3" y="4" width="384" height="126" rx="10"/>
-                <text class="s63-sub" x="195" y="20">MDSMS: one management server</text>
-                <rect class="s63-area" x="3" y="224" width="384" height="70" rx="10"/>
-                <text class="s63-sub" x="100" y="288">Host servers with BlueField-3</text>
-                {% for t, ox in [('A', 8), ('B', 200)] %}
-                <g class="s63-lane" data-h="{{ t }}-pol-1"><path d="M{{ ox + 140 }} 66V225"/>{{ tip(ox + 140, 232, 'd') }}<path d="M{{ ox + 140 }} 212H{{ ox + 62 }}V225"/>{{ tip(ox + 62, 232, 'd') }}</g>
-                <g class="s63-lane" data-h="{{ t }}-pol-2"><path d="M{{ ox + 122 }} 66V177H{{ ox + 113 }}"/>{{ tip(ox + 106, 177, 'l') }}</g>
-                <g class="s63-lane" data-h="{{ t }}-ide-0"><path d="M{{ ox + 8 }} 323H{{ ox + 1 }}V103H{{ ox + 3 }}"/>{{ tip(ox + 8, 103, 'r') }}</g>
-                <g class="s63-lane" data-h="{{ t }}-ide-1"><path d="M{{ ox + 57 }} 122V151"/>{{ tip(ox + 57, 158, 'd') }}</g>
-                <g class="s63-lane" data-h="{{ t }}-ide-2"><path d="M{{ ox + 32 }} 196V225"/>{{ tip(ox + 32, 232, 'd') }}<path d="M{{ ox + 32 }} 218H{{ ox + 112 }}V225"/>{{ tip(ox + 112, 232, 'd') }}</g>
-                <g class="s63-lane" data-h="{{ t }}-log-1"><path d="M{{ ox + 160 }} 232V73"/>{{ tip(ox + 160, 66, 'u') }}<path d="M{{ ox + 47 }} 268V276H{{ ox + 179 }}V47H{{ ox + 178 }}"/>{{ tip(ox + 172, 47, 'l') }}</g>
-                {{ box(ox + 6, 28, 166, 38, 'Domain ' ~ t, 'Domain Management Server', t ~ '-dom') }}
-                {{ box(ox + 8, 84, 98, 38, 'CloudGuard', 'Controller', t ~ '-cgc') }}
-                {{ box(ox + 8, 158, 98, 38, 'GPC', 'identity hub', t ~ '-gpc') }}
-                {{ box(ox + 8, 232, 78, 36, 'Gateway 1', '', t ~ '-gw1') }}
-                {{ box(ox + 94, 232, 78, 36, 'Gateway 2', '', t ~ '-gw2') }}
-                {{ box(ox + 8, 306, 164, 34, 'Kubernetes cluster', '', t ~ '-k8s') }}
+    <div class="s63-stage">
+        <div class="lk-result" id="hop" role="status"></div>
+        <figure class="lk-fig" id="fig">
+            <svg class="s63-draw is-wide" viewBox="0 0 720 322" role="img" aria-label="One management server with a Domain for each of two tenants. Each tenant has a Kubernetes cluster, a CloudGuard Controller, a GPC and two gateways">
+                <rect class="s63-board" x="148" y="4" width="196" height="314" rx="14"/>
+                <text class="is-sub" x="246" y="24">One management server</text>
+                <path class="s63-area" d="M4 178H140M352 178H716"/>
+                {% for t, y in [('A', 38), ('B', 194)] %}
+                <g class="s63-lane" data-h="{{ t }}-pol-1"><path d="M326 {{ y + 10 }}H580M548 {{ y + 10 }}V{{ y + 78 }}H580"/>{{ tip(588, y + 10, 'r') }}{{ tip(588, y + 78, 'r') }}</g>
+                <g class="s63-lane" data-h="{{ t }}-pol-2"><path d="M326 {{ y + 10 }}H438V{{ y + 60 }}"/>{{ tip(438, y + 68, 'd') }}</g>
+                <g class="s63-lane" data-h="{{ t }}-ide-0"><path d="M112 {{ y + 91 }}H158"/>{{ tip(166, y + 91, 'r') }}</g>
+                <g class="s63-lane" data-h="{{ t }}-ide-1"><path d="M326 {{ y + 91 }}H378"/>{{ tip(386, y + 91, 'r') }}</g>
+                <g class="s63-lane" data-h="{{ t }}-ide-2"><path d="M490 {{ y + 104 }}H580M514 {{ y + 104 }}V{{ y + 38 }}H580"/>{{ tip(588, y + 104, 'r') }}{{ tip(588, y + 38, 'r') }}</g>
+                <g class="s63-lane" data-h="{{ t }}-log-1"><path d="M588 {{ y + 24 }}H334M588 {{ y + 91 }}H566V{{ y + 24 }}"/>{{ tip(326, y + 24, 'l') }}</g>
+                {{ box(166, y, 160, 46, 'Domain ' ~ t, '', t ~ '-dom') }}
+                {{ box(166, y + 68, 160, 46, 'CloudGuard', 'Controller', t ~ '-cgc') }}
+                {{ box(386, y + 68, 104, 46, 'GPC', 'identity hub', t ~ '-gpc') }}
+                {{ box(588, y, 126, 46, 'Gateway 1', 'on a card', t ~ '-gw') }}
+                {{ box(588, y + 68, 126, 46, 'Gateway 2', 'on a card', t ~ '-gw') }}
+                {{ box(6, y + 68, 106, 46, 'Cluster', 'Kubernetes', t ~ '-k8s') }}
                 {% endfor %}
             </svg>
-        </div>
-        <div>
-            <div class="s6k-out" style="margin-top:0" id="s6_03-hop" aria-live="polite"></div>
-            <div class="s6k-row s6k-gap">
-                <button type="button" class="btn btn-sm" id="s6_03-back">Back</button>
-                <button type="button" class="btn btn-sm btn-primary" id="s6_03-next">Next hop</button>
-                <span class="s6k-note" id="s6_03-count"></span>
-            </div>
-            <p class="s6k-note s6k-gap" id="s6_03-sum"></p>
-        </div>
+            <svg class="s63-draw is-tall" viewBox="0 0 310 346" role="img" aria-label="The same parts for one tenant, drawn for a narrow screen">
+                <g class="s63-lane" data-h="T-pol-1"><path d="M222 54V112M170 54V233H176"/>{{ tip(222, 120, 'd') }}{{ tip(184, 233, 'r') }}</g>
+                <g class="s63-lane" data-h="T-pol-2"><path d="M68 54V92"/>{{ tip(68, 100, 'd') }}</g>
+                <g class="s63-lane" data-h="T-ide-0"><path d="M68 292V250"/>{{ tip(68, 242, 'u') }}</g>
+                <g class="s63-lane" data-h="T-ide-1"><path d="M68 192V158"/>{{ tip(68, 150, 'u') }}</g>
+                <g class="s63-lane" data-h="T-ide-2"><path d="M130 128H152V152H176M152 152V247H176"/>{{ tip(184, 152, 'r') }}{{ tip(184, 247, 'r') }}</g>
+                <g class="s63-lane" data-h="T-log-1"><path d="M258 120V62M288 235H299V62"/>{{ tip(258, 54, 'u') }}{{ tip(299, 54, 'u') }}</g>
+                <g class="s63-box" data-b="T-dom"><rect x="4" y="8" width="302" height="46" rx="9"/><text x="155" y="36">Domain <tspan id="tName">A</tspan></text></g>
+                {{ box(6, 100, 124, 50, 'GPC', 'identity hub', 'T-gpc') }}
+                {{ box(6, 192, 124, 50, 'CloudGuard', 'Controller', 'T-cgc') }}
+                {{ box(6, 292, 124, 48, 'Cluster', 'Kubernetes', 'T-k8s') }}
+                {{ box(184, 120, 104, 48, 'Gateway 1', 'on a card', 'T-gw') }}
+                {{ box(184, 212, 104, 48, 'Gateway 2', 'on a card', 'T-gw') }}
+            </svg>
+            <figcaption>The CloudGuard Controller is part of the management server. It is drawn once for each tenant to keep the paths apart.</figcaption>
+        </figure>
     </div>
-    <p class="s6k-src">Check Point AI Factory Firewall Getting Started Guide v1.92, 1 December 2026; sk184795, "Prerequisites". The CloudGuard Controller is drawn once per tenant to keep the flows apart; it is a component of management.</p>
 </div>
 
-<div class="card">
-    <h3>A new pod starts. What do you do?</h3>
-    <p>A rule allows clients to reach everything with the label <code>app=inference</code>. The policy is installed. Now the platform team starts one more pod with that label. What has to be published or installed so the rule covers the new pod?</p>
-    <div class="s6k-grid s6k-gap" id="s6_03-pod">
-        <button type="button" class="s6k-tile" data-v="0"><b>Publish and install</b><small>On every gateway of the tenant</small></button>
-        <button type="button" class="s6k-tile" data-v="1"><b>Install on the GPC only</b><small>The GPC passes it on</small></button>
-        <button type="button" class="s6k-tile" data-v="2"><b>Nothing</b><small>No publish, no install</small></button>
+<div class="card lk">
+    <h3>A new pod starts. What do you have to do?</h3>
+    <p>A rule lets clients reach everything with the label <code>app=inference</code>. It is installed. Now the platform team starts one more pod with that label. How does the rule cover it?</p>
+    <figure class="lk-fig">
+        <div class="s63-pods" id="pods">
+            <div class="s63-pod"><b>192.0.2.21</b>app=inference</div>
+            <div class="s63-pod"><b>192.0.2.22</b>app=inference</div>
+            <div class="s63-pod"><b>192.0.2.23</b>app=inference</div>
+            <div class="s63-pod is-new"><b>new pod</b>app=inference</div>
+        </div>
+        <figcaption id="podCap">The object in the rule holds <b>3 addresses</b> now.</figcaption>
+    </figure>
+    <div class="s63-answers" id="guess">
+        <button type="button" data-v="0">Publish, and install on every gateway</button>
+        <button type="button" data-v="1">Install on the GPC only. It passes the rule on</button>
+        <button type="button" data-v="2">Nothing. No publish, no install</button>
     </div>
-    <div class="s6k-out" id="s6_03-pod-out" aria-live="polite"></div>
 </div>
+
+<dialog class="lk-dialog" id="podD" aria-labelledby="podT">
+    <h2 id="podT"></h2>
+    <p id="podP"></p>
+    <div class="lk-body lk-stats">
+        <div class="lk-stat is-good"><span class="lk-label">Addresses</span><b>4</b><span>one more, by itself</span></div>
+        <div class="lk-stat"><span class="lk-label">Changed rules</span><b>0</b><span>the label is the same</span></div>
+        <div class="lk-stat"><span class="lk-label">Installs</span><b>0</b><span>only the first import of the object needs one</span></div>
+    </div>
+    <footer><button class="btn btn-primary" type="button" data-close autofocus>Close</button></footer>
+</dialog>
 {% endblock %}
 
 {% block security %}
-<div class="security-callout">
-    <strong>An easy mistake:</strong> a policy is installed only on the Group-Policy-Controller, and the gateways still enforce the old policy. When you install, select the GPC object <em>and</em> each gateway.
-</div>
+<div class="lk-note lk-sec"><i></i><b>Security angle</b><p>Whoever may set the label <code>app=inference</code> decides which pod the rule covers. Ask who has that right in the cluster, and whether a change is logged.</p></div>
 {% endblock %}
 
 {% block scripts %}
 <script>
+{{ js() }}
 (function () {
-    function el(id) { return document.getElementById('s6_03-' + id); }
-    function mark(box, btn) {
-        box.querySelectorAll('button').forEach(function (b) { b.classList.toggle('active', b === btn); b.setAttribute('aria-pressed', b === btn ? 'true' : 'false'); });
-    }
-    var F = {
-        pol: { name: 'Policy', tone: 'var(--cyan)', sum: 'The GPC does not distribute policy and does not cache it. An install on the GPC does not install on the gateways.', hops: [
-            { on: ['dom'], h: 'The policy is installed from the tenant\'s Domain', t: 'You select the targets: the Group-Policy-Controller object and each gateway.' },
-            { on: ['dom', 'gw1', 'gw2'], h: 'Domain to each gateway, directly', t: 'Every gateway connects straight to its own Domain and gets the policy from there, over SIC.' },
-            { on: ['dom', 'gpc'], h: 'Domain to GPC, an install of its own', t: 'The GPC needs it for its own Identity Awareness and Identity Sharing settings. It goes no further.' }] },
-        ide: { name: 'Identities', tone: 'var(--violet)', sum: 'This is the only flow that passes the GPC. It lets a rule name a container by its label instead of its address.', hops: [
-            { on: ['k8s', 'cgc'], h: 'The CloudGuard Controller reads the cluster', t: 'It uses an access token of the tenant\'s Kubernetes cluster and learns the containers and their labels.' },
-            { on: ['cgc', 'gpc'], h: 'Controller to GPC', t: 'It sends the container identities to the GPC over the Identity Web API.' },
-            { on: ['gpc', 'gw1', 'gw2'], h: 'GPC to the gateways', t: 'The GPC shares the identities with the tenant\'s gateways by Identity Sharing.' }] },
-        log: { name: 'Logs', tone: 'var(--green)', sum: 'Logs go back to the tenant\'s own Domain. The GPC is not on this path, and the other tenant does not see them.', hops: [
-            { on: ['gw1', 'gw2'], h: 'A gateway writes a log', t: 'A rule with Track set to Log matched a connection on the card.' },
-            { on: ['gw1', 'gw2', 'dom'], h: 'Each gateway to the Domain', t: 'Every gateway sends its own logs to the Domain server of its tenant.' }] }
+    const { $, pick, say, room, set } = S63;
+    const F = {
+        pol: { name: 'Policy', sum: 'The GPC hands out no policy. If you install only there, every gateway keeps its old rules.', hops: [
+            [['dom'], 'It starts in the tenant\'s Domain', 'You select the targets of the install: the GPC and each gateway.'],
+            [['dom', 'gw'], 'To each gateway, directly', 'Every gateway gets the policy straight from its Domain, over SIC.'],
+            [['dom', 'gpc'], 'To the GPC, for itself', 'The GPC needs an install for its own identity settings. It goes no further.']] },
+        ide: { name: 'Identities', sum: 'This is the only flow through the GPC. It lets a rule name a pod by its label.', hops: [
+            [['k8s', 'cgc'], 'The controller reads the cluster', 'With an access token of the tenant it learns the pods and their labels.'],
+            [['cgc', 'gpc'], 'The controller tells the GPC', 'It sends which address wears which label.'],
+            [['gpc', 'gw'], 'The GPC tells the gateways', 'All gateways of this tenant get the identities by Identity Sharing.']] },
+        log: { name: 'Logs', sum: 'The GPC is not on this path, and the other tenant sees nothing of it.', hops: [
+            [['gw'], 'A gateway writes a log', 'A connection has matched a rule with Track set to Log.'],
+            [['gw', 'dom'], 'Straight to the tenant\'s Domain', 'Every gateway sends its own logs.']] }
     };
-    var f = 'pol', t = 'A', n = 0, P = ['dom', 'cgc', 'gpc', 'gw1', 'gw2', 'k8s'];
+    let f = 'pol', t = 'A', n = 0;
+    const told = (fl, i) => { const h = fl.hops[i], end = i === fl.hops.length - 1; return ['', h[1], h[2] + (end ? '</p><p><em>' + fl.sum + '</em>' : ''), (i + 1) + '/' + fl.hops.length]; };
     function draw() {
-        var fl = F[f], h = fl.hops[n];
-        mark(el('flow'), el('flow').querySelector('[data-v="' + f + '"]'));
-        mark(el('ten'), el('ten').querySelector('[data-v="' + t + '"]'));
-        ['A', 'B'].forEach(function (x) {
-            P.forEach(function (p) {
-                var b = el(x + '-' + p); b.style.setProperty('--tone', fl.tone);
-                b.classList.toggle('on', x === t && h.on.indexOf(p) > -1); b.classList.toggle('off', x !== t);
-            });
+        const fl = F[f], h = fl.hops[n], last = n === fl.hops.length - 1;
+        set($('flow'), f); set($('ten'), t); $('tName').textContent = t;
+        $('fig').querySelectorAll('.s63-box').forEach(b => {
+            const k = b.dataset.b.split('-'), mine = k[0] === t || k[0] === 'T';
+            b.classList.toggle('is-on', mine && h[0].includes(k[1])); b.classList.toggle('is-off', !mine);
         });
-        document.querySelectorAll('.s63-lane').forEach(function (g) {
-            var k = g.dataset.h.split('-'), mine = k[0] === t && k[1] === f, on = mine && +k[2] === n;
-            g.classList.toggle('on', on); g.classList.toggle('off', !mine || +k[2] > n); g.style.setProperty('--tone', fl.tone);
+        $('fig').querySelectorAll('.s63-lane').forEach(g => {
+            const k = g.dataset.h.split('-'), mine = (k[0] === t || k[0] === 'T') && k[1] === f;
+            g.classList.toggle('is-on', mine && +k[2] === n); g.classList.toggle('is-off', !mine || +k[2] > n);
         });
-        var o = el('hop'); o.style.setProperty('--tone', fl.tone);
-        o.innerHTML = '<h4>' + h.h + '</h4><p>' + h.t + '</p>';
-        el('count').textContent = fl.name + ', hop ' + (n + 1) + ' of ' + fl.hops.length;
-        el('sum').textContent = n === fl.hops.length - 1 ? fl.sum : '';
-        el('back').disabled = n === 0; el('next').disabled = n === fl.hops.length - 1;
+        say($('hop'), ...told(fl, n));
+        $('back').disabled = n === 0; $('next').disabled = last;
     }
-    el('flow').addEventListener('click', function (e) { var b = e.target.closest('button'); if (b) { f = b.dataset.v; n = 0; draw(); } });
-    el('ten').addEventListener('click', function (e) { var b = e.target.closest('button'); if (b) { t = b.dataset.v; draw(); } });
-    el('next').addEventListener('click', function () { if (n < F[f].hops.length - 1) { n++; draw(); } });
-    el('back').addEventListener('click', function () { if (n > 0) { n--; draw(); } });
-    var A = [
-        ['var(--red)', 'Not needed', 'The rule did not change. It names a label, and the label is the same. An install is for a change of the rulebase.'],
-        ['var(--red)', 'No, for two reasons', 'The GPC does not pass policy on. And nothing in the policy changed, so there is nothing to install.'],
-        ['var(--green)', 'Right: nothing', 'The CloudGuard Controller sees the new pod. The contents of the object behind the label are updated, and the identity reaches the gateways through the GPC. The rule stays as it is. Only the first import of such an object needs one policy install, and here the policy is already installed.']
+    pick($('flow'), v => { f = v; n = 0; draw(); });
+    pick($('ten'), v => { t = v; draw(); });
+    $('next').addEventListener('click', () => { n++; draw(); });
+    $('back').addEventListener('click', () => { n--; draw(); });
+    draw(); room($('hop'), Object.values(F).flatMap(fl => fl.hops.map((h, i) => told(fl, i))));
+
+    const A = [
+        ['is-bad', 'No install is needed', 'You install when a rule changes. This rule names a label, and the label is the same.'],
+        ['is-bad', 'No, for two reasons', 'The GPC never passes policy on. And no rule has changed, so there is nothing to install.'],
+        ['is-good', 'Right: nothing', 'The controller sees the new pod. Its address reaches the gateways through the GPC, and the rule stays as it is.']
     ];
-    el('pod').addEventListener('click', function (e) {
-        var b = e.target.closest('button'); if (!b) return;
-        var a = A[+b.dataset.v], o = el('pod-out'); mark(el('pod'), b);
-        o.style.setProperty('--tone', a[0]); o.innerHTML = '<h4>' + a[1] + '</h4><p>' + a[2] + '</p>';
+    $('guess').addEventListener('click', e => {
+        const b = e.target.closest('button'); if (!b) return;
+        const a = A[+b.dataset.v];
+        $('guess').querySelectorAll('button').forEach((x, i) => { x.className = i === 2 ? 'is-good' : x === b ? 'is-bad' : ''; });
+        $('pods').lastElementChild.classList.add('is-in'); $('pods').lastElementChild.firstElementChild.textContent = '192.0.2.34';
+        $('podCap').innerHTML = 'The object in the rule holds <b>4 addresses</b> now.';
+        $('podD').className = 'lk-dialog ' + a[0]; $('podT').textContent = a[1]; $('podP').textContent = a[2];
+        LK.open('podD');
     });
-    draw();
 })();
 </script>
 {% endblock %}
